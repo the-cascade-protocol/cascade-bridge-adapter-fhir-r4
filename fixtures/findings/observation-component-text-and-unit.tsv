@@ -1,0 +1,7 @@
+?body	?record	?at	?value
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationComponentDataNotCarried>	""	"/component/0/code/coding/0/code"	"8480-6"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationComponentDataNotCarried>	""	"/component/0/valueQuantity/code"	"/component/valueQuantity/code"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationComponentDataNotCarried>	""	"/component/0/valueQuantity/system"	"/component/valueQuantity/system"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationComponentDataNotCarried>	""	"/component/0/valueQuantity/unit"	"/component/valueQuantity/unit"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationComponentDataNotCarried>	""	"/component/0/valueQuantity/value"	"/component/valueQuantity/value"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationNotLabResult>	""	""	"vital-signs"

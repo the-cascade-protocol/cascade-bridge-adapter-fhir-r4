@@ -1,0 +1,4 @@
+?body	?record	?at	?value
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#categoryTextNotCarried>	""	"/category/3/text"	"Chronic"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#conditionOrAllergyCategoryRepeated>	""	"/category/1"	"encounter-diagnosis"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#conditionOrAllergyCategoryRepeated>	""	"/category/2"	"439401001"

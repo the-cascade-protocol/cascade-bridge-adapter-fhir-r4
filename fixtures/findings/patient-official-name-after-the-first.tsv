@@ -1,0 +1,4 @@
+?body	?record	?at	?value
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#patientNameRepeated>	""	"/name/0"	"Nick"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#patientNameRepeated>	""	"/name/1/given/1"	"Marie"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#patientNameRepeated>	""	"/name/2"	"Odette Adeyemi"

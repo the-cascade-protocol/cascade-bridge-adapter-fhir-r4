@@ -1,0 +1,9 @@
+?body	?record	?at	?value
+<https://datatracker.ietf.org/doc/html/draft-wright-json-schema-validation-01#section-6.28>	"/entry/1"	"/resource"	
+<https://ns.cascadeprotocol.org/cascade#SourcePathNotAccounted>	"/entry/1"	"/resource/contained/k"	"/resource/contained/k"
+<https://ns.cascadeprotocol.org/cascade#SourcePathNotAccounted>	"/entry/1"	"/resource/contained/k/category/0"	"/resource/contained/k/category"
+<https://ns.cascadeprotocol.org/cascade#SourcePathNotAccounted>	"/entry/1"	"/resource/contained/k/category/0/coding/0"	"/resource/contained/k/category/coding"
+<https://ns.cascadeprotocol.org/cascade#SourcePathNotAccounted>	"/entry/1"	"/resource/contained/k/category/0/coding/0/code"	"/resource/contained/k/category/coding/code"
+<https://ns.cascadeprotocol.org/cascade#SourcePathNotAccounted>	"/entry/1"	"/resource/contained/k/category/0/coding/0/system"	"/resource/contained/k/category/coding/system"
+<https://ns.cascadeprotocol.org/cascade#SourcePathNotAccounted>	"/entry/1"	"/resource/contained/k/effectiveDateTime"	"/resource/contained/k/effectiveDateTime"
+<https://ns.cascadeprotocol.org/cascade#SourcePathNotAccounted>	"/entry/1"	"/resource/contained/k/resourceType"	"/resource/contained/k/resourceType"

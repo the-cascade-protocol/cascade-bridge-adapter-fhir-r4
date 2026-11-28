@@ -1,0 +1,6 @@
+?body	?record	?at	?value
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#allergyReactionMemberNotCarried>	""	"/reaction/0/exposureRoute"	"Intramuscular route"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#allergyReactionMemberNotCarried>	""	"/reaction/0/substance"	"Penicillin G benzathine"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#allergyReactionMemberNotCarried>	""	"/reaction/1/substance"	"372687004"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#noteAuthorAndTime>	""	"/reaction/0/note/0/authorString"	"/reaction/note/authorString"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#noteAuthorAndTime>	""	"/reaction/0/note/0/time"	"/reaction/note/time"

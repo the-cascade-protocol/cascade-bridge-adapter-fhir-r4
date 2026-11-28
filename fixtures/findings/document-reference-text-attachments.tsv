@@ -1,0 +1,3 @@
+?body	?record	?at	?value
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#attachmentDataNotRead>	""	"/content/0/attachment/data"	"text/xml"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#textAttachmentNotCarried>	""	"/content/3/attachment/data"	"text/plain"

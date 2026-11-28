@@ -1,0 +1,2 @@
+?body	?record	?at	?value
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#medicationDosageRepeated>	""	"/dosageInstruction/1/text"	"Then take 10 mg by mouth once daily"

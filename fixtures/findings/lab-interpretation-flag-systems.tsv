@@ -1,0 +1,4 @@
+?body	?record	?at	?value
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#codedValueText>	""	"/interpretation/3/text"	"/interpretation/text"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#labResultInterpretationNotCarried>	""	"/interpretation/1/coding/0/code"	"A"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#labResultInterpretationNotCarried>	""	"/interpretation/2/coding/0/code"	"HH"

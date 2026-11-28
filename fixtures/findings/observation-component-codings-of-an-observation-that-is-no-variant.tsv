@@ -1,0 +1,7 @@
+?body	?record	?at	?value
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationComponentDataNotCarried>	""	"/component/0/code/coding/0/code"	"8478-0"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationComponentDataNotCarried>	""	"/component/0/code/coding/1/code"	"6797001"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationComponentDataNotCarried>	""	"/component/0/valueCodeableConcept/coding/0/code"	"33586001"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationComponentDataNotCarried>	""	"/component/0/valueCodeableConcept/coding/0/display"	"Sitting position"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationComponentDataNotCarried>	""	"/component/0/valueCodeableConcept/coding/0/version"	"/component/valueCodeableConcept/coding/version"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationNotLabResult>	""	""	"vital-signs"

@@ -1,0 +1,2 @@
+?body	?record	?at	?value
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#doseQuantityNotCarried>	""	"/dosageInstruction/0/doseAndRate/0/doseQuantity"	"{tbl}"

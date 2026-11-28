@@ -1,0 +1,5 @@
+?body	?record	?at	?value
+<https://datatracker.ietf.org/doc/html/draft-wright-json-schema-validation-01#section-6.28>	""		
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#doseQuantityNotCarried>	""	"/dosageInstruction/1/doseAndRate/0/doseQuantity"	"<"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#doseQuantityNotCarried>	""	"/dosageInstruction/2/doseAndRate/0/doseQuantity"	"one"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#doseUnitCodeOutsideUcum>	""	"/dosageInstruction/0/doseAndRate/0/doseQuantity/code"	"TAB"

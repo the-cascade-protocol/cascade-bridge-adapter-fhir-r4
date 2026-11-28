@@ -1,0 +1,4 @@
+?body	?record	?at	?value
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#allergyReactionMemberNotCarried>	""	"/reaction/1/description"	"Itching of the arms the next morning"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#allergyReactionMemberNotCarried>	""	"/reaction/1/substance"	"Penicillin"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#noteAuthorAndTime>	""	"/reaction/0/note/1/authorString"	"/reaction/note/authorString"

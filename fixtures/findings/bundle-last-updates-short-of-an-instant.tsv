@@ -1,0 +1,6 @@
+?body	?record	?at	?value
+<https://datatracker.ietf.org/doc/html/draft-wright-json-schema-validation-01#section-6.28>	"/entry/0"	"/resource"	
+<https://datatracker.ietf.org/doc/html/draft-wright-json-schema-validation-01#section-6.28>	"/entry/1"	"/resource"	
+<https://datatracker.ietf.org/doc/html/draft-wright-json-schema-validation-01#section-6.28>	"/entry/2"	"/resource"	
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#dateNotCarried>	"/entry/0"	"/resource/meta/lastUpdated"	"2024-03-05T14:30:00"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#dateNotCarried>	"/entry/1"	"/resource/meta/lastUpdated"	"2024-03-05"

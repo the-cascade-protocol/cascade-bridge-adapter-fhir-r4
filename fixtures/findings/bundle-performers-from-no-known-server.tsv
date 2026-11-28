@@ -1,0 +1,5 @@
+?body	?record	?at	?value
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#attachmentDataNotRead>	"/entry/1"	"/resource/presentedForm/0/data"	"application/pdf"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#performerCarriedOnlyAsOneOrganizationRecord>	"/entry/0"	"/resource/performer/0/reference"	"Organization/org-lab-1"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#performerCarriedOnlyAsOneOrganizationRecord>	"/entry/1"	"/resource/performer/0/reference"	"Organization/lab-1"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#performerCarriedOnlyAsOneOrganizationRecord>	"/entry/2"	"/resource/author/0/reference"	"Organization/clinic-1"
