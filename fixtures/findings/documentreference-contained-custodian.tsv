@@ -1,0 +1,4 @@
+?body	?record	?at	?value
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#documentReferenceCustodianNotCarried>	""	"/custodian"	"#keeper"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#referenceDisplay>	""	"/subject/display"	"Ada Okonkwo"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#resourceTypeNotMapped>	""	"/contained/0"	"Organization"

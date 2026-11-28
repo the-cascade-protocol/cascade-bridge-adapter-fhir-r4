@@ -1,0 +1,3 @@
+?body	?record	?at	?value
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#interpretationVariantLink>	"/entry/0"	"/resource/code/coding/0/code"	"diagnostic-implication"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#referenceNotToAPatient>	"/entry/0"	"/resource/subject/reference"	"Group/g1"

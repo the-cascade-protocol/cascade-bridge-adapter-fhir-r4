@@ -1,0 +1,5 @@
+?body	?record	?at	?value
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#dispenseDaysSupplyNotCarried>	"/entry/0"	"/resource/daysSupply"	"1e-30"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#doseQuantityNotCarried>	"/entry/1"	"/resource/dosageInstruction/0/doseAndRate/0/doseQuantity"	"1e30"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#expectedSupplyDurationNotCarried>	"/entry/1"	"/resource/dispenseRequest/expectedSupplyDuration"	"1e30"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#medicationDispenseQuantityNotCarried>	"/entry/0"	"/resource/quantity"	"1e30"

@@ -1,0 +1,4 @@
+?body	?record	?at	?value
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#performerCarriedOnlyAsOneOrganizationRecord>	"/entry/2"	"/resource/performer/0/reference"	"Organization/org-twice"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#resourceIdRepeated>	"/entry/0"	"/resource/id"	"org-twice"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#resourceIdRepeated>	"/entry/1"	"/resource/id"	"org-twice"

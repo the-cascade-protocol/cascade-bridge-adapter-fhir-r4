@@ -1,0 +1,3 @@
+?body	?record	?at	?value
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationComponentDataNotCarried>	"/entry/0"	"/resource/component/2/valueCodeableConcept/coding/0/code"	"HGNC:7127"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#referenceNotToAPatient>	"/entry/0"	"/resource/subject/reference"	"Group/g1"

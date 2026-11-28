@@ -1,0 +1,5 @@
+?body	?record	?at	?value
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#codingNotCarried>	""	"/code/coding/0/code"	"E11.9"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#codingNotCarried>	""	"/code/coding/1/code"	"DM2"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#codingNotCarried>	""	"/code/coding/1/system"	"meridian-problem-list"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#codingNotCarried>	""	"/code/coding/2/system"	"http://snomed.info/sct"

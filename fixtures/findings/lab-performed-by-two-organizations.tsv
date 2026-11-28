@@ -1,0 +1,3 @@
+?body	?record	?at	?value
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#performerCarriedOnlyAsOneOrganizationRecord>	""	"/performer/0/reference"	"Organization/org-lab-1"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#performerCarriedOnlyAsOneOrganizationRecord>	""	"/performer/1/reference"	"Organization/org-lab-2"

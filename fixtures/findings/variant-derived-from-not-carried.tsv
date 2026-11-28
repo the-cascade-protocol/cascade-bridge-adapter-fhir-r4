@@ -1,0 +1,2 @@
+?body	?record	?at	?value
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#variantDerivedFromNotCarried>	"/entry/0"	"/resource/derivedFrom/0"	"Observation/sequencing-run-1"

@@ -1,0 +1,3 @@
+?body	?record	?at	?value
+<https://datatracker.ietf.org/doc/html/draft-wright-json-schema-validation-01#section-6.28>	""		
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#codingNotCarried>	""	"/code/coding/1/code"	"B12"

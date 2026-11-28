@@ -68,19 +68,22 @@ example of a run where cases fail, `3 failed, 254 passed`. It takes seconds, and
 
 `test` runs every case; none can be named. To read one, convert its input as its entry in
 [`fixtures/manifest.ttl`](fixtures/manifest.ttl) names it (`bridge:input`, `bridge:facts`, and `bridge:envelope` from the
-`#` on), and put the result beside the entry's `bridge:expectedGraph` and `bridge:expectedFindings`. An entry that is a
-`bridge:IdentityRelationTest`, a pair of conversions, is not read this way.
+`#` on), and put the result beside the entry's `bridge:expectedGraph` and, where it names one, its
+`bridge:expectedFindingRows`. An entry that is a `bridge:IdentityRelationTest`, a pair of conversions, is not read this
+way.
 
 ```sh
-bridge convert . fixtures/in/allergy-with-id.json --envelope '#envelope-resource' \
-  --facts fixtures/facts/allergyintolerance-alg-pcn-1.ttl --vocabularies ../cascade-vocabulary \
-  --out ../one.ttl --findings ../one-findings.ttl
-diff ../one.ttl fixtures/expected/allergy-with-id.ttl
-diff ../one-findings.ttl fixtures/findings/allergy-with-id.ttl
+bridge convert . fixtures/in/allergy-categories-after-the-first-not-carried.json --envelope '#envelope-resource' \
+  --facts fixtures/facts/meridian.ttl --vocabularies ../cascade-vocabulary \
+  --out ../one.ttl --finding-rows ../one-rows.tsv
+diff ../one.ttl fixtures/expected/allergy-categories-after-the-first-not-carried.ttl
+diff ../one-rows.tsv fixtures/findings/allergy-categories-after-the-first-not-carried.tsv
 ```
 
-The expected files are compared as graphs, so a text diff can differ only in the order of triples and the labels of
-blank nodes.
+The expected graph is compared as a graph, so a text diff can differ only in the order of triples and the labels of
+blank nodes. A rows file is compared as a multiset of rows, and `--finding-rows` writes them sorted, so its diff is
+exact. A test that names no rows file compares no notes: [`fixtures/CLAUDE.md`](fixtures/CLAUDE.md) says which tests
+name one and what the others still fail on.
 
 ## Survey real documents
 

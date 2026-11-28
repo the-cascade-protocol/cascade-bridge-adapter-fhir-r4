@@ -1,0 +1,5 @@
+?body	?record	?at	?value
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#organizationTelecomNotCarried>	"/entry/2"	"/resource/telecom/0"	"+1 360 555 0100"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#organizationTelecomNotCarried>	"/entry/3"	"/resource/telecom/0"	"records@kestrel.example"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#resourceTypeNotMapped>	"/entry/0"	"/resource"	"Composition"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#resourceTypeNotMapped>	"/entry/4"	"/resource"	"Organization"

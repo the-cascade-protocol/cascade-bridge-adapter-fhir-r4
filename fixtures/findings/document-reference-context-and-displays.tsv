@@ -1,0 +1,7 @@
+?body	?record	?at	?value
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#documentReferenceCustodianNotCarried>	""	"/custodian"	"Organization/clinic-1"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#documentServicePeriod>	""	"/context/period/end"	"/context/period/end"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#documentServicePeriod>	""	"/context/period/start"	"/context/period/start"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#encounterNotCarried>	""	"/context/encounter/0/reference"	"/context/encounter/reference"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#referenceDisplay>	""	"/author/0/display"	"Riverside Clinic"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#referenceDisplay>	""	"/custodian/display"	"Riverside Clinic"

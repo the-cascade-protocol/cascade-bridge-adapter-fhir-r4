@@ -1,0 +1,3 @@
+?body	?record	?at	?value
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#identifierCarriedForLabResultsAndOrganizationsOnly>	"/entry/0"	"/resource/identifier/0"	"ID-77"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#interpretationVariantLink>	"/entry/0"	"/resource/code/coding/0/code"	"diagnostic-implication"

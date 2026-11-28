@@ -1,0 +1,3 @@
+?body	?record	?at	?value
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#interpretationVariantLink>	"/entry/1"	"/resource/derivedFrom/0/reference"	"Observation/v1"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#interpretationVariantLink>	"/entry/2"	"/resource/derivedFrom/0/reference"	"Observation/v1"

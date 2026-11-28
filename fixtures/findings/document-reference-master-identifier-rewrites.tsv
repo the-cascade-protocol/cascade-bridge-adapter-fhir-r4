@@ -1,0 +1,9 @@
+?body	?record	?at	?value
+<https://datatracker.ietf.org/doc/html/draft-wright-json-schema-validation-01#section-6.28>	"/entry/6"	"/resource"	
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#attachmentDataNotRead>	"/entry/0"	"/resource/content/0/attachment/url"	"application/pdf"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#attachmentDataNotRead>	"/entry/1"	"/resource/content/0/attachment/url"	"application/pdf"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#attachmentDataNotRead>	"/entry/2"	"/resource/content/0/attachment/url"	"application/pdf"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#attachmentDataNotRead>	"/entry/3"	"/resource/content/0/attachment/url"	"application/pdf"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#attachmentDataNotRead>	"/entry/4"	"/resource/content/0/attachment/url"	"application/pdf"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#attachmentDataNotRead>	"/entry/5"	"/resource/content/0/attachment/url"	"application/pdf"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#attachmentDataNotRead>	"/entry/6"	"/resource/content/0/attachment/url"	"application/pdf"
