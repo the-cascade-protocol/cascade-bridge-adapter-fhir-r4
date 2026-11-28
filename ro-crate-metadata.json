@@ -2093,6 +2093,12 @@
           "@id": "fixtures/findings/medication-request-supply-duration-system-only.tsv"
         },
         {
+          "@id": "fixtures/findings/Bundle-bundle-cgexample.tsv"
+        },
+        {
+          "@id": "fixtures/findings/Bundle-bundle-compound-heterozygote.tsv"
+        },
+        {
           "@id": "fixtures/findings/bundle-genomics-variants.tsv"
         },
         {
@@ -2397,6 +2403,9 @@
         },
         {
           "@id": "fixtures/findings/observation-variant-and-interpretation-components-no-mapping-reads.tsv"
+        },
+        {
+          "@id": "fixtures/findings/bundle-variant-and-interpretation-components-no-mapping-reads.tsv"
         },
         {
           "@id": "fixtures/findings/bundle-variant-components-with-unread-codings.tsv"
@@ -9713,6 +9722,34 @@
       "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited; each row is a finding reviewed against in/sparql/ and the gap scheme."
     },
     {
+      "@id": "fixtures/findings/Bundle-bundle-cgexample.tsv",
+      "@type": "File",
+      "name": "Expected finding rows for Bundle-bundle-cgexample",
+      "encodingFormat": "text/tab-separated-values",
+      "about": {
+        "@id": "fixtures/in/Bundle-bundle-cgexample.input.json"
+      },
+      "dateCreated": "2026-11-28",
+      "license": {
+        "@id": "https://spdx.org/licenses/Apache-2.0"
+      },
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited; each row is a finding reviewed against in/sparql/ and the gap scheme."
+    },
+    {
+      "@id": "fixtures/findings/Bundle-bundle-compound-heterozygote.tsv",
+      "@type": "File",
+      "name": "Expected finding rows for Bundle-bundle-compound-heterozygote",
+      "encodingFormat": "text/tab-separated-values",
+      "about": {
+        "@id": "fixtures/in/Bundle-bundle-compound-heterozygote.input.json"
+      },
+      "dateCreated": "2026-11-28",
+      "license": {
+        "@id": "https://spdx.org/licenses/Apache-2.0"
+      },
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited; each row is a finding reviewed against in/sparql/ and the gap scheme."
+    },
+    {
       "@id": "fixtures/findings/bundle-genomics-variants.tsv",
       "@type": "File",
       "name": "Expected finding rows for bundle-genomics-variants",
@@ -11134,6 +11171,20 @@
       "encodingFormat": "text/tab-separated-values",
       "about": {
         "@id": "fixtures/in/observation-variant-and-interpretation-components-no-mapping-reads.json"
+      },
+      "dateCreated": "2026-11-28",
+      "license": {
+        "@id": "https://spdx.org/licenses/Apache-2.0"
+      },
+      "description": "cascade-bridge-rs convert --finding-rows over the input it is about, with the facts its test entry supplies, committed unedited; each row is a finding reviewed against in/sparql/ and the gap scheme."
+    },
+    {
+      "@id": "fixtures/findings/bundle-variant-and-interpretation-components-no-mapping-reads.tsv",
+      "@type": "File",
+      "name": "Expected finding rows for bundle-variant-and-interpretation-components-no-mapping-reads",
+      "encodingFormat": "text/tab-separated-values",
+      "about": {
+        "@id": "fixtures/in/bundle-variant-and-interpretation-components-no-mapping-reads.json"
       },
       "dateCreated": "2026-11-28",
       "license": {

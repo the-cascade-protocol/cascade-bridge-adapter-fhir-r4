@@ -993,7 +993,8 @@
     bridge:facts <facts/example-org.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/Bundle-bundle-cgexample.ttl>
+    bridge:expectedGraph <expected/Bundle-bundle-cgexample.ttl> ;
+    bridge:expectedFindingRows <findings/Bundle-bundle-cgexample.tsv>
   ] .
 
 <#Bundle-bundle-compound-heterozygote> a bridge:IsomorphicConversionTest ;
@@ -1005,7 +1006,8 @@
     bridge:facts <facts/no-server.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/Bundle-bundle-compound-heterozygote.ttl>
+    bridge:expectedGraph <expected/Bundle-bundle-compound-heterozygote.ttl> ;
+    bridge:expectedFindingRows <findings/Bundle-bundle-compound-heterozygote.tsv>
   ] .
 
 <#Bundle-bundle-oncology-diagnostic> a bridge:IsomorphicConversionTest ;
@@ -3487,7 +3489,8 @@
     bridge:facts <facts/no-server.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/bundle-variant-and-interpretation-components-no-mapping-reads.ttl>
+    bridge:expectedGraph <expected/bundle-variant-and-interpretation-components-no-mapping-reads.ttl> ;
+    bridge:expectedFindingRows <findings/bundle-variant-and-interpretation-components-no-mapping-reads.tsv>
   ] .
 
 <#bundle-variant-components-with-unread-codings> a bridge:IsomorphicConversionTest ;

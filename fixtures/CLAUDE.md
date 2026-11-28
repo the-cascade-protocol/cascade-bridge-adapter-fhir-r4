@@ -42,9 +42,12 @@ compares notes by naming a rows file, `bridge:expectedFindingRows <findings/<mf:
   carried, that a reference lookup misses, or what a note holds;
 - **its input breaks the source schema on purpose**, whatever else it is about: the rows list the broken rules, and the
   profile holds every other input to the schema;
-- **it is the one test that holds a gap**: each gap a findings query writes or an accounting entry names has at least
-  one test whose rows hold it, because only a rows test notices a query that stops reporting it or reports it at the
-  wrong record.
+- **it is the only test that holds a gap in one of the forms a findings query writes it in**: at the document's top
+  level, in a Bundle entry, or in a contained resource. A query reads each form by its own branch, so only a rows test
+  holding the gap in that form notices the branch stop reporting it or report it at the wrong record. A new gap, or a
+  new branch of a findings query, comes with a rows test that holds it in each form it is written in. Three gaps no
+  input exercises yet, `recordedDate`, `documentNotR4` and `dispenseRequestElementNotCarried`, have none
+  ([#113](https://github.com/the-cascade-protocol/cascade-bridge-adapter-fhir-r4/issues/113)).
 
 A test about a record, a graph or a naming rule names none, and compares no notes, so a mapping that gains a note changes
 the rows files of the tests about that note and no other. It still fails when the conversion writes
