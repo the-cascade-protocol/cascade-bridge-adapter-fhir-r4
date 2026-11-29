@@ -1,0 +1,104 @@
+// How each field of a FHIR Medication is mapped: a test for each line of vocab/fhir-carried.txt, its name starting with
+// that line. A Medication is no record: a request, a statement or a dispense that names it carries its name and codes.
+// `source` is a Bundle of a request (entry 0) naming a Medication (entry 1); a test that needs the document to differ
+// converts a copy with that one place changed, and reads the request, the record at "/entry/0".
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { change, convert, reportedWithoutRecord } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+
+const source = JSON.parse(readFileSync(new URL("./medication.json", import.meta.url), "utf8"));
+const facts = "fixtures/facts/meridian.ttl";
+const { version, notes } = convert(source, { at: "/entry/0", facts });
+const REFERENCE = "entry[0].resource.medicationReference.reference";
+const CODING = "entry[1].resource.code.coding";
+const CODES = "https://ns.cascadeprotocol.org/codes";
+
+// What a copy of the Bundle makes of its request, the record at "/entry/0".
+const requestOf = (document) => convert(document, { at: "/entry/0", facts });
+
+test("Medication/id: a request naming Medication/<id> carries that Medication's name and codes", () => {
+  assert.deepEqual(version["cascade:drugName"], ["Lipitor 10 mg tablet"]);
+  const other = requestOf(change(source, "entry[1].resource.id", "med-other"));
+  assert.equal(other.version["cascade:drugName"], undefined);
+});
+
+test("Medication/id: a reference to one of its versions names the Medication", () => {
+  const versioned = requestOf(change(source, REFERENCE, "Medication/med-lipitor-10/_history/2"));
+  assert.deepEqual(versioned.version["cascade:drugName"], ["Lipitor 10 mg tablet"]);
+});
+
+test("Medication/id: a contained Medication is named by # and its id, within the request that contains it", () => {
+  const lipitor = { resourceType: "Medication", id: "m1", code: { text: "Contained Lipitor" } };
+  const request = { ...source.entry[0].resource, medicationReference: { reference: "#m1" }, contained: [lipitor] };
+  assert.deepEqual(convert(request).version["cascade:drugName"], ["Contained Lipitor"]);
+});
+
+test("Medication/id: an id that two Medications hold names none", () => {
+  const twice = requestOf(change(source, "entry", [...source.entry, source.entry[1]]));
+  assert.equal(twice.version["cascade:drugName"], undefined);
+});
+
+test("Medication/code/coding/system decides the property: RxNorm, NDC, any other", () => {
+  assert.deepEqual(version["cascade:rxNormCode"], [`${CODES}/rxnorm/617312`]);
+  assert.deepEqual(version["cascade:ndcCode"], [`${CODES}/ndc11/00071015523`]);
+  assert.deepEqual(version["cascade:medicationCodeInOtherSystem"], ["329528005^^http://snomed.info/sct"]);
+});
+
+test("Medication/code/coding/code is the code, trimmed of whitespace", () => {
+  const padded = requestOf(change(source, `${CODING}[0].code`, " 617312 "));
+  assert.deepEqual(padded.version["cascade:rxNormCode"], [`${CODES}/rxnorm/617312`]);
+});
+
+test("Medication/code/coding/display is drugName when there is no text: the first display", () => {
+  const untexted = change(source, "entry[1].resource.code.text", undefined);
+  assert.deepEqual(requestOf(untexted).version["cascade:drugName"], ["atorvastatin calcium 10 MG Oral Tablet"]);
+  const firstWithout = change(untexted, `${CODING}[0].display`, undefined);
+  assert.deepEqual(requestOf(firstWithout).version["cascade:drugName"], ["Lipitor 10 MG Oral Tablet"]);
+});
+
+test("Medication/code/text is drugName, before any display", () => {
+  assert.deepEqual(version["cascade:drugName"], ["Lipitor 10 mg tablet"]);
+});
+
+// Beyond the list: what the mapping chooses, and what it reports at the place that holds what it leaves out.
+
+test("A reference to the fullUrl of a Medication's entry names that Medication, whatever its id", () => {
+  const url = source.entry[1].fullUrl;
+  const byUrl = change(change(source, REFERENCE, url), "entry[1].resource.id", "med-other");
+  assert.deepEqual(requestOf(byUrl).version["cascade:drugName"], ["Lipitor 10 mg tablet"]);
+});
+
+test("The request's own medicationCodeableConcept/text is drugName, before the Medication's code/text", () => {
+  const texted = change(source, "entry[0].resource.medicationCodeableConcept", { text: "Own name" });
+  assert.deepEqual(requestOf(texted).version["cascade:drugName"], ["Own name"]);
+});
+
+test("MedicationRequest/medicationReference/reference that names no Medication is reported, no name", () => {
+  const unresolved = requestOf(change(source, REFERENCE, "Medication/other"));
+  const note = unresolved.notes["/resource/medicationReference/reference"];
+  assert.deepEqual(note, { "fhirr4:medicationReferenceUnresolved": "Medication/other" });
+  assert.equal(notes["/resource/medicationReference/reference"], undefined);
+});
+
+test("Medication/identifier is not carried, and is reported where a request names the Medication", () => {
+  const identifier = [{ value: "m-77" }];
+  const identified = { resourceType: "Medication", id: "m1", code: { text: "Lipitor" }, identifier };
+  const request = { ...source.entry[0].resource, medicationReference: { reference: "#m1" }, contained: [identified] };
+  const note = convert(request, { facts }).notes["/contained/0/identifier/0"];
+  assert.deepEqual(note, { "fhirr4:identifierCarriedForLabResultsAndOrganizationsOnly": "m-77" });
+});
+
+test("Medication/code/coding with no system or no code is reported where a request names the Medication", () => {
+  const lipitor = { resourceType: "Medication", id: "m1", code: { coding: [{ code: "617312" }, { system: "urn:x" }] } };
+  const request = { ...source.entry[0].resource, medicationReference: { reference: "#m1" }, contained: [lipitor] };
+  const coded = convert(request, { facts });
+  assert.deepEqual(coded.notes["/contained/0/code/coding/0/code"], { "fhirr4:codingNotCarried": "617312" });
+  assert.deepEqual(coded.notes["/contained/0/code/coding/1/system"], { "fhirr4:codingNotCarried": "urn:x" });
+});
+
+test("Medication/code/coding with no system is reported at the Medication's entry, which is no record", () => {
+  const noSystem = change(source, CODING, [{ code: "617312" }]);
+  const reported = reportedWithoutRecord(noSystem, { at: "/entry/1", facts });
+  assert.deepEqual(reported["/resource/code/coding/0/code"], { "fhirr4:codingNotCarried": "617312" });
+});

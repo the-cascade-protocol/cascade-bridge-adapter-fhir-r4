@@ -1,0 +1,47 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/MedicationRequest/medrx-lipitor-1",
+      "resource": {
+        "resourceType": "MedicationRequest",
+        "id": "medrx-lipitor-1",
+        "status": "active",
+        "intent": "order",
+        "medicationReference": {
+          "reference": "Medication/med-lipitor-10"
+        },
+        "subject": {
+          "reference": "Patient/pat-conformance-1"
+        }
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Medication/med-lipitor-10",
+      "resource": {
+        "resourceType": "Medication",
+        "id": "med-lipitor-10",
+        "code": {
+          "coding": [
+            {
+              "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+              "code": "617312",
+              "display": "atorvastatin calcium 10 MG Oral Tablet"
+            },
+            {
+              "system": "http://hl7.org/fhir/sid/ndc",
+              "code": "0071-0155-23",
+              "display": "Lipitor 10 MG Oral Tablet"
+            },
+            {
+              "system": "http://snomed.info/sct",
+              "code": "329528005"
+            }
+          ],
+          "text": "Lipitor 10 mg tablet"
+        }
+      }
+    }
+  ]
+}
