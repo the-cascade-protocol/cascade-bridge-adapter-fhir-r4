@@ -68,8 +68,9 @@ bridge convert . fixtures/in/X.json --envelope '#envelope-resource' --facts fixt
 
 Its columns are in the
 [specification](https://github.com/the-cascade-protocol/cascade-bridge-spec/blob/main/adapter/fixtures/README.md#notes-and-the-file-that-lists-them).
-A new gap adds a test whose rows hold it, or a row to the test that already does; a test turned into one about a note
-names its rows file in the same change. A `bridge:IdentityRelationTest` names no notes.
+A new gap in a kind of record that has a file in `tests/` adds a small test there, reading the note at its place; a gap
+in a form (a Bundle, a contained resource) or a schema break adds a test whose rows hold it, or a row to the test that
+already does; a test turned into one about a note names its rows file in the same change. A `bridge:IdentityRelationTest` names no notes.
 
 ## Checks CI cannot run
 

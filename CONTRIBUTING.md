@@ -106,18 +106,39 @@ becomes. `convert` converts a document and `change` copies one with a place set,
 `undefined`:
 
 ```js
+const facts = "fixtures/facts/meridian.ttl";
+const { version, notes } = convert(source, { facts });
+
 test("AllergyIntolerance/criticality is allergyCriticality", () => {
   assert.deepEqual(version["cascade:allergyCriticality"], [source.criticality]);
 });
-test("AllergyIntolerance/code/coding/display is allergenName when there is no code/text: the first display there is", () => {
-  assert.deepEqual(convert(change(source, "code.text", undefined)).version["cascade:allergenName"], [source.code.coding[0].display]);
+test("AllergyIntolerance/code/coding/display is allergenName when there is no code/text: the first display", () => {
+  const untexted = change(source, "code.text", undefined);
+  assert.deepEqual(convert(untexted).version["cascade:allergenName"], ["Codeine"]);
+});
+test("AllergyIntolerance/category: a later one is reported, not carried", () => {
+  assert.deepEqual(notes["/category/1"], { "fhirr4:conditionOrAllergyCategoryRepeated": "food" });
 });
 ```
 
 `convert` gives `version` (the facts the adapter wrote, each a sorted list), `record`, `arrival`, `absent` (the values
-the source said were absent, and why) and `notes` (what it reported, by place). The comments of
+the source said were absent, and why) and `notes` (what it reported, by place). Pass `{ facts }`, the adapter's path to
+a facts file, whenever a test reads the `record`, its `sourceUrl` or the link to the patient: without it the record has
+no `sourceUrl` and no patient link, and the conversion reports an extra `fhirr4:referenceWithoutServer` note at
+`/patient/reference`. For a resource inside a Bundle, `{ at: "/entry/0" }` names the record to read, and a wrong `at` says
+the places the adapter did make a record at. `change` makes the array or the object a path needs. The comments of
 [`small-tests.mjs`](https://github.com/the-cascade-protocol/cascade-bridge-rs/blob/main/hosts/node/small-tests.mjs) say
-the rest.
+the rest. The tests run from the adapter's root, from `tests/` or from any other folder.
+
+Rules for the tests of the next kind of record:
+
+1. Keep each line under 120 characters: name a value on its own line.
+2. Read one note by its place, `notes["/x/0/y"]`; never compare `{ ...notes, X }`, which a new note breaks.
+3. Write the expected value out when getting it from the source takes more than a property read.
+4. A test that needs the shared document to have a shape (an order, a count) says so in an assert, or builds the shape with `change`.
+5. One `change` call a line, and never more than two nested.
+6. Pass `{ facts }` whenever a test reads the record, its `sourceUrl` or the patient link.
+7. Remove each alternative of a query in turn: every break must fail the tests named for it, and no others.
 
 ## Survey real documents
 
