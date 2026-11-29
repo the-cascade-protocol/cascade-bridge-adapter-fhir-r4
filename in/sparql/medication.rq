@@ -201,17 +201,14 @@ WHERE {
   OPTIONAL { ?resource xyz:effectiveDateTime ?effective }
   OPTIONAL { ?resource xyz:effectivePeriod ?startPeriod . ?startPeriod xyz:start ?periodStart }
   BIND (COALESCE(?effective, ?periodStart, "") AS ?started)
-  BIND (IRI(CONCAT("urn:cascade:date-written:", SHA256(COALESCE(STR(?started), "")))) AS ?startedRow)
-  OPTIONAL { ?startedRow fhirr4:dateRead ?startDate ; fhirr4:dateReadIsPadded ?startedIsPadded }
+  OPTIONAL { ?startedRow fhirr4:dateWritten ?started ; fhirr4:dateRead ?startDate ; fhirr4:dateReadIsPadded ?startedIsPadded }
   OPTIONAL {
     ?resource xyz:authoredOn ?authored .
-    BIND (IRI(CONCAT("urn:cascade:date-written:", SHA256(COALESCE(STR(?authored), "")))) AS ?authoredRow)
-    ?authoredRow fhirr4:dateRead ?writtenDate ; fhirr4:dateReadIsPadded ?authoredIsPadded .
+    ?authoredRow fhirr4:dateWritten ?authored ; fhirr4:dateRead ?writtenDate ; fhirr4:dateReadIsPadded ?authoredIsPadded .
   }
   OPTIONAL {
     ?resource xyz:effectivePeriod ?endPeriod . ?endPeriod xyz:end ?ended .
-    BIND (IRI(CONCAT("urn:cascade:date-written:", SHA256(COALESCE(STR(?ended), "")))) AS ?endedRow)
-    ?endedRow fhirr4:dateRead ?endDate ; fhirr4:dateReadIsPadded ?endedIsPadded .
+    ?endedRow fhirr4:dateWritten ?ended ; fhirr4:dateRead ?endDate ; fhirr4:dateReadIsPadded ?endedIsPadded .
   }
 
   OPTIONAL {

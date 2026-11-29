@@ -8,14 +8,16 @@ PREFIX fhirr4: <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # xsd:gYearMonth, a day an xsd:date, a time an xsd:dateTime. A time written to
 # the minute, as C-CDA on FHIR writes one, is padded to the second, and
 # fhirr4:dateReadIsPadded says so, for the mapping to keep the time as written
-# beside it. A FHIR date is a row's value of no more than ten characters. A row
-# is named urn:cascade:date-written: and the SHA-256 of the value as written, the
-# name a query computes from the value to read the row, so that the records of
-# one document give one row for it and the table holds no copy of the value: a
-# value with no row is no FHIR dateTime.
+# beside it. A FHIR date is a row's value of no more than ten characters. A query
+# reads the row of a value by fhirr4:dateWritten; a value with no row is no FHIR
+# dateTime. A row is named by the SHA-256 of the value, so that the records of
+# one document give one row for it. A query reading a date from a member not
+# listed here finds no row wherever no listed member holds the same text, so the
+# list is kept in step with the queries.
 
 CONSTRUCT {
-  ?row fhirr4:dateRead ?read ;
+  ?row fhirr4:dateWritten ?written ;
+    fhirr4:dateRead ?read ;
     fhirr4:dateReadIsPadded ?padded .
 }
 WHERE {

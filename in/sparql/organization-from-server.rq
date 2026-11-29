@@ -73,8 +73,7 @@ WHERE {
   OPTIONAL { ?resource xyz:meta ?meta . ?meta xyz:versionId ?writtenVersionId }
   OPTIONAL {
     ?resource xyz:meta ?updatedMeta . ?updatedMeta xyz:lastUpdated ?updated .
-    BIND (IRI(CONCAT("urn:cascade:date-written:", SHA256(COALESCE(STR(?updated), "")))) AS ?updatedRow)
-    ?updatedRow fhirr4:dateRead ?updatedRead .
+    ?updatedRow fhirr4:dateWritten ?updated ; fhirr4:dateRead ?updatedRead .
     FILTER (STRLEN(?updated) > 10)
   }
 

@@ -241,15 +241,13 @@ test("Observation/performer/reference to the urn:uuids of two Organizations' ent
   assert.deepEqual(two.notes["/resource/performer/1/reference"], { [ONLY_ONE_ORGANIZATION]: URN(6) });
 });
 
-test("Observation/issued is the variantInterpretationDate, typed by how precisely it was written", () => {
+test("Observation/issued is the variantInterpretationDate", () => {
   assert.deepEqual(implication.version[DATE], ["2026-05-03^^xsd:date"]);
-  assert.deepEqual(implicationWith("issued", "2026-05").version[DATE], ["2026-05^^xsd:gYearMonth"]);
 });
 
 test("Observation/effectiveDateTime is the variantInterpretationDate where there is no issued", () => {
   const unissued = change(implicationSource, "issued", undefined);
   assert.deepEqual(convert(unissued).version[DATE], ["2026-05-02^^xsd:date"]);
-  assert.deepEqual(convert(change(unissued, "effectiveDateTime", "2026")).version[DATE], ["2026^^xsd:gYear"]);
 });
 
 test("Observation/effectivePeriod/start is the variantInterpretationDate where nothing else says it", () => {

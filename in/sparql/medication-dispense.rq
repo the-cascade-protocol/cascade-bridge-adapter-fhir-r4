@@ -57,8 +57,7 @@ WHERE {
       (xyz:whenPrepared cascade:dispensePreparedTime)
       (xyz:whenHandedOver cascade:dispenseHandedOverTime)
     }
-    BIND (IRI(CONCAT("urn:cascade:date-written:", SHA256(COALESCE(STR(?when), "")))) AS ?dateRow)
-    ?dateRow fhirr4:dateRead ?timeValue ; fhirr4:dateReadIsPadded ?isPadded .
+    ?dateRow fhirr4:dateWritten ?when ; fhirr4:dateRead ?timeValue ; fhirr4:dateReadIsPadded ?isPadded .
     BIND (IF(?isPadded, ?when, 1/0) AS ?writtenTime)
   }
   UNION
@@ -74,8 +73,7 @@ WHERE {
     FILTER NOT EXISTS { ?quantity xyz:comparator ?quantityComparator }
     FILTER (?quantityMember = xyz:quantity || ?quantityUcum IN ("s", "min", "h", "d", "wk", "mo", "a"))
     BIND (STR(?quantityWritten) AS ?number)
-    BIND (IRI(CONCAT("urn:cascade:number-written:", SHA256(COALESCE(?number, "")))) AS ?numberRow)
-    ?numberRow fhirr4:numberRead ?canonical .
+    ?numberRow fhirr4:numberWritten ?quantityWritten ; fhirr4:numberRead ?canonical .
   }
   BIND (IF(BOUND(?objectSuffix), IRI(CONCAT(STR(?version), ?objectSuffix)), 1/0) AS ?quantityNode)
   BIND (COALESCE(?quantityNode, ?timeValue) AS ?o)

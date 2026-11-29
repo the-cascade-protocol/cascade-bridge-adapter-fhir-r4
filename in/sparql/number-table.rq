@@ -6,12 +6,13 @@ PREFIX fhirr4: <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # from that is a FHIR decimal, and the canonical xsd:decimal a mapping writes
 # beside it: no exponent, no leading or trailing zero, no sign on zero. A value
 # that is no decimal, or one of more than 20 places either side of the point,
-# has no row, and the queries refuse it. A row is named
-# urn:cascade:number-written: and the SHA-256 of the value as written, the name
-# a query computes from the value to read the row, as date-table.rq names one.
+# has no row, and the queries refuse it. A query reads the row of a value by
+# fhirr4:numberWritten. The member list is kept in step with the queries, as
+# date-table.rq's is.
 
 CONSTRUCT {
-  ?row fhirr4:numberRead ?decimal .
+  ?row fhirr4:numberWritten ?written ;
+    fhirr4:numberRead ?decimal .
 }
 WHERE {
   {

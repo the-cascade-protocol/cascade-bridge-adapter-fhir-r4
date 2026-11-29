@@ -173,8 +173,7 @@ WHERE {
       }
       BIND (CONCAT("#dosage-", STRAFTER(STR(?dosageSlot), "#_")) AS ?suffix)
     }
-    BIND (IRI(CONCAT("urn:cascade:date-written:", SHA256(COALESCE(STR(?when), "")))) AS ?dateRow)
-    ?dateRow fhirr4:dateRead ?value ; fhirr4:dateReadIsPadded ?padded .
+    ?dateRow fhirr4:dateWritten ?when ; fhirr4:dateRead ?value ; fhirr4:dateReadIsPadded ?padded .
     BIND (IF(?padded, ?when, 1/0) AS ?writtenTime)
   }
   UNION
@@ -186,7 +185,7 @@ WHERE {
         xyz:code ?quantityUcum .
       FILTER (?quantityUcum IN ("s", "min", "h", "d", "wk", "mo", "a"))
       OPTIONAL { ?quantity xyz:comparator ?statedComparator }
-      ?quantity xyz:value ?quantityWritten .
+      ?quantity xyz:value ?numberWritten .
       OPTIONAL { ?quantity xyz:unit ?quantityUnit }
       FILTER (!BOUND(?statedComparator) || ?statedComparator IN ("<", "<=", ">=", ">"))
       BIND ("" AS ?suffix)
@@ -200,7 +199,7 @@ WHERE {
       ?dosages ?dosageSlot ?dosage .
       ?dosage xyz:doseAndRate ?doseRates . ?doseRates ?doseSlot ?doseRate .
       ?doseRate xyz:doseQuantity ?quantity .
-      ?quantity xyz:value ?quantityWritten .
+      ?quantity xyz:value ?numberWritten .
       OPTIONAL { ?quantity xyz:unit ?quantityUnit }
       OPTIONAL { ?quantity xyz:system "http://unitsofmeasure.org" ; xyz:code ?quantityUcum }
       FILTER NOT EXISTS { ?quantity xyz:comparator ?doseComparator }
@@ -218,20 +217,18 @@ WHERE {
       VALUES ?dosageMember { xyz:dosage xyz:dosageInstruction }
       ?dosages ?dosageSlot ?dosage .
       ?dosage xyz:timing ?periodTiming . ?periodTiming xyz:repeat ?periodRepeat .
-      ?periodRepeat xyz:period ?periodWritten .
+      ?periodRepeat xyz:period ?numberWritten .
       BIND (CONCAT("#dosage-", STRAFTER(STR(?dosageSlot), "#_")) AS ?suffix)
       BIND (cascade:dosageRepeatPeriod AS ?p)
     }
-    BIND (IRI(CONCAT("urn:cascade:number-written:",
-                     SHA256(COALESCE(STR(COALESCE(?quantityWritten, ?periodWritten)), "")))) AS ?numberRow)
-    ?numberRow fhirr4:numberRead ?canonical .
+    ?numberRow fhirr4:numberWritten ?numberWritten ; fhirr4:numberRead ?canonical .
     BIND (IF(BOUND(?quantity), 1/0, ?canonical) AS ?value)
   }
   BIND (IRI(CONCAT(STR(?version), ?suffix)) AS ?subject)
   BIND (COALESCE(?value, IRI(CONCAT(STR(?version), ?objectSuffix))) AS ?o)
   BIND (IF(BOUND(?quantity), ?o, 1/0) AS ?quantityNode)
   BIND (IF(BOUND(?quantity), ?canonical, 1/0) AS ?decimal)
-  BIND (IF(BOUND(?quantity), STR(?quantityWritten), 1/0) AS ?written)
+  BIND (IF(BOUND(?quantity), STR(?numberWritten), 1/0) AS ?written)
   BIND (?statedComparator AS ?comparator)
   BIND (?quantityUcum AS ?ucumUnit)
   BIND (?quantityUnit AS ?unitText)

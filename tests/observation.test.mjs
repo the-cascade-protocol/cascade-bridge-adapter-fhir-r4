@@ -270,6 +270,7 @@ test("Observation/valueInteger is a quantity of that number", () => {
   const integer = withValue("valueInteger", 12);
   assert.deepEqual(integer.version["cascade:resultValueKind"], ["cascade:QuantityResultValue"]);
   assert.deepEqual(nodeOf(integer, "cascade:resultQuantity")["cascade:decimalValue"], ["12^^xsd:decimal"]);
+  assert.equal(integer.notes["/valueInteger"], undefined);
 });
 
 test("Observation/valueInteger that is beyond twenty digits is no number: text, and reported", () => {

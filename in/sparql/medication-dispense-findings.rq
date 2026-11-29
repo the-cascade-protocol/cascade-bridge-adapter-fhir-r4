@@ -73,8 +73,7 @@ WHERE {
     ?resource ?quantityMember ?quantity .
     ?quantity xyz:value ?value .
     FILTER NOT EXISTS { ?quantity xyz:comparator ?quantityComparator }
-    BIND (IRI(CONCAT("urn:cascade:number-written:", SHA256(COALESCE(STR(?value), "")))) AS ?numberRow)
-    FILTER (NOT EXISTS { ?numberRow fhirr4:numberRead ?decimal }
+    FILTER (NOT EXISTS { ?numberRow fhirr4:numberWritten ?value ; fhirr4:numberRead ?decimal }
       && (?quantityMember = xyz:quantity || EXISTS {
         ?quantity xyz:system "http://unitsofmeasure.org" ; xyz:code ?timeUnit .
         FILTER (?timeUnit IN ("s", "min", "h", "d", "wk", "mo", "a"))
@@ -139,8 +138,7 @@ WHERE {
     FILTER EXISTS { ?quantity xyz:value ?quantityStated }
     FILTER NOT EXISTS {
       ?quantity xyz:value ?quantityWritten .
-      BIND (IRI(CONCAT("urn:cascade:number-written:", SHA256(COALESCE(STR(?quantityWritten), "")))) AS ?numberRow)
-      FILTER NOT EXISTS { ?numberRow fhirr4:numberRead ?decimal }
+      FILTER NOT EXISTS { ?numberRow fhirr4:numberWritten ?quantityWritten ; fhirr4:numberRead ?decimal }
     }
     BIND (CONCAT(?quantityStep, "/code") AS ?step)
     BIND (fhirr4:doseUnitCodeOutsideUcum AS ?gap)
@@ -152,9 +150,7 @@ WHERE {
       (xyz:whenHandedOver "/whenHandedOver")
     }
     ?resource ?whenMember ?value .
-    BIND (STR(?value) AS ?written)
-    BIND (IRI(CONCAT("urn:cascade:date-written:", SHA256(COALESCE(STR(?written), "")))) AS ?dateRow)
-    FILTER (isLiteral(?value) && NOT EXISTS { ?dateRow fhirr4:dateRead ?read })
+    FILTER (isLiteral(?value) && NOT EXISTS { ?dateRow fhirr4:dateWritten ?value ; fhirr4:dateRead ?read })
     BIND (fhirr4:dateNotCarried AS ?gap)
   }
   BIND (CONCAT(?topStep, ?containedStep, ?step) AS ?pointer)

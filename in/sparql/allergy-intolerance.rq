@@ -111,8 +111,7 @@ WHERE {
   UNION
   {
     ?resource xyz:onsetDateTime ?when .
-    BIND (IRI(CONCAT("urn:cascade:date-written:", SHA256(COALESCE(STR(?when), "")))) AS ?dateRow)
-    ?dateRow fhirr4:dateRead ?o ; fhirr4:dateReadIsPadded ?padded .
+    ?dateRow fhirr4:dateWritten ?when ; fhirr4:dateRead ?o ; fhirr4:dateReadIsPadded ?padded .
     BIND (cascade:onsetDate AS ?p)
     BIND (IF(?padded, ?when, 1/0) AS ?writtenTime)
   }

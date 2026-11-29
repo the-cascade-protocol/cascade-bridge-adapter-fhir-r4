@@ -105,8 +105,7 @@ WHERE {
       ?range ?siblingSide ?siblingQuantity . VALUES ?siblingSide { xyz:low xyz:high }
       ?siblingQuantity xyz:value ?siblingWritten .
       OPTIONAL { ?siblingQuantity xyz:comparator ?siblingComparator }
-      BIND (IRI(CONCAT("urn:cascade:number-written:", SHA256(COALESCE(STR(?siblingWritten), "")))) AS ?siblingRow)
-      FILTER (NOT EXISTS { ?siblingRow fhirr4:numberRead ?siblingDecimal } || BOUND(?siblingComparator))
+      FILTER (NOT EXISTS { ?siblingRow fhirr4:numberWritten ?siblingWritten ; fhirr4:numberRead ?siblingDecimal } || BOUND(?siblingComparator))
     }
     BIND (true AS ?bound)
   }
@@ -137,8 +136,7 @@ WHERE {
       OPTIONAL { ?refusedQuantity xyz:comparator ?refusedComparator }
       BIND (true AS ?refusedBound)
     }
-    BIND (IRI(CONCAT("urn:cascade:number-written:", SHA256(COALESCE(STR(?refusedWritten), "")))) AS ?refusedRow)
-    FILTER (NOT EXISTS { ?refusedRow fhirr4:numberRead ?refusedDecimal }
+    FILTER (NOT EXISTS { ?refusedRow fhirr4:numberWritten ?refusedWritten ; fhirr4:numberRead ?refusedDecimal }
             || (BOUND(?refusedComparator) && (?refusedBound || !(?refusedComparator IN ("<", "<=", ">=", ">")))))
   })
 
@@ -148,7 +146,6 @@ WHERE {
   FILTER (!BOUND(?statedComparator) || (!?bound && ?statedComparator IN ("<", "<=", ">=", ">")))
   BIND (?statedComparator AS ?comparator)
 
-  BIND (IRI(CONCAT("urn:cascade:number-written:", SHA256(COALESCE(STR(?written), "")))) AS ?numberRow)
-  ?numberRow fhirr4:numberRead ?decimal .
+  ?numberRow fhirr4:numberWritten ?written ; fhirr4:numberRead ?decimal .
   BIND (IRI(CONCAT(STR(?version), "#", ?role)) AS ?node)
 }

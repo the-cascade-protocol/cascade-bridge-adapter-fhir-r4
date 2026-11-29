@@ -97,8 +97,7 @@ WHERE {
   OPTIONAL { ?resource xyz:effectivePeriod ?period . ?period xyz:start ?periodStart }
   OPTIONAL { ?resource xyz:effectiveInstant ?instant }
   BIND (COALESCE(?issued, ?effective, ?periodStart, ?instant, "") AS ?interpreted)
-  BIND (IRI(CONCAT("urn:cascade:date-written:", SHA256(COALESCE(STR(?interpreted), "")))) AS ?interpretedRow)
-  OPTIONAL { ?interpretedRow fhirr4:dateRead ?interpretedRead }
+  OPTIONAL { ?interpretedRow fhirr4:dateWritten ?interpreted ; fhirr4:dateRead ?interpretedRead }
   BIND (IF(STRLEN(?interpreted) > 10, STRDT(SUBSTR(STR(?interpretedRead), 1, 10), xsd:date), ?interpretedRead) AS ?interpretedDate)
 
   OPTIONAL {

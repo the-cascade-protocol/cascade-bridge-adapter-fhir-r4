@@ -284,8 +284,7 @@ WHERE {
       FILTER EXISTS { ?doseQuantity xyz:value ?doseStated }
       FILTER NOT EXISTS {
         ?doseQuantity xyz:value ?doseWritten .
-        BIND (IRI(CONCAT("urn:cascade:number-written:", SHA256(COALESCE(STR(?doseWritten), "")))) AS ?doseRow)
-        FILTER NOT EXISTS { ?doseRow fhirr4:numberRead ?doseDecimal }
+        FILTER NOT EXISTS { ?doseRow fhirr4:numberWritten ?doseWritten ; fhirr4:numberRead ?doseDecimal }
       }
       BIND ("/code" AS ?doseLeaf)
       BIND (fhirr4:doseUnitCodeOutsideUcum AS ?gap)
@@ -293,8 +292,7 @@ WHERE {
     UNION
     {
       ?doseQuantity xyz:value ?value .
-      BIND (IRI(CONCAT("urn:cascade:number-written:", SHA256(COALESCE(STR(?value), "")))) AS ?doseRow)
-      FILTER NOT EXISTS { ?doseRow fhirr4:numberRead ?doseDecimal }
+      FILTER NOT EXISTS { ?doseRow fhirr4:numberWritten ?value ; fhirr4:numberRead ?doseDecimal }
       BIND ("" AS ?doseLeaf)
       BIND (fhirr4:doseQuantityNotCarried AS ?gap)
     }
@@ -343,7 +341,7 @@ WHERE {
     UNION
     {
       ?repeat xyz:period ?value .
-      FILTER (!REGEX(STR(?value), "^[+-]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)([eE][+-]?[0-9]+)?$"))
+      FILTER NOT EXISTS { ?periodRow fhirr4:numberWritten ?value ; fhirr4:numberRead ?periodDecimal }
       BIND ("period" AS ?repeatLeaf)
       BIND (fhirr4:medicationNumberNotCarried AS ?gap)
     }
@@ -372,8 +370,8 @@ WHERE {
       ?supplyDuration xyz:system "http://unitsofmeasure.org" ;
         xyz:code ?supplyUnit ;
         xyz:value ?value .
-      BIND (IRI(CONCAT("urn:cascade:number-written:", SHA256(COALESCE(STR(?value), "")))) AS ?supplyRow)
-      FILTER (?supplyUnit IN ("s", "min", "h", "d", "wk", "mo", "a") && NOT EXISTS { ?supplyRow fhirr4:numberRead ?supplyDecimal })
+      FILTER (?supplyUnit IN ("s", "min", "h", "d", "wk", "mo", "a")
+              && NOT EXISTS { ?supplyRow fhirr4:numberWritten ?value ; fhirr4:numberRead ?supplyDecimal })
       BIND ("/dispenseRequest/expectedSupplyDuration" AS ?step)
       BIND (fhirr4:expectedSupplyDurationNotCarried AS ?gap)
     }
@@ -430,9 +428,7 @@ WHERE {
       BIND (CONCAT(?boundsStep, STR(xsd:integer(STRAFTER(STR(?boundsDosageSlot), "#_")) - 1), "/timing/repeat/boundsPeriod",
                    ?boundsEdgeStep) AS ?step)
     }
-    BIND (STR(?value) AS ?written)
-    BIND (IRI(CONCAT("urn:cascade:date-written:", SHA256(COALESCE(STR(?written), "")))) AS ?dateRow)
-    FILTER (isLiteral(?value) && NOT EXISTS { ?dateRow fhirr4:dateRead ?read })
+    FILTER (isLiteral(?value) && NOT EXISTS { ?dateRow fhirr4:dateWritten ?value ; fhirr4:dateRead ?read })
     BIND (fhirr4:dateNotCarried AS ?gap)
   }
   FILTER (IF(?type = "Medication",

@@ -91,8 +91,7 @@ WHERE {
     { ?resource xyz:performedDateTime ?when }
     UNION
     { ?resource xyz:performedPeriod ?period . ?period xyz:start ?when . FILTER NOT EXISTS { ?resource xyz:performedDateTime ?anyDate } }
-    BIND (IRI(CONCAT("urn:cascade:date-written:", SHA256(COALESCE(STR(?when), "")))) AS ?dateRow)
-    ?dateRow fhirr4:dateRead ?o ; fhirr4:dateReadIsPadded ?padded .
+    ?dateRow fhirr4:dateWritten ?when ; fhirr4:dateRead ?o ; fhirr4:dateReadIsPadded ?padded .
     BIND (cascade:procedureDate AS ?p)
     BIND (IF(?padded, ?when, 1/0) AS ?writtenTime)
   }

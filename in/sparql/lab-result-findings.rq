@@ -163,8 +163,7 @@ WHERE {
       ?quantity xyz:value ?value .
       BIND ("/value" AS ?suffix)
       BIND (fhirr4:labResultNumberRefused AS ?quantityGap)
-      BIND (IRI(CONCAT("urn:cascade:number-written:", SHA256(COALESCE(STR(?value), "")))) AS ?numberRow)
-      FILTER NOT EXISTS { ?numberRow fhirr4:numberRead ?decimal }
+      FILTER NOT EXISTS { ?numberRow fhirr4:numberWritten ?value ; fhirr4:numberRead ?decimal }
     }
     BIND (IF(?suffix != "/comparator" || ?held = "bound", ?quantityGap,
              IF(?value IN ("<", "<=", ">=", ">"), 1/0, fhirr4:labResultNumberRefused)) AS ?gap)
@@ -176,8 +175,7 @@ WHERE {
     ?resource xyz:valueInteger ?value .
     BIND ("/valueInteger" AS ?step)
     BIND (fhirr4:labResultNumberRefused AS ?gap)
-    BIND (IRI(CONCAT("urn:cascade:number-written:", SHA256(COALESCE(STR(?value), "")))) AS ?numberRow)
-    FILTER NOT EXISTS { ?numberRow fhirr4:numberRead ?decimal }
+    FILTER NOT EXISTS { ?numberRow fhirr4:numberWritten ?value ; fhirr4:numberRead ?decimal }
   }
   UNION
   {

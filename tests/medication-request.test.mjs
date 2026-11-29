@@ -154,6 +154,7 @@ test("MedicationRequest/subject/reference links the request to that patient's re
 
 test("MedicationRequest/authoredOn is prescriptionWrittenDate", () => {
   assert.deepEqual(version["cascade:prescriptionWrittenDate"], ["2026-03-02^^xsd:date"]);
+  assert.equal(notes["/authoredOn"], undefined);
 });
 
 test("MedicationRequest/authoredOn written to the minute keeps what was written on its padded node", () => {
@@ -250,6 +251,7 @@ test("Dosage/timing/repeat/frequency is the dosage's dosageRepeatFrequency, an i
 
 test("Dosage/timing/repeat/period is the dosage's dosageRepeatPeriod, a decimal", () => {
   assert.deepEqual(dosageOf(source)["cascade:dosageRepeatPeriod"], ["1^^xsd:decimal"]);
+  assert.equal(notes["/dosageInstruction/0/timing/repeat/period"], undefined);
   const half = dosageOf(change(source, `${DOSAGE}.timing.repeat.period`, 0.5));
   assert.deepEqual(half["cascade:dosageRepeatPeriod"], ["0.5^^xsd:decimal"]);
 });
@@ -286,6 +288,7 @@ test("Dosage/doseAndRate/doseQuantity/code is the dose's ucumUnit", () => {
 test("Quantity/value of a dose is its decimalValue, canonical, and its writtenValue, as written", () => {
   const dose = doseOf(change(source, `${DOSE}.value`, "02.50"));
   assert.deepEqual([dose["cascade:decimalValue"], dose["cascade:writtenValue"]], [["2.5^^xsd:decimal"], ["02.50"]]);
+  assert.equal(notes[DOSE_NOTE], undefined);
 });
 
 test("Quantity/unit of a dose is its unitText", () => {
@@ -393,6 +396,13 @@ test("Dosage/timing/repeat/frequency of 0 is reported, not carried", () => {
   const none = convert(change(source, `${DOSAGE}.timing.repeat.frequency`, 0), { facts });
   const note = none.notes["/dosageInstruction/0/timing/repeat/frequency"];
   assert.deepEqual(note, { "fhirr4:medicationNumberNotCarried": "0" });
+});
+
+test("Dosage/timing/repeat/period beyond twenty digits is reported, not carried", () => {
+  const huge = change(source, `${DOSAGE}.timing.repeat.period`, 1e25);
+  assert.equal(dosageOf(huge)["cascade:dosageRepeatPeriod"], undefined);
+  const note = convert(huge, { facts }).notes["/dosageInstruction/0/timing/repeat/period"];
+  assert.deepEqual(note, { "fhirr4:medicationNumberNotCarried": "1e+25" });
 });
 
 test("Dosage/timing/repeat/periodUnit outside UCUM's seven of time is reported, not carried", () => {

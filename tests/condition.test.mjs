@@ -154,6 +154,7 @@ test("Condition/subject/reference to a Group, in a Bundle entry: no link, report
 
 test("Condition/onsetDateTime is onsetDate, typed by how precisely it was written", () => {
   assert.deepEqual(version["cascade:onsetDate"], [`${source.onsetDateTime}^^xsd:date`]);
+  assert.equal(notes["/onsetDateTime"], undefined);
   const year = convert(change(source, "onsetDateTime", "2019"));
   assert.deepEqual(year.version["cascade:onsetDate"], ["2019^^xsd:gYear"]);
   const month = convert(change(source, "onsetDateTime", "2019-03"));

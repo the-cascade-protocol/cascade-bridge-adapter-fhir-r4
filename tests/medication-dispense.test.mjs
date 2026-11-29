@@ -127,6 +127,7 @@ test("Quantity/value of a dispense is its decimalValue, canonical, and its writt
   assert.deepEqual(quantity["cascade:decimalValue"], ["30.5^^xsd:decimal"]);
   assert.deepEqual(quantity["cascade:writtenValue"], ["030.50"]);
   assert.deepEqual(daysSupplyOf(source)["cascade:decimalValue"], ["30^^xsd:decimal"]);
+  assert.equal(notes["/quantity"], undefined);
 });
 
 test("Quantity/unit of a dispense is its unitText", () => {
@@ -136,6 +137,7 @@ test("Quantity/unit of a dispense is its unitText", () => {
 
 test("MedicationDispense/whenPrepared is dispensePreparedTime", () => {
   assert.deepEqual(version["cascade:dispensePreparedTime"], ["2026-03-03T10:00:00Z^^xsd:dateTime"]);
+  assert.equal(notes["/whenPrepared"], undefined);
 });
 
 test("MedicationDispense/whenPrepared written to the minute keeps what was written on its padded node", () => {
