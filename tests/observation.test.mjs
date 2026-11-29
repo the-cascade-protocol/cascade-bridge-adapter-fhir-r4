@@ -551,6 +551,62 @@ test("An Observation's performer with no server known names no Organization", ()
   assert.equal(convert(source).version["prov:wasAttributedTo"], undefined);
 });
 
+test("An Observation's performer with no server known is reported", () => {
+  const reported = { [ONLY_ONE_ORGANIZATION]: "Organization/org-lab-1" };
+  assert.deepEqual(convert(source).notes["/performer/0/reference"], reported);
+});
+
+// The lab result among the entries of a Bundle; `held` are Organization entries before it.
+const bundleOf = (...held) => {
+  const entries = [...held, { fullUrl: `${SERVER}/Observation/${source.id}`, resource: source }];
+  return { resourceType: "Bundle", type: "collection", entry: entries };
+};
+const performedIn = (...held) => convert(bundleOf(...held), { at: `/entry/${held.length}`, facts });
+const labNamed = (fullUrl, name) => ({ fullUrl, resource: { resourceType: "Organization", id: "org-lab-1", name } });
+const URN = "urn:uuid:3c7e9a41-5b2d-4f86-9e1a-7d4c2b8f6a05";
+const LAB_URL = `${SERVER}/Organization/org-lab-1`;
+const labsTwice = [labNamed(LAB_URL, "A"), labNamed(LAB_URL, "B")];
+
+test("An Observation's performer that names an Organization held under a urn:uuid names no Organization", () => {
+  assert.equal(performedIn(labNamed(URN, "Lab")).version["prov:wasAttributedTo"], undefined);
+});
+
+test("An Observation's performer that names an Organization held under a urn:uuid is reported", () => {
+  const reported = { [ONLY_ONE_ORGANIZATION]: "Organization/org-lab-1" };
+  assert.deepEqual(performedIn(labNamed(URN, "Lab")).notes["/resource/performer/0/reference"], reported);
+});
+
+test("An Organization held under a urn:uuid that nothing names by it is no record, and is reported whole", () => {
+  const reported = reportedWithoutRecord(bundleOf(labNamed(URN, "Lab")), { at: "/entry/0", facts });
+  assert.deepEqual(reported, { "/resource": { "fhirr4:resourceTypeNotMapped": "Organization" } });
+});
+
+test("An Observation's performer that names an id two Organizations of its Bundle hold names no Organization", () => {
+  assert.equal(performedIn(...labsTwice).version["prov:wasAttributedTo"], undefined);
+});
+
+test("An Observation's performer that names an id two Organizations of its Bundle hold is reported", () => {
+  const reported = { [ONLY_ONE_ORGANIZATION]: "Organization/org-lab-1" };
+  assert.deepEqual(performedIn(...labsTwice).notes["/resource/performer/0/reference"], reported);
+});
+
+test("Two Organizations of one Bundle with one id are no record, and each reports the id", () => {
+  const reported = reportedWithoutRecord(bundleOf(...labsTwice), { at: "/entry/1", facts });
+  assert.deepEqual(reported, { "/resource/id": { "fhirr4:resourceIdRepeated": "org-lab-1" } });
+});
+
+const containedLab = { resourceType: "Organization", id: "lab", name: "Contained Lab" };
+const performedByContained = convert(change(change(source, "contained", [containedLab]), "performer[0].reference", "#lab"), { facts });
+
+test("An Observation's performer that is a contained Organization names no Organization, and is reported", () => {
+  assert.equal(performedByContained.version["prov:wasAttributedTo"], undefined);
+  assert.deepEqual(performedByContained.notes["/performer/0/reference"], { [ONLY_ONE_ORGANIZATION]: "#lab" });
+});
+
+test("An Observation's contained Organization is no record, and is reported at its place", () => {
+  assert.deepEqual(performedByContained.notes["/contained/0"], { "fhirr4:resourceTypeNotMapped": "Organization" });
+});
+
 test("An Observation's performer reference that is a version of the Organization names the Organization", () => {
   const versioned = performedBy(`${SERVER}/Organization/org-lab-1/_history/3`, { facts });
   assert.deepEqual(versioned.version["prov:wasAttributedTo"], version["prov:wasAttributedTo"]);

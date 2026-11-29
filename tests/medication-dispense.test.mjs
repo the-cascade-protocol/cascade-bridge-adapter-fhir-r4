@@ -265,6 +265,78 @@ test("MedicationDispense/authorizingPrescription/reference to another kind of re
   assert.deepEqual(note, { "fhirr4:authorizingPrescriptionNotNamed": "Patient/pat-1" });
 });
 
+// The dispense, authorized by the requests `references` name, then the entries after it, in a Bundle.
+const held = (resource, urn) => ({ fullUrl: urn ?? `${SERVER}/${resource.resourceType}/${resource.id}`, resource });
+const request = (id) => ({ resourceType: "MedicationRequest", id, status: "active", intent: "order" });
+const URN = "urn:uuid:3c5e7a90-1d2b-4f48-a6c3-9b8d0e2f4a15";
+const PRESCRIPTION = "cascade:authorizingPrescription";
+const NOTE = "/resource/authorizingPrescription/0/reference";
+const authorizing = (...references) => change(source, "authorizingPrescription", references.map((reference) => ({ reference })));
+const bundleOf = (...entries) => ({ resourceType: "Bundle", type: "collection", entry: entries });
+const authorizedBy = (dispense, ...entries) => convert(bundleOf(dispense, ...entries), { at: "/entry/0", facts });
+const notNamed = (reference) => ({ "fhirr4:authorizingPrescriptionNotNamed": reference });
+const rx1 = convert(request("rx-1"), { facts }).record;
+const rx1Held = held(request("rx-1"));
+
+test("MedicationDispense/authorizingPrescription/reference to a version of the request names it", () => {
+  const version3 = authorizing(`${SERVER}/MedicationRequest/rx-1/_history/3`);
+  const versioned = authorizedBy(held(version3), held(request("rx-1")));
+  assert.deepEqual(versioned.version[PRESCRIPTION], [rx1.id]);
+});
+
+test("MedicationDispense/authorizingPrescription/reference to the urn:uuid of a request's entry names it", () => {
+  const bundle = bundleOf(held(authorizing(URN)), held(request("rx-1"), URN));
+  const named = convert(bundle, { at: "/entry/0", facts }).version[PRESCRIPTION];
+  assert.deepEqual(named, [convert(bundle, { at: "/entry/1", facts }).record.id]);
+});
+
+test("MedicationDispense/authorizingPrescription/reference to a request held under a urn:uuid names none", () => {
+  const unnamed = authorizedBy(held(authorizing("MedicationRequest/rx-1")), held(request("rx-1"), URN));
+  assert.equal(unnamed.version[PRESCRIPTION], undefined);
+  assert.deepEqual(unnamed.notes[NOTE], notNamed("MedicationRequest/rx-1"));
+});
+
+test("MedicationDispense/authorizingPrescription/reference to an id that two requests hold names none", () => {
+  const unnamed = authorizedBy(held(authorizing("MedicationRequest/rx-1")), rx1Held, rx1Held);
+  assert.equal(unnamed.version[PRESCRIPTION], undefined);
+  assert.deepEqual(unnamed.notes[NOTE], notNamed("MedicationRequest/rx-1"));
+});
+
+test("MedicationDispense/authorizingPrescription/reference to a urn:uuid that two entries hold names none", () => {
+  const unnamed = authorizedBy(held(authorizing(URN)), held(request("rx-1"), URN), held(request("rx-2"), URN));
+  assert.equal(unnamed.version[PRESCRIPTION], undefined);
+  assert.deepEqual(unnamed.notes[NOTE], notNamed(URN));
+});
+
+test("MedicationDispense/authorizingPrescription/reference to a urn:uuid that no entry holds names none", () => {
+  const unnamed = authorizedBy(held(authorizing(URN)));
+  assert.equal(unnamed.version[PRESCRIPTION], undefined);
+  assert.deepEqual(unnamed.notes[NOTE], notNamed(URN));
+});
+
+test("MedicationDispense/authorizingPrescription/reference to the urn:uuid of a ServiceRequest names none", () => {
+  const unnamed = authorizedBy(held(authorizing(URN)), held({ resourceType: "ServiceRequest", id: "sr-1" }, URN));
+  assert.equal(unnamed.version[PRESCRIPTION], undefined);
+  assert.deepEqual(unnamed.notes[NOTE], notNamed(URN));
+});
+
+test("MedicationDispense/authorizingPrescription/reference of '#' and an id names the request it contains", () => {
+  const holder = change(authorizing("#rx-c"), "contained", [request("rx-c")]);
+  const contained = convert(holder, { at: "/contained/0", facts });
+  assert.deepEqual(convert(holder, { facts }).version[PRESCRIPTION], [contained.record.id]);
+});
+
+test("MedicationDispense/authorizingPrescription/reference of an absolute URL names it, from a urn entry", () => {
+  const named = authorizedBy(held(authorizing(`${SERVER}/MedicationRequest/rx-1`), URN), held(request("rx-1")));
+  assert.deepEqual(named.version[PRESCRIPTION], [rx1.id]);
+});
+
+test("MedicationDispense/authorizingPrescription/reference of a relative id names none, from a urn entry", () => {
+  const unnamed = authorizedBy(held(authorizing("MedicationRequest/rx-1"), URN), held(request("rx-1")));
+  assert.equal(unnamed.version[PRESCRIPTION], undefined);
+  assert.deepEqual(unnamed.notes[NOTE], notNamed("MedicationRequest/rx-1"));
+});
+
 test("MedicationDispense/quantity with a comparator is not carried", () => {
   const bounded = convert(change(source, "quantity.comparator", ">"));
   assert.equal(bounded.version["cascade:dispenseQuantity"], undefined);

@@ -222,3 +222,25 @@ test("A Procedure with no id is named by what it holds: same content, same recor
   assert.equal(convert(unnamed).record.id, convert(unnamed).record.id);
   assert.notEqual(convert(change(unnamed, "performedDateTime", "2020-01-01")).record.id, convert(unnamed).record.id);
 });
+
+const reason = { resourceType: "Condition", id: "reason", code: { text: "Bradycardia" }, subject: source.subject };
+const reasoned = change(change(source, "contained", [reason]), "reasonReference", [{ reference: "#reason" }]);
+
+test("A Procedure's contained Condition is a record of its own, at its place in the Procedure", () => {
+  const condition = convert(reasoned, { at: "/contained/0", facts });
+  assert.deepEqual(condition.record["cascade:sourceUrl"], [`${SERVER}/Procedure/${source.id}#reason`]);
+});
+
+test("A Procedure's contained Condition is of the Procedure's patient", () => {
+  const condition = convert(reasoned, { at: "/contained/0", facts });
+  assert.deepEqual(condition.version["cascade:patient"], version["cascade:patient"]);
+});
+
+test("A Procedure's reasonReference to a contained Condition is not carried", () => {
+  assert.deepEqual(convert(reasoned, { facts }).version, version);
+});
+
+test("A Procedure's meta is not the arrival of its contained Condition, a blank versionId too", () => {
+  const blank = change(change(reasoned, "meta.versionId", ""), "meta.lastUpdated", "2025-06-11T10:00:00Z");
+  assert.deepEqual(convert(blank, { at: "/contained/0", facts }).arrival["pav:version"], undefined);
+});

@@ -39,6 +39,24 @@ test("Medication/id: an id that two Medications hold names none", () => {
   assert.equal(twice.version["cascade:drugName"], undefined);
 });
 
+const twice = change(source, "entry", [...source.entry, source.entry[1]]);
+const elsewhere = { fullUrl: "https://fhir.riverside.example/fhir/Medication/med-lipitor-10", resource: source.entry[1].resource };
+
+test("Medication/id: an id that two Medications hold is reported at the reference that names it", () => {
+  const reported = { "fhirr4:medicationReferenceUnresolved": source.entry[0].resource.medicationReference.reference };
+  assert.deepEqual(requestOf(twice).notes["/resource/medicationReference/reference"], reported);
+});
+
+test("Medication/id: an id that two Medications hold leaves each Medication reported as no record", () => {
+  const reported = { "/resource": { "fhirr4:resourceTypeNotMapped": "Medication" } };
+  assert.deepEqual(reportedWithoutRecord(twice, { at: "/entry/1", facts }), reported);
+  assert.deepEqual(reportedWithoutRecord(twice, { at: "/entry/2", facts }), reported);
+});
+
+test("Medication/id: an id that a Medication of another server holds too names none", () => {
+  assert.equal(requestOf(change(source, "entry", [...source.entry, elsewhere])).version["cascade:drugName"], undefined);
+});
+
 test("Medication/code/coding/system decides the property: RxNorm, NDC, any other", () => {
   assert.deepEqual(version["cascade:rxNormCode"], [`${CODES}/rxnorm/617312`]);
   assert.deepEqual(version["cascade:ndcCode"], [`${CODES}/ndc11/00071015523`]);

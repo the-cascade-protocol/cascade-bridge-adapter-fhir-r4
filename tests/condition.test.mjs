@@ -125,6 +125,23 @@ test("Condition/subject/reference links the condition to that patient's record",
   assert.deepEqual(version["cascade:patient"], [patient.record.id]);
 });
 
+const subjectUrl = (host) => `https://${host}/api/FHIR/R4/${source.subject.reference}`;
+const userinfoUrl = subjectUrl("me@fhir.meridian.example");
+const withUserinfo = convert(change(source, "subject.reference", userinfoUrl), { facts });
+
+test("Condition/subject/reference as an absolute URL on the server's own address names the same patient", () => {
+  const withPort = convert(change(source, "subject.reference", subjectUrl("FHIR.Meridian.example:443")), { facts });
+  assert.deepEqual(withPort.version["cascade:patient"], version["cascade:patient"]);
+});
+
+test("Condition/subject/reference as an absolute URL with user information names no patient", () => {
+  assert.equal(withUserinfo.version["cascade:patient"], undefined);
+});
+
+test("Condition/subject/reference as an absolute URL with user information is reported at the reference", () => {
+  assert.deepEqual(withUserinfo.notes["/subject/reference"], { "fhirr4:referenceBaseRefused": userinfoUrl });
+});
+
 test("Condition/subject/reference to a Group, in a Bundle entry: no link, reported at the entry", () => {
   const toGroup = change(source, "subject.reference", "Group/g1");
   const bundle = { resourceType: "Bundle", type: "collection", entry: [{ resource: toGroup }] };

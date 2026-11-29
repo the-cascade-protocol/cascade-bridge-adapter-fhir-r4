@@ -11,6 +11,7 @@ const facts = "fixtures/facts/meridian.ttl";
 const { version, record, arrival, notes, node } = convert(source, { facts });
 const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
 const LOINC = "http://loinc.org";
+const ONLY_ONE_ORGANIZATION = "fhirr4:performerCarriedOnlyAsOneOrganizationRecord";
 const ABSENT_REASON = { url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: "unknown" };
 const UNKNOWN = "https://ns.cascadeprotocol.org/codes/data-absent-reason/unknown";
 const base64 = (text) => Buffer.from(text).toString("base64");
@@ -133,6 +134,12 @@ test("DiagnosticReport/subject/reference to a Group links nothing and is reporte
   assert.deepEqual(toGroup.notes["/subject/reference"], { "fhirr4:referenceNotToAPatient": "Group/g1" });
 });
 
+test("DiagnosticReport/subject/reference of Patient/<id>, from no known server, links nothing and is reported", () => {
+  const unplaced = convert(source);
+  assert.equal(unplaced.version["cascade:patient"], undefined);
+  assert.deepEqual(unplaced.notes["/subject/reference"], { "fhirr4:referenceWithoutServer": source.subject.reference });
+});
+
 test("DiagnosticReport/effectiveDateTime is reportEffectiveTime, typed by how precisely it was written", () => {
   assert.deepEqual(version["cascade:reportEffectiveTime"], [`${source.effectiveDateTime}^^xsd:date`]);
   const year = convert(change(source, "effectiveDateTime", "2019"));
@@ -201,6 +208,12 @@ test("DiagnosticReport/performer/reference attributes the report to that Organiz
   assert.deepEqual(version["prov:wasAttributedTo"], [organization.record.id]);
 });
 
+test("DiagnosticReport/performer/reference, from no known server, attributes nothing and is reported", () => {
+  const unplaced = convert(source);
+  assert.equal(unplaced.version["prov:wasAttributedTo"], undefined);
+  assert.deepEqual(unplaced.notes["/performer/0/reference"], { [ONLY_ONE_ORGANIZATION]: "Organization/lab-1" });
+});
+
 test("DiagnosticReport/performer/reference to a Practitioner attributes nothing and is reported", () => {
   const practitioner = convert(change(source, "performer", [{ reference: "Practitioner/p1" }]), { facts });
   assert.equal(practitioner.version["prov:wasAttributedTo"], undefined);
@@ -219,6 +232,83 @@ test("DiagnosticReport/result/reference that names no record is not carried, and
   assert.equal(reported.version["obo:RO_0002351"], undefined);
   assert.deepEqual(reported.notes["/result/0/reference"], { "fhirr4:reportResultNotNamed": "#folate" });
   assert.deepEqual(reported.notes["/result/1/reference"], { "fhirr4:reportResultNotNamed": unnamed[1].reference });
+});
+
+// The report and the entries after it, in a Bundle. A `held` entry has a fullUrl: its address on the server, or `urn`.
+const held = (resource, urn) => ({ fullUrl: urn ?? `${SERVER}/${resource.resourceType}/${resource.id}`, resource });
+const bundleOf = (...entries) => ({ resourceType: "Bundle", type: "collection", entry: entries });
+const resulting = (...references) => change(source, "result", references.map((reference) => ({ reference })));
+const reportedIn = (...entries) => convert(bundleOf(...entries), { at: "/entry/0", facts });
+const URN = "urn:uuid:5d0f5f0e-2a6c-4c1e-9b1a-000000000001";
+const RESULT = "obo:RO_0002351";
+const AT_RESULT = "/resource/result/0/reference";
+const B12 = observation("b12-1", "2132-9");
+const PANEL = { ...observation("panel-1", "58410-2"), hasMember: [{ reference: "Observation/b12-1" }] };
+const HEART_RATE = change(observation("hr-1", "8867-4"), "category[0].coding[0].code", "vital-signs");
+const LAB = { resourceType: "Organization", id: "lab-1", name: "Lab One" };
+const b12Record = convert(B12, { facts }).record;
+const notNamed = (reference) => ({ "fhirr4:reportResultNotNamed": reference });
+
+test("DiagnosticReport/result/reference of an absolute URL with a version names the Observation", () => {
+  const versioned = reportedIn(held(resulting(`${SERVER}/Observation/b12-1/_history/2`)), held(B12));
+  assert.deepEqual(versioned.version[RESULT], [b12Record.id]);
+});
+
+test("DiagnosticReport/result/reference of an absolute URL names the Observation, from a report under a urn", () => {
+  const fromUrn = reportedIn(held(resulting(`${SERVER}/Observation/b12-1`), URN), held(B12));
+  assert.deepEqual(fromUrn.version[RESULT], [b12Record.id]);
+});
+
+test("DiagnosticReport/result/reference to a panel names no record, and is reported", () => {
+  const unnamed = reportedIn(held(resulting("Observation/panel-1")), held(PANEL));
+  assert.equal(unnamed.version[RESULT], undefined);
+  assert.deepEqual(unnamed.notes[AT_RESULT], notNamed("Observation/panel-1"));
+});
+
+test("DiagnosticReport/result/reference to a vital sign names no record, and is reported", () => {
+  const unnamed = reportedIn(held(resulting("Observation/hr-1")), held(HEART_RATE));
+  assert.equal(unnamed.version[RESULT], undefined);
+  assert.deepEqual(unnamed.notes[AT_RESULT], notNamed("Observation/hr-1"));
+});
+
+test("DiagnosticReport/result/reference to Observation/<id> of one held under a urn:uuid names no record", () => {
+  const unnamed = reportedIn(held(resulting("Observation/b12-1")), held(B12, URN));
+  assert.equal(unnamed.version[RESULT], undefined);
+  assert.deepEqual(unnamed.notes[AT_RESULT], notNamed("Observation/b12-1"));
+});
+
+test("DiagnosticReport/result/reference of Observation/<id>, from a report under a urn:uuid, names no record", () => {
+  const unnamed = reportedIn(held(resulting("Observation/b12-1"), URN), held(B12));
+  assert.equal(unnamed.version[RESULT], undefined);
+  assert.deepEqual(unnamed.notes[AT_RESULT], notNamed("Observation/b12-1"));
+});
+
+test("DiagnosticReport/result/reference to an id that two entries hold names no record, and is reported", () => {
+  const unnamed = reportedIn(held(resulting("Observation/b12-1")), held(B12), held(B12));
+  assert.equal(unnamed.version[RESULT], undefined);
+  assert.deepEqual(unnamed.notes[AT_RESULT], notNamed("Observation/b12-1"));
+});
+
+test("DiagnosticReport/result/reference to the urn:uuid of one entry names that Observation's record", () => {
+  const bundle = bundleOf(held(resulting(URN)), held(B12, URN));
+  const named = convert(bundle, { at: "/entry/0", facts }).version[RESULT];
+  assert.deepEqual(named, [convert(bundle, { at: "/entry/1", facts }).record.id]);
+});
+
+test("DiagnosticReport/result/reference to a urn:uuid that two entries hold names no record, and is reported", () => {
+  const unnamed = reportedIn(held(resulting(URN)), held(B12, URN), held(B12, URN));
+  assert.equal(unnamed.version[RESULT], undefined);
+  assert.deepEqual(unnamed.notes[AT_RESULT], notNamed(URN));
+});
+
+test("DiagnosticReport/performer/reference to an Organization held under a urn:uuid attributes nothing", () => {
+  const unnamed = reportedIn(held(source), held(LAB, URN));
+  assert.equal(unnamed.version["prov:wasAttributedTo"], undefined);
+  assert.deepEqual(unnamed.notes["/resource/performer/0/reference"], { [ONLY_ONE_ORGANIZATION]: "Organization/lab-1" });
+});
+
+test("DiagnosticReport/performer/reference to an id that two Organizations hold attributes nothing", () => {
+  assert.equal(reportedIn(held(source), held(LAB), held(LAB)).version["prov:wasAttributedTo"], undefined);
 });
 
 test("DiagnosticReport/conclusion is reportConclusion", () => {
@@ -317,6 +407,20 @@ test("DiagnosticReport/result/reference of '#' and an id links the report to the
   const containing = change(withFolate, "result", [{ reference: "#folate" }]);
   const contained = convert(containing, { at: "/contained/0", facts });
   assert.deepEqual(convert(containing, { facts }).version["obo:RO_0002351"], [contained.record.id]);
+});
+
+test("DiagnosticReport contained in another resource is read at its place, as one on its own is", () => {
+  const holder = { resourceType: "Condition", id: "holder", contained: [source] };
+  const contained = convert(holder, { at: "/contained/0", facts });
+  assert.deepEqual(contained.version["cascade:reportName"], version["cascade:reportName"]);
+});
+
+const containingHeartRate = change(change(source, "contained", [HEART_RATE]), "result", [{ reference: "#hr-1" }]);
+
+test("DiagnosticReport/result/reference of '#' and an id of a vital sign names no record, and is reported", () => {
+  const unnamed = convert(containingHeartRate, { facts });
+  assert.equal(unnamed.version[RESULT], undefined);
+  assert.deepEqual(unnamed.notes["/result/0/reference"], notNamed("#hr-1"));
 });
 
 test("DiagnosticReport/code/coding/system: a coding with no system is not carried, and is reported at its code", () => {

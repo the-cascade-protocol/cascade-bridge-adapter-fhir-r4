@@ -14,9 +14,11 @@ const facts = "fixtures/facts/meridian.ttl";
 const variant = convert(variantSource, { facts });
 const implication = convert(implicationSource, { facts });
 const LOINC = "http://loinc.org";
+const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
 const NOT_CARRIED = "fhirr4:observationComponentDataNotCarried";
 const DATE = "cascade:variantInterpretationDate";
 const LINK = "fhirr4:interpretationVariantLink";
+const ONLY_ONE_ORGANIZATION = "fhirr4:performerCarriedOnlyAsOneOrganizationRecord";
 const CLASSIFICATION = "fhirr4:interpretationClassification";
 const COMPONENT_0 = "/component/0/valueCodeableConcept/coding/0";
 const IDENTIFIER_NOT_CARRIED = "fhirr4:identifierCarriedForLabResultsAndOrganizationsOnly";
@@ -147,6 +149,98 @@ test("Observation/derivedFrom/reference: none, or two, name no variant, and are 
   assert.deepEqual(two.notes["/derivedFrom/1/reference"], { [LINK]: "Observation/var-other" });
 });
 
+// A Bundle of entries each held under a urn:uuid, and a read of the record at one of them. `heldWith` is the variant
+// and an implication of it whose derivedFrom is `reference`; `performedBy` the implication, then Lab A and Lab B.
+const URN = (n) => `urn:uuid:8a1c3e5f-2b4d-4f60-9a7b-1c2d3e4f5a0${n}`;
+const SUBJECT_VARIANT = "cascade:subjectVariant";
+const ATTRIBUTED = "prov:wasAttributedTo";
+const AT_DERIVED = "/resource/derivedFrom/0/reference";
+const VARIANT_ID = `Observation/${variantSource.id}`;
+const lab = { resourceType: "Observation", id: "lab-1", status: "final", code: { coding: [{ system: LOINC, code: "2345-7" }] } };
+const bundleOf = (...entries) => ({ resourceType: "Bundle", type: "collection", entry: entries });
+const entryAt = (bundle, n) => convert(bundle, { at: `/entry/${n}`, facts });
+const held = (urn, resource) => ({ fullUrl: urn, resource });
+const heldWith = (reference, ...others) => {
+  const derived = change(implicationSource, "derivedFrom[0].reference", reference);
+  return bundleOf(held(URN(1), variantSource), held(URN(2), derived), ...others);
+};
+const organization = (n, name) => {
+  const identifier = [{ system: "urn:oid:2.16.840.1.113883.19.5", value: name }];
+  return held(URN(n), { resourceType: "Organization", name, identifier });
+};
+const performedBy = (...urns) => {
+  const performed = change(implicationSource, "performer", urns.map((reference) => ({ reference })));
+  return bundleOf(held(URN(2), performed), organization(5, "Lab A"), organization(6, "Lab B"));
+};
+
+test("Observation/derivedFrom/reference to the urn:uuid of a variant's entry names that variant", () => {
+  const bundle = heldWith(URN(1));
+  assert.deepEqual(entryAt(bundle, 1).version[SUBJECT_VARIANT], [entryAt(bundle, 0).record.id]);
+});
+
+test("Observation/derivedFrom/reference to Observation/<id> of a variant held under a urn:uuid links nothing", () => {
+  assert.equal(entryAt(heldWith(VARIANT_ID), 1).version[SUBJECT_VARIANT], undefined);
+});
+
+test("Observation/derivedFrom/reference to Observation/<id> of a variant held under a urn:uuid is reported", () => {
+  assert.deepEqual(entryAt(heldWith(VARIANT_ID), 1).notes[AT_DERIVED], { [LINK]: VARIANT_ID });
+});
+
+test("Observation/derivedFrom/reference to Observation/<id> from an entry on the server links no variant", () => {
+  const onServer = change(heldWith(VARIANT_ID), "entry[1].fullUrl", `${SERVER}/Observation/${implicationSource.id}`);
+  assert.equal(entryAt(onServer, 1).version[SUBJECT_VARIANT], undefined);
+});
+
+test("Observation/derivedFrom/reference to a urn:uuid that no entry holds links nothing, and is reported", () => {
+  const unheld = entryAt(heldWith(URN(9)), 1);
+  assert.equal(unheld.version[SUBJECT_VARIANT], undefined);
+  assert.deepEqual(unheld.notes[AT_DERIVED], { [LINK]: URN(9) });
+});
+
+test("Observation/derivedFrom/reference to an Observation that is no variant links nothing, and is reported", () => {
+  const toLab = entryAt(heldWith(URN(3), held(URN(3), lab)), 1);
+  assert.equal(toLab.version[SUBJECT_VARIANT], undefined);
+  assert.deepEqual(toLab.notes[AT_DERIVED], { [LINK]: URN(3) });
+});
+
+test("Observation/derivedFrom/reference to a variant beside one to another kind of resource names the variant", () => {
+  const beside = change(implicationSource, "derivedFrom[1]", { reference: "MolecularSequence/seq-1" });
+  assert.deepEqual(convert(beside, { facts }).version[SUBJECT_VARIANT], [variant.record.id]);
+});
+
+test("Observation/derivedFrom with an identifier and no reference names no variant, and is reported", () => {
+  const unnamed = implicationWith("derivedFrom[0]", { identifier: { system: "urn:lab", value: "v-1" } });
+  assert.equal(unnamed.version[SUBJECT_VARIANT], undefined);
+  assert.deepEqual(unnamed.notes["/code/coding/0/code"], { [LINK]: "diagnostic-implication" });
+});
+
+test("Observation/performer/reference to the urn:uuid of an Organization's entry is the lab", () => {
+  const bundle = performedBy(URN(5));
+  assert.deepEqual(entryAt(bundle, 0).version[ATTRIBUTED], [entryAt(bundle, 1).record.id]);
+});
+
+const composition = { resourceType: "Composition", custodian: { reference: URN(5) }, author: [{ reference: URN(5) }] };
+const document = { ...performedBy(URN(5)), type: "document", entry: [...performedBy(URN(5)).entry, { resource: composition }] };
+
+test("Observation/performer/reference to an Organization the document names as custodian is its one record", () => {
+  assert.deepEqual(entryAt(document, 0).version[ATTRIBUTED], [entryAt(document, 1).record.id]);
+});
+
+test("Observation/performer/reference to a urn:uuid that no entry holds is passed over beside one that is held", () => {
+  const bundle = performedBy(URN(9), URN(5));
+  assert.deepEqual(entryAt(bundle, 0).version[ATTRIBUTED], [entryAt(bundle, 1).record.id]);
+});
+
+test("Observation/performer/reference to the urn:uuids of two Organizations' entries attributes it to none", () => {
+  assert.equal(entryAt(performedBy(URN(5), URN(6)), 0).version[ATTRIBUTED], undefined);
+});
+
+test("Observation/performer/reference to the urn:uuids of two Organizations' entries is reported, each", () => {
+  const two = entryAt(performedBy(URN(5), URN(6)), 0);
+  assert.deepEqual(two.notes["/resource/performer/0/reference"], { [ONLY_ONE_ORGANIZATION]: URN(5) });
+  assert.deepEqual(two.notes["/resource/performer/1/reference"], { [ONLY_ONE_ORGANIZATION]: URN(6) });
+});
+
 test("Observation/issued is the variantInterpretationDate, typed by how precisely it was written", () => {
   assert.deepEqual(implication.version[DATE], ["2026-05-03^^xsd:date"]);
   assert.deepEqual(implicationWith("issued", "2026-05").version[DATE], ["2026-05^^xsd:gYearMonth"]);
@@ -172,6 +266,17 @@ test("Observation/performer/reference: the Organization a Bundle holds that it n
   const attributed = convert(bundle, { at: "/entry/1", facts });
   assert.deepEqual(attributed.version["prov:wasAttributedTo"], [convert(lab, { facts }).record.id]);
   assert.equal(implication.version["prov:wasAttributedTo"], undefined);
+});
+
+test("Observation/subject/reference to a Group links a variant and a diagnostic implication to no patient", () => {
+  assert.equal(variantWith("subject.reference", "Group/g1").version["cascade:patient"], undefined);
+  assert.equal(implicationWith("subject.reference", "Group/g1").version["cascade:patient"], undefined);
+});
+
+test("Observation/subject/reference to a Group is reported at the reference of a variant and an implication", () => {
+  const reported = { "fhirr4:referenceNotToAPatient": "Group/g1" };
+  assert.deepEqual(variantWith("subject.reference", "Group/g1").notes["/subject/reference"], reported);
+  assert.deepEqual(implicationWith("subject.reference", "Group/g1").notes["/subject/reference"], reported);
 });
 
 // Beyond the list: which Observation is a variant, and what two states of one say.
