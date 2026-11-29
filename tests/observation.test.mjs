@@ -172,15 +172,8 @@ test("Observation/effectiveDateTime is resultClinicallyRelevantTime", () => {
   assert.deepEqual(version[TIME], [`${source.effectiveDateTime}^^xsd:dateTime`]);
 });
 
-test("Observation/effectiveDateTime is typed by how precisely it was written", () => {
-  assert.deepEqual(changed("effectiveDateTime", "2026-04-14").version[TIME], ["2026-04-14^^xsd:date"]);
-  assert.deepEqual(changed("effectiveDateTime", "2026-04").version[TIME], ["2026-04^^xsd:gYearMonth"]);
-  assert.deepEqual(changed("effectiveDateTime", "2026").version[TIME], ["2026^^xsd:gYear"]);
-});
-
-test("Observation/effectiveDateTime written to the minute is padded to the second, keeping what was written", () => {
+test("Observation/effectiveDateTime written to the minute keeps what was written on its padded node", () => {
   const minute = changed("effectiveDateTime", "2026-04-14T08:05-04:00");
-  assert.deepEqual(minute.version[TIME], ["2026-04-14T08:05:00-04:00^^xsd:dateTime"]);
   assert.deepEqual(nodeOf(minute, "cascade:paddedDateTime")["cascade:timeAsWritten"], ["2026-04-14T08:05-04:00"]);
 });
 

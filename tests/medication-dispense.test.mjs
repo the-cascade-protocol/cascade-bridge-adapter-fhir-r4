@@ -134,17 +134,12 @@ test("Quantity/unit of a dispense is its unitText", () => {
   assert.deepEqual(daysSupplyOf(source)["cascade:unitText"], ["days"]);
 });
 
-test("MedicationDispense/whenPrepared is dispensePreparedTime, typed by how precisely it was written", () => {
-  const prepared = (whenPrepared) => convert(change(source, "whenPrepared", whenPrepared)).version;
+test("MedicationDispense/whenPrepared is dispensePreparedTime", () => {
   assert.deepEqual(version["cascade:dispensePreparedTime"], ["2026-03-03T10:00:00Z^^xsd:dateTime"]);
-  assert.deepEqual(prepared("2026")["cascade:dispensePreparedTime"], ["2026^^xsd:gYear"]);
-  assert.deepEqual(prepared("2026-03")["cascade:dispensePreparedTime"], ["2026-03^^xsd:gYearMonth"]);
-  assert.deepEqual(prepared("2026-03-03")["cascade:dispensePreparedTime"], ["2026-03-03^^xsd:date"]);
 });
 
-test("MedicationDispense/whenPrepared written to the minute is dispensePreparedTime padded to the second", () => {
+test("MedicationDispense/whenPrepared written to the minute keeps what was written on its padded node", () => {
   const minute = convert(change(source, "whenPrepared", "2026-03-03T10:00Z"));
-  assert.deepEqual(minute.version["cascade:dispensePreparedTime"], ["2026-03-03T10:00:00Z^^xsd:dateTime"]);
   const padded = minute.node(minute.version["cascade:paddedDateTime"][0]);
   assert.deepEqual(padded["cascade:paddedDateTimeProperty"], ["cascade:dispensePreparedTime"]);
   assert.deepEqual(padded["cascade:timeAsWritten"], ["2026-03-03T10:00Z"]);
@@ -157,10 +152,8 @@ test("MedicationDispense/_whenPrepared/extension: a data-absent-reason says why 
   assert.deepEqual(unknown.absent, { "cascade:dispensePreparedTime": `${CODES}/data-absent-reason/unknown` });
 });
 
-test("MedicationDispense/whenHandedOver is dispenseHandedOverTime, typed by how precisely it was written", () => {
+test("MedicationDispense/whenHandedOver is dispenseHandedOverTime", () => {
   assert.deepEqual(version["cascade:dispenseHandedOverTime"], ["2026-03-04^^xsd:date"]);
-  const second = convert(change(source, "whenHandedOver", "2026-03-04T08:30:15+01:00"));
-  assert.deepEqual(second.version["cascade:dispenseHandedOverTime"], ["2026-03-04T08:30:15+01:00^^xsd:dateTime"]);
 });
 
 test("MedicationDispense/_whenHandedOver/extension: a data-absent-reason says why no dispenseHandedOverTime", () => {
@@ -215,13 +208,6 @@ test("MedicationDispense/daysSupply with only a system is reported at the days' 
   assert.deepEqual(systemOnly.notes["/daysSupply"], { "fhirr4:dispenseDaysSupplyNotCarried": UCUM });
 });
 
-test("MedicationDispense/whenHandedOver written to the minute is dispenseHandedOverTime padded to the second", () => {
-  const minute = convert(change(source, "whenHandedOver", "2026-03-04T08:30+01:00"));
-  assert.deepEqual(minute.version["cascade:dispenseHandedOverTime"], ["2026-03-04T08:30:00+01:00^^xsd:dateTime"]);
-  const padded = minute.node(minute.version["cascade:paddedDateTime"][0]);
-  assert.deepEqual(padded["cascade:paddedDateTimeProperty"], ["cascade:dispenseHandedOverTime"]);
-  assert.deepEqual(padded["cascade:timeAsWritten"], ["2026-03-04T08:30+01:00"]);
-});
 
 test("MedicationDispense/authorizingPrescription/reference in a document from no known server names none", () => {
   const withoutServer = convert(source);

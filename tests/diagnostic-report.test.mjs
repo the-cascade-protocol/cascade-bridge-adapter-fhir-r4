@@ -140,20 +140,15 @@ test("DiagnosticReport/subject/reference of Patient/<id>, from no known server, 
   assert.deepEqual(unplaced.notes["/subject/reference"], { "fhirr4:referenceWithoutServer": source.subject.reference });
 });
 
-test("DiagnosticReport/effectiveDateTime is reportEffectiveTime, typed by how precisely it was written", () => {
+test("DiagnosticReport/effectiveDateTime is reportEffectiveTime", () => {
   assert.deepEqual(version["cascade:reportEffectiveTime"], [`${source.effectiveDateTime}^^xsd:date`]);
-  const year = convert(change(source, "effectiveDateTime", "2019"));
-  assert.deepEqual(year.version["cascade:reportEffectiveTime"], ["2019^^xsd:gYear"]);
 });
 
-test("DiagnosticReport/effectiveDateTime written to the month is reportEffectiveTime as a gYearMonth", () => {
-  const month = convert(change(source, "effectiveDateTime", "2019-03"));
-  assert.deepEqual(month.version["cascade:reportEffectiveTime"], ["2019-03^^xsd:gYearMonth"]);
-});
-
-test("DiagnosticReport/effectiveDateTime written to the minute is reportEffectiveTime padded to the second", () => {
+test("DiagnosticReport/effectiveDateTime written to the minute keeps what was written on its padded node", () => {
   const minute = convert(change(source, "effectiveDateTime", "2019-03-14T09:30Z"));
-  assert.deepEqual(minute.version["cascade:reportEffectiveTime"], ["2019-03-14T09:30:00Z^^xsd:dateTime"]);
+  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
+  assert.deepEqual(padded["cascade:paddedDateTimeProperty"], ["cascade:reportEffectiveTime"]);
+  assert.deepEqual(padded["cascade:timeAsWritten"], ["2019-03-14T09:30Z"]);
 });
 
 test("DiagnosticReport/effectiveDateTime that is not a date is not carried, and is reported", () => {

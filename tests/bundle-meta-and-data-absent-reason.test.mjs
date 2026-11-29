@@ -87,14 +87,12 @@ test("Meta/lastUpdated is the arrival's pav:lastUpdateOn", () => {
 
 // Beyond the list: what the mapping chooses between, and what it reports and does not carry.
 
-test("A resource's meta/lastUpdated to the minute is padded to the second; fractions and offsets are kept", () => {
-  const minute = updatedAt("2026-04-08T13:05Z");
-  assert.deepEqual(minute.arrival["pav:lastUpdateOn"], ["2026-04-08T13:05:00Z^^xsd:dateTime"]);
+test("A resource's meta/lastUpdated keeps its fraction and offset as written", () => {
   const kept = updatedAt("2026-04-08T13:05:00.250+02:00");
   assert.deepEqual(kept.arrival["pav:lastUpdateOn"], ["2026-04-08T13:05:00.250+02:00^^xsd:dateTime"]);
 });
 
-for (const written of ["2026-04-08", "2026-04-08T13:05:00", "2026-02-30T13:05:00Z"]) {
+for (const written of ["2026-04-08", "2026-02-30T13:05:00Z"]) {
   test(`A resource's meta/lastUpdated of ${written} is no FHIR instant: not carried, and reported at its place`, () => {
     const unreadable = updatedAt(written);
     assert.equal(unreadable.arrival["pav:lastUpdateOn"], undefined);

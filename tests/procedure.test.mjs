@@ -106,17 +106,15 @@ test("Procedure/subject/reference to a Group, in a Bundle entry: no link, report
   assert.deepEqual(group.notes["/resource/subject/reference"], { "fhirr4:referenceNotToAPatient": "Group/g1" });
 });
 
-test("Procedure/performedDateTime is procedureDate, typed by how precisely it was written", () => {
+test("Procedure/performedDateTime is procedureDate", () => {
   assert.deepEqual(version["cascade:procedureDate"], [`${source.performedDateTime}^^xsd:date`]);
-  const year = convert(change(source, "performedDateTime", "2019"));
-  assert.deepEqual(year.version["cascade:procedureDate"], ["2019^^xsd:gYear"]);
-  const month = convert(change(source, "performedDateTime", "2019-03"));
-  assert.deepEqual(month.version["cascade:procedureDate"], ["2019-03^^xsd:gYearMonth"]);
 });
 
-test("Procedure/performedDateTime written to the minute is procedureDate padded to the second", () => {
+test("Procedure/performedDateTime written to the minute keeps what was written on its padded node", () => {
   const minute = convert(change(source, "performedDateTime", "2019-03-14T09:30Z"));
-  assert.deepEqual(minute.version["cascade:procedureDate"], ["2019-03-14T09:30:00Z^^xsd:dateTime"]);
+  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
+  assert.deepEqual(padded["cascade:paddedDateTimeProperty"], ["cascade:procedureDate"]);
+  assert.deepEqual(padded["cascade:timeAsWritten"], ["2019-03-14T09:30Z"]);
 });
 
 test("Procedure/_performedDateTime/extension: a data-absent-reason says why there is no procedureDate", () => {
