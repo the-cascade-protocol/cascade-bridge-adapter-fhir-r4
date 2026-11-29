@@ -36,8 +36,8 @@ only place a findings query may take a body from.
 ## Adding, removing or renaming a gap
 
 A body a findings query constructs is a gap of this scheme, and outside it is
-red. So a findings query and the `fixtures/findings/` files
-change in the same commit.
+red. So a findings query and the small tests of `tests/` that read its
+notes change in the same commit.
 
 A gap no findings query constructs is dead, and goes.
 

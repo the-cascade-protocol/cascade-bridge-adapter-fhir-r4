@@ -64,27 +64,17 @@ cd cascade-bridge-adapter-fhir-r4
 bridge test . --vocabularies ../cascade-vocabulary
 ```
 
-It prints a line for each case, `passed` or `failed` with what differs, and ends with a count: `61 passed`, or, as an
-example of a run where cases fail, `3 failed, 58 passed`. It takes seconds, and exits 1 when a case failed.
+It prints a line for each case, `passed` or `failed` with what differs, and ends with a count: `22 passed`, or, as an
+example of a run where cases fail, `3 failed, 19 passed`. It takes seconds, and exits 1 when a case failed.
 
-`test` runs every case; none can be named. To read one, convert its input as its entry in
+Every case is a `bridge:IdentityRelationTest`: a pair of conversions and whether they name one record or two. `test`
+runs every case; none can be named. To read one, convert each input as its entry in
 [`fixtures/manifest.ttl`](fixtures/manifest.ttl) names it (`bridge:input`, `bridge:facts`, and `bridge:envelope` from the
-`#` on), and put the result beside the entry's `bridge:expectedGraph` and, where it names one, its
-`bridge:expectedFindingRows`. An entry that is a `bridge:IdentityRelationTest`, a pair of conversions, is not read this
-way.
+`#` on) and read the record each graph names. A test of what one input is converted to is a small test, below.
 
 ```sh
-bridge convert . fixtures/in/condition-no-id-narrative-diabetes.json --envelope '#envelope-resource' \
-  --facts fixtures/facts/meridian.ttl --vocabularies ../cascade-vocabulary \
-  --out ../one.ttl --finding-rows ../one-rows.tsv
-diff ../one.ttl fixtures/expected/condition-no-id-narrative-diabetes.ttl
-diff ../one-rows.tsv fixtures/findings/condition-no-id-narrative-diabetes.tsv
+bridge convert . fixtures/in/condition-no-id-narrative-diabetes.json --envelope '#envelope-resource'   --facts fixtures/facts/meridian.ttl --vocabularies ../cascade-vocabulary --out ../one.ttl
 ```
-
-The expected graph is compared as a graph, so a text diff can differ only in the order of triples and the labels of
-blank nodes. A rows file is compared as a multiset of rows, and `--finding-rows` writes them sorted, so its diff is
-exact. A test that names no rows file compares no notes: [`fixtures/CLAUDE.md`](fixtures/CLAUDE.md) says which tests
-name one and what the others still fail on.
 
 ## Small tests
 
