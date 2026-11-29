@@ -53,6 +53,13 @@ A gap whose findings are not `sh:Info` carries its own `sh:resultSeverity`,
 and no rule reporting it writes one: severity belongs to the kind of problem
 rather than to the rule that finds it.
 
+## The list of carried fields says what the adapter carries
+
+`fhir-carried.txt` is the file the crate names as `bridge:carriedFields`, one line for each place the adapter carries
+([the rule](https://github.com/the-cascade-protocol/cascade-bridge-spec/blob/main/adapter/README.md#saying-what-the-adapter-carries)).
+A change that makes the adapter carry a field adds its line to it and a test whose expected result shows the value
+arriving; a change that stops carrying one removes the line.
+
 ## A verdict on a path is read, never inferred from its name
 
 The source accounting holds one `bridge:PathEntry` for each field a mapping
