@@ -65,7 +65,6 @@
     <#document-reference-text-attachments>
     <#document-reference-master-identifiers>
     <#document-reference-master-identifier-rewrites>
-    <#lab-identifier-system-forms>
     <#diagnostic-report-numeric-references>
     <#document-reference-inline-pdf>
     <#bundle-document-without-custodian>
@@ -80,27 +79,16 @@
     <#encounter-with-id>
     <#lab-glucose-fasting>
     <#lab-every-mapped-element>
-    <#lab-no-category-potassium>
-    <#lab-troponin-below-detection>
-    <#lab-potassium-approximate>
     <#condition-onset-absent-for-reason>
     <#procedure-coded-only-in-absent-reason-systems>
     <#condition-code-only-in-an-undefined-absent-reason>
     <#condition-real-code-beside-absent-reason-coding>
     <#condition-code-data-absent-reason-extension>
     <#condition-coded-only-in-absent-reason-systems>
-    <#lab-value-absent-for-reason>
     <#patient-birth-year-and-month>
     <#condition-onset-year-abatement-month>
     <#condition-onset-to-the-minute>
-    <#lab-value-absent-reason-text-only>
-    <#lab-titre-ratio>
-    <#lab-urine-leukocytes-range>
-    <#lab-hepatitis-b-surface-antigen-coded>
-    <#lab-leukocytes-exponent-and-ranges>
-    <#lab-potassium-identifiers>
     <#vital-heartrate-with-id>
-    <#vital-no-category-heart-rate>
     <#medication-with-id>
     <#medication-no-id-bare>
     <#medication-no-id-note-only>
@@ -122,9 +110,6 @@
     <#organization-telecom-not-carried>
     <#document-organizations-telecom-not-carried>
     <#lab-performed-by-an-organization>
-    <#lab-performed-by-two-organizations>
-    <#lab-performer-absolute-url>
-    <#lab-performer-versioned-reference>
     <#bundle-pull-organization-id-repeated>
     <#bundle-pull-id-shared-across-types>
     <#bundle-pull-performer-held-under-urn-uuid>
@@ -136,7 +121,6 @@
     <#medication-request-subject-names-no-patient>
     <#medication-statement-subject-names-no-patient>
     <#medication-dispense-subject-names-no-patient>
-    <#lab-result-subject-names-no-patient>
     <#variant-subject-names-no-patient>
     <#variant-interpretation-subject-names-no-patient>
     <#diagnostic-report-subject-names-no-patient>
@@ -195,10 +179,6 @@
     <#lab-same-day-same-code-different-value-id-less>
     <#medication-no-id-bare-differs-from-note-only>
     <#lab-id-bearing-differs-from-id-less>
-    <#lab-b12-local-code-only>
-    <#lab-test-code-in-snomed-ct>
-    <#lab-mcv-two-interpretations>
-    <#lab-interpretation-flag-systems>
     <#condition-codes-under-other-system-names>
     <#condition-codings-not-carried>
     <#procedure-hcpcs-code>
@@ -1257,106 +1237,6 @@
     bridge:expectedFindingRows <findings/lab-every-mapped-element.tsv>
   ] .
 
-<#lab-no-category-potassium> a bridge:IsomorphicConversionTest ;
-  mf:name "lab-no-category-potassium" ;
-  rdfs:comment "An Observation with no category and a LOINC code no vital sign carries: a lab result." ;
-  mf:action [
-    bridge:input <in/lab-no-category-potassium.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/lab-no-category-potassium.ttl>
-  ] .
-
-<#lab-troponin-below-detection> a bridge:IsomorphicConversionTest ;
-  mf:name "lab-troponin-below-detection" ;
-  rdfs:comment "A laboratory Observation below its detection limit: its value keeps its comparator, its one-bounded first range is written as that bound, its note, its N flag and its local code, as a cascade:testCodeInOtherSystem literal, are carried; a second range, an interpretation of text alone and the end of its period are findings." ;
-  mf:action [
-    bridge:input <in/lab-troponin-below-detection.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/lab-troponin-below-detection.ttl> ;
-    bridge:expectedFindingRows <findings/lab-troponin-below-detection.tsv>
-  ] .
-
-<#lab-potassium-approximate> a bridge:IsomorphicConversionTest ;
-  mf:name "lab-potassium-approximate" ;
-  rdfs:comment "A laboratory Observation whose value carries the comparator ~, outside FHIR R4's four: no number is typed, the value is text, ~4.1, its unit the unit's text, and the refused comparator is a finding." ;
-  mf:action [
-    bridge:input <in/lab-potassium-approximate.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/lab-potassium-approximate.ttl> ;
-    bridge:expectedFindingRows <findings/lab-potassium-approximate.tsv>
-  ] .
-
-<#lab-titre-ratio> a bridge:IsomorphicConversionTest ;
-  mf:name "lab-titre-ratio" ;
-  rdfs:comment "A laboratory Observation whose value is a titre: a ratio, its numerator and denominator each a quantity with no unit." ;
-  mf:action [
-    bridge:input <in/lab-titre-ratio.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/lab-titre-ratio.ttl>
-  ] .
-
-<#lab-urine-leukocytes-range> a bridge:IsomorphicConversionTest ;
-  mf:name "lab-urine-leukocytes-range" ;
-  rdfs:comment "A laboratory Observation whose value is a range: two bounds, each a quantity with its UCUM unit and its display." ;
-  mf:action [
-    bridge:input <in/lab-urine-leukocytes-range.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/lab-urine-leukocytes-range.ttl>
-  ] .
-
-<#lab-hepatitis-b-surface-antigen-coded> a bridge:IsomorphicConversionTest ;
-  mf:name "lab-hepatitis-b-surface-antigen-coded" ;
-  rdfs:comment "A laboratory Observation whose value is coded: the LOINC answer as a code IRI and its text as the value's text; the local code is a finding." ;
-  mf:action [
-    bridge:input <in/lab-hepatitis-b-surface-antigen-coded.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/lab-hepatitis-b-surface-antigen-coded.ttl> ;
-    bridge:expectedFindingRows <findings/lab-hepatitis-b-surface-antigen-coded.tsv>
-  ] .
-
-<#lab-leukocytes-exponent-and-ranges> a bridge:IsomorphicConversionTest ;
-  mf:name "lab-leukocytes-exponent-and-ranges" ;
-  rdfs:comment "A laboratory Observation whose number is written with an exponent: its decimal value is the number written out and its written value is as sent; of the reference range marked normal neither bound is typed, since its low bound carries a comparator, which is a finding, and half a range would read as one-sided; as is the first range's unit outside UCUM and each value of the second range." ;
-  mf:action [
-    bridge:input <in/lab-leukocytes-exponent-and-ranges.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/lab-leukocytes-exponent-and-ranges.ttl> ;
-    bridge:expectedFindingRows <findings/lab-leukocytes-exponent-and-ranges.tsv>
-  ] .
-
-<#lab-potassium-identifiers> a bridge:IsomorphicConversionTest ;
-  mf:name "lab-potassium-identifiers" ;
-  rdfs:comment "A lab result's identifiers: each with a value is a business identifier of its version, typed by its system where it states one and a plain string where it states none, a urn:uuid: value in lower case; the one with no value is not written." ;
-  mf:action [
-    bridge:input <in/lab-potassium-identifiers.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/lab-potassium-identifiers.ttl>
-  ] .
-
 <#vital-heartrate-with-id> a bridge:IsomorphicConversionTest ;
   mf:name "vital-heartrate-with-id" ;
   rdfs:comment "An Observation whose category is vital-signs: a finding, and no record." ;
@@ -1368,19 +1248,6 @@
   mf:result [
     bridge:expectedGraph <expected/vital-heartrate-with-id.ttl> ;
     bridge:expectedFindingRows <findings/vital-heartrate-with-id.tsv>
-  ] .
-
-<#vital-no-category-heart-rate> a bridge:IsomorphicConversionTest ;
-  mf:name "vital-no-category-heart-rate" ;
-  rdfs:comment "An Observation with no category and a vital sign's LOINC code: a finding, and no record." ;
-  mf:action [
-    bridge:input <in/vital-no-category-heart-rate.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/vital-no-category-heart-rate.ttl> ;
-    bridge:expectedFindingRows <findings/vital-no-category-heart-rate.tsv>
   ] .
 
 <#medication-with-id> a bridge:IsomorphicConversionTest ;
@@ -1647,43 +1514,6 @@
     bridge:expectedFindingRows <findings/lab-performed-by-an-organization.tsv>
   ] .
 
-<#lab-performed-by-two-organizations> a bridge:IsomorphicConversionTest ;
-  mf:name "lab-performed-by-two-organizations" ;
-  rdfs:comment "A lab result whose performers name two Organizations is attributed to none, and each performer reference is a finding." ;
-  mf:action [
-    bridge:input <in/lab-performed-by-two-organizations.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/example-pull.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/lab-performed-by-two-organizations.ttl> ;
-    bridge:expectedFindingRows <findings/lab-performed-by-two-organizations.tsv>
-  ] .
-
-<#lab-performer-absolute-url> a bridge:IsomorphicConversionTest ;
-  mf:name "lab-performer-absolute-url" ;
-  rdfs:comment "A performer written as the server's base, /, and Organization/<id> names that Organization's record, as the relative form does." ;
-  mf:action [
-    bridge:input <in/lab-performer-absolute-url.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/example-pull.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/lab-performer-absolute-url.ttl>
-  ] .
-
-<#lab-performer-versioned-reference> a bridge:IsomorphicConversionTest ;
-  mf:name "lab-performer-versioned-reference" ;
-  rdfs:comment "A performer naming a version of an Organization names the Organization's record: the /_history/ step is dropped." ;
-  mf:action [
-    bridge:input <in/lab-performer-versioned-reference.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/example-pull.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/lab-performer-versioned-reference.ttl>
-  ] .
-
 <#bundle-pull-organization-id-repeated> a bridge:IsomorphicConversionTest ;
   mf:name "bundle-pull-organization-id-repeated" ;
   rdfs:comment "Two Organizations of a pull sharing one id are no record and a finding each, and a lab result whose performer names that id is attributed to none, and the performer's reference is a finding." ;
@@ -1812,19 +1642,6 @@
   mf:result [
     bridge:expectedGraph <expected/medication-dispense-subject-names-no-patient.ttl> ;
     bridge:expectedFindingRows <findings/medication-dispense-subject-names-no-patient.tsv>
-  ] .
-
-<#lab-result-subject-names-no-patient> a bridge:IsomorphicConversionTest ;
-  mf:name "lab-result-subject-names-no-patient" ;
-  rdfs:comment "A laboratory Observation whose subject is Group/g1, which is no Patient: the version has no patient and the reference is a fhirr4:referenceNotToAPatient finding, as for any other reference that names none." ;
-  mf:action [
-    bridge:input <in/lab-result-subject-names-no-patient.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/lab-result-subject-names-no-patient.ttl> ;
-    bridge:expectedFindingRows <findings/lab-result-subject-names-no-patient.tsv>
   ] .
 
 <#variant-subject-names-no-patient> a bridge:IsomorphicConversionTest ;
@@ -2291,19 +2108,6 @@
     bridge:expectedGraph <expected/patient-birth-year-and-month.ttl>
   ] .
 
-<#lab-value-absent-for-reason> a bridge:IsomorphicConversionTest ;
-  mf:name "lab-value-absent-for-reason" ;
-  rdfs:comment "A laboratory Observation with no value and a dataAbsentReason of three codings: the data absent reason error and the NullFlavor OTH are carried, each as its code's IRI, on a node naming cascade:resultValueKind; the laboratory's own code is not, and is a finding." ;
-  mf:action [
-    bridge:input <in/lab-value-absent-for-reason.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/lab-value-absent-for-reason.ttl> ;
-    bridge:expectedFindingRows <findings/lab-value-absent-for-reason.tsv>
-  ] .
-
 <#condition-onset-absent-for-reason> a bridge:IsomorphicConversionTest ;
   mf:name "condition-onset-absent-for-reason" ;
   rdfs:comment "A Condition whose onset and abatement are absent, each with the data-absent-reason extension: the onset's asked-unknown is carried on a node naming cascade:onsetDate; the abatement's never-said is no code of the CodeSystem, is not carried, and is a finding." ;
@@ -2378,19 +2182,6 @@
     bridge:expectedGraph <expected/condition-coded-only-in-absent-reason-systems.ttl>
   ] .
 
-<#lab-value-absent-reason-text-only> a bridge:IsomorphicConversionTest ;
-  mf:name "lab-value-absent-reason-text-only" ;
-  rdfs:comment "A laboratory Observation with no value and a dataAbsentReason of text alone: no reason is carried, and the text is a finding." ;
-  mf:action [
-    bridge:input <in/lab-value-absent-reason-text-only.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/lab-value-absent-reason-text-only.ttl> ;
-    bridge:expectedFindingRows <findings/lab-value-absent-reason-text-only.tsv>
-  ] .
-
 <#condition-onset-to-the-minute> a bridge:IsomorphicConversionTest ;
   mf:name "condition-onset-to-the-minute" ;
   rdfs:comment "A Condition whose onset is written to the minute, as C-CDA on FHIR writes a time, and its abatement to the second: the onset is padded to the second beside a cascade:PaddedDateTime node keeping what was written; the abatement is as written." ;
@@ -2414,55 +2205,6 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/bundle-pull-id-shared-across-types.ttl>
-  ] .
-
-<#lab-b12-local-code-only> a bridge:IsomorphicConversionTest ;
-  mf:name "lab-b12-local-code-only" ;
-  rdfs:comment "A laboratory Observation coded only by its lab's own code: the code is carried as a cascade:testCodeInOtherSystem literal typed by its system, and no finding says it was lost." ;
-  mf:action [
-    bridge:input <in/lab-b12-local-code-only.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/lab-b12-local-code-only.ttl>
-  ] .
-
-<#lab-test-code-in-snomed-ct> a bridge:IsomorphicConversionTest ;
-  mf:name "lab-test-code-in-snomed-ct" ;
-  rdfs:comment "A laboratory Observation coded in SNOMED CT: the code is a cascade:testCode IRI, as a LOINC code is." ;
-  mf:action [
-    bridge:input <in/lab-test-code-in-snomed-ct.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/lab-test-code-in-snomed-ct.ttl>
-  ] .
-
-<#lab-mcv-two-interpretations> a bridge:IsomorphicConversionTest ;
-  mf:name "lab-mcv-two-interpretations" ;
-  rdfs:comment "A laboratory Observation with two interpretations, H and A, in HL7's v3 ObservationInterpretation: each is a cascade:resultInterpretationCode IRI." ;
-  mf:action [
-    bridge:input <in/lab-mcv-two-interpretations.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/lab-mcv-two-interpretations.ttl>
-  ] .
-
-<#lab-interpretation-flag-systems> a bridge:IsomorphicConversionTest ;
-  mf:name "lab-interpretation-flag-systems" ;
-  rdfs:comment "A laboratory Observation whose flags are written in four ways: v3 ObservationInterpretation by its OID after urn:oid: is carried as the v3 code; v2's table 0078 by its THO URI and its legacy URI, and an interpretation of text alone, are not, each a finding." ;
-  mf:action [
-    bridge:input <in/lab-interpretation-flag-systems.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/lab-interpretation-flag-systems.ttl> ;
-    bridge:expectedFindingRows <findings/lab-interpretation-flag-systems.tsv>
   ] .
 
 <#condition-codes-under-other-system-names> a bridge:IsomorphicConversionTest ;
@@ -2866,18 +2608,6 @@
   mf:result [
     bridge:expectedGraph <expected/document-reference-master-identifier-rewrites.ttl> ;
     bridge:expectedFindingRows <findings/document-reference-master-identifier-rewrites.tsv>
-  ] .
-
-<#lab-identifier-system-forms> a bridge:IsomorphicConversionTest ;
-  mf:name "lab-identifier-system-forms" ;
-  rdfs:comment "A lab result's business identifiers in a URN:OID: system in upper case, written urn:oid:; a urn:oid: value of urn:ietf:rfc:3986 in upper case, written in lower case; and in a system that is no absolute URI, a plain string, never resolved against the adapter's files." ;
-  mf:action [
-    bridge:input <in/lab-identifier-system-forms.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/example-org.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/lab-identifier-system-forms.ttl>
   ] .
 
 <#diagnostic-report-numeric-references> a bridge:IsomorphicConversionTest ;

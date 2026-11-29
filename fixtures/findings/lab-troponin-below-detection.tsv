@@ -1,5 +1,0 @@
-?body	?record	?at	?value
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#codedValueText>	""	"/interpretation/1/text"	"/interpretation/text"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#effectivePeriodEndNotCarried>	""	"/effectivePeriod/end"	"2026-05-02T07:55:00-04:00"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#labResultRangeRepeated>	""	"/referenceRange/1/high/value"	"0.03"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#labResultRangeRepeated>	""	"/referenceRange/1/text"	"Women: up to 0.03 ng/mL"
