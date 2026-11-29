@@ -541,9 +541,6 @@
           "@id": "fixtures/in/patient-no-id.json"
         },
         {
-          "@id": "fixtures/in/encounter-with-id.json"
-        },
-        {
           "@id": "fixtures/in/lab-glucose-fasting.json"
         },
         {
@@ -560,9 +557,6 @@
         },
         {
           "@id": "fixtures/in/medication-no-id-note-only.json"
-        },
-        {
-          "@id": "fixtures/in/Bundle-bundle-compound-heterozygote.input.json"
         },
         {
           "@id": "fixtures/manifest.ttl"
@@ -1278,21 +1272,6 @@
       "description": "Another person, with a name, gender and birth date and no id. Copied byte for byte from the conformance repository at 0ea48bb (the file last changed at a5ffbc6, 2026-08-03). Written by hand for that corpus, not captured from a server: no fetch date, server or query exists to record."
     },
     {
-      "@id": "fixtures/in/encounter-with-id.json",
-      "@type": "File",
-      "name": "Encounter with an id, a type this release does not map",
-      "encodingFormat": "application/fhir+json",
-      "contentSize": "367",
-      "sha256": "93ab47aee7a3e7bb80bdf7a2a5feb94012d79d637c5a079b57df8020de08214c",
-      "sameAs": {
-        "@id": "https://github.com/the-cascade-protocol/conformance/blob/0ea48bb1c044ac9bf8086d456601357135cf79e6/fixtures/clinical-fhir/encounter-with-id.json"
-      },
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "An ambulatory Encounter, id enc-visit-1. Its expected output is a finding and no record. Copied byte for byte from the conformance repository at 0ea48bb (the file last changed at a5ffbc6, 2026-08-03). Written by hand for that corpus, not captured from a server: no fetch date, server or query exists to record."
-    },
-    {
       "@id": "fixtures/in/lab-glucose-fasting.json",
       "@type": "File",
       "name": "Observation with an id: fasting glucose",
@@ -1381,21 +1360,6 @@
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
       "description": "A MedicationStatement with no id whose only element is a note naming what the patient takes. Copied byte for byte from the conformance repository at 0ea48bb (the file last changed at a5ffbc6, 2026-08-03). Written by hand for that corpus, not captured from a server: no fetch date, server or query exists to record."
-    },
-    {
-      "@id": "fixtures/in/Bundle-bundle-compound-heterozygote.input.json",
-      "@type": "File",
-      "name": "Genomics Reporting IG example Bundle: a compound heterozygote's two variants",
-      "encodingFormat": "application/fhir+json",
-      "contentSize": "14196",
-      "sha256": "f5caf2418e2cc198603d151339fd527282d1cc73ae9c83e9fcf8869a5a7e1c1e",
-      "sameAs": {
-        "@id": "https://github.com/the-cascade-protocol/conformance/blob/0ea48bb1c044ac9bf8086d456601357135cf79e6/fixtures/genomics/fhir-genomics-ig/Bundle-bundle-compound-heterozygote.input.json"
-      },
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "A transaction Bundle of two Variants given by c.HGVS alone, a genotype that has them as members, an Organization and a Patient, each with an id and a urn:uuid fullUrl. Copied byte for byte from the conformance repository at 0ea48bb (the file last changed at 9d884e6, 2026-05-05), from the Genomics Reporting IG's examples. Written for that corpus, not captured from a server: no fetch date, server or query exists to record."
     },
     {
       "@id": "fixtures/manifest.ttl",
