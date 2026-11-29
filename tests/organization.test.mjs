@@ -1,7 +1,7 @@
-// How each field of a FHIR Organization is mapped, and the Composition's references that name one: a test for
-// each line of vocab/fhir-carried.txt, its name starting with that line. `source` is an Organization from a
-// server, converted once; a document names an Organization as its custodian or an author, and `named`
-// builds one that does.
+// How each field of a FHIR Organization is mapped: a test for each line of vocab/fhir-carried.txt, its name
+// starting with that line. `source` is an Organization from a server, converted once; a document names an
+// Organization as its custodian or an author, and `named` builds one that does. The Composition's references
+// that name one are tested in composition.test.mjs.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -13,40 +13,31 @@ const { version, record, arrival } = convert(source, { facts });
 const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
 const NPI = "http://hl7.org/fhir/sid/us-npi";
 const twin = { ...source, id: "org-two", name: "Second Name", address: [{ text: "Other address" }] };
+const copy = { ...source, id: "org-two" };
+const contained = {
+  resourceType: "Composition",
+  custodian: { reference: "#o1" },
+  contained: [{ resourceType: "Organization", id: "o1", name: "Contained Org", identifier: source.identifier }],
+};
 
-const reference = (organization) => ({ reference: `Organization/${organization.id}` });
-const named = (organizations, custodian, authors = organizations) => ({
+const named = (organizations, custodian) => ({
   resourceType: "Bundle",
   type: "document",
   entry: [
     {
       resource: {
         resourceType: "Composition",
-        custodian: custodian && reference(custodian),
-        author: authors.map(reference),
+        custodian: custodian && { reference: `Organization/${custodian.id}` },
+        author: organizations.map(({ id }) => ({ reference: `Organization/${id}` })),
       },
     },
     ...organizations.map((resource) => ({ resource })),
   ],
 });
-const rolesOf = ({ arrival, node, record }) => {
-  const writing = node(node(arrival["prov:wasDerivedFrom"][0])["prov:wasGeneratedBy"][0]);
-  const ours = writing["prov:qualifiedAssociation"].map(node).filter((role) => role["prov:agent"][0] === record.id);
-  return ours.flatMap((role) => role["prov:hadRole"]);
-};
-const addressOf = (parts) => {
-  return convert(change(source, "address", [parts]), { facts }).version["cascade:organizationAddress"];
-};
-
-test("Composition/custodian/reference names the Organization that is the document's custodian", () => {
-  const custodian = convert(named([source], source, []), { at: "/entry/1" });
-  assert.deepEqual(rolesOf(custodian), ["cascade:CustodianRole"]);
-});
-
-test("Composition/author/reference names an Organization that is an author of the document: its AuthorRole", () => {
-  const author = convert(named([source], undefined, [source]), { at: "/entry/1" });
-  assert.deepEqual(rolesOf(author), ["cascade:AuthorRole"]);
-});
+const asCustodian = (organization) => convert(named([organization], organization), { at: "/entry/1" });
+const addressOf = (parts) =>
+  convert(change(source, "address", [parts]), { facts }).version["cascade:organizationAddress"];
+const custodian = asCustodian(source);
 
 test("Organization/id is the record's sourceRecordId, and the end of its sourceUrl", () => {
   assert.deepEqual(record["cascade:sourceRecordId"], [source.id]);
@@ -85,6 +76,7 @@ test("Organization/address/text is the address, when there is one", () => {
   assert.deepEqual(addressOf({ text: "Whole text", city: "Elsewhere" }), ["Whole text"]);
 });
 
+// This test holds a suspected defect: the fifth and later lines of an address are lost without a word.
 test("Organization/address/line is the address's first four lines, one to a line; a fifth is not carried", () => {
   assert.deepEqual(addressOf({ line: ["a", "b", "c", "d", "e"] }), ["a\nb\nc\nd"]);
 });
@@ -122,9 +114,8 @@ test("An Organization's contact points are not carried, and each with a value is
 
 test("An Organization a document names reports its contact points too, at its place in the entry", () => {
   const contacted = change(source, "telecom", [{ system: "email", value: "records@example.org" }]);
-  const custodian = convert(named([contacted], contacted), { at: "/entry/1" });
   const reported = { "fhirr4:organizationTelecomNotCarried": "records@example.org" };
-  assert.deepEqual(custodian.notes["/resource/telecom/0"], reported);
+  assert.deepEqual(asCustodian(contacted).notes["/resource/telecom/0"], reported);
 });
 
 test("A document's Composition is no record: it is reported whole, at its entry", () => {
@@ -142,31 +133,41 @@ test("An Organization from no server is no record unless a document's custodian 
   assert.deepEqual(reportedWithoutRecord(source), { "": { "fhirr4:resourceTypeNotMapped": "Organization" } });
 });
 
-test("An Organization a document names is a record named by its identifier, never by its id", () => {
-  const custodian = convert(named([source], source), { at: "/entry/1" });
+test("An Organization a document names, from no server, carries neither sourceUrl nor sourceRecordId", () => {
   assert.equal(custodian.record["cascade:sourceUrl"], undefined);
   assert.equal(custodian.record["cascade:sourceRecordId"], undefined);
-  const another = change(source, "id", "another");
-  assert.equal(convert(named([another], another), { at: "/entry/1" }).record.id, custodian.record.id);
-  const otherNpi = change(source, "identifier[0].value", "1234567808");
-  assert.notEqual(convert(named([otherNpi], otherNpi), { at: "/entry/1" }).record.id, custodian.record.id);
 });
 
-test("An Organization a document names carries its name, identifiers and address, but not its meta", () => {
-  const custodian = convert(named([source], source), { at: "/entry/1" });
+test("An Organization a document names is a record named by its identifier, never by its id", () => {
+  const another = change(source, "id", "another");
+  assert.equal(asCustodian(another).record.id, custodian.record.id);
+});
+
+test("An Organization a document names with another NPI is another record", () => {
+  const otherNpi = change(source, "identifier[0].value", "1234567808");
+  assert.notEqual(asCustodian(otherNpi).record.id, custodian.record.id);
+});
+
+test("An Organization a document names carries its name, identifiers and address", () => {
   assert.deepEqual(custodian.version["foaf:name"], [source.name]);
   assert.deepEqual(custodian.version["org:identifier"], version["org:identifier"]);
   assert.deepEqual(custodian.version["cascade:organizationAddress"], version["cascade:organizationAddress"]);
+});
+
+// This test holds a suspected defect: the meta of a named Organization is lost, and nothing reports it.
+test("An Organization a document names does not carry its meta", () => {
   assert.equal(custodian.arrival["pav:version"], undefined);
   assert.equal(custodian.arrival["pav:lastUpdateOn"], undefined);
 });
 
-test("An Organization a document names is named by its NPI, whatever its other identifiers or their order", () => {
+test("An Organization a document names is named by its NPI, whatever the order of its identifiers", () => {
   const reordered = change(source, "identifier", [source.identifier[1], source.identifier[0]]);
+  assert.equal(asCustodian(reordered).record.id, custodian.record.id);
+});
+
+test("An Organization a document names is named by its NPI, whatever its other identifiers", () => {
   const npiOnly = change(source, "identifier[1]", undefined);
-  const custodian = convert(named([source], source), { at: "/entry/1" });
-  assert.equal(convert(named([reordered], reordered), { at: "/entry/1" }).record.id, custodian.record.id);
-  assert.equal(convert(named([npiOnly], npiOnly), { at: "/entry/1" }).record.id, custodian.record.id);
+  assert.equal(asCustodian(npiOnly).record.id, custodian.record.id);
 });
 
 test("An Organization a document names, with no identifier to name it by, is no record, and is reported whole", () => {
@@ -176,14 +177,9 @@ test("An Organization a document names, with no identifier to name it by, is no 
 });
 
 test("A contained Organization a Composition names as its custodian is a record named by its identifier", () => {
-  const contained = {
-    resourceType: "Composition",
-    custodian: { reference: "#o1" },
-    contained: [{ resourceType: "Organization", id: "o1", name: "Contained Org", identifier: source.identifier }],
-  };
-  const custodian = convert(contained, { at: "/contained/0" });
-  assert.deepEqual(custodian.version["foaf:name"], ["Contained Org"]);
-  assert.equal(custodian.record.id, convert(named([source], source), { at: "/entry/1" }).record.id);
+  const fromContained = convert(contained, { at: "/contained/0" });
+  assert.deepEqual(fromContained.version["foaf:name"], ["Contained Org"]);
+  assert.equal(fromContained.record.id, custodian.record.id);
 });
 
 test("Two Organizations of a document with one NPI are one record: the custodian's is the version it reads", () => {
@@ -193,7 +189,22 @@ test("Two Organizations of a document with one NPI are one record: the custodian
   assert.equal(convert(named([source, twin], source), { at: "/entry/1" }).version["foaf:name"][0], source.name);
 });
 
-test("An Organization whose record another gives the version of is reported where it holds more", () => {
-  const reported = reportedWithoutRecord(named([source, twin], source), { at: "/entry/2" });
-  assert.deepEqual(reported["/resource"], { "fhirr4:duplicateOrganizationNotCarried": `1234567893^^${NPI}` });
+const reportedOf = (other) => reportedWithoutRecord(named([source, other], source), { at: "/entry/2" });
+const duplicate = { "/resource": { "fhirr4:duplicateOrganizationNotCarried": `1234567893^^${NPI}` } };
+
+test("An Organization whose record another gives the version of, holding the same content, is not reported", () => {
+  assert.deepEqual(reportedOf(copy), {});
+});
+
+test("An Organization whose record another gives the version of is reported where it holds another name", () => {
+  assert.deepEqual(reportedOf({ ...copy, name: "Second Name" }), duplicate);
+});
+
+test("An Organization whose record another gives the version of is reported where it holds another address", () => {
+  assert.deepEqual(reportedOf({ ...copy, address: [{ text: "Other address" }] }), duplicate);
+});
+
+test("An Organization whose record another gives the version of is reported where it holds more identifiers", () => {
+  const more = [...source.identifier, { system: "http://example.org/ids", value: "HL-99" }];
+  assert.deepEqual(reportedOf({ ...copy, identifier: more }), duplicate);
 });

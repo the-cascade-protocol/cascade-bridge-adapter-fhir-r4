@@ -29,13 +29,19 @@ test("Patient/meta: versionId and lastUpdated are the arrival's pav:version and 
   assert.deepEqual(arrival["pav:lastUpdateOn"], [`${source.meta.lastUpdated}^^xsd:dateTime`]);
 });
 
-test("Patient/name/use: the first official name is the one carried, wherever it stands; else the first", () => {
+test("Patient/name/use: the first official name is the one carried, wherever it stands", () => {
   assert.equal(source.name[0].use, "usual");
   assert.deepEqual(version["foaf:familyName"], [source.name[1].family]);
-  const unofficial = convert(change(source, "name[1].use", "nickname"));
-  assert.deepEqual(unofficial.version["foaf:familyName"], [source.name[0].family]);
+});
+
+test("Patient/name/use: of two official names, the first is the one carried", () => {
   const bothOfficial = convert(change(source, "name[0].use", "official"));
   assert.deepEqual(bothOfficial.version["foaf:familyName"], [source.name[0].family]);
+});
+
+test("Patient/name/use: with no official name, the first is the one carried", () => {
+  const unofficial = convert(change(source, "name[1].use", "nickname"));
+  assert.deepEqual(unofficial.version["foaf:familyName"], [source.name[0].family]);
 });
 
 test("Patient/name/text is foaf:name; a blank text is not carried", () => {
@@ -125,7 +131,7 @@ test("A Patient that states neither deceased element states nothing about death"
 test("A Patient's deceasedDateTime to the minute is padded to the second, and what was written is kept", () => {
   const minute = convert(change(source, "deceasedDateTime", "2026-03-01T09:30Z"));
   assert.deepEqual(minute.version["cascade:dateOfDeath"], ["2026-03-01T09:30:00Z^^xsd:dateTime"]);
-  const padded = minute.node(minute.version["cascade:paddedDateTime"][0]);
+  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
   assert.deepEqual(padded["cascade:timeAsWritten"], ["2026-03-01T09:30Z"]);
   assert.deepEqual(padded["cascade:paddedDateTimeProperty"], ["cascade:dateOfDeath"]);
 });
@@ -142,12 +148,18 @@ test("A Patient's deceasedDateTime that is not a FHIR date is not carried, and i
   assert.deepEqual(impossible.notes["/deceasedDateTime"], { "fhirr4:dateNotCarried": "2026-13-01" });
 });
 
-test("A Patient's identifier, address and telecom are not carried, and each is reported at its place", () => {
-  const more = change(source, "identifier", [{ system: "http://example.org/mrn", value: "MRN-1" }]);
-  const withAddress = change(more, "address", [{ text: "1 Main Street" }]);
-  const contacted = convert(change(withAddress, "telecom", [{ system: "phone", value: "555-0100" }]), { facts });
-  const identifierGap = { "fhirr4:identifierCarriedForLabResultsAndOrganizationsOnly": "MRN-1" };
-  assert.deepEqual(contacted.notes["/identifier/0"], identifierGap);
-  assert.deepEqual(contacted.notes["/address/0"], { "fhirr4:addressCarriedForOrganizationsOnly": "1 Main Street" });
-  assert.deepEqual(contacted.notes["/telecom/0"], { "fhirr4:patientTelecomNotCarried": "555-0100" });
+test("A Patient's identifier is not carried, and is reported at its place", () => {
+  const mrn = convert(change(source, "identifier", [{ system: "http://example.org/mrn", value: "MRN-1" }]), { facts });
+  const reported = { "fhirr4:identifierCarriedForLabResultsAndOrganizationsOnly": "MRN-1" };
+  assert.deepEqual(mrn.notes["/identifier/0"], reported);
+});
+
+test("A Patient's address is not carried, and is reported at its place", () => {
+  const home = convert(change(source, "address", [{ text: "1 Main Street" }]), { facts });
+  assert.deepEqual(home.notes["/address/0"], { "fhirr4:addressCarriedForOrganizationsOnly": "1 Main Street" });
+});
+
+test("A Patient's telecom is not carried, and is reported at its place", () => {
+  const phone = convert(change(source, "telecom", [{ system: "phone", value: "555-0100" }]), { facts });
+  assert.deepEqual(phone.notes["/telecom/0"], { "fhirr4:patientTelecomNotCarried": "555-0100" });
 });

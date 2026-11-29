@@ -1,7 +1,7 @@
 // How the pieces that every kind of record shares are mapped: a Bundle entry's fullUrl, a resource's meta and
 // the data-absent-reason extension. A test for each of their lines of vocab/fhir-carried.txt, its name starting
 // with that line; Patient and AllergyIntolerance entries carry them. `source` is converted a test at a time,
-// with the one place that test is about changed.
+// with the one place that test is about changed. `genderSaying` starts from a Patient without a gender.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -12,6 +12,7 @@ const facts = "fixtures/facts/meridian.ttl";
 const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
 const ABSENT_REASON = { url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: "unknown" };
 const REASONS = "https://ns.cascadeprotocol.org/codes/data-absent-reason";
+const AT_PATIENT = { facts, at: "/entry/0" };
 const patient = convert(source, { facts, at: "/entry/0" });
 const urnAllergy = convert(source, { facts, at: "/entry/1" });
 const serverAllergy = convert(source, { facts, at: "/entry/2" });
@@ -26,6 +27,9 @@ const genderSaying = (extension, from = withoutGender) => {
 test("Bundle/entry/fullUrl: a urn:uuid says the entry is no server's: its record has no sourceUrl", () => {
   assert.equal(urnAllergy.record["cascade:sourceUrl"], undefined);
   assert.deepEqual(urnAllergy.record["cascade:sourceRecordId"], ["alg-1"]);
+});
+
+test("Bundle/entry/fullUrl: the same entry under a server's address has the sourceUrl, and is another record", () => {
   const held = change(source, "entry[1].fullUrl", `${SERVER}/AllergyIntolerance/alg-1`);
   const onServer = convert(held, { facts, at: "/entry/1" });
   assert.deepEqual(onServer.record["cascade:sourceUrl"], [`${SERVER}/AllergyIntolerance/alg-1`]);
@@ -58,7 +62,7 @@ test("Bundle/entry/fullUrl: a Patient/id reference to a Patient entry held under
   assert.deepEqual(serverAllergy.notes["/resource/patient/reference"], note);
 });
 
-test("Bundle/entry/fullUrl: a Patient/id reference made from an entry held under a urn:uuid links nothing", () => {
+test("Bundle/entry/fullUrl: a Patient/id reference from a urn:uuid entry to a server Patient links nothing", () => {
   const relative = change(source, "entry[1].resource.patient.reference", "Patient/pat-1");
   const fromUrn = convert(change(relative, "entry[0].fullUrl", `${SERVER}/Patient/pat-1`), { facts, at: "/entry/1" });
   assert.equal(fromUrn.version["cascade:patient"], undefined);
@@ -90,27 +94,41 @@ test("A resource's meta/lastUpdated to the minute is padded to the second; fract
   assert.deepEqual(kept.arrival["pav:lastUpdateOn"], ["2026-04-08T13:05:00.250+02:00^^xsd:dateTime"]);
 });
 
-test("A resource's meta/lastUpdated that is no FHIR instant is not carried, and is reported at its place", () => {
-  for (const written of ["2026-04-08", "2026-04-08T13:05:00", "2026-02-30T13:05:00Z"]) {
+for (const written of ["2026-04-08", "2026-04-08T13:05:00", "2026-02-30T13:05:00Z"]) {
+  test(`A resource's meta/lastUpdated of ${written} is no FHIR instant: not carried, and reported at its place`, () => {
     const unreadable = updatedAt(written);
     assert.equal(unreadable.arrival["pav:lastUpdateOn"], undefined);
     assert.deepEqual(unreadable.notes["/resource/meta/lastUpdated"], { "fhirr4:dateNotCarried": written });
-  }
-});
+  });
+}
 
+// This test holds a suspected defect: a blank versionId is carried as written.
 test("A resource's meta/versionId is carried as written, a blank one too", () => {
   const blank = convert(change(source, "entry[0].resource.meta.versionId", " "), { at: "/entry/0" });
   assert.deepEqual(blank.arrival["pav:version"], [" "]);
 });
 
-test("Two entries with one type and id are no server's records: neither has a sourceUrl, and each is reported", () => {
-  const held = change(source, "entry[1].fullUrl", `${SERVER}/AllergyIntolerance/alg-1`);
-  const repeated = change(held, "entry[2].resource.id", "alg-1");
-  const reported = { "fhirr4:resourceIdRepeated": "alg-1" };
+const onServer = change(source, "entry[1].fullUrl", `${SERVER}/AllergyIntolerance/alg-1`);
+const repeatedType = change(onServer, "entry[2].resource.id", "alg-1");
+
+test("Two entries with one type and id are no server's records: neither has a sourceUrl", () => {
   for (const at of ["/entry/1", "/entry/2"]) {
-    const entry = convert(repeated, { facts, at });
-    assert.equal(entry.record["cascade:sourceUrl"], undefined);
-    assert.deepEqual(entry.notes["/resource/id"], reported);
+    assert.equal(convert(repeatedType, { facts, at }).record["cascade:sourceUrl"], undefined);
+  }
+});
+
+test("Two entries with one type and id are each reported at the id", () => {
+  for (const at of ["/entry/1", "/entry/2"]) {
+    const reported = convert(repeatedType, { facts, at }).notes["/resource/id"];
+    assert.deepEqual(reported, { "fhirr4:resourceIdRepeated": "alg-1" });
+  }
+});
+
+test("Two entries with one urn:uuid fullUrl are each reported at the fullUrl", () => {
+  const urn = source.entry[1].fullUrl;
+  const repeated = change(source, "entry[2].fullUrl", urn);
+  for (const at of ["/entry/1", "/entry/2"]) {
+    assert.deepEqual(convert(repeated, { facts, at }).notes["/fullUrl"], { "fhirr4:resourceIdRepeated": urn });
   }
 });
 
@@ -126,6 +144,16 @@ test("DataAbsentReason/valueCode that the code system does not define is not car
   assert.deepEqual(undefinedReason.absent, {});
   const reported = { "fhirr4:absentReasonNotCarried": "never-said" };
   assert.deepEqual(undefinedReason.notes["/resource/_gender/extension/0/valueCode"], reported);
+});
+
+// This test holds a suspected defect: a data-absent-reason beside a value is dropped, and nothing reports it.
+test("DataAbsentReason/valueCode that the code system does not define is not carried on a birth date either", () => {
+  const extension = { ...ABSENT_REASON, valueCode: "never-said" };
+  const saying = change(source, "entry[0].resource._birthDate", { extension: [extension] });
+  const undefinedReason = convert(saying, AT_PATIENT);
+  const reported = { "fhirr4:absentReasonNotCarried": "never-said" };
+  assert.deepEqual(undefinedReason.absent, {});
+  assert.deepEqual(undefinedReason.notes["/resource/_birthDate/extension/0/valueCode"], reported);
 });
 
 test("A data-absent-reason is no reason where the value is there: the value is carried alone", () => {
