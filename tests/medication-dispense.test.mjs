@@ -340,3 +340,15 @@ test("MedicationDispense contained in another resource is read at its place in i
   const bounded = convert(change(holder, "contained[0].quantity.comparator", ">"), { facts });
   assert.deepEqual(bounded.notes["/contained/0/quantity"], { "fhirr4:medicationDispenseQuantityNotCarried": ">" });
 });
+
+test("MedicationDispense contained in another resource: its prescription is named as on its own, or reported", () => {
+  const top = { resourceType: "MedicationRequest", id: "holder" };
+  const holder = { ...top, contained: [{ ...source, id: "contained-dispense" }] };
+  const prescribing = convert({ resourceType: "MedicationRequest", id: "medrx-atorvastatin-1" }, { facts });
+  const named = convert(holder, { at: "/contained/0", facts });
+  assert.deepEqual(named.version["cascade:authorizingPrescription"], [prescribing.record.id]);
+  const elsewhere = "https://other.example/fhir/MedicationRequest/medrx-1";
+  const unnamed = convert(change(holder, "contained[0].authorizingPrescription[0].reference", elsewhere), { facts });
+  const note = unnamed.notes["/contained/0/authorizingPrescription/0/reference"];
+  assert.deepEqual(note, { "fhirr4:authorizingPrescriptionNotNamed": elsewhere });
+});

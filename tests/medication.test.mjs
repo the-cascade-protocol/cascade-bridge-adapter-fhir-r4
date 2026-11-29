@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { change, convert, reportedWithoutRecord } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./medication.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
@@ -95,4 +95,10 @@ test("Medication/code/coding with no system or no code is reported where a reque
   const coded = convert(request, { facts });
   assert.deepEqual(coded.notes["/contained/0/code/coding/0/code"], { "fhirr4:codingNotCarried": "617312" });
   assert.deepEqual(coded.notes["/contained/0/code/coding/1/system"], { "fhirr4:codingNotCarried": "urn:x" });
+});
+
+test("Medication/code/coding with no system is reported at the Medication's entry, which is no record", () => {
+  const noSystem = change(source, CODING, [{ code: "617312" }]);
+  const reported = reportedWithoutRecord(noSystem, { at: "/entry/1", facts });
+  assert.deepEqual(reported["/resource/code/coding/0/code"], { "fhirr4:codingNotCarried": "617312" });
 });
