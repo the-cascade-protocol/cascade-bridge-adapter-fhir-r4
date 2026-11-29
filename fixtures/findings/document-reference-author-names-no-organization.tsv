@@ -1,2 +1,0 @@
-?body	?record	?at	?value
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#performerCarriedOnlyAsOneOrganizationRecord>	"/entry/0"	"/resource/author/0/reference"	"Practitioner?identifier=http://hl7.org/fhir/sid/us-npi|9999999999"
