@@ -123,7 +123,8 @@ Rules for the tests of the next kind of record:
 3. Write the expected value out when getting it from the source takes more than a property read.
 4. A test that needs the shared document to have a shape (an order, a count) says so in an assert, or builds the shape with `change`.
 5. One `change` call a line, and never more than two nested.
-6. Pass `{ facts }` whenever a test reads the record, its `sourceUrl` or the patient link.
+6. Pass `{ facts }` whenever a test reads the record, its `sourceUrl` or the patient link: without it there is no `sourceUrl`
+   and no patient link, and the conversion adds a `fhirr4:referenceWithoutServer` note.
 7. Remove each alternative of a query in turn: every break must fail the tests named for it, and no others.
 
 ## Say what the adapter carries
