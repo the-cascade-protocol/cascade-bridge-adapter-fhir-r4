@@ -1,0 +1,33 @@
+{
+  "resourceType": "Observation",
+  "id": "var-brca2-1",
+  "meta": { "versionId": "1", "lastUpdated": "2026-05-02T09:00:00Z" },
+  "status": "final",
+  "code": {
+    "coding": [ { "system": "http://loinc.org", "code": "69548-6", "display": "Genetic variant assessment" } ]
+  },
+  "subject": { "reference": "Patient/pat-conformance-1" },
+  "valueCodeableConcept": {
+    "coding": [ { "system": "http://loinc.org", "code": "LA9633-4", "display": "Present" } ]
+  },
+  "component": [
+    {
+      "code": { "coding": [ { "system": "http://loinc.org", "code": "48004-6", "display": "DNA change (c.HGVS)" } ] },
+      "valueCodeableConcept": {
+        "coding": [ { "system": "http://varnomen.hgvs.org", "code": "NM_000059.3:c.5946del" } ]
+      }
+    },
+    {
+      "code": { "coding": [ { "system": "http://loinc.org", "code": "81252-9", "display": "Discrete genetic variant" } ] },
+      "valueCodeableConcept": {
+        "coding": [ { "system": "http://www.ncbi.nlm.nih.gov/clinvar", "code": "VCV000090011" } ]
+      }
+    },
+    {
+      "code": { "coding": [ { "system": "http://loinc.org", "code": "48018-6", "display": "Gene studied" } ] },
+      "valueCodeableConcept": {
+        "coding": [ { "system": "http://www.genenames.org/geneId", "code": "HGNC:1101", "display": "BRCA2" } ]
+      }
+    }
+  ]
+}

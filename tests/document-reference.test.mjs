@@ -1,0 +1,292 @@
+// How each field of a FHIR DocumentReference is mapped: a test for each line of vocab/fhir-carried.txt,
+// its name starting with that line. `source` is converted once; a test that needs the document to
+// differ converts a copy with that one place changed. The Attachment fields are tested in
+// diagnostic-report.test.mjs, which holds them too.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { change, convert, reportedWithoutRecord } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+
+const source = JSON.parse(readFileSync(new URL("./document-reference.json", import.meta.url), "utf8"));
+const facts = "fixtures/facts/meridian.ttl";
+const { version, record, arrival, notes, node } = convert(source, { facts });
+const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
+const LOINC = "http://loinc.org";
+const ABSENT_REASON = { url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: "unknown" };
+const UNKNOWN = "https://ns.cascadeprotocol.org/codes/data-absent-reason/unknown";
+const IHE_FORMATS = "http://ihe.net/fhir/ValueSet/IHE.FormatCode.codesystem";
+const STRUCTURED = "urn:hl7-org:sdwg:ccda-structuredBody:2.1";
+const base64 = (text) => Buffer.from(text).toString("base64");
+
+// The sample's two attachments as nodes: the first (a text note) and the second (a PDF, by url).
+const noteAttachment = node(version["cascade:attachment"]);
+const pdfAttachment = node(version["cascade:attachment"].slice(1));
+
+// The document with this format on its one content, a text attachment.
+const formatted = (system, code) => {
+  const attachment = { contentType: "text/plain", data: base64("A") };
+  return change(source, "content", [{ attachment, format: { system, code } }]);
+};
+
+test("DocumentReference/id is the record's sourceRecordId, and the end of its sourceUrl", () => {
+  assert.deepEqual(record["cascade:sourceRecordId"], [source.id]);
+  assert.deepEqual(record["cascade:sourceUrl"], [`${SERVER}/DocumentReference/${source.id}`]);
+});
+
+test("DocumentReference/id names the record: another id, another record; the same id, other content, the same", () => {
+  assert.notEqual(convert(change(source, "id", "another"), { facts }).record.id, record.id);
+  assert.equal(convert(change(source, "description", "Other visit"), { facts }).record.id, record.id);
+});
+
+test("DocumentReference/meta: versionId and lastUpdated are the arrival's pav:version and pav:lastUpdateOn", () => {
+  assert.deepEqual(arrival["pav:version"], [source.meta.versionId]);
+  assert.deepEqual(arrival["pav:lastUpdateOn"], [`${source.meta.lastUpdated}^^xsd:dateTime`]);
+});
+
+test("DocumentReference/text/div is narrativeText when no attachment carries the text, without its markup", () => {
+  const unattached = convert(change(source, "content", undefined));
+  assert.deepEqual(unattached.version["cascade:narrativeText"], ["Visit note, 2 July."]);
+  assert.equal(unattached.notes["/text/div"], undefined);
+});
+
+test("DocumentReference/text/div is not carried where a text attachment is the text, and is reported", () => {
+  assert.deepEqual(version["cascade:narrativeText"], ["Visit note text."]);
+  assert.deepEqual(notes["/text/div"], { "fhirr4:narrative": "/text/div" });
+});
+
+test("DocumentReference/masterIdentifier/value is the masterIdentifier, a plain string with no system", () => {
+  const unsystemed = convert(change(source, "masterIdentifier", { value: "doc-4" }));
+  assert.deepEqual(unsystemed.version["cascade:noteOrDocumentMasterIdentifier"], ["doc-4"]);
+});
+
+test("DocumentReference/masterIdentifier/system types the noteOrDocumentMasterIdentifier by the system", () => {
+  assert.deepEqual(version["cascade:noteOrDocumentMasterIdentifier"], [
+    "urn:oid:2.16.840.1.113883.19.5.99999.1^^urn:ietf:rfc:3986",
+  ]);
+});
+
+test("DocumentReference/masterIdentifier/system of an https address types it by that address", () => {
+  const clinic = convert(change(source, "masterIdentifier", { system: "https://clinic.example/ids", value: "doc-4" }));
+  assert.deepEqual(clinic.version["cascade:noteOrDocumentMasterIdentifier"], ["doc-4^^https://clinic.example/ids"]);
+});
+
+test("DocumentReference/status is workflowStatus", () => {
+  assert.deepEqual(version["cascade:workflowStatus"], [source.status]);
+});
+
+test("DocumentReference/docStatus is noteOrDocumentContentStatus", () => {
+  assert.deepEqual(version["cascade:noteOrDocumentContentStatus"], [source.docStatus]);
+});
+
+test("DocumentReference/docStatus that is empty is not carried", () => {
+  assert.equal(convert(change(source, "docStatus", "")).version["cascade:noteOrDocumentContentStatus"], undefined);
+});
+
+test("DocumentReference/type/coding/system: a LOINC code is a noteOrDocumentTypeCode, the code in its table", () => {
+  assert.deepEqual(version["cascade:noteOrDocumentTypeCode"], ["http://loinc.org/rdf/11506-3"]);
+});
+
+test("DocumentReference/type/coding/system: any other system's code is a TypeCodeInOtherSystem", () => {
+  assert.deepEqual(version["cascade:noteOrDocumentTypeCodeInOtherSystem"], ["PN^^https://clinic.example/note-types"]);
+});
+
+test("DocumentReference/type/coding/system: a SNOMED CT code is a TypeCodeInOtherSystem, not a TypeCode", () => {
+  const snomed = { system: "http://snomed.info/sct", code: "371530004" };
+  const other = convert(change(source, "type.coding", [snomed]));
+  assert.deepEqual(other.version["cascade:noteOrDocumentTypeCodeInOtherSystem"], [`371530004^^${snomed.system}`]);
+  assert.equal(other.version["cascade:noteOrDocumentTypeCode"], undefined);
+});
+
+test("DocumentReference/type/coding/code is read trimmed", () => {
+  const padded = convert(change(source, "type.coding", [{ system: LOINC, code: " 11506-3 " }]));
+  assert.deepEqual(padded.version["cascade:noteOrDocumentTypeCode"], ["http://loinc.org/rdf/11506-3"]);
+});
+
+test("DocumentReference/type/coding/code that is blank is not carried, and is reported", () => {
+  const blank = convert(change(source, "type.coding", [{ system: LOINC, code: " " }]));
+  assert.equal(blank.version["cascade:noteOrDocumentTypeCode"], undefined);
+  assert.deepEqual(blank.notes["/type/coding/0/code"], { "fhirr4:codingNotCarried": " " });
+});
+
+test("DocumentReference/type/coding/display is noteOrDocumentTypeName when there is no type/text", () => {
+  const untexted = convert(change(source, "type.text", undefined));
+  assert.deepEqual(untexted.version["cascade:noteOrDocumentTypeName"], ["Progress note"]);
+});
+
+test("DocumentReference/type/text is noteOrDocumentTypeName", () => {
+  assert.deepEqual(version["cascade:noteOrDocumentTypeName"], [source.type.text]);
+});
+
+test("DocumentReference/subject/reference links the document to that patient's record", () => {
+  const patient = convert({ resourceType: "Patient", id: "pat-visit" }, { facts });
+  assert.deepEqual(version["cascade:patient"], [patient.record.id]);
+});
+
+test("DocumentReference/subject/reference to a Group links nothing and is reported at the reference", () => {
+  const toGroup = convert(change(source, "subject.reference", "Group/g1"), { facts });
+  assert.equal(toGroup.version["cascade:patient"], undefined);
+  assert.deepEqual(toGroup.notes["/subject/reference"], { "fhirr4:referenceNotToAPatient": "Group/g1" });
+});
+
+test("DocumentReference/date is noteOrDocumentDate, typed by how precisely it was written", () => {
+  assert.deepEqual(version["cascade:noteOrDocumentDate"], [`${source.date}^^xsd:dateTime`]);
+  const year = convert(change(source, "date", "2026"));
+  assert.deepEqual(year.version["cascade:noteOrDocumentDate"], ["2026^^xsd:gYear"]);
+});
+
+test("DocumentReference/date written to the month is noteOrDocumentDate as a gYearMonth", () => {
+  const month = convert(change(source, "date", "2026-07"));
+  assert.deepEqual(month.version["cascade:noteOrDocumentDate"], ["2026-07^^xsd:gYearMonth"]);
+});
+
+test("DocumentReference/date written to the day is noteOrDocumentDate as a date", () => {
+  const day = convert(change(source, "date", "2026-07-02"));
+  assert.deepEqual(day.version["cascade:noteOrDocumentDate"], ["2026-07-02^^xsd:date"]);
+});
+
+test("DocumentReference/date that is not a date is not carried, and is reported", () => {
+  const impossible = convert(change(source, "date", "2026-13-02"));
+  assert.equal(impossible.version["cascade:noteOrDocumentDate"], undefined);
+  assert.deepEqual(impossible.notes["/date"], { "fhirr4:dateNotCarried": "2026-13-02" });
+});
+
+test("DocumentReference/_date/extension: a data-absent-reason says why there is no noteOrDocumentDate", () => {
+  const withoutDate = change(source, "date", undefined);
+  const unknown = convert(change(withoutDate, "_date", { extension: [ABSENT_REASON] }));
+  assert.deepEqual(unknown.absent, { "cascade:noteOrDocumentDate": UNKNOWN });
+});
+
+test("DocumentReference/author/reference attributes the document to that Organization's record", () => {
+  const clinic = { resourceType: "Organization", id: "clinic-1", name: "Clinic One" };
+  const entries = [{ fullUrl: `${SERVER}/Organization/clinic-1`, resource: clinic }, { resource: source }];
+  const bundle = { resourceType: "Bundle", type: "collection", entry: entries };
+  const organization = convert(bundle, { at: "/entry/0", facts });
+  assert.deepEqual(version["prov:wasAttributedTo"], [organization.record.id]);
+});
+
+test("DocumentReference/author/reference to a Practitioner attributes nothing and is reported", () => {
+  const practitioner = convert(change(source, "author", [{ reference: "Practitioner/p1" }]), { facts });
+  assert.equal(practitioner.version["prov:wasAttributedTo"], undefined);
+  const reported = { "fhirr4:performerCarriedOnlyAsOneOrganizationRecord": "Practitioner/p1" };
+  assert.deepEqual(practitioner.notes["/author/0/reference"], reported);
+});
+
+test("DocumentReference/description is noteOrDocumentTitle", () => {
+  assert.deepEqual(version["cascade:noteOrDocumentTitle"], [source.description]);
+});
+
+test("DocumentReference/description that is empty is not carried", () => {
+  assert.equal(convert(change(source, "description", "")).version["cascade:noteOrDocumentTitle"], undefined);
+});
+
+test("DocumentReference/content/attachment: each is an attachment node numbered from 1 by its place in content", () => {
+  assert.deepEqual(version["cascade:attachment"], [`${version.id}#attachment-1`, `${version.id}#attachment-2`]);
+  assert.deepEqual(noteAttachment["cascade:attachmentTitle"], ["Note"]);
+  assert.deepEqual(pdfAttachment["cascade:attachmentUrl"], ["Binary/visit-pdf^^xsd:anyURI"]);
+});
+
+test("DocumentReference/content/attachment/url with no data is reported at the url, with its content type", () => {
+  assert.deepEqual(notes["/content/1/attachment/url"], { "fhirr4:attachmentDataNotRead": "application/pdf" });
+});
+
+test("DocumentReference/content/attachment/data of any other type is reported at the data, with its type", () => {
+  const pdf = { contentType: "application/pdf", data: base64("%PDF-1.4") };
+  const withData = convert(change(source, "content", [{ attachment: pdf }]), { facts });
+  const reported = { "fhirr4:attachmentDataNotRead": "application/pdf" };
+  assert.deepEqual(withData.notes["/content/0/attachment/data"], reported);
+});
+
+test("DocumentReference/content/attachment/data of a second text attachment is reported, and not carried", () => {
+  const second = { contentType: "text/plain", data: base64("Second") };
+  const two = convert(change(source, "content[1]", { attachment: second }), { facts });
+  assert.deepEqual(two.version["cascade:narrativeText"], ["Visit note text."]);
+  assert.deepEqual(two.notes["/content/1/attachment/data"], { "fhirr4:textAttachmentNotCarried": "text/plain" });
+});
+
+test("DocumentReference/content/format/code: a structured C-CDA document is no record, and is reported", () => {
+  const ccda = reportedWithoutRecord(formatted(IHE_FORMATS, STRUCTURED), { facts });
+  assert.deepEqual(ccda[""], { "fhirr4:documentReferenceToCcdaDocument": STRUCTURED });
+});
+
+test("DocumentReference/content/format/code: any other format code leaves the document a record", () => {
+  const unstructured = convert(formatted(IHE_FORMATS, "urn:hl7-org:sdwg:ccda-nonXMLBody:2.1"), { facts });
+  assert.deepEqual(unstructured.version["cascade:narrativeText"], ["A"]);
+});
+
+test("DocumentReference/content/format/system: the HL7 and both IHE format code systems name a C-CDA document", () => {
+  const hl7 = "http://terminology.hl7.org/CodeSystem/v3-HL7DocumentFormatCodes";
+  const ihe = "http://ihe.net/fhir/ihe.formatcode.fhir/CodeSystem/formatcode";
+  for (const system of [hl7, IHE_FORMATS, ihe]) {
+    const reported = reportedWithoutRecord(formatted(system, STRUCTURED), { facts })[""];
+    assert.deepEqual(reported, { "fhirr4:documentReferenceToCcdaDocument": STRUCTURED }, system);
+  }
+});
+
+test("DocumentReference/content/format/system: a structured C-CDA code of any other system leaves a record", () => {
+  const other = convert(formatted("http://example.org/formats", STRUCTURED), { facts });
+  assert.deepEqual(other.version["cascade:narrativeText"], ["A"]);
+});
+
+// Beyond the list: what the mapping chooses, and what it reports.
+
+test("DocumentReference/masterIdentifier of a urn:uuid is written in lower case", () => {
+  const upper = { system: "urn:ietf:rfc:3986", value: "URN:UUID:ABCDEF12-0000-0000-0000-000000000000" };
+  const folded = convert(change(source, "masterIdentifier", upper));
+  assert.deepEqual(folded.version["cascade:noteOrDocumentMasterIdentifier"], [
+    "urn:uuid:abcdef12-0000-0000-0000-000000000000^^urn:ietf:rfc:3986",
+  ]);
+});
+
+test("DocumentReference/custodian is not carried, and is reported at the custodian", () => {
+  const kept = convert(change(source, "custodian", { reference: "Organization/keeper" }), { facts });
+  assert.deepEqual(kept.notes["/custodian"], { "fhirr4:documentReferenceCustodianNotCarried": "Organization/keeper" });
+  assert.deepEqual(kept.version["prov:wasAttributedTo"], version["prov:wasAttributedTo"]);
+});
+
+test("DocumentReference/context/encounter is not carried, and is reported", () => {
+  const visited = convert(change(source, "context", { encounter: [{ reference: "Encounter/e1" }] }), { facts });
+  const reported = { "fhirr4:encounterNotCarried": "/context/encounter/reference" };
+  assert.deepEqual(visited.notes["/context/encounter/0/reference"], reported);
+});
+
+test("DocumentReference/identifier is not carried, and is reported", () => {
+  const identified = convert(change(source, "identifier", [{ system: "urn:example", value: "d-1" }]), { facts });
+  const reported = { "fhirr4:identifierCarriedForLabResultsAndOrganizationsOnly": "d-1" };
+  assert.deepEqual(identified.notes["/identifier/0"], reported);
+});
+
+// This test holds a suspected defect: an empty type/text should not hide a coding's display.
+test("DocumentReference/type/text that is empty leaves no TypeName, though a coding has a display", () => {
+  assert.equal(source.type.coding[0].display, "Progress note");
+  assert.equal(convert(change(source, "type.text", "")).version["cascade:noteOrDocumentTypeName"], undefined);
+});
+
+test("DocumentReference/date written to the minute is noteOrDocumentDate padded to the second", () => {
+  const minute = convert(change(source, "date", "2026-07-02T16:00Z"));
+  assert.deepEqual(minute.version["cascade:noteOrDocumentDate"], ["2026-07-02T16:00:00Z^^xsd:dateTime"]);
+});
+
+test("DocumentReference/type/coding/display is the second coding's when the first has none", () => {
+  assert.equal(source.type.coding.length, 2);
+  const untexted = change(source, "type.text", undefined);
+  const displayless = change(untexted, "type.coding[0].display", undefined);
+  const second = convert(change(displayless, "type.coding[1].display", "Second display"));
+  assert.deepEqual(second.version["cascade:noteOrDocumentTypeName"], ["Second display"]);
+});
+
+test("DocumentReference/author/reference to two Organizations attributes nothing, and each is reported", () => {
+  const authors = [{ reference: "Organization/clinic-1" }, { reference: "Organization/clinic-2" }];
+  const two = convert(change(source, "author", authors), { facts });
+  const reported = (reference) => ({ "fhirr4:performerCarriedOnlyAsOneOrganizationRecord": reference });
+  assert.equal(two.version["prov:wasAttributedTo"], undefined);
+  assert.deepEqual(two.notes["/author/0/reference"], reported("Organization/clinic-1"));
+  assert.deepEqual(two.notes["/author/1/reference"], reported("Organization/clinic-2"));
+});
+
+test("DocumentReference/content/format/code: a structured C-CDA document is reported for nothing else it holds", () => {
+  const undefinedReason = { extension: [{ ...ABSENT_REASON, valueCode: "no-such-reason" }] };
+  const dateless = change(formatted(IHE_FORMATS, STRUCTURED), "date", undefined);
+  const undated = change(dateless, "_date", undefinedReason);
+  const ccda = reportedWithoutRecord(change(undated, "type.coding", [{ code: "11506-3" }]), { facts });
+  assert.deepEqual(Object.keys(ccda).sort(), ["", "/text/div"]);
+});

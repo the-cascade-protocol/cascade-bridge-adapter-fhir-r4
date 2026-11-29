@@ -1,0 +1,16 @@
+{
+  "resourceType": "Composition",
+  "id": "comp-summary-1",
+  "status": "final",
+  "type": { "coding": [{ "system": "http://loinc.org", "code": "60591-5" }] },
+  "contained": [
+    {
+      "resourceType": "Organization",
+      "id": "keeper",
+      "identifier": [{ "system": "urn:oid:2.16.840.1.113883.19.5.99999.5", "value": "RCH-1" }],
+      "name": "Riverside Community Hospital"
+    }
+  ],
+  "author": [{ "reference": "#keeper" }],
+  "custodian": { "reference": "#keeper" }
+}
