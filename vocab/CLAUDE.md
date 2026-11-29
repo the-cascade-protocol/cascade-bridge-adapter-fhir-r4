@@ -40,8 +40,8 @@ only place a findings query may take a body from.
 ## Adding, removing or renaming a gap
 
 A body a findings query constructs is a gap of this scheme, and outside it is
-red. So a findings query, the `fixtures/findings/` files and
-`ro-crate-metadata.json` change in the same commit.
+red. So a findings query and the `fixtures/findings/` files
+change in the same commit.
 
 A gap no findings query constructs is **not** red. An entry of the source
 accounting may report it instead, from its verdict or from its

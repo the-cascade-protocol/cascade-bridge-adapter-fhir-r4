@@ -16,8 +16,8 @@ the layout the README's. Do not re-derive them.
   executes, in any directory. An adapter is data; the thing that runs it is a
   Bridge. If something seems to need code, it is a finding for the
   specification. The lint measures this rather than taking it on trust.
-- **The manifest is the crate.** `ro-crate-metadata.json` is both the adapter's
-  manifest and the provenance record for every file and dataset.
+- **The manifest is the crate.** `ro-crate-metadata.json` has an entry for a file a Bridge finds by its role, for a
+  file copied from elsewhere (its source, licence and digest) and for a dataset. No other file has one.
 - **No test code lives here; `compatibility.json` names the engines and the
   runtime that must pass it, and CI runs those.** Fixtures and how to judge them are declared as
   data in `fixtures/manifest.ttl`; a Bridge's harness executes them. A change to
