@@ -110,9 +110,9 @@ test("AllergyIntolerance/reaction/note/text that is blank is not carried", () =>
   assert.deepEqual(blank.version["cascade:addedNoteText"], [source.note[0].text, source.reaction[1].note[0].text].sort());
 });
 
-test("AllergyIntolerance/reaction/note/authorString and AllergyIntolerance/reaction/note/time are reported, not carried", () => {
-  const signed = convert(change(source, "reaction[0].note[0]", { ...source.reaction[0].note[0], authorString: "Dr Rao", time: "2015-06-02T10:00:00Z" }), { facts });
-  assert.deepEqual(signed.notes, { ...notes, "/reaction/0/note/0/authorString": { "fhirr4:noteAuthorAndTime": "/reaction/note/authorString" }, "/reaction/0/note/0/time": { "fhirr4:noteAuthorAndTime": "/reaction/note/time" } });
+test("AllergyIntolerance/reaction/note/authorString and AllergyIntolerance/reaction/note/time are reported, not carried, on a note with text or without", () => {
+  const signed = convert(change(source, "reaction[0].note", [{ ...source.reaction[0].note[0], time: "2015-06-02T10:00:00Z" }, { authorString: "Dr Rao" }]), { facts });
+  assert.deepEqual(signed.notes, { ...notes, "/reaction/0/note/0/time": { "fhirr4:noteAuthorAndTime": "/reaction/note/time" }, "/reaction/0/note/1/authorString": { "fhirr4:noteAuthorAndTime": "/reaction/note/authorString" } });
   assert.deepEqual(signed.version, version);
 });
 
@@ -146,7 +146,7 @@ test("AllergyIntolerance/reaction/substance and AllergyIntolerance/reaction/expo
 });
 
 test("AllergyIntolerance/reaction/substance and AllergyIntolerance/reaction/exposureRoute with no text hold the first display a coding holds, else the first code", () => {
-  const coded = convert(change(change(source, "reaction[0].substance", { coding: [{ code: "1659263" }, { display: " " }, { display: "Penicillin G benzathine" }] }), "reaction[1].exposureRoute", { coding: [{ display: " " }, { code: "78421000" }, { code: "34206005" }] }));
+  const coded = convert(change(change(source, "reaction[0].substance", { text: " ", coding: [{ code: "1659263" }, { display: " " }, { display: "Penicillin G benzathine" }] }), "reaction[1].exposureRoute", { coding: [{ display: " " }, { code: "78421000" }, { code: "34206005" }] }));
   assert.deepEqual(coded.notes["/reaction/0/substance"], { "fhirr4:allergyReactionMemberNotCarried": "Penicillin G benzathine" });
   assert.deepEqual(coded.notes["/reaction/1/exposureRoute"], { "fhirr4:allergyReactionMemberNotCarried": "78421000" });
 });
