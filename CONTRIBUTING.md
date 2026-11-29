@@ -29,7 +29,7 @@ your machine.
 
 ## Run a Bridge
 
-A Bridge converts a document, judges the fixtures and surveys a folder. [cascade-bridge-rs](https://github.com/the-cascade-protocol/cascade-bridge-rs)
+A Bridge converts a document and judges the fixtures. [cascade-bridge-rs](https://github.com/the-cascade-protocol/cascade-bridge-rs)
 is the first `compatibility.json` names, and every merge to it publishes a build as a `build-<commit>` release. Its Node
 host runs the same on Linux, macOS and Windows, with no Docker and no Rust. You need Node 24 or newer and the
 [GitHub CLI](https://cli.github.com/) signed in (`gh auth login`). In a POSIX shell (Git Bash on Windows), in the folder
@@ -144,64 +144,6 @@ Rules for the tests of the next kind of record:
 6. Pass `{ facts }` whenever a test reads the record, its `sourceUrl` or the patient link.
 7. Remove each alternative of a query in turn: every break must fail the tests named for it, and no others.
 
-## Survey real documents
-
-`survey` reads a folder of real documents against [`vocab/fhir-accounting.ttl`](vocab/fhir-accounting.ttl) and lists what
-the documents hold that the accounting has not settled, most common first. It converts nothing and needs no vocabulary.
-The specification's [`survey`](https://github.com/the-cascade-protocol/cascade-bridge-spec/blob/main/engine/command.md#survey)
-section says what it reads and the columns of `--tsv`.
-
-**Never commit real exports, and never paste their contents into an issue.** Use exports of your own, or documents you
-may read.
-
-```sh
-bridge survey . ~/my-exports --tsv ../survey.tsv
-```
-
-A row of the survey is paths and counts, which can be quoted. Only the files directly in the folder are read. `--kind
-<Kind>` keeps one record kind and `--under <path>` a place and the places below it. Git Bash rewrites an argument that
-begins with a slash as a Windows path, so there write `MSYS_NO_PATHCONV=1 bridge survey . fixtures/in --under /reaction`
-(the variable does nothing elsewhere). At the time of writing, over this repository's own `fixtures/in` it prints
-something like this (counts will differ; cut):
-
-```
-Documents  239 read, 0 not read, 448 record(s)
-
-Never decided: 7 path(s) no entry of the accounting covers
-  Observation
-           1         1  /k  forms /resource/contained
-           1         1  /k/category  forms /resource/contained
-...
-No term yet: 182 path(s) whose entry says no Cascade term carries them
-  AllergyIntolerance
-           7         9  /category  gap fhirr4:conditionOrAllergyCategoryRepeated (carried in part)
-           4         7  /reaction/severity  gap fhirr4:allergyReactionSeverityRepeated (carried in part)
-...
-Left out on purpose: 181 path(s) whose entry says they are not carried
-  AllergyIntolerance
-    because A member of a reaction of an allergy, or part of one, which no Cascade predicate carries and allergy-and-condition-findings.rq reports as fhirr4:allergyReactionMemberNotCarried at the member, where it holds something.
-             3         9  /reaction/substance/coding
-             3         9  /reaction/substance/coding/system
-...
-Not read: 0 document(s)
-```
-
-The first number of a row is how many documents hold the place, the second how many times it occurs. A file that cannot
-be read is listed under `Not read` with its reason, such as `the file is empty`. What to do with a row:
-
-- **Never decided**: no entry stands for the place. Add one to `vocab/fhir-accounting.ttl` beside its neighbours, with the
-  verdict the documents call for. A place written in a Bundle entry or a contained resource is one row naming its forms:
-  the [adapter guide](https://github.com/the-cascade-protocol/cascade-bridge-spec/blob/main/adapter/README.md#saying-where-a-place-stands-in-each-form-of-a-path)
-  says which entry stands for which form.
-- **No term yet**: the entry says no Cascade term carries the place, and names the gap. The top row of a record kind is the
-  next candidate for a term. Open an issue in [cascade-vocabulary](https://github.com/the-cascade-protocol/cascade-vocabulary/issues)
-  naming the gap, the place and a made-up example value, with the row.
-- **Left out on purpose**: read its reason against what your documents hold. If they show the reason is wrong, say so in
-  an issue here.
-
-When the vocabulary has the term, write the mapping in `in/sparql/`, change the entry to `bridge:carried` with its
-`bridge:carriedAs`, and add a [small test](#small-tests) for the place. Survey again: the place is no longer listed.
-
 ## Say what the adapter carries
 
 [`vocab/fhir-carried.txt`](vocab/fhir-carried.txt) lists what the adapter carries, one line for each place: the type,
@@ -210,8 +152,7 @@ then the path below it, as `AllergyIntolerance/criticality`
 A path is written from the resource, so a reaction's severity is `AllergyIntolerance/reaction/severity`. The lines
 ending in `/extension`, such as `Condition/_onsetDateTime/extension`, are the places where `absent-reasons.rq` reads a
 data-absent-reason extension. A change that makes the adapter carry a field adds its line and a
-[small test](#small-tests) whose name starts with it; a change that stops carrying one removes the line and its test. Until the accounting is deleted, the
-change also edits its entry, as the paragraph above says.
+[small test](#small-tests) whose name starts with it; a change that stops carrying one removes the line and its test.
 
 ## What a pull request must pass
 
