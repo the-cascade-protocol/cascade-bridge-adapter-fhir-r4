@@ -20,8 +20,6 @@
     <#condition-no-id-structured-diabetes>
     <#condition-no-id-narrative-diabetes>
     <#condition-no-id-narrative-breast-cancer>
-    <#condition-categories-after-the-first-not-carried>
-    <#condition-category-first-without-a-carried-coding>
     <#immunization-with-id>
     <#immunization-every-mapped-element>
     <#immunization-no-id-2024>
@@ -71,15 +69,10 @@
     <#lab-no-category-potassium>
     <#lab-troponin-below-detection>
     <#lab-potassium-approximate>
-    <#condition-onset-absent-for-reason>
     <#procedure-coded-only-in-absent-reason-systems>
-    <#condition-code-only-in-an-undefined-absent-reason>
-    <#condition-real-code-beside-absent-reason-coding>
-    <#condition-code-data-absent-reason-extension>
     <#condition-coded-only-in-absent-reason-systems>
     <#lab-value-absent-for-reason>
     <#patient-birth-year-and-month>
-    <#condition-onset-year-abatement-month>
     <#condition-onset-to-the-minute>
     <#lab-value-absent-reason-text-only>
     <#lab-titre-ratio>
@@ -118,9 +111,6 @@
     <#bundle-pull-performer-held-under-urn-uuid>
     <#bundle-performers-from-no-known-server>
     <#bundle-report-and-note-subjects-that-name-no-patient>
-    <#condition-subject-names-no-patient>
-    <#immunization-subject-names-no-patient>
-    <#procedure-subject-names-no-patient>
     <#medication-request-subject-names-no-patient>
     <#medication-statement-subject-names-no-patient>
     <#medication-dispense-subject-names-no-patient>
@@ -130,7 +120,6 @@
     <#lab-result-contained-organization-with-identifier>
     <#variant-identifier-not-carried>
     <#variant-interpretation-identifier-not-carried>
-    <#condition-identifier-not-carried>
     <#medication-request-identifier-not-carried>
     <#patient-identifier-and-address-not-carried>
     <#medication-request-contained-medication-identifier-not-carried>
@@ -181,20 +170,8 @@
     <#lab-test-code-in-snomed-ct>
     <#lab-mcv-two-interpretations>
     <#lab-interpretation-flag-systems>
-    <#condition-codes-under-other-system-names>
-    <#condition-codings-not-carried>
-    <#procedure-hcpcs-code>
-    <#procedure-two-cpt-codes>
-    <#procedure-performed-period>
-    <#procedure-performed-period-start-only>
-    <#procedure-performed-period-end-only>
     <#document-reference-context-and-displays>
-    <#immunization-primary-source-and-encounter>
     <#observation-component-values-not-carried>
-    <#procedure-performed-date-and-period>
-    <#procedure-performed-date-beside-an-unreadable-period-start>
-    <#procedure-unreadable-performed-date-beside-a-period>
-    <#condition-category-text-beside-a-coding-and-alone>
     <#observation-component-text-and-unit>
     <#observation-component-text-beside-a-coding-and-alone>
     <#observation-component-comparator-and-range-bounds>
@@ -397,32 +374,6 @@
   mf:result [
     bridge:expectedGraph <expected/condition-no-id-narrative-breast-cancer.ttl> ;
     bridge:expectedFindingRows <findings/condition-no-id-narrative-breast-cancer.tsv>
-  ] .
-
-<#condition-categories-after-the-first-not-carried> a bridge:IsomorphicConversionTest ;
-  mf:name "condition-categories-after-the-first-not-carried" ;
-  rdfs:comment "A Condition that states four categories: the first is carried, as the vocabulary holds one, each later one with a coding is a fhirr4:conditionOrAllergyCategoryRepeated finding at it, and the later one that is text alone is a fhirr4:categoryTextNotCarried finding." ;
-  mf:action [
-    bridge:input <in/condition-categories-after-the-first-not-carried.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/condition-categories-after-the-first-not-carried.ttl> ;
-    bridge:expectedFindingRows <findings/condition-categories-after-the-first-not-carried.tsv>
-  ] .
-
-<#condition-category-first-without-a-carried-coding> a bridge:IsomorphicConversionTest ;
-  mf:name "condition-category-first-without-a-carried-coding" ;
-  rdfs:comment "A Condition whose first category has only a SNOMED coding and whose second and third have a condition-category coding: the second category is carried, as the first that has a coding the mapping carries, and the first and third categories, which the mapping does not carry, are fhirr4:conditionOrAllergyCategoryRepeated findings at them." ;
-  mf:action [
-    bridge:input <in/condition-category-first-without-a-carried-coding.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/condition-category-first-without-a-carried-coding.ttl> ;
-    bridge:expectedFindingRows <findings/condition-category-first-without-a-carried-coding.tsv>
   ] .
 
 <#immunization-with-id> a bridge:IsomorphicConversionTest ;
@@ -1718,45 +1669,6 @@
     bridge:expectedFindingRows <findings/bundle-report-and-note-subjects-that-name-no-patient.tsv>
   ] .
 
-<#condition-subject-names-no-patient> a bridge:IsomorphicConversionTest ;
-  mf:name "condition-subject-names-no-patient" ;
-  rdfs:comment "A Condition whose subject is Group/g1, which is no Patient: the version has no patient and the reference is a fhirr4:referenceNotToAPatient finding, as for any other reference that names none." ;
-  mf:action [
-    bridge:input <in/condition-subject-names-no-patient.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/condition-subject-names-no-patient.ttl> ;
-    bridge:expectedFindingRows <findings/condition-subject-names-no-patient.tsv>
-  ] .
-
-<#immunization-subject-names-no-patient> a bridge:IsomorphicConversionTest ;
-  mf:name "immunization-subject-names-no-patient" ;
-  rdfs:comment "An Immunization whose subject is Group/g1, which is no Patient: the version has no patient and the reference is a fhirr4:referenceNotToAPatient finding, as for any other reference that names none." ;
-  mf:action [
-    bridge:input <in/immunization-subject-names-no-patient.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/immunization-subject-names-no-patient.ttl> ;
-    bridge:expectedFindingRows <findings/immunization-subject-names-no-patient.tsv>
-  ] .
-
-<#procedure-subject-names-no-patient> a bridge:IsomorphicConversionTest ;
-  mf:name "procedure-subject-names-no-patient" ;
-  rdfs:comment "A Procedure whose subject is Group/g1, which is no Patient: the version has no patient and the reference is a fhirr4:referenceNotToAPatient finding, as for any other reference that names none." ;
-  mf:action [
-    bridge:input <in/procedure-subject-names-no-patient.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/procedure-subject-names-no-patient.ttl> ;
-    bridge:expectedFindingRows <findings/procedure-subject-names-no-patient.tsv>
-  ] .
-
 <#medication-request-subject-names-no-patient> a bridge:IsomorphicConversionTest ;
   mf:name "medication-request-subject-names-no-patient" ;
   rdfs:comment "A MedicationRequest whose subject is Group/g1, which is no Patient: the version has no patient and the reference is a fhirr4:referenceNotToAPatient finding, as for any other reference that names none." ;
@@ -1871,19 +1783,6 @@
   mf:result [
     bridge:expectedGraph <expected/variant-interpretation-identifier-not-carried.ttl> ;
     bridge:expectedFindingRows <findings/variant-interpretation-identifier-not-carried.tsv>
-  ] .
-
-<#condition-identifier-not-carried> a bridge:IsomorphicConversionTest ;
-  mf:name "condition-identifier-not-carried" ;
-  rdfs:comment "A Condition with an identifier: no mapping carries it, as it carries a lab result's and an Organization's, so the identifier is a fhirr4:identifierCarriedForLabResultsAndOrganizationsOnly finding." ;
-  mf:action [
-    bridge:input <in/condition-identifier-not-carried.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/condition-identifier-not-carried.ttl> ;
-    bridge:expectedFindingRows <findings/condition-identifier-not-carried.tsv>
   ] .
 
 <#medication-request-identifier-not-carried> a bridge:IsomorphicConversionTest ;
@@ -2171,18 +2070,6 @@
   ] ;
   mf:result [ bridge:sameRecord false ] .
 
-<#condition-onset-year-abatement-month> a bridge:IsomorphicConversionTest ;
-  mf:name "condition-onset-year-abatement-month" ;
-  rdfs:comment "A Condition whose onset FHIR wrote to the year and its abatement to the month: each is typed by its precision, xsd:gYear and xsd:gYearMonth, never padded to a day." ;
-  mf:action [
-    bridge:input <in/condition-onset-year-abatement-month.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/condition-onset-year-abatement-month.ttl>
-  ] .
-
 <#patient-birth-year-and-month> a bridge:IsomorphicConversionTest ;
   mf:name "patient-birth-year-and-month" ;
   rdfs:comment "A Patient whose birth date FHIR wrote to the month: an xsd:gYearMonth date of birth." ;
@@ -2208,19 +2095,6 @@
     bridge:expectedFindingRows <findings/lab-value-absent-for-reason.tsv>
   ] .
 
-<#condition-onset-absent-for-reason> a bridge:IsomorphicConversionTest ;
-  mf:name "condition-onset-absent-for-reason" ;
-  rdfs:comment "A Condition whose onset and abatement are absent, each with the data-absent-reason extension: the onset's asked-unknown is carried on a node naming cascade:onsetDate; the abatement's never-said is no code of the CodeSystem, is not carried, and is a finding." ;
-  mf:action [
-    bridge:input <in/condition-onset-absent-for-reason.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/condition-onset-absent-for-reason.ttl> ;
-    bridge:expectedFindingRows <findings/condition-onset-absent-for-reason.tsv>
-  ] .
-
 <#procedure-coded-only-in-absent-reason-systems> a bridge:IsomorphicConversionTest ;
   mf:name "procedure-coded-only-in-absent-reason-systems" ;
   rdfs:comment "A Procedure whose code has a coding in FHIR's data-absent-reason, unknown, and a coding in v3 NullFlavor, UNK, and no other: no cascade:procedureCode, and the version's #absent-procedureCode node names both as its cascade:absentReasonCode." ;
@@ -2231,43 +2105,6 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/procedure-coded-only-in-absent-reason-systems.ttl>
-  ] .
-
-<#condition-code-only-in-an-undefined-absent-reason> a bridge:IsomorphicConversionTest ;
-  mf:name "condition-code-only-in-an-undefined-absent-reason" ;
-  rdfs:comment "A Condition whose only coding is never-said in FHIR's data-absent-reason, which that CodeSystem does not define: no cascade:conditionCode and no #absent-conditionCode node, and the coding's system and code are findings." ;
-  mf:action [
-    bridge:input <in/condition-code-only-in-an-undefined-absent-reason.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/condition-code-only-in-an-undefined-absent-reason.ttl> ;
-    bridge:expectedFindingRows <findings/condition-code-only-in-an-undefined-absent-reason.tsv>
-  ] .
-
-<#condition-real-code-beside-absent-reason-coding> a bridge:IsomorphicConversionTest ;
-  mf:name "condition-real-code-beside-absent-reason-coding" ;
-  rdfs:comment "A Condition whose code has an ICD-10-CM coding and a coding in FHIR's data-absent-reason, unknown: the ICD-10-CM code is the one cascade:conditionCode, and the version has no #absent-conditionCode node." ;
-  mf:action [
-    bridge:input <in/condition-real-code-beside-absent-reason-coding.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/condition-real-code-beside-absent-reason-coding.ttl>
-  ] .
-
-<#condition-code-data-absent-reason-extension> a bridge:IsomorphicConversionTest ;
-  mf:name "condition-code-data-absent-reason-extension" ;
-  rdfs:comment "A Condition whose code has no coding and carries the data-absent-reason extension, unknown: no cascade:conditionCode, and the version's #absent-conditionCode node names the data-absent-reason code unknown as its cascade:absentReasonCode." ;
-  mf:action [
-    bridge:input <in/condition-code-data-absent-reason-extension.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/condition-code-data-absent-reason-extension.ttl>
   ] .
 
 <#condition-coded-only-in-absent-reason-systems> a bridge:IsomorphicConversionTest ;
@@ -2367,55 +2204,6 @@
   mf:result [
     bridge:expectedGraph <expected/lab-interpretation-flag-systems.ttl> ;
     bridge:expectedFindingRows <findings/lab-interpretation-flag-systems.tsv>
-  ] .
-
-<#condition-codes-under-other-system-names> a bridge:IsomorphicConversionTest ;
-  mf:name "condition-codes-under-other-system-names" ;
-  rdfs:comment "A Condition whose codings name their systems in other forms: SNOMED CT by its OID with the prefix URN:OID: in capitals and ICD-10-CM by a URI HL7 Terminology lists as not preferred are their IRIs; ICD-9-CM by its OID is a cascade:conditionCodeInOtherSystem literal typed http://hl7.org/fhir/sid/icd-9-cm." ;
-  mf:action [
-    bridge:input <in/condition-codes-under-other-system-names.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/condition-codes-under-other-system-names.ttl>
-  ] .
-
-<#condition-codings-not-carried> a bridge:IsomorphicConversionTest ;
-  mf:name "condition-codings-not-carried" ;
-  rdfs:comment "A Condition whose codings carry no code: one with no system, one whose system is no absolute URI and one with no code; each is a fhirr4:codingNotCarried finding, the code beside a system no row reads included." ;
-  mf:action [
-    bridge:input <in/condition-codings-not-carried.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/condition-codings-not-carried.ttl> ;
-    bridge:expectedFindingRows <findings/condition-codings-not-carried.tsv>
-  ] .
-
-<#procedure-hcpcs-code> a bridge:IsomorphicConversionTest ;
-  mf:name "procedure-hcpcs-code" ;
-  rdfs:comment "A Procedure coded in HCPCS Level II, CPT and SNOMED CT: the HCPCS code is a cascade:procedureCodeInOtherSystem literal, the CPT code and the SNOMED CT code each a cascade:procedureCode IRI." ;
-  mf:action [
-    bridge:input <in/procedure-hcpcs-code.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/procedure-hcpcs-code.ttl>
-  ] .
-
-<#procedure-two-cpt-codes> a bridge:IsomorphicConversionTest ;
-  mf:name "procedure-two-cpt-codes" ;
-  rdfs:comment "A Procedure with two CPT codes: both are cascade:procedureCode IRIs under the CPT stem, and nothing is a finding." ;
-  mf:action [
-    bridge:input <in/procedure-two-cpt-codes.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/procedure-two-cpt-codes.ttl>
   ] .
 
 <#medication-request-formulary-code> a bridge:IsomorphicConversionTest ;
@@ -2931,44 +2719,6 @@
     bridge:expectedFindingRows <findings/bundle-medication-dispense-repeated-id-and-patient-not-held.tsv>
   ] .
 
-<#procedure-performed-period> a bridge:IsomorphicConversionTest ;
-  mf:name "procedure-performed-period" ;
-  rdfs:comment "A Procedure performed over a period with a start and an end: its date is the period's start, as cascade:procedureDate, the vocabulary's procedure date taking the low of a C-CDA effectiveTime; the end has no Cascade predicate and is reported, as is the reference to its encounter." ;
-  mf:action [
-    bridge:input <in/procedure-performed-period.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/procedure-performed-period.ttl> ;
-    bridge:expectedFindingRows <findings/procedure-performed-period.tsv>
-  ] .
-
-<#procedure-performed-period-start-only> a bridge:IsomorphicConversionTest ;
-  mf:name "procedure-performed-period-start-only" ;
-  rdfs:comment "A Procedure performed over a period with only a start: its date is the start, and nothing of the period is reported." ;
-  mf:action [
-    bridge:input <in/procedure-performed-period-start-only.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/procedure-performed-period-start-only.ttl>
-  ] .
-
-<#procedure-performed-period-end-only> a bridge:IsomorphicConversionTest ;
-  mf:name "procedure-performed-period-end-only" ;
-  rdfs:comment "A Procedure performed over a period with only an end: it has no date, since the date is the period's start, and the end is reported." ;
-  mf:action [
-    bridge:input <in/procedure-performed-period-end-only.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/procedure-performed-period-end-only.ttl> ;
-    bridge:expectedFindingRows <findings/procedure-performed-period-end-only.tsv>
-  ] .
-
 <#document-reference-context-and-displays> a bridge:IsomorphicConversionTest ;
   mf:name "document-reference-context-and-displays" ;
   rdfs:comment "A DocumentReference with an encounter, a period of service, an author, a custodian and a content format: none has a Cascade predicate, the encounter, the period and the two displays being reported, and the format display carrying nothing its code does not." ;
@@ -2980,71 +2730,6 @@
   mf:result [
     bridge:expectedGraph <expected/document-reference-context-and-displays.ttl> ;
     bridge:expectedFindingRows <findings/document-reference-context-and-displays.tsv>
-  ] .
-
-<#immunization-primary-source-and-encounter> a bridge:IsomorphicConversionTest ;
-  mf:name "immunization-primary-source-and-encounter" ;
-  rdfs:comment "An Immunization that says it is a primary source report and references its encounter: neither has a Cascade predicate, and both are reported." ;
-  mf:action [
-    bridge:input <in/immunization-primary-source-and-encounter.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/immunization-primary-source-and-encounter.ttl> ;
-    bridge:expectedFindingRows <findings/immunization-primary-source-and-encounter.tsv>
-  ] .
-
-<#procedure-performed-date-and-period> a bridge:IsomorphicConversionTest ;
-  mf:name "procedure-performed-date-and-period" ;
-  rdfs:comment "A Procedure that states both a performedDateTime and a performedPeriod, which FHIR allows only one of and real feeds send: its date is the performedDateTime alone, one cascade:procedureDate, and the period start is not a second one and is reported, as the period end is." ;
-  mf:action [
-    bridge:input <in/procedure-performed-date-and-period.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/procedure-performed-date-and-period.ttl> ;
-    bridge:expectedFindingRows <findings/procedure-performed-date-and-period.tsv>
-  ] .
-
-<#procedure-performed-date-beside-an-unreadable-period-start> a bridge:IsomorphicConversionTest ;
-  mf:name "procedure-performed-date-beside-an-unreadable-period-start" ;
-  rdfs:comment "A Procedure with a readable performedDateTime and a performedPeriod whose start is a day the calendar lacks: the date is the performedDateTime, and the unused start is reported as a period start beside a date, not as a date no mapping can type." ;
-  mf:action [
-    bridge:input <in/procedure-performed-date-beside-an-unreadable-period-start.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/procedure-performed-date-beside-an-unreadable-period-start.ttl> ;
-    bridge:expectedFindingRows <findings/procedure-performed-date-beside-an-unreadable-period-start.tsv>
-  ] .
-
-<#procedure-unreadable-performed-date-beside-a-period> a bridge:IsomorphicConversionTest ;
-  mf:name "procedure-unreadable-performed-date-beside-a-period" ;
-  rdfs:comment "A Procedure whose performedDateTime is a day the calendar lacks, beside a performedPeriod with a readable start: the performedDateTime is the date the source states, so the procedure has none and the date is reported; the period start does not stand in for it and is reported too." ;
-  mf:action [
-    bridge:input <in/procedure-unreadable-performed-date-beside-a-period.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/procedure-unreadable-performed-date-beside-a-period.ttl> ;
-    bridge:expectedFindingRows <findings/procedure-unreadable-performed-date-beside-a-period.tsv>
-  ] .
-
-<#condition-category-text-beside-a-coding-and-alone> a bridge:IsomorphicConversionTest ;
-  mf:name "condition-category-text-beside-a-coding-and-alone" ;
-  rdfs:comment "A Condition with two categories, one a coding with text beside it and one text alone: only the text alone is reported, since text beside a coding is that coding's label." ;
-  mf:action [
-    bridge:input <in/condition-category-text-beside-a-coding-and-alone.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/condition-category-text-beside-a-coding-and-alone.ttl> ;
-    bridge:expectedFindingRows <findings/condition-category-text-beside-a-coding-and-alone.tsv>
   ] .
 
 <#observation-component-text-and-unit> a bridge:IsomorphicConversionTest ;

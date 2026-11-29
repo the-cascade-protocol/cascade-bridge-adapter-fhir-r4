@@ -1,0 +1,29 @@
+{
+  "resourceType": "Immunization",
+  "id": "imm-influenza-1",
+  "meta": {
+    "versionId": "4",
+    "lastUpdated": "2026-10-03T11:20:00Z"
+  },
+  "status": "completed",
+  "vaccineCode": {
+    "coding": [
+      { "system": "http://hl7.org/fhir/sid/cvx", "code": "158", "display": "Influenza, injectable" },
+      { "system": "http://snomed.info/sct", "code": "86198006", "display": "Influenza vaccine" }
+    ],
+    "text": "Flu shot"
+  },
+  "patient": { "reference": "Patient/pat-conformance-1" },
+  "occurrenceDateTime": "2026-10-02",
+  "lotNumber": "FL9921A",
+  "site": {
+    "coding": [{ "display": "Left upper arm structure" }],
+    "text": "Left arm"
+  },
+  "route": {
+    "coding": [{ "display": "Intramuscular route" }],
+    "text": "Into the muscle"
+  },
+  "doseQuantity": { "value": 0.5, "unit": "mL" },
+  "note": [{ "text": "Given with the left hand." }, { "text": "Mild soreness later." }]
+}
