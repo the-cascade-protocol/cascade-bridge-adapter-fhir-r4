@@ -470,3 +470,9 @@ test("Attachment/data beside an url is reported at the data alone", () => {
   assert.deepEqual(both.notes["/presentedForm/0/data"], { "fhirr4:attachmentDataNotRead": "application/pdf" });
   assert.equal(both.notes["/presentedForm/0/url"], undefined);
 });
+
+test("DiagnosticReport/issued that is no date is not carried, and is reported", () => {
+  const impossible = convert(change(source, "issued", "2026-02-30T10:00:00Z"));
+  assert.equal(impossible.version["cascade:reportIssuedTime"], undefined);
+  assert.deepEqual(impossible.notes["/issued"], { "fhirr4:dateNotCarried": "2026-02-30T10:00:00Z" });
+});

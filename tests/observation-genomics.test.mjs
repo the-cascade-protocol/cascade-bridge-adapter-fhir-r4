@@ -463,3 +463,16 @@ test("A variant's gene whose display is only white space has no symbol, and is r
   assert.deepEqual(blank.notes["/component/2/valueCodeableConcept/coding/0"], { [GENE_WITHOUT_SYMBOL]: "   " });
 });
 
+
+test("Observation/issued of a diagnostic implication that is no date is not carried, and is reported", () => {
+  const impossible = implicationWith("issued", "2025-02-29T12:00:00Z");
+  assert.equal(impossible.version[DATE], undefined);
+  assert.deepEqual(impossible.notes["/issued"], { "fhirr4:dateNotCarried": "2025-02-29T12:00:00Z" });
+});
+
+const twin = { resource: variantSource };
+const noServer = { resourceType: "Bundle", type: "transaction", entry: [twin, twin] };
+
+test("A variant from no server is named from its document and its place: two like ones are two records", () => {
+  assert.notEqual(convert(noServer, { at: "/entry/0" }).record.id, convert(noServer, { at: "/entry/1" }).record.id);
+});

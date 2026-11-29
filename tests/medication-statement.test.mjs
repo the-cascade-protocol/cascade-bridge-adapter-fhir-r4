@@ -243,3 +243,9 @@ test("MedicationStatement/effectivePeriod/end that is no date is reported, not c
   assert.equal(impossible.version["cascade:medicationUseEndDate"], undefined);
   assert.deepEqual(impossible.notes["/effectivePeriod/end"], { "fhirr4:dateNotCarried": "2026-02-30" });
 });
+
+test("A MedicationStatement with no id is named by what it holds, its note too, though the note is not carried", () => {
+  const unnamed = change(source, "id", undefined);
+  assert.equal(convert(unnamed).record.id, convert(unnamed).record.id);
+  assert.notEqual(convert(change(unnamed, "note[0].text", "Takes it at night")).record.id, convert(unnamed).record.id);
+});
