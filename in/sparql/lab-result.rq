@@ -134,14 +134,8 @@ WHERE {
       OPTIONAL { ?refusedQuantity xyz:comparator ?refusedComparator }
       BIND (true AS ?refusedBound)
     }
-    BIND (STR(?refusedWritten) AS ?refusedText)
-    BIND (REPLACE(REPLACE(?refusedText, "^[+-]", ""), "[eE].*$", "") AS ?refusedMantissa)
-    BIND (IF(CONTAINS(?refusedMantissa, "."), STRBEFORE(?refusedMantissa, "."), ?refusedMantissa) AS ?refusedWhole)
-    BIND (STRLEN(?refusedWhole)
-          + IF(REGEX(?refusedText, "[eE]"), xsd:integer(REPLACE(?refusedText, "^[^eE]*[eE]", "")), 0) AS ?refusedPoint)
-    FILTER (!REGEX(?refusedText, "^[+-]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)([eE][+-]?[0-9]+)?$")
-            || COALESCE(?refusedPoint + 20 < 0
-                        || ?refusedPoint - STRLEN(CONCAT(?refusedWhole, STRAFTER(?refusedMantissa, "."))) > 20, true)
+    BIND (IRI(CONCAT("urn:cascade:number-written:", SHA256(COALESCE(STR(?refusedWritten), "")))) AS ?refusedRow)
+    FILTER (NOT EXISTS { ?refusedRow fhirr4:numberRead ?refusedDecimal }
             || (BOUND(?refusedComparator) && (?refusedBound || !(?refusedComparator IN ("<", "<=", ">=", ">")))))
   } AS ?valueRefused)
   OPTIONAL { ?resource xyz:valueQuantity ?writtenQuantity . ?writtenQuantity xyz:value ?quantityValue }
@@ -194,7 +188,7 @@ WHERE {
   OPTIONAL { ?resource xyz:effectivePeriod ?period . ?period xyz:start ?periodStart }
   OPTIONAL { ?resource xyz:effectiveInstant ?instant }
   BIND (COALESCE(?effective, ?periodStart, ?instant, "") AS ?performed)
-  BIND (IRI(CONCAT("urn:cascade:date-written:", SHA256(?performed))) AS ?performedRow)
+  BIND (IRI(CONCAT("urn:cascade:date-written:", SHA256(COALESCE(STR(?performed), "")))) AS ?performedRow)
   OPTIONAL { ?performedRow fhirr4:dateRead ?performedDate ; fhirr4:dateReadIsPadded ?performedIsPadded }
 
   OPTIONAL { ?resource xyz:note ?notes . ?notes ?noteSlot ?noteItem . ?noteItem xyz:text ?note }

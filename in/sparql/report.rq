@@ -79,7 +79,7 @@ WHERE {
   UNION
   {
     ?resource xyz:issued ?issued .
-    BIND (IRI(CONCAT("urn:cascade:date-written:", SHA256(?issued))) AS ?issuedRow)
+    BIND (IRI(CONCAT("urn:cascade:date-written:", SHA256(COALESCE(STR(?issued), "")))) AS ?issuedRow)
     ?issuedRow fhirr4:dateRead ?o .
     FILTER (SUBSTR(?issued, 17, 1) = ":")
     BIND (cascade:reportIssuedTime AS ?p)
@@ -96,7 +96,7 @@ WHERE {
     OPTIONAL { ?resource xyz:effectiveDateTime ?effective }
     OPTIONAL { ?resource xyz:effectivePeriod ?period . ?period xyz:start ?periodStart }
     BIND (COALESCE(?effective, ?periodStart, "") AS ?time)
-    BIND (IRI(CONCAT("urn:cascade:date-written:", SHA256(?time))) AS ?dateRow)
+    BIND (IRI(CONCAT("urn:cascade:date-written:", SHA256(COALESCE(STR(?time), "")))) AS ?dateRow)
     ?dateRow fhirr4:dateRead ?o ; fhirr4:dateReadIsPadded ?isPadded .
     BIND (cascade:reportEffectiveTime AS ?p)
     BIND (IF(?isPadded, ?time, 1/0) AS ?written)

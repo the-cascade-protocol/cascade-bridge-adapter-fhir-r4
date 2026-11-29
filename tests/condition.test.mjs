@@ -188,6 +188,11 @@ test("Condition/onsetDateTime of the year 0000 is not carried", () => {
   assert.equal(convert(change(source, "onsetDateTime", "0000-01-01")).version["cascade:onsetDate"], undefined);
 });
 
+test("Condition/onsetDateTime written as an object, not a string, is not carried", () => {
+  const object = convert(change(source, "onsetDateTime", { written: "2020-01-01" }));
+  assert.equal(object.version["cascade:onsetDate"], undefined);
+});
+
 test("Condition/onsetDateTime with a time and no offset is not carried, and is reported", () => {
   const unzoned = convert(change(source, "onsetDateTime", "2026-05-01T09:00"), { facts });
   assert.equal(unzoned.version["cascade:onsetDate"], undefined);

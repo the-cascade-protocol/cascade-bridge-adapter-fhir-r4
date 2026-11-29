@@ -113,7 +113,7 @@ WHERE {
   UNION
   {
     ?resource xyz:date ?time .
-    BIND (IRI(CONCAT("urn:cascade:date-written:", SHA256(?time))) AS ?dateRow)
+    BIND (IRI(CONCAT("urn:cascade:date-written:", SHA256(COALESCE(STR(?time), "")))) AS ?dateRow)
     ?dateRow fhirr4:dateRead ?o ; fhirr4:dateReadIsPadded ?isPadded .
     BIND (cascade:noteOrDocumentDate AS ?p)
     BIND (IF(?isPadded, ?time, 1/0) AS ?written)

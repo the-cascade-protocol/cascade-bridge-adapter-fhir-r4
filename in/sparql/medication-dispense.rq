@@ -12,7 +12,7 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # quantity node <version>#dispense-quantity; and the days it is meant to last, a
 # quantity node <version>#dispense-days-supply, only in one of UCUM's seven units
 # of time, as FHIR's Duration allows. A quantity states the number as written and
-# as a canonical xsd:decimal, as medication-supply-and-dosages.rq writes one, its
+# as the canonical xsd:decimal number-table.rq reads it, its
 # unit text, and its unit only where its system is UCUM's. A quantity with a
 # comparator is none, since FHIR's SimpleQuantity forbids one. Its prescriptions
 # are medication-dispense-prescription.rq's. medication-dispense-findings.rq
@@ -57,7 +57,7 @@ WHERE {
       (xyz:whenPrepared cascade:dispensePreparedTime)
       (xyz:whenHandedOver cascade:dispenseHandedOverTime)
     }
-    BIND (IRI(CONCAT("urn:cascade:date-written:", SHA256(?when))) AS ?dateRow)
+    BIND (IRI(CONCAT("urn:cascade:date-written:", SHA256(COALESCE(STR(?when), "")))) AS ?dateRow)
     ?dateRow fhirr4:dateRead ?timeValue ; fhirr4:dateReadIsPadded ?isPadded .
     BIND (IF(?isPadded, ?when, 1/0) AS ?writtenTime)
   }
@@ -74,25 +74,8 @@ WHERE {
     FILTER NOT EXISTS { ?quantity xyz:comparator ?quantityComparator }
     FILTER (?quantityMember = xyz:quantity || ?quantityUcum IN ("s", "min", "h", "d", "wk", "mo", "a"))
     BIND (STR(?quantityWritten) AS ?number)
-    FILTER (REGEX(?number, "^[+-]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)([eE][+-]?[0-9]+)?$"))
-    BIND (STRSTARTS(?number, "-") AS ?negative)
-    BIND (REPLACE(?number, "^[+-]", "") AS ?unsigned)
-    BIND (REPLACE(?unsigned, "[eE].*$", "") AS ?mantissa)
-    BIND (IF(REGEX(?unsigned, "[eE]"), xsd:integer(REPLACE(?unsigned, "^[^eE]*[eE]", "")), 0) AS ?exponent)
-    BIND (IF(CONTAINS(?mantissa, "."), STRBEFORE(?mantissa, "."), ?mantissa) AS ?whole)
-    BIND (CONCAT(?whole, STRAFTER(?mantissa, ".")) AS ?digits)
-    BIND (STRLEN(?whole) + ?exponent AS ?point)
-    BIND ("000000000000000000000000000000000000000000000000000000000000" AS ?zeros)
-    BIND (IF(?point + 20 < 0 || ?point - STRLEN(?digits) > 20, 1/0,
-             IF(?point <= 0, CONCAT("0.", SUBSTR(?zeros, 1, 0 - ?point), ?digits),
-                IF(?point >= STRLEN(?digits), CONCAT(?digits, SUBSTR(?zeros, 1, ?point - STRLEN(?digits))),
-                   CONCAT(SUBSTR(?digits, 1, ?point), ".", SUBSTR(?digits, ?point + 1))))) AS ?plain)
-    BIND (REPLACE(IF(CONTAINS(?plain, "."), STRBEFORE(?plain, "."), ?plain), "^0+", "") AS ?wholeDigits)
-    BIND (REPLACE(STRAFTER(?plain, "."), "0+$", "") AS ?fractionDigits)
-    BIND (CONCAT(IF(?wholeDigits = "", "0", ?wholeDigits), IF(?fractionDigits = "", "", CONCAT(".", ?fractionDigits)))
-          AS ?magnitude)
-    BIND (STRDT(CONCAT(IF(?negative && ?magnitude != "0", "-", ""), ?magnitude), xsd:decimal) AS ?canonical)
-    FILTER (BOUND(?canonical))
+    BIND (IRI(CONCAT("urn:cascade:number-written:", SHA256(COALESCE(?number, "")))) AS ?numberRow)
+    ?numberRow fhirr4:numberRead ?canonical .
   }
   BIND (IF(BOUND(?objectSuffix), IRI(CONCAT(STR(?version), ?objectSuffix)), 1/0) AS ?quantityNode)
   BIND (COALESCE(?quantityNode, ?timeValue) AS ?o)

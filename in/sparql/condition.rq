@@ -123,7 +123,7 @@ WHERE {
       (xyz:onsetDateTime cascade:onsetDate)
       (xyz:abatementDateTime cascade:abatementDate)
     }
-    BIND (IRI(CONCAT("urn:cascade:date-written:", SHA256(?when))) AS ?dateRow)
+    BIND (IRI(CONCAT("urn:cascade:date-written:", SHA256(COALESCE(STR(?when), "")))) AS ?dateRow)
     ?dateRow fhirr4:dateRead ?o ; fhirr4:dateReadIsPadded ?padded .
     BIND (IF(?padded, ?when, 1/0) AS ?writtenTime)
   }

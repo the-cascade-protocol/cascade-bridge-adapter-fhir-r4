@@ -115,6 +115,9 @@
           "@id": "in/sparql/date-table.rq"
         },
         {
+          "@id": "in/sparql/number-table.rq"
+        },
+        {
           "@id": "in/sparql/organization-table.rq"
         },
         {
@@ -323,6 +326,9 @@
         },
         {
           "@id": "in/sparql/date-table.rq"
+        },
+        {
+          "@id": "in/sparql/number-table.rq"
         },
         {
           "@id": "in/sparql/organization-table.rq"
@@ -698,6 +704,11 @@
     },
     {
       "@id": "in/sparql/date-table.rq",
+      "@type": "File",
+      "encodingFormat": "application/sparql-query"
+    },
+    {
+      "@id": "in/sparql/number-table.rq",
       "@type": "File",
       "encodingFormat": "application/sparql-query"
     },

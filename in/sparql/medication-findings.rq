@@ -284,12 +284,8 @@ WHERE {
       FILTER EXISTS { ?doseQuantity xyz:value ?doseStated }
       FILTER NOT EXISTS {
         ?doseQuantity xyz:value ?doseWritten .
-        BIND (STR(?doseWritten) AS ?doseNumber)
-        BIND (REPLACE(REPLACE(?doseNumber, "^[+-]", ""), "[eE].*$", "") AS ?doseMantissa)
-        BIND (IF(CONTAINS(?doseMantissa, "."), STRBEFORE(?doseMantissa, "."), ?doseMantissa) AS ?doseWhole)
-        BIND (STRLEN(?doseWhole) + IF(REGEX(?doseNumber, "[eE]"), xsd:integer(REPLACE(?doseNumber, "^[^eE]*[eE]", "")), 0) AS ?dosePoint)
-        FILTER (!REGEX(?doseNumber, "^[+-]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)([eE][+-]?[0-9]+)?$")
-          || COALESCE(?dosePoint + 20 < 0 || ?dosePoint - STRLEN(CONCAT(?doseWhole, STRAFTER(?doseMantissa, "."))) > 20, true))
+        BIND (IRI(CONCAT("urn:cascade:number-written:", SHA256(COALESCE(STR(?doseWritten), "")))) AS ?doseRow)
+        FILTER NOT EXISTS { ?doseRow fhirr4:numberRead ?doseDecimal }
       }
       BIND ("/code" AS ?doseLeaf)
       BIND (fhirr4:doseUnitCodeOutsideUcum AS ?gap)
@@ -297,12 +293,8 @@ WHERE {
     UNION
     {
       ?doseQuantity xyz:value ?value .
-      BIND (STR(?value) AS ?doseNumber)
-      BIND (REPLACE(REPLACE(?doseNumber, "^[+-]", ""), "[eE].*$", "") AS ?doseMantissa)
-      BIND (IF(CONTAINS(?doseMantissa, "."), STRBEFORE(?doseMantissa, "."), ?doseMantissa) AS ?doseWhole)
-      BIND (STRLEN(?doseWhole) + IF(REGEX(?doseNumber, "[eE]"), xsd:integer(REPLACE(?doseNumber, "^[^eE]*[eE]", "")), 0) AS ?dosePoint)
-      FILTER (!REGEX(?doseNumber, "^[+-]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)([eE][+-]?[0-9]+)?$")
-        || COALESCE(?dosePoint + 20 < 0 || ?dosePoint - STRLEN(CONCAT(?doseWhole, STRAFTER(?doseMantissa, "."))) > 20, true))
+      BIND (IRI(CONCAT("urn:cascade:number-written:", SHA256(COALESCE(STR(?value), "")))) AS ?doseRow)
+      FILTER NOT EXISTS { ?doseRow fhirr4:numberRead ?doseDecimal }
       BIND ("" AS ?doseLeaf)
       BIND (fhirr4:doseQuantityNotCarried AS ?gap)
     }
@@ -380,13 +372,8 @@ WHERE {
       ?supplyDuration xyz:system "http://unitsofmeasure.org" ;
         xyz:code ?supplyUnit ;
         xyz:value ?value .
-      BIND (STR(?value) AS ?supplyNumber)
-      BIND (REPLACE(REPLACE(?supplyNumber, "^[+-]", ""), "[eE].*$", "") AS ?supplyMantissa)
-      BIND (IF(CONTAINS(?supplyMantissa, "."), STRBEFORE(?supplyMantissa, "."), ?supplyMantissa) AS ?supplyWhole)
-      BIND (STRLEN(?supplyWhole) + IF(REGEX(?supplyNumber, "[eE]"), xsd:integer(REPLACE(?supplyNumber, "^[^eE]*[eE]", "")), 0) AS ?supplyPoint)
-      FILTER (?supplyUnit IN ("s", "min", "h", "d", "wk", "mo", "a")
-        && (!REGEX(?supplyNumber, "^[+-]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)([eE][+-]?[0-9]+)?$")
-          || COALESCE(?supplyPoint + 20 < 0 || ?supplyPoint - STRLEN(CONCAT(?supplyWhole, STRAFTER(?supplyMantissa, "."))) > 20, true)))
+      BIND (IRI(CONCAT("urn:cascade:number-written:", SHA256(COALESCE(STR(?value), "")))) AS ?supplyRow)
+      FILTER (?supplyUnit IN ("s", "min", "h", "d", "wk", "mo", "a") && NOT EXISTS { ?supplyRow fhirr4:numberRead ?supplyDecimal })
       BIND ("/dispenseRequest/expectedSupplyDuration" AS ?step)
       BIND (fhirr4:expectedSupplyDurationNotCarried AS ?gap)
     }
@@ -444,7 +431,7 @@ WHERE {
                    ?boundsEdgeStep) AS ?step)
     }
     BIND (STR(?value) AS ?written)
-    BIND (IRI(CONCAT("urn:cascade:date-written:", SHA256(?written))) AS ?dateRow)
+    BIND (IRI(CONCAT("urn:cascade:date-written:", SHA256(COALESCE(STR(?written), "")))) AS ?dateRow)
     FILTER (isLiteral(?value) && NOT EXISTS { ?dateRow fhirr4:dateRead ?read })
     BIND (fhirr4:dateNotCarried AS ?gap)
   }

@@ -175,7 +175,7 @@ WHERE {
     }
   }))
   BIND (STR(?value) AS ?written)
-  BIND (IRI(CONCAT("urn:cascade:date-written:", SHA256(?written))) AS ?dateRow)
+  BIND (IRI(CONCAT("urn:cascade:date-written:", SHA256(COALESCE(STR(?written), "")))) AS ?dateRow)
   BIND (COALESCE(?fixedGap, fhirr4:dateNotCarried) AS ?gap)
   FILTER (BOUND(?fixedGap) || (?step = "/issued" && ?type = "DiagnosticReport" && SUBSTR(?written, 17, 1) != ":")
           || (isLiteral(?value) && (NOT EXISTS { ?dateRow fhirr4:dateRead ?read }
