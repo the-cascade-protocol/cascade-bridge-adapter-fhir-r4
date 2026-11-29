@@ -17,6 +17,13 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # ContainedRecordNamingRule. Each name picks its rule's text with IF and hashes
 # once: a rule body in a UNION branch would not see the bindings outside it.
 #
+# A urn:uuid: fullUrl is a generator's, unique within its Bundle only, so the
+# server rule never takes it for an identity across documents. Two top-level
+# resources of one type sharing an id are named by the document, since one name
+# for both would fuse two resources the source gave one id. A contained resource
+# is named within its container, by the container's name and source version, so
+# that a renumbered contained list does not make one resource a revision of another.
+#
 # A version is written as an IRI of its resource's pointer, which each type's
 # mapping computes alike, so the content it writes lands on the same version.
 # A nested group cannot see variables bound outside it, so a group binds a step
