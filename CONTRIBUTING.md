@@ -176,10 +176,6 @@ Use conventional commits: `feat(adapter): ...`, `docs: ...`, `fix(fixtures): ...
 repository names its source and date. Do not put a closing keyword (`closes`, `fixes`, `resolves`) before an issue the
 pull request does not finish: GitHub closes it whatever the rest of the sentence says.
 
-Every file has its origin in [`ro-crate-metadata.json`](ro-crate-metadata.json), the adapter's manifest, and a change to
-a file updates its entry in the same commit. A file copied from a source also has its checksum there; a file written here
-has none, because git holds its bytes.
-
 ## A change that spans two repositories
 
 Nothing here pins another repository. A change that must land here and in another, usually the Bridge or the
@@ -204,5 +200,4 @@ The full rules are in the specification's
 
 ## Licence
 
-Apache-2.0 for the package. HL7's schema is CC0; each file's licence is in
-[`ro-crate-metadata.json`](ro-crate-metadata.json).
+Apache-2.0 for the package. HL7's schema is CC0.

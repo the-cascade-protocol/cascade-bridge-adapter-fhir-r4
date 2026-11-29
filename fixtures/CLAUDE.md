@@ -2,7 +2,7 @@
 
 The cases a Bridge's harness runs, and the inputs and expected outputs they name.
 Nothing here executes; `manifest.ttl` declares the cases and the rule each is
-judged by, and the crate records where every file came from.
+judged by.
 
 ## A copied input carries its checksum, and no input is edited
 
@@ -13,7 +13,7 @@ An input is one of two kinds, and the crate says which:
   names, byte for byte under the same file name, with a `sameAs` to its blob
   and its checksum. Never edited.
 - **Authored here**: written for a case the conformance corpus does not hold,
-  with its date and no checksum, because git holds its bytes. Replaced under a
+  with no entry in the crate, because git holds its bytes. Replaced under a
   new name, never edited.
 
 Both kinds share `in/`, so `.gitattributes` and `.editorconfig` leave every

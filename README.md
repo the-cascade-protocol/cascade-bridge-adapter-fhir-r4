@@ -21,7 +21,7 @@ thing that runs it is a Bridge.
 ## Layout
 
 ```
-ro-crate-metadata.json   the adapter manifest, and provenance for every file (RO-Crate 1.2)
+ro-crate-metadata.json   the adapter manifest (RO-Crate 1.2)
 compatibility.json       the Bridges that must pass this adapter
 docs/format.md           FHIR R4 JSON as the adapter sees it
 schema/                  HL7's R4 JSON Schema, byte for byte
@@ -39,5 +39,4 @@ and [`adapter/validation.md`](https://github.com/the-cascade-protocol/cascade-br
 
 ## Licence
 
-Apache-2.0 for the package. HL7's schema is CC0; each file's licence is in
-`ro-crate-metadata.json`.
+Apache-2.0 for the package. HL7's schema is CC0.
