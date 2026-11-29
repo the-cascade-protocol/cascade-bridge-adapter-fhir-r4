@@ -9,9 +9,9 @@ Cascade records. Import-only.
 The contract it is written against is the
 [Cascade Bridge Specification](https://github.com/the-cascade-protocol/cascade-bridge-spec),
 and the terms it writes are
-[cascade-vocabulary](https://github.com/the-cascade-protocol/cascade-vocabulary)'s. There is
-no code here: an adapter is mappings, schemas, fixtures and a manifest, and the
-thing that runs it is a Bridge.
+[cascade-vocabulary](https://github.com/the-cascade-protocol/cascade-vocabulary)'s. An adapter
+is mappings, schemas, fixtures and a manifest, with no code but its small tests, and
+the thing that runs it is a Bridge.
 
 ## Docs
 
@@ -29,8 +29,9 @@ in/sparql/               the detect rule, the document table, the mappings and t
 vocab/                   this adapter's own namespace: its gap scheme, source accounting and vital signs table
 views/                   the records-layer views the comparison with cascade-cli ran
 fixtures/                the test manifest, its inputs, and the expected graphs and findings
+tests/                   the small tests, a file for each kind of record, each test naming one carried field
 bench/                   the inputs a benchmark harness runs on, and what it measures on each
-.github/workflows/       runs the specification's checks; no logic of its own
+.github/workflows/       runs the specification's checks, then the small tests
 ```
 
 How a Bridge runs an adapter, and what the lint checks, are the specification's:

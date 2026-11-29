@@ -1,8 +1,8 @@
 # Contributing to cascade-bridge-adapter-fhir-r4
 
 Thank you for helping. This repository is the Cascade Bridge Adapter for FHIR R4 JSON: the package of data a Cascade
-Bridge runs to turn FHIR R4 resources into Cascade records. There is no code here, only mappings, schemas, fixtures and
-a manifest. [`README.md`](README.md) names the parts, and [`CLAUDE.md`](CLAUDE.md) holds the rules a change here follows;
+Bridge runs to turn FHIR R4 resources into Cascade records: mappings, schemas, fixtures and a manifest, and no code but
+the [small tests](#small-tests). [`README.md`](README.md) names the parts, and [`CLAUDE.md`](CLAUDE.md) holds the rules a change here follows;
 read it before you change a mapping, a fixture or the manifest.
 
 The contract is the [Cascade Bridge Specification](https://github.com/the-cascade-protocol/cascade-bridge-spec), and the terms the
@@ -36,7 +36,7 @@ host runs the same on Linux, macOS and Windows, with no Docker and no Rust. You 
 that holds your clone:
 
 ```sh
-mkdir bridge && cd bridge && git init -q
+mkdir cascade-bridge-rs && cd cascade-bridge-rs && git init -q
 tag=$(gh release list -R the-cascade-protocol/cascade-bridge-rs -L 1 --json tagName -q '.[0].tagName')
 git fetch -q --depth 1 https://github.com/the-cascade-protocol/cascade-bridge-rs "${tag#build-}"
 git checkout -q FETCH_HEAD
@@ -47,7 +47,8 @@ bridge() { node "$bridge_dir/hosts/node/cascade-bridge.mjs" "$@"; }
 cd ..
 ```
 
-The host is read from the commit the build was made from, so the two always match. `bridge` is a shell function, so it
+The host is read from the commit the build was made from, so the two always match. The folder is named as the
+repository, beside your clone, because that is where the small tests look for it. `bridge` is a shell function, so it
 lasts for the shell: define it again in a new one, and repeat the steps to take a newer build. `bridge` alone prints the
 usage. The release also holds
 `cascade-bridge-x86_64-unknown-linux-gnu`, the executable CI runs, which takes the same arguments.
@@ -63,8 +64,8 @@ cd cascade-bridge-adapter-fhir-r4
 bridge test . --vocabularies ../cascade-vocabulary
 ```
 
-It prints a line for each case, `passed` or `failed` with what differs, and ends with a count: `257 passed`, or, as an
-example of a run where cases fail, `3 failed, 254 passed`. It takes seconds, and exits 1 when a case failed.
+It prints a line for each case, `passed` or `failed` with what differs, and ends with a count: `249 passed`, or, as an
+example of a run where cases fail, `3 failed, 246 passed`. It takes seconds, and exits 1 when a case failed.
 
 `test` runs every case; none can be named. To read one, convert its input as its entry in
 [`fixtures/manifest.ttl`](fixtures/manifest.ttl) names it (`bridge:input`, `bridge:facts`, and `bridge:envelope` from the
@@ -73,17 +74,50 @@ example of a run where cases fail, `3 failed, 254 passed`. It takes seconds, and
 way.
 
 ```sh
-bridge convert . fixtures/in/allergy-categories-after-the-first-not-carried.json --envelope '#envelope-resource' \
+bridge convert . fixtures/in/condition-categories-after-the-first-not-carried.json --envelope '#envelope-resource' \
   --facts fixtures/facts/meridian.ttl --vocabularies ../cascade-vocabulary \
   --out ../one.ttl --finding-rows ../one-rows.tsv
-diff ../one.ttl fixtures/expected/allergy-categories-after-the-first-not-carried.ttl
-diff ../one-rows.tsv fixtures/findings/allergy-categories-after-the-first-not-carried.tsv
+diff ../one.ttl fixtures/expected/condition-categories-after-the-first-not-carried.ttl
+diff ../one-rows.tsv fixtures/findings/condition-categories-after-the-first-not-carried.tsv
 ```
 
 The expected graph is compared as a graph, so a text diff can differ only in the order of triples and the labels of
 blank nodes. A rows file is compared as a multiset of rows, and `--finding-rows` writes them sorted, so its diff is
 exact. A test that names no rows file compares no notes: [`fixtures/CLAUDE.md`](fixtures/CLAUDE.md) says which tests
 name one and what the others still fail on.
+
+## Small tests
+
+[`tests/`](tests/) holds a file for each kind of record, such as
+[`tests/allergy-intolerance.test.mjs`](tests/allergy-intolerance.test.mjs), with the document it reads beside it. Each
+test names one field and reads the document on one side and what the adapter made of it on the other. They run on the
+Node host of the Bridge [set up above](#run-a-bridge), with cascade-vocabulary beside this repository:
+
+```sh
+node --test
+```
+
+A failure names the field and shows the value expected and the value got. `node --test --test-name-pattern=criticality`
+runs the tests whose names hold `criticality`, and `grep -r AllergyIntolerance/criticality tests/` shows what the field
+becomes.
+
+A test's name starts with the field's line of [`vocab/fhir-carried.txt`](vocab/fhir-carried.txt) and then says what it
+becomes. `convert` converts a document and `change` copies one with a place set, or removed where the value is
+`undefined`:
+
+```js
+test("AllergyIntolerance/criticality is allergyCriticality", () => {
+  assert.deepEqual(version["cascade:allergyCriticality"], [source.criticality]);
+});
+test("AllergyIntolerance/code/coding/display is allergenName when there is no code/text: the first display there is", () => {
+  assert.deepEqual(convert(change(source, "code.text", undefined)).version["cascade:allergenName"], [source.code.coding[0].display]);
+});
+```
+
+`convert` gives `version` (the facts the adapter wrote, each a sorted list), `record`, `arrival`, `absent` (the values
+the source said were absent, and why) and `notes` (what it reported, by place). The comments of
+[`small-tests.mjs`](https://github.com/the-cascade-protocol/cascade-bridge-rs/blob/main/hosts/node/small-tests.mjs) say
+the rest.
 
 ## Survey real documents
 
@@ -141,8 +175,7 @@ be read is listed under `Not read` with its reason, such as `the file is empty`.
   an issue here.
 
 When the vocabulary has the term, write the mapping in `in/sparql/`, change the entry to `bridge:carried` with its
-`bridge:carriedAs`, and add a test input that holds the place
-([`fixtures/CLAUDE.md`](fixtures/CLAUDE.md) says how an input is added). Survey again: the place is no longer listed.
+`bridge:carriedAs`, and add a [small test](#small-tests) for the place. Survey again: the place is no longer listed.
 
 ## Say what the adapter carries
 
@@ -151,20 +184,21 @@ then the path below it, as `AllergyIntolerance/criticality`
 ([the rule](https://github.com/the-cascade-protocol/cascade-bridge-spec/blob/main/adapter/README.md#saying-what-the-adapter-carries)).
 A path is written from the resource, so a reaction's severity is `AllergyIntolerance/reaction/severity`. The lines
 ending in `/extension`, such as `Condition/_onsetDateTime/extension`, are the places where `absent-reasons.rq` reads a
-data-absent-reason extension. A change that makes the adapter carry a field adds its line and a test whose expected
-result shows the value arriving; a change that stops carrying one removes the line. Until the accounting is deleted, the
+data-absent-reason extension. A change that makes the adapter carry a field adds its line and a
+[small test](#small-tests) whose name starts with it; a change that stops carrying one removes the line and its test. Until the accounting is deleted, the
 change also edits its entry, as the paragraph above says.
 
 ## What a pull request must pass
 
 CI runs on every pull request. Both of these are required status checks on `main`, so do not rename a job.
 
-- **`adapter`**: lints the package, then runs each Bridge `compatibility.json` names over it and judges the report.
+- **`adapter`**: lints the package, then runs each Bridge `compatibility.json` names over it and judges the report,
+  then runs the small tests.
 - **`ready-to-merge`**: holds a pull request until every pull request it depends on can merge (see "A change that spans
   two repositories").
 
-The workflows hold no logic of their own, by design. A check that needs writing is a change to the specification, made
-there.
+The workflows pick no version and judge no report, by design. A check that needs writing is a change to the
+specification, made there.
 
 By hand, [`in/CLAUDE.md`](in/CLAUDE.md), [`fixtures/CLAUDE.md`](fixtures/CLAUDE.md) and
 [`schema/CLAUDE.md`](schema/CLAUDE.md) each list what CI cannot run for that directory. Say in the commit which of
