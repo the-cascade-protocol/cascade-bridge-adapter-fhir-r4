@@ -1,3 +1,0 @@
-?body	?record	?at	?value
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#authorizingPrescriptionNotNamed>	""	"/authorizingPrescription/0/reference"	"MedicationRequest/medrx-metformin-1"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#referenceWithoutServer>	""	"/subject/reference"	"Patient/pat-conformance-1"

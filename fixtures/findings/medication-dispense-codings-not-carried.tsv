@@ -1,3 +1,0 @@
-?body	?record	?at	?value
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#codingNotCarried>	""	"/medicationCodeableConcept/coding/2/code"	"FILL-9981"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#ndcNotNormalised>	""	"/medicationCodeableConcept/coding/1/code"	"0093104801"

@@ -1,8 +1,0 @@
-?body	?record	?at	?value
-<https://datatracker.ietf.org/doc/html/draft-wright-json-schema-validation-01#section-6.28>	""		
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#courseOfTherapyTypeNotMapped>	""	"/courseOfTherapyType/coding/1/code"	"acute"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#dosageRepeatPeriodUnitNotCarried>	""	"/dosageInstruction/0/timing/repeat/periodUnit"	"fortnight"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#expectedSupplyDurationNotCarried>	""	"/dispenseRequest/expectedSupplyDuration"	"thirty"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#medicationNumberNotCarried>	""	"/dispenseRequest/numberOfRepeatsAllowed"	"two"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#medicationNumberNotCarried>	""	"/dosageInstruction/0/timing/repeat/frequency"	"0"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#medicationNumberNotCarried>	""	"/dosageInstruction/0/timing/repeat/period"	"daily"
