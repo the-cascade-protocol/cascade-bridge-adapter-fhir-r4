@@ -625,7 +625,7 @@
       "bridge:pathOfContentInRecord": "/resource",
       "bridge:pathOfContainedContentBelowContent": "/contained",
       "bridge:pathOfRecordKindBelowContent": "/resourceType",
-      "description": "A Bundle: each entry is a record, so its fullUrl stays with its resource; docs/format.md, \"The two envelopes\".",
+      "description": "A Bundle: each entry is a record, so its fullUrl stays with its resource; README.md, \"The source format\".",
       "bridge:sourceSchema": {
         "@id": "schema/fhir.schema.json#/definitions/Bundle_Entry"
       }
