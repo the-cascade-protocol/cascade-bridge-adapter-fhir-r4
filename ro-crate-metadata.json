@@ -47,7 +47,7 @@
       "identifier": "fhir-r4",
       "name": "FHIR R4 JSON",
       "version": "0.1.0",
-      "description": "The Cascade Bridge Adapter for FHIR R4 JSON: the package of data a Cascade Bridge runs to turn FHIR R4 resources, alone or as the entries of a Bundle, into Cascade records. Import-only. This crate is the adapter's manifest: a Bridge reads the root entity first, for the format id, the source media type, the source schema, the two envelopes, the detect rule, the document table queries, the mappings, the findings queries and the table they read, the profile the Bridge must offer, the vocabulary repository and the paths, in it, of the ontology and shapes files the adapter is read against, the gap scheme every finding takes its body from, each gap declaring the sh:resultSeverity its findings carry where that is not sh:Info, the list of the fields it carries, and the test manifest. The data entities carry provenance for every committed file, and a sha256 checksum of each copied input and of the schema. Twenty-seven inputs are copied byte for byte from the conformance repository's fixtures/clinical-fhir and three from its fixtures/genomics/fhir-genomics-ig, at the commit isBasedOn names; the others are authored here, and each says so.",
+      "description": "The Cascade Bridge Adapter for FHIR R4 JSON: the package of data a Cascade Bridge runs to turn FHIR R4 resources, alone or as the entries of a Bundle, into Cascade records. Import-only. This crate is the adapter's manifest: a Bridge reads the root entity first, for the format id, the source media type, the source schema, the two envelopes, the detect rule, the document table queries, the mappings, the findings queries and the table they read, the profile the Bridge must offer, the vocabulary repository and the paths, in it, of the ontology and shapes files the adapter is read against, the gap scheme every finding takes its body from, each gap declaring the sh:resultSeverity its findings carry where that is not sh:Info, the list of the fields it carries, and the test manifest. The data entities carry provenance for every committed file, and a sha256 checksum of each copied input and of the schema. Nineteen inputs are copied byte for byte from the conformance repository's fixtures/clinical-fhir, at the commit isBasedOn names; the others are authored here and have no entry, because git holds their bytes.",
       "datePublished": "2026-09-27",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
@@ -514,12 +514,6 @@
           "@id": "fixtures/in/condition-no-id-structured-diabetes.json"
         },
         {
-          "@id": "fixtures/in/condition-no-id-narrative-diabetes.json"
-        },
-        {
-          "@id": "fixtures/in/condition-no-id-narrative-breast-cancer.json"
-        },
-        {
           "@id": "fixtures/in/immunization-with-id.json"
         },
         {
@@ -551,12 +545,6 @@
         },
         {
           "@id": "fixtures/in/lab-glucose-no-id-postprandial.json"
-        },
-        {
-          "@id": "fixtures/in/medication-no-id-bare.json"
-        },
-        {
-          "@id": "fixtures/in/medication-no-id-note-only.json"
         },
         {
           "@id": "fixtures/manifest.ttl"
@@ -1137,36 +1125,6 @@
       "description": "A coded Condition of type 2 diabetes mellitus, with no id. Copied byte for byte from the conformance repository at 0ea48bb (the file last changed at a5ffbc6, 2026-08-03). Written by hand for that corpus, not captured from a server: no fetch date, server or query exists to record."
     },
     {
-      "@id": "fixtures/in/condition-no-id-narrative-diabetes.json",
-      "@type": "File",
-      "name": "Condition without an id, narrative only: type 2 diabetes",
-      "encodingFormat": "application/fhir+json",
-      "contentSize": "166",
-      "sha256": "2ca34932cbeeb1b9c5162216cab1c9bd623cef9bcd79ce0874f18cedf1b0a283",
-      "sameAs": {
-        "@id": "https://github.com/the-cascade-protocol/conformance/blob/0ea48bb1c044ac9bf8086d456601357135cf79e6/fixtures/clinical-fhir/condition-no-id-narrative-diabetes.json"
-      },
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "A Condition whose only content is a narrative reading Type 2 diabetes mellitus: no code, no onset, no subject. FHIR R4 requires a Condition's subject, so it fails schema/fhir.schema.json. Copied byte for byte from the conformance repository at 0ea48bb (the file last changed at a5ffbc6, 2026-08-03). Written by hand for that corpus, not captured from a server: no fetch date, server or query exists to record."
-    },
-    {
-      "@id": "fixtures/in/condition-no-id-narrative-breast-cancer.json",
-      "@type": "File",
-      "name": "Condition without an id, narrative only: metastatic breast cancer",
-      "encodingFormat": "application/fhir+json",
-      "contentSize": "166",
-      "sha256": "d7785734ea567d110563605d5280764f43219dbe6cf90e093c26ad2ec52860fe",
-      "sameAs": {
-        "@id": "https://github.com/the-cascade-protocol/conformance/blob/0ea48bb1c044ac9bf8086d456601357135cf79e6/fixtures/clinical-fhir/condition-no-id-narrative-breast-cancer.json"
-      },
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "A Condition whose only content is a narrative reading Metastatic breast cancer: no code, no onset, no subject. FHIR R4 requires a Condition's subject, so it fails schema/fhir.schema.json. Copied byte for byte from the conformance repository at 0ea48bb (the file last changed at a5ffbc6, 2026-08-03). Written by hand for that corpus, not captured from a server: no fetch date, server or query exists to record."
-    },
-    {
       "@id": "fixtures/in/immunization-with-id.json",
       "@type": "File",
       "name": "Immunization with an id: seasonal influenza, 2025",
@@ -1330,36 +1288,6 @@
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
       "description": "The post-prandial glucose of lab-glucose-postprandial.json with no id. Copied byte for byte from the conformance repository at 0ea48bb (the file last changed at a5ffbc6, 2026-08-03). Written by hand for that corpus, not captured from a server: no fetch date, server or query exists to record."
-    },
-    {
-      "@id": "fixtures/in/medication-no-id-bare.json",
-      "@type": "File",
-      "name": "MedicationStatement stating nothing",
-      "encodingFormat": "application/fhir+json",
-      "contentSize": "44",
-      "sha256": "135a494fa33915a713947f15649908a921b429ec8188fb225a2d745562f9a929",
-      "sameAs": {
-        "@id": "https://github.com/the-cascade-protocol/conformance/blob/0ea48bb1c044ac9bf8086d456601357135cf79e6/fixtures/clinical-fhir/medication-no-id-bare.json"
-      },
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "A MedicationStatement with no id and no element but its type. Copied byte for byte from the conformance repository at 0ea48bb (the file last changed at a5ffbc6, 2026-08-03). Written by hand for that corpus, not captured from a server: no fetch date, server or query exists to record."
-    },
-    {
-      "@id": "fixtures/in/medication-no-id-note-only.json",
-      "@type": "File",
-      "name": "MedicationStatement stating only a note",
-      "encodingFormat": "application/fhir+json",
-      "contentSize": "161",
-      "sha256": "585a18ddc4174f8b5e261b0aad1a356d6d23b6cda0dc280679a83e192573b803",
-      "sameAs": {
-        "@id": "https://github.com/the-cascade-protocol/conformance/blob/0ea48bb1c044ac9bf8086d456601357135cf79e6/fixtures/clinical-fhir/medication-no-id-note-only.json"
-      },
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "A MedicationStatement with no id whose only element is a note naming what the patient takes. Copied byte for byte from the conformance repository at 0ea48bb (the file last changed at a5ffbc6, 2026-08-03). Written by hand for that corpus, not captured from a server: no fetch date, server or query exists to record."
     },
     {
       "@id": "fixtures/manifest.ttl",

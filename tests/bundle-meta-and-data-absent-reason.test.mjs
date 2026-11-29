@@ -182,6 +182,13 @@ test("Entries of different types holding one id repeat nothing: neither is repor
   assert.equal(shared.notes["/resource/id"], undefined);
 });
 
+test("Entries of one type holding the ids x and X repeat nothing: ids are case-sensitive, neither is reported at the id", () => {
+  const cased = change(change(onServer, "entry[1].resource.id", "x"), "entry[2].resource.id", "X");
+  for (const at of ["/entry/1", "/entry/2"]) {
+    assert.equal(convert(cased, { facts, at }).notes["/resource/id"], undefined);
+  }
+});
+
 const outcome = { resource: { resourceType: "OperationOutcome", issue: [] }, search: { mode: "outcome" } };
 const searchset = change(change(source, "type", "searchset"), "entry[1]", outcome);
 

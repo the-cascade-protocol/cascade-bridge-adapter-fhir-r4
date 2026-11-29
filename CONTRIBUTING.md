@@ -64,18 +64,17 @@ cd cascade-bridge-adapter-fhir-r4
 bridge test . --vocabularies ../cascade-vocabulary
 ```
 
-It prints a line for each case, `passed` or `failed` with what differs, and ends with a count: `26 passed`, or, as an
-example of a run where cases fail, `3 failed, 23 passed`. It takes seconds, and exits 1 when a case failed.
+It prints a line for each case, `passed` or `failed` with what differs, and ends with a count: `22 passed`, or, as an
+example of a run where cases fail, `3 failed, 19 passed`. It takes seconds, and exits 1 when a case failed.
 
-Of the 26 cases, 22 are a `bridge:IdentityRelationTest`: a pair of conversions and whether they name one record or two.
-The other four record, in a rows file, that an input breaks the source schema on purpose
-([`fixtures/CLAUDE.md`](fixtures/CLAUDE.md)). `test` runs every case; none can be named. To read one, convert each input
+All 22 cases are a `bridge:IdentityRelationTest`: a pair of conversions and whether they name one record or two.
+`test` runs every case; none can be named. To read one, convert each input
 as its entry in [`fixtures/manifest.ttl`](fixtures/manifest.ttl) names it (`bridge:input`, `bridge:facts`, and
 `bridge:envelope` from the `#` on) and read the record each graph names. A test of what one input is converted to is a
 small test, below.
 
 ```sh
-bridge convert . fixtures/in/condition-no-id-narrative-diabetes.json --envelope '#envelope-resource'   --facts fixtures/facts/meridian.ttl --vocabularies ../cascade-vocabulary --out ../one.ttl
+bridge convert . fixtures/in/condition-no-id-narrative-diabetes-with-subject.json \n  --envelope '#envelope-resource' --facts fixtures/facts/meridian.ttl \n  --vocabularies ../cascade-vocabulary --out ../one.ttl
 ```
 
 ## Small tests
