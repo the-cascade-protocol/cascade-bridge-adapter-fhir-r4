@@ -1,9 +1,0 @@
-?body	?record	?at	?value
-<https://datatracker.ietf.org/doc/html/draft-wright-json-schema-validation-01#section-6.28>	"/entry/1"	"/resource"	
-<https://datatracker.ietf.org/doc/html/draft-wright-json-schema-validation-01#section-6.28>	"/entry/2"	"/resource"	
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#dateNotCarried>	"/entry/0"	"/resource/authoredOn"	"2026-02-30"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#dateNotCarried>	"/entry/0"	"/resource/dispenseRequest/validityPeriod/end"	"2025-02-29"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#dateNotCarried>	"/entry/0"	"/resource/dispenseRequest/validityPeriod/start"	"2026-02-30"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#dateNotCarried>	"/entry/0"	"/resource/dosageInstruction/0/timing/repeat/boundsPeriod/end"	"2025-02-29"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#dateNotCarried>	"/entry/1"	"/resource/effectiveDateTime"	"2026-13-45"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#dateNotCarried>	"/entry/2"	"/resource/whenPrepared"	"2026-04-31"

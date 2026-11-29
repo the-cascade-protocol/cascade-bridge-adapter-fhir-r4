@@ -1,6 +1,0 @@
-?body	?record	?at	?value
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#ndcNotNormalised>	"/entry/1"	"/resource/medicationCodeableConcept/coding/0/code"	"12345"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#userSelectedNotCarried>	"/entry/0"	"/resource/medicationCodeableConcept/coding/1/userSelected"	"true"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#userSelectedNotCarried>	"/entry/0"	"/resource/medicationCodeableConcept/coding/2/userSelected"	"false"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#userSelectedNotCarried>	"/entry/0"	"/resource/medicationCodeableConcept/coding/3/userSelected"	"false"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#userSelectedNotCarried>	"/entry/1"	"/resource/medicationCodeableConcept/coding/0/userSelected"	"true"
