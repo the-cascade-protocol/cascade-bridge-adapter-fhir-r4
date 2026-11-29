@@ -11,12 +11,14 @@ const source = JSON.parse(readFileSync(new URL("./composition.json", import.meta
 const facts = "fixtures/facts/meridian.ttl";
 const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
 
-// The roles the converted document gives the Organization it was converted for, as terms, sorted.
+// The roles the converted document gives the Organization it was converted for, as terms, sorted. The chain:
+// document --wasGeneratedBy--> writing --qualifiedAssociation--> association { agent, hadRole }
 function rolesOf({ arrival, record, node }) {
-  const document = node(arrival["oa:hasSource"][0]);
-  const writings = document["prov:wasGeneratedBy"].map((writing) => node(writing));
-  const associations = writings.flatMap((writing) => writing["prov:qualifiedAssociation"] ?? []).map((a) => node(a));
-  return associations.filter((a) => a["prov:agent"][0] === record.id).map((a) => a["prov:hadRole"][0]).sort();
+  const document = node(arrival["oa:hasSource"]);
+  const writings = (document["prov:wasGeneratedBy"] ?? []).map((writing) => node(writing));
+  const associations = writings.flatMap((writing) => writing["prov:qualifiedAssociation"] ?? []);
+  const ours = associations.map((association) => node(association)).filter((a) => a["prov:agent"]?.[0] === record.id);
+  return ours.map((association) => association["prov:hadRole"]?.[0]).sort();
 }
 
 // The contained Organization of `document`.
@@ -48,12 +50,16 @@ test("Composition/author/reference and custodian/reference naming one Organizati
   assert.deepEqual(rolesOf(organization(source)), ["cascade:AuthorRole", "cascade:CustodianRole"]);
 });
 
+// A document Bundle of a Composition written by Organization/clinic-1 and kept by Organization/clinic-2.
+const authored = { ...source, contained: undefined, author: [{ reference: "Organization/clinic-1" }] };
+const kept = change(authored, "custodian", { reference: "Organization/clinic-2" });
+const bundle = documentOf(kept, "clinic-1", "clinic-2");
+
 test("Composition/author/reference to Organization/<id> names the Organization held on the server", () => {
-  const composition = { ...source, contained: undefined, author: [{ reference: "Organization/clinic-1" }] };
-  const custodian = { reference: "Organization/clinic-2" };
-  const bundle = documentOf(change(composition, "custodian", custodian), "clinic-1", "clinic-2");
-  const author = convert(bundle, { at: "/entry/1", facts });
-  assert.deepEqual(rolesOf(author), ["cascade:AuthorRole"]);
+  assert.deepEqual(rolesOf(convert(bundle, { at: "/entry/1", facts })), ["cascade:AuthorRole"]);
+});
+
+test("Composition/custodian/reference to Organization/<id> names the Organization held on the server", () => {
   assert.deepEqual(rolesOf(convert(bundle, { at: "/entry/2", facts })), ["cascade:CustodianRole"]);
 });
 

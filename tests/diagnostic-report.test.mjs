@@ -18,6 +18,27 @@ const base64 = (text) => Buffer.from(text).toString("base64");
 // The document with these attachments as its presentedForm.
 const presenting = (...attachments) => change(source, "presentedForm", attachments);
 
+// The sample's two attachments as nodes: the first (a PDF, by url) and the second (text).
+const pdfAttachment = node(version["cascade:attachment"]);
+const textAttachment = node(version["cascade:attachment"].slice(1));
+
+// The narrativeText of the document with `html` in its text/div and no attachment to carry the text instead.
+const narrated = (html) => {
+  const div = `<div xmlns="http://www.w3.org/1999/xhtml">${html}</div>`;
+  const unattached = change(source, "presentedForm", undefined);
+  return convert(change(unattached, "text", { status: "generated", div })).version["cascade:narrativeText"];
+};
+
+// The Observation of a laboratory result with this id and LOINC code.
+const laboratory = { system: "http://terminology.hl7.org/CodeSystem/observation-category", code: "laboratory" };
+const observation = (id, code) => ({
+  resourceType: "Observation",
+  id,
+  status: "final",
+  category: [{ coding: [laboratory] }],
+  code: { coding: [{ system: LOINC, code }] },
+});
+
 test("DiagnosticReport/id is the record's sourceRecordId, and the end of its sourceUrl", () => {
   assert.deepEqual(record["cascade:sourceRecordId"], [source.id]);
   assert.deepEqual(record["cascade:sourceUrl"], [`${SERVER}/DiagnosticReport/${source.id}`]);
@@ -36,7 +57,7 @@ test("DiagnosticReport/meta: versionId and lastUpdated are the arrival's pav:ver
 test("DiagnosticReport/text/div is narrativeText when no attachment carries the text, without its markup", () => {
   const unattached = convert(change(source, "presentedForm", undefined));
   assert.deepEqual(unattached.version["cascade:narrativeText"], ["Vitamin B12 low."]);
-  assert.deepEqual(unattached.notes["/text/div"], undefined);
+  assert.equal(unattached.notes["/text/div"], undefined);
 });
 
 test("DiagnosticReport/text/div is not carried where a text attachment is the text, and is reported", () => {
@@ -60,31 +81,38 @@ test("DiagnosticReport/category/coding/system types the reportCategory, whatever
   assert.deepEqual(other.version["cascade:reportCategory"], ["9^^http://example.org/kinds"]);
 });
 
-test("DiagnosticReport/code/coding/system: a LOINC or SNOMED CT code is a reportCode, the code in its table", () => {
-  const snomed = { system: "http://snomed.info/sct", code: "104915006" };
-  const coded = convert(change(source, "code.coding", [{ system: LOINC, code: "2132-9" }, snomed]));
-  assert.deepEqual(coded.version["cascade:reportCode"], [
-    "http://loinc.org/rdf/2132-9",
-    "http://snomed.info/id/104915006",
-  ]);
+test("DiagnosticReport/code/coding/system: a LOINC code is a reportCode, the code in its table", () => {
+  assert.deepEqual(version["cascade:reportCode"], ["http://loinc.org/rdf/2132-9"]);
+});
+
+test("DiagnosticReport/code/coding/system: a SNOMED CT code is a reportCode, the code in its table", () => {
+  const snomed = convert(change(source, "code.coding", [{ system: "http://snomed.info/sct", code: "104915006" }]));
+  assert.deepEqual(snomed.version["cascade:reportCode"], ["http://snomed.info/id/104915006"]);
 });
 
 test("DiagnosticReport/code/coding/system: the code of any other system is a reportCodeInOtherSystem", () => {
   assert.deepEqual(version["cascade:reportCodeInOtherSystem"], ["B12^^https://lab.example/report-codes"]);
 });
 
-test("DiagnosticReport/code/coding/code is read trimmed; a blank one is not carried, and is reported", () => {
+test("DiagnosticReport/code/coding/code is read trimmed", () => {
   const padded = convert(change(source, "code.coding", [{ system: LOINC, code: " 2132-9 " }]));
   assert.deepEqual(padded.version["cascade:reportCode"], ["http://loinc.org/rdf/2132-9"]);
+});
+
+test("DiagnosticReport/code/coding/code that is blank is not carried, and is reported", () => {
   const blank = convert(change(source, "code.coding", [{ system: LOINC, code: " " }]));
   assert.equal(blank.version["cascade:reportCode"], undefined);
   assert.deepEqual(blank.notes["/code/coding/0/code"], { "fhirr4:codingNotCarried": " " });
 });
 
 test("DiagnosticReport/code/coding/display is reportName when there is no code/text: the first display", () => {
+  const first = convert(change(source, "code.text", undefined));
+  assert.deepEqual(first.version["cascade:reportName"], ["Cobalamin in Serum"]);
+});
+
+test("DiagnosticReport/code/coding/display is the second coding's when the first has none", () => {
+  assert.equal(source.code.coding.length, 2);
   const untexted = change(source, "code.text", undefined);
-  const first = convert(change(untexted, "code.coding[0].display", "First display"));
-  assert.deepEqual(first.version["cascade:reportName"], ["First display"]);
   const displayless = change(untexted, "code.coding[0].display", undefined);
   const second = convert(change(displayless, "code.coding[1].display", "Second display"));
   assert.deepEqual(second.version["cascade:reportName"], ["Second display"]);
@@ -95,7 +123,7 @@ test("DiagnosticReport/code/text is reportName", () => {
 });
 
 test("DiagnosticReport/subject/reference links the report to that patient's record", () => {
-  const patient = convert({ resourceType: "Patient", id: source.subject.reference.split("/")[1] }, { facts });
+  const patient = convert({ resourceType: "Patient", id: "pat-b12" }, { facts });
   assert.deepEqual(version["cascade:patient"], [patient.record.id]);
 });
 
@@ -109,6 +137,11 @@ test("DiagnosticReport/effectiveDateTime is reportEffectiveTime, typed by how pr
   assert.deepEqual(version["cascade:reportEffectiveTime"], [`${source.effectiveDateTime}^^xsd:date`]);
   const year = convert(change(source, "effectiveDateTime", "2019"));
   assert.deepEqual(year.version["cascade:reportEffectiveTime"], ["2019^^xsd:gYear"]);
+});
+
+test("DiagnosticReport/effectiveDateTime written to the month is reportEffectiveTime as a gYearMonth", () => {
+  const month = convert(change(source, "effectiveDateTime", "2019-03"));
+  assert.deepEqual(month.version["cascade:reportEffectiveTime"], ["2019-03^^xsd:gYearMonth"]);
 });
 
 test("DiagnosticReport/effectiveDateTime written to the minute is reportEffectiveTime padded to the second", () => {
@@ -126,6 +159,11 @@ test("DiagnosticReport/_effectiveDateTime/extension: a data-absent-reason says w
   const withoutTime = change(source, "effectiveDateTime", undefined);
   const unknown = convert(change(withoutTime, "_effectiveDateTime", { extension: [ABSENT_REASON] }));
   assert.deepEqual(unknown.absent, { "cascade:reportEffectiveTime": UNKNOWN });
+});
+
+test("DiagnosticReport/_effectiveDateTime/extension beside a written effectiveDateTime gives no absent reason", () => {
+  const written = convert(change(source, "_effectiveDateTime", { extension: [ABSENT_REASON] }));
+  assert.deepEqual(written.absent, {});
 });
 
 test("DiagnosticReport/effectivePeriod/start is reportEffectiveTime when there is no effectiveDateTime", () => {
@@ -150,6 +188,11 @@ test("DiagnosticReport/_issued/extension: a data-absent-reason says why there is
   assert.deepEqual(unknown.absent, { "cascade:reportIssuedTime": UNKNOWN });
 });
 
+test("DiagnosticReport/_issued/extension beside a written issued gives no absent reason", () => {
+  const written = convert(change(source, "_issued", { extension: [ABSENT_REASON] }));
+  assert.deepEqual(written.absent, {});
+});
+
 test("DiagnosticReport/performer/reference attributes the report to that Organization's record", () => {
   const name = { resourceType: "Organization", id: "lab-1", name: "Lab One" };
   const entries = [{ fullUrl: `${SERVER}/Organization/lab-1`, resource: name }, { resource: source }];
@@ -166,15 +209,7 @@ test("DiagnosticReport/performer/reference to a Practitioner attributes nothing 
 });
 
 test("DiagnosticReport/result/reference to Observation/<id> links the report to that Observation's record", () => {
-  const laboratory = { system: "http://terminology.hl7.org/CodeSystem/observation-category", code: "laboratory" };
-  const observation = {
-    resourceType: "Observation",
-    id: source.result[0].reference.split("/")[1],
-    status: "final",
-    category: [{ coding: [laboratory] }],
-    code: { coding: [{ system: LOINC, code: "2132-9" }] },
-  };
-  const result = convert(observation, { facts });
+  const result = convert(observation("b12-1", "2132-9"), { facts });
   assert.deepEqual(version["obo:RO_0002351"], [result.record.id]);
 });
 
@@ -205,12 +240,12 @@ test("DiagnosticReport/presentedForm: each attachment is a node numbered from 1 
 });
 
 test("Attachment/contentType is attachmentContentType", () => {
-  assert.deepEqual(node(`${version.id}#attachment-1`)["cascade:attachmentContentType"], ["application/pdf"]);
-  assert.deepEqual(node(`${version.id}#attachment-2`)["cascade:attachmentContentType"], ["text/plain"]);
+  assert.deepEqual(pdfAttachment["cascade:attachmentContentType"], ["application/pdf"]);
+  assert.deepEqual(textAttachment["cascade:attachmentContentType"], ["text/plain"]);
 });
 
 test("Attachment/url is attachmentUrl, as the source wrote it", () => {
-  assert.deepEqual(node(`${version.id}#attachment-1`)["cascade:attachmentUrl"], ["Binary/b12-pdf^^xsd:anyURI"]);
+  assert.deepEqual(pdfAttachment["cascade:attachmentUrl"], ["Binary/b12-pdf^^xsd:anyURI"]);
 });
 
 test("Attachment/url with no data reports the content as not read, at the url, its content type the value", () => {
@@ -218,12 +253,15 @@ test("Attachment/url with no data reports the content as not read, at the url, i
 });
 
 test("Attachment/title is attachmentTitle", () => {
-  assert.deepEqual(node(`${version.id}#attachment-1`)["cascade:attachmentTitle"], ["Report"]);
+  assert.deepEqual(pdfAttachment["cascade:attachmentTitle"], ["Report"]);
 });
 
-test("Attachment/data of type text/plain is narrativeText, decoded; the node does not hold it", () => {
+test("Attachment/data of type text/plain is narrativeText, decoded", () => {
   assert.deepEqual(version["cascade:narrativeText"], ["Low vitamin B12."]);
-  assert.deepEqual(Object.keys(node(`${version.id}#attachment-2`)).sort(), ["cascade:attachmentContentType", "id"]);
+});
+
+test("Attachment/data of type text/plain is not held by the attachment's node", () => {
+  assert.deepEqual(Object.keys(textAttachment).sort(), ["cascade:attachmentContentType", "id"]);
 });
 
 test("Attachment/data of type text/html is narrativeText without its markup, a block of it on its own line", () => {
@@ -265,21 +303,15 @@ test("DiagnosticReport/conclusion that is empty is not carried", () => {
   assert.equal(convert(change(source, "conclusion", "")).version["cascade:reportConclusion"], undefined);
 });
 
+// This test holds a suspected defect: an empty code/text should not hide a coding's display.
 test("DiagnosticReport/code/text that is empty leaves no reportName, though a coding has a display", () => {
   assert.equal(source.code.coding[0].display, "Cobalamin in Serum");
   assert.equal(convert(change(source, "code.text", "")).version["cascade:reportName"], undefined);
 });
 
 test("DiagnosticReport/result/reference of '#' and an id links the report to the Observation it contains", () => {
-  const laboratory = { system: "http://terminology.hl7.org/CodeSystem/observation-category", code: "laboratory" };
-  const folate = {
-    resourceType: "Observation",
-    id: "folate",
-    status: "final",
-    category: [{ coding: [laboratory] }],
-    code: { coding: [{ system: LOINC, code: "2284-8" }] },
-  };
-  const containing = change(change(source, "contained", [folate]), "result", [{ reference: "#folate" }]);
+  const withFolate = change(source, "contained", [observation("folate", "2284-8")]);
+  const containing = change(withFolate, "result", [{ reference: "#folate" }]);
   const contained = convert(containing, { at: "/contained/0", facts });
   assert.deepEqual(convert(containing, { facts }).version["obo:RO_0002351"], [contained.record.id]);
 });
@@ -295,12 +327,28 @@ test("DiagnosticReport/issued with fractions of a second is reportIssuedTime as 
   assert.deepEqual(fractional.version["cascade:reportIssuedTime"], ["2026-08-14T10:00:00.25Z^^xsd:dateTime"]);
 });
 
-test("DiagnosticReport/text/div: a block tag breaks the line, other tags go, entities and references are read", () => {
-  const entities = "&lt; 200 pg/mL&#160;&amp; folate &quot;normal&quot;, diet &apos;mixed&apos;&nbsp;&#x2014; repeat";
-  const div = `<div xmlns="http://www.w3.org/1999/xhtml"><p>B12 ${entities}<br/>in 3 months</p><b>Low</b></div>`;
-  const marked = convert(change(change(source, "text", { status: "generated", div }), "presentedForm", undefined));
-  const expected = "B12 < 200 pg/mL & folate \"normal\", diet 'mixed' — repeat\nin 3 months\nLow";
-  assert.deepEqual(marked.version["cascade:narrativeText"], [expected]);
+test("DiagnosticReport/text/div: a block tag breaks the line, and other tags go", () => {
+  assert.deepEqual(narrated("<p>B12<br/>in 3 months</p><b>Low</b>"), ["B12\nin 3 months\nLow"]);
+});
+
+test("DiagnosticReport/text/div: a table's rows and cells each break the line", () => {
+  assert.deepEqual(narrated("<table><tr><td>B12</td><td>150 pg/mL</td></tr></table>"), ["B12\n150 pg/mL"]);
+});
+
+test("DiagnosticReport/text/div: the entities &lt; &gt; &amp; &quot; &apos; are read", () => {
+  assert.deepEqual(narrated("&lt;200 &gt;100 &amp; &quot;low&quot; &apos;B12&apos;"), [`<200 >100 & "low" 'B12'`]);
+});
+
+test("DiagnosticReport/text/div: the numeric entity &#39; is read as an apostrophe", () => {
+  assert.deepEqual(narrated("&#39;B12&#39;"), ["'B12'"]);
+});
+
+test("DiagnosticReport/text/div: the numeric entities &#160; and &#8211; and the hex &#x2014; are read", () => {
+  assert.deepEqual(narrated("B12&#160;low &#8211; repeat &#x2014; again"), ["B12 low – repeat — again"]);
+});
+
+test("DiagnosticReport/text/div: &nbsp; is read as a space", () => {
+  assert.deepEqual(narrated("B12&nbsp;low"), ["B12 low"]);
 });
 
 test("Attachment/data of text/plain is kept as written, trimmed; one of only white space is passed over", () => {

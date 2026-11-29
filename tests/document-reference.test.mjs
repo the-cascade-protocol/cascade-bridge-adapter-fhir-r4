@@ -18,6 +18,10 @@ const IHE_FORMATS = "http://ihe.net/fhir/ValueSet/IHE.FormatCode.codesystem";
 const STRUCTURED = "urn:hl7-org:sdwg:ccda-structuredBody:2.1";
 const base64 = (text) => Buffer.from(text).toString("base64");
 
+// The sample's two attachments as nodes: the first (a text note) and the second (a PDF, by url).
+const noteAttachment = node(version["cascade:attachment"]);
+const pdfAttachment = node(version["cascade:attachment"].slice(1));
+
 // The document with this format on its one content, a text attachment.
 const formatted = (system, code) => {
   const attachment = { contentType: "text/plain", data: base64("A") };
@@ -59,6 +63,9 @@ test("DocumentReference/masterIdentifier/system types the noteOrDocumentMasterId
   assert.deepEqual(version["cascade:noteOrDocumentMasterIdentifier"], [
     "urn:oid:2.16.840.1.113883.19.5.99999.1^^urn:ietf:rfc:3986",
   ]);
+});
+
+test("DocumentReference/masterIdentifier/system of an https address types it by that address", () => {
   const clinic = convert(change(source, "masterIdentifier", { system: "https://clinic.example/ids", value: "doc-4" }));
   assert.deepEqual(clinic.version["cascade:noteOrDocumentMasterIdentifier"], ["doc-4^^https://clinic.example/ids"]);
 });
@@ -71,21 +78,31 @@ test("DocumentReference/docStatus is noteOrDocumentContentStatus", () => {
   assert.deepEqual(version["cascade:noteOrDocumentContentStatus"], [source.docStatus]);
 });
 
+test("DocumentReference/docStatus that is empty is not carried", () => {
+  assert.equal(convert(change(source, "docStatus", "")).version["cascade:noteOrDocumentContentStatus"], undefined);
+});
+
 test("DocumentReference/type/coding/system: a LOINC code is a noteOrDocumentTypeCode, the code in its table", () => {
   assert.deepEqual(version["cascade:noteOrDocumentTypeCode"], ["http://loinc.org/rdf/11506-3"]);
 });
 
 test("DocumentReference/type/coding/system: any other system's code is a TypeCodeInOtherSystem", () => {
   assert.deepEqual(version["cascade:noteOrDocumentTypeCodeInOtherSystem"], ["PN^^https://clinic.example/note-types"]);
+});
+
+test("DocumentReference/type/coding/system: a SNOMED CT code is a TypeCodeInOtherSystem, not a TypeCode", () => {
   const snomed = { system: "http://snomed.info/sct", code: "371530004" };
   const other = convert(change(source, "type.coding", [snomed]));
   assert.deepEqual(other.version["cascade:noteOrDocumentTypeCodeInOtherSystem"], [`371530004^^${snomed.system}`]);
   assert.equal(other.version["cascade:noteOrDocumentTypeCode"], undefined);
 });
 
-test("DocumentReference/type/coding/code is read trimmed; a blank one is not carried, and is reported", () => {
+test("DocumentReference/type/coding/code is read trimmed", () => {
   const padded = convert(change(source, "type.coding", [{ system: LOINC, code: " 11506-3 " }]));
   assert.deepEqual(padded.version["cascade:noteOrDocumentTypeCode"], ["http://loinc.org/rdf/11506-3"]);
+});
+
+test("DocumentReference/type/coding/code that is blank is not carried, and is reported", () => {
   const blank = convert(change(source, "type.coding", [{ system: LOINC, code: " " }]));
   assert.equal(blank.version["cascade:noteOrDocumentTypeCode"], undefined);
   assert.deepEqual(blank.notes["/type/coding/0/code"], { "fhirr4:codingNotCarried": " " });
@@ -101,7 +118,7 @@ test("DocumentReference/type/text is noteOrDocumentTypeName", () => {
 });
 
 test("DocumentReference/subject/reference links the document to that patient's record", () => {
-  const patient = convert({ resourceType: "Patient", id: source.subject.reference.split("/")[1] }, { facts });
+  const patient = convert({ resourceType: "Patient", id: "pat-visit" }, { facts });
   assert.deepEqual(version["cascade:patient"], [patient.record.id]);
 });
 
@@ -115,6 +132,16 @@ test("DocumentReference/date is noteOrDocumentDate, typed by how precisely it wa
   assert.deepEqual(version["cascade:noteOrDocumentDate"], [`${source.date}^^xsd:dateTime`]);
   const year = convert(change(source, "date", "2026"));
   assert.deepEqual(year.version["cascade:noteOrDocumentDate"], ["2026^^xsd:gYear"]);
+});
+
+test("DocumentReference/date written to the month is noteOrDocumentDate as a gYearMonth", () => {
+  const month = convert(change(source, "date", "2026-07"));
+  assert.deepEqual(month.version["cascade:noteOrDocumentDate"], ["2026-07^^xsd:gYearMonth"]);
+});
+
+test("DocumentReference/date written to the day is noteOrDocumentDate as a date", () => {
+  const day = convert(change(source, "date", "2026-07-02"));
+  assert.deepEqual(day.version["cascade:noteOrDocumentDate"], ["2026-07-02^^xsd:date"]);
 });
 
 test("DocumentReference/date that is not a date is not carried, and is reported", () => {
@@ -148,10 +175,32 @@ test("DocumentReference/description is noteOrDocumentTitle", () => {
   assert.deepEqual(version["cascade:noteOrDocumentTitle"], [source.description]);
 });
 
+test("DocumentReference/description that is empty is not carried", () => {
+  assert.equal(convert(change(source, "description", "")).version["cascade:noteOrDocumentTitle"], undefined);
+});
+
 test("DocumentReference/content/attachment: each is an attachment node numbered from 1 by its place in content", () => {
   assert.deepEqual(version["cascade:attachment"], [`${version.id}#attachment-1`, `${version.id}#attachment-2`]);
-  assert.deepEqual(node(`${version.id}#attachment-1`)["cascade:attachmentTitle"], ["Note"]);
-  assert.deepEqual(node(`${version.id}#attachment-2`)["cascade:attachmentUrl"], ["Binary/visit-pdf^^xsd:anyURI"]);
+  assert.deepEqual(noteAttachment["cascade:attachmentTitle"], ["Note"]);
+  assert.deepEqual(pdfAttachment["cascade:attachmentUrl"], ["Binary/visit-pdf^^xsd:anyURI"]);
+});
+
+test("DocumentReference/content/attachment/url with no data is reported at the url, with its content type", () => {
+  assert.deepEqual(notes["/content/1/attachment/url"], { "fhirr4:attachmentDataNotRead": "application/pdf" });
+});
+
+test("DocumentReference/content/attachment/data of any other type is reported at the data, with its type", () => {
+  const pdf = { contentType: "application/pdf", data: base64("%PDF-1.4") };
+  const withData = convert(change(source, "content", [{ attachment: pdf }]), { facts });
+  const reported = { "fhirr4:attachmentDataNotRead": "application/pdf" };
+  assert.deepEqual(withData.notes["/content/0/attachment/data"], reported);
+});
+
+test("DocumentReference/content/attachment/data of a second text attachment is reported, and not carried", () => {
+  const second = { contentType: "text/plain", data: base64("Second") };
+  const two = convert(change(source, "content[1]", { attachment: second }), { facts });
+  assert.deepEqual(two.version["cascade:narrativeText"], ["Visit note text."]);
+  assert.deepEqual(two.notes["/content/1/attachment/data"], { "fhirr4:textAttachmentNotCarried": "text/plain" });
 });
 
 test("DocumentReference/content/format/code: a structured C-CDA document is no record, and is reported", () => {
@@ -168,9 +217,8 @@ test("DocumentReference/content/format/system: the HL7 and both IHE format code 
   const hl7 = "http://terminology.hl7.org/CodeSystem/v3-HL7DocumentFormatCodes";
   const ihe = "http://ihe.net/fhir/ihe.formatcode.fhir/CodeSystem/formatcode";
   for (const system of [hl7, IHE_FORMATS, ihe]) {
-    assert.deepEqual(reportedWithoutRecord(formatted(system, STRUCTURED), { facts })[""], {
-      "fhirr4:documentReferenceToCcdaDocument": STRUCTURED,
-    });
+    const reported = reportedWithoutRecord(formatted(system, STRUCTURED), { facts })[""];
+    assert.deepEqual(reported, { "fhirr4:documentReferenceToCcdaDocument": STRUCTURED }, system);
   }
 });
 
@@ -207,6 +255,7 @@ test("DocumentReference/identifier is not carried, and is reported", () => {
   assert.deepEqual(identified.notes["/identifier/0"], reported);
 });
 
+// This test holds a suspected defect: an empty type/text should not hide a coding's display.
 test("DocumentReference/type/text that is empty leaves no TypeName, though a coding has a display", () => {
   assert.equal(source.type.coding[0].display, "Progress note");
   assert.equal(convert(change(source, "type.text", "")).version["cascade:noteOrDocumentTypeName"], undefined);
@@ -218,6 +267,7 @@ test("DocumentReference/date written to the minute is noteOrDocumentDate padded 
 });
 
 test("DocumentReference/type/coding/display is the second coding's when the first has none", () => {
+  assert.equal(source.type.coding.length, 2);
   const untexted = change(source, "type.text", undefined);
   const displayless = change(untexted, "type.coding[0].display", undefined);
   const second = convert(change(displayless, "type.coding[1].display", "Second display"));
@@ -235,7 +285,8 @@ test("DocumentReference/author/reference to two Organizations attributes nothing
 
 test("DocumentReference/content/format/code: a structured C-CDA document is reported for nothing else it holds", () => {
   const undefinedReason = { extension: [{ ...ABSENT_REASON, valueCode: "no-such-reason" }] };
-  const undated = change(change(formatted(IHE_FORMATS, STRUCTURED), "date", undefined), "_date", undefinedReason);
+  const dateless = change(formatted(IHE_FORMATS, STRUCTURED), "date", undefined);
+  const undated = change(dateless, "_date", undefinedReason);
   const ccda = reportedWithoutRecord(change(undated, "type.coding", [{ code: "11506-3" }]), { facts });
   assert.deepEqual(Object.keys(ccda).sort(), ["", "/text/div"]);
 });
