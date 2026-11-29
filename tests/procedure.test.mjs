@@ -1,0 +1,228 @@
+// How each field of a FHIR Procedure is mapped: a test for each line of vocab/fhir-carried.txt,
+// its name starting with that line. `source` is converted once; a test that needs the document to
+// differ converts a copy with that one place changed.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+
+const source = JSON.parse(readFileSync(new URL("./procedure.json", import.meta.url), "utf8"));
+const facts = "fixtures/facts/meridian.ttl";
+const { version, record, arrival } = convert(source, { facts });
+const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
+const SNOMED = "http://snomed.info/sct";
+const ABSENT_REASON = { url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: "unknown" };
+const UNKNOWN = "https://ns.cascadeprotocol.org/codes/data-absent-reason/unknown";
+
+// A performed period in place of the document's performedDateTime.
+const performedOver = (period) => change(change(source, "performedDateTime", undefined), "performedPeriod", period);
+
+test("Procedure/id is the record's sourceRecordId, and the end of its sourceUrl", () => {
+  assert.deepEqual(record["cascade:sourceRecordId"], [source.id]);
+  assert.deepEqual(record["cascade:sourceUrl"], [`${SERVER}/Procedure/${source.id}`]);
+});
+
+test("Procedure/id names the record: another id, another record; the same id, other content, the same", () => {
+  assert.notEqual(convert(change(source, "id", "another"), { facts }).record.id, record.id);
+  assert.equal(convert(change(source, "performedDateTime", "2020-01-01"), { facts }).record.id, record.id);
+});
+
+test("Procedure/meta: versionId and lastUpdated are the arrival's pav:version and pav:lastUpdateOn", () => {
+  assert.deepEqual(arrival["pav:version"], [source.meta.versionId]);
+  assert.deepEqual(arrival["pav:lastUpdateOn"], [`${source.meta.lastUpdated}^^xsd:dateTime`]);
+});
+
+test("Procedure/status is workflowStatus", () => {
+  assert.deepEqual(version["cascade:workflowStatus"], [source.status]);
+});
+
+test("Procedure/code/extension: a data-absent-reason says why there is no procedureCode", () => {
+  const coded = change(source, "code", { extension: [ABSENT_REASON], text: "Colonoscopy" });
+  const unknown = convert(coded);
+  assert.equal(unknown.version["cascade:procedureCode"], undefined);
+  assert.deepEqual(unknown.absent, { "cascade:procedureCode": UNKNOWN });
+});
+
+test("Procedure/code/coding/system: the code of a system the vocabulary has an IRI form for is a procedureCode", () => {
+  assert.deepEqual(version["cascade:procedureCode"], [
+    "http://snomed.info/id/73761001",
+    "https://ns.cascadeprotocol.org/codes/cpt/45378",
+  ]);
+});
+
+test("Procedure/code/coding/system: the code of a system with no IRI form is a procedureCodeInOtherSystem", () => {
+  const hcpcs = "http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets";
+  assert.deepEqual(version["cascade:procedureCodeInOtherSystem"], [`G0105^^${hcpcs}`]);
+});
+
+test("Procedure/code/coding/system: a coding with no system is not carried, and is reported at its code", () => {
+  const unsystemed = convert(change(source, "code.coding", [{ code: "45378" }]), { facts });
+  assert.equal(unsystemed.version["cascade:procedureCode"], undefined);
+  assert.deepEqual(unsystemed.notes["/code/coding/0/code"], { "fhirr4:codingNotCarried": "45378" });
+});
+
+test("Procedure/code/coding/system: a coding with a system and no code is not carried, reported at its system", () => {
+  const uncoded = convert(change(source, "code.coding", [{ system: SNOMED }]), { facts });
+  assert.equal(uncoded.version["cascade:procedureCode"], undefined);
+  assert.deepEqual(uncoded.notes["/code/coding/0/system"], { "fhirr4:codingNotCarried": SNOMED });
+});
+
+test("Procedure/code/coding/code is a procedureCode: the code's term in its system's table, without its blanks", () => {
+  const padded = convert(change(source, "code.coding", [{ system: SNOMED, code: " 73761001 " }]));
+  assert.deepEqual(padded.version["cascade:procedureCode"], ["http://snomed.info/id/73761001"]);
+});
+
+test("Procedure/code/coding/code that is blank is not carried, and is reported at its code", () => {
+  const blank = convert(change(source, "code.coding", [{ system: SNOMED, code: "  " }]), { facts });
+  assert.equal(blank.version["cascade:procedureCode"], undefined);
+  assert.deepEqual(blank.notes["/code/coding/0/code"], { "fhirr4:codingNotCarried": "  " });
+});
+
+test("Procedure/code/coding/display is procedureName when there is no code/text: the first display", () => {
+  const displayed = change(source, "code.coding", [
+    { system: SNOMED, code: "73761001", display: "First display" },
+    { system: SNOMED, code: "12350003", display: "Second display" },
+  ]);
+  const untexted = change(displayed, "code.text", undefined);
+  assert.deepEqual(convert(untexted).version["cascade:procedureName"], ["First display"]);
+  const firstWithout = change(untexted, "code.coding[0].display", undefined);
+  assert.deepEqual(convert(firstWithout).version["cascade:procedureName"], ["Second display"]);
+});
+
+test("Procedure/code/text is procedureName", () => {
+  assert.deepEqual(version["cascade:procedureName"], [source.code.text]);
+});
+
+test("Procedure/subject/reference links the procedure to that patient's record", () => {
+  const patient = convert({ resourceType: "Patient", id: source.subject.reference.split("/")[1] }, { facts });
+  assert.deepEqual(version["cascade:patient"], [patient.record.id]);
+});
+
+test("Procedure/subject/reference to a Group, in a Bundle entry: no link, reported at the entry", () => {
+  const toGroup = change(source, "subject.reference", "Group/g1");
+  const bundle = { resourceType: "Bundle", type: "collection", entry: [{ resource: toGroup }] };
+  const group = convert(bundle, { at: "/entry/0", facts });
+  assert.equal(group.version["cascade:patient"], undefined);
+  assert.deepEqual(group.notes["/resource/subject/reference"], { "fhirr4:referenceNotToAPatient": "Group/g1" });
+});
+
+test("Procedure/performedDateTime is procedureDate, typed by how precisely it was written", () => {
+  assert.deepEqual(version["cascade:procedureDate"], [`${source.performedDateTime}^^xsd:date`]);
+  const year = convert(change(source, "performedDateTime", "2019"));
+  assert.deepEqual(year.version["cascade:procedureDate"], ["2019^^xsd:gYear"]);
+  const month = convert(change(source, "performedDateTime", "2019-03"));
+  assert.deepEqual(month.version["cascade:procedureDate"], ["2019-03^^xsd:gYearMonth"]);
+});
+
+test("Procedure/performedDateTime written to the minute is procedureDate padded to the second", () => {
+  const minute = convert(change(source, "performedDateTime", "2019-03-14T09:30Z"));
+  assert.deepEqual(minute.version["cascade:procedureDate"], ["2019-03-14T09:30:00Z^^xsd:dateTime"]);
+});
+
+test("Procedure/_performedDateTime/extension: a data-absent-reason says why there is no procedureDate", () => {
+  const withoutDate = change(source, "performedDateTime", undefined);
+  const unknown = convert(change(withoutDate, "_performedDateTime", { extension: [ABSENT_REASON] }));
+  assert.equal(unknown.version["cascade:procedureDate"], undefined);
+  assert.deepEqual(unknown.absent, { "cascade:procedureDate": UNKNOWN });
+});
+
+test("Procedure/performedPeriod/start is procedureDate when there is no performedDateTime", () => {
+  const period = convert(performedOver({ start: "2026-02-17T08:00Z", end: "2026-02-17T09:10Z" }));
+  assert.deepEqual(period.version["cascade:procedureDate"], ["2026-02-17T08:00:00Z^^xsd:dateTime"]);
+});
+
+// Beyond the list: what the mapping chooses between, and what it reports and does not carry.
+
+test("A Procedure's performedDateTime wins over its performedPeriod/start, which is reported", () => {
+  const beside = convert(change(source, "performedPeriod", { start: "2026-02-10" }), { facts });
+  assert.deepEqual(beside.version["cascade:procedureDate"], [`${source.performedDateTime}^^xsd:date`]);
+  assert.deepEqual(beside.notes["/performedPeriod/start"], { "fhirr4:performedPeriodStartBesideDate": "2026-02-10" });
+});
+
+test("A Procedure's performedDateTime wins over a performedPeriod/start that is no date, which is reported", () => {
+  const beside = convert(change(source, "performedPeriod", { start: "2026-02-30T08:00:00-05:00" }), { facts });
+  assert.deepEqual(beside.version["cascade:procedureDate"], [`${source.performedDateTime}^^xsd:date`]);
+  const reported = { "fhirr4:performedPeriodStartBesideDate": "2026-02-30T08:00:00-05:00" };
+  assert.deepEqual(beside.notes["/performedPeriod/start"], reported);
+});
+
+test("A Procedure's performedDateTime that is not a FHIR date is not replaced by its performedPeriod/start", () => {
+  const unreadable = change(source, "performedDateTime", "2026-02-30T09:00:00-05:00");
+  const beside = convert(change(unreadable, "performedPeriod", { start: "2026-03-04T08:00:00-05:00" }), { facts });
+  assert.equal(beside.version["cascade:procedureDate"], undefined);
+  assert.deepEqual(beside.notes["/performedDateTime"], { "fhirr4:dateNotCarried": "2026-02-30T09:00:00-05:00" });
+  const reported = { "fhirr4:performedPeriodStartBesideDate": "2026-03-04T08:00:00-05:00" };
+  assert.deepEqual(beside.notes["/performedPeriod/start"], reported);
+});
+
+test("A Procedure's performedPeriod/end is not carried, and is reported at its place", () => {
+  const ended = convert(performedOver({ start: "2026-02-17", end: "2026-02-18" }), { facts });
+  assert.deepEqual(ended.notes["/performedPeriod/end"], { "fhirr4:procedurePeriodEnd": "/performedPeriod/end" });
+});
+
+test("A Procedure's performedPeriod with an end and no start has no procedureDate", () => {
+  const endOnly = convert(performedOver({ end: "2026-02-18" }), { facts });
+  assert.equal(endOnly.version["cascade:procedureDate"], undefined);
+  assert.deepEqual(endOnly.notes["/performedPeriod/end"], { "fhirr4:procedurePeriodEnd": "/performedPeriod/end" });
+});
+
+test("A Procedure's performedDateTime that is not a FHIR date is not carried, and is reported at its place", () => {
+  const impossible = convert(change(source, "performedDateTime", "2026-02-31"), { facts });
+  assert.equal(impossible.version["cascade:procedureDate"], undefined);
+  assert.deepEqual(impossible.notes["/performedDateTime"], { "fhirr4:dateNotCarried": "2026-02-31" });
+});
+
+test("A Procedure's performedPeriod/start that is not a FHIR date is not carried, and is reported at its place", () => {
+  const impossible = convert(performedOver({ start: "2026-02-31" }), { facts });
+  assert.equal(impossible.version["cascade:procedureDate"], undefined);
+  assert.deepEqual(impossible.notes["/performedPeriod/start"], { "fhirr4:dateNotCarried": "2026-02-31" });
+});
+
+test("A Procedure's code in data-absent-reason says why there is no procedureCode, and is no code", () => {
+  const unknown = { system: "http://terminology.hl7.org/CodeSystem/data-absent-reason", code: "unknown" };
+  const absent = convert(change(source, "code.coding", [unknown]));
+  assert.equal(absent.version["cascade:procedureCode"], undefined);
+  assert.deepEqual(absent.absent, { "cascade:procedureCode": UNKNOWN });
+});
+
+test("A Procedure's code in v3 NullFlavor says why there is no procedureCode, as the source gave it", () => {
+  const unknown = { system: "http://terminology.hl7.org/CodeSystem/v3-NullFlavor", code: "UNK" };
+  const absent = convert(change(source, "code.coding", [unknown]));
+  assert.deepEqual(absent.absent, { "cascade:procedureCode": "https://ns.cascadeprotocol.org/codes/nullflavor/UNK" });
+});
+
+test("A Procedure's absent-reason code is no reason beside a real code: the real one is carried", () => {
+  const unknown = { system: "http://terminology.hl7.org/CodeSystem/data-absent-reason", code: "unknown" };
+  const beside = convert(change(source, "code.coding", [unknown, { system: SNOMED, code: "73761001" }]));
+  assert.deepEqual(beside.version["cascade:procedureCode"], ["http://snomed.info/id/73761001"]);
+  assert.deepEqual(beside.absent, {});
+});
+
+test("A Procedure's codings of one system are every one carried", () => {
+  const cpt = "http://www.ama-assn.org/go/cpt";
+  const codings = [{ system: cpt, code: "45378" }, { system: cpt, code: "45380" }];
+  const twoCpt = convert(change(source, "code.coding", codings));
+  assert.deepEqual(twoCpt.version["cascade:procedureCode"], [
+    "https://ns.cascadeprotocol.org/codes/cpt/45378",
+    "https://ns.cascadeprotocol.org/codes/cpt/45380",
+  ]);
+});
+
+test("A Procedure's encounter is not carried, and is reported at its reference", () => {
+  const encountered = convert(change(source, "encounter", { reference: "Encounter/enc-1" }), { facts });
+  const reported = { "fhirr4:encounterNotCarried": "/encounter/reference" };
+  assert.deepEqual(encountered.notes["/encounter/reference"], reported);
+  assert.deepEqual(encountered.version, version);
+});
+
+test("A Procedure's category given as text alone is not carried, and is reported at its text", () => {
+  const texted = convert(change(source, "category", { text: "Surgical procedure" }), { facts });
+  assert.deepEqual(texted.notes["/category/text"], { "fhirr4:categoryTextNotCarried": "Surgical procedure" });
+  assert.deepEqual(texted.version, version);
+});
+
+test("A Procedure with no id is named by what it holds: same content, same record; other, another", () => {
+  const unnamed = change(source, "id", undefined);
+  assert.equal(convert(unnamed).record.id, convert(unnamed).record.id);
+  assert.notEqual(convert(change(unnamed, "performedDateTime", "2020-01-01")).record.id, convert(unnamed).record.id);
+});
