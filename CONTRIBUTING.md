@@ -74,11 +74,11 @@ example of a run where cases fail, `3 failed, 246 passed`. It takes seconds, and
 way.
 
 ```sh
-bridge convert . fixtures/in/condition-categories-after-the-first-not-carried.json --envelope '#envelope-resource' \
-  --facts fixtures/facts/meridian.ttl --vocabularies ../cascade-vocabulary \
+bridge convert . fixtures/in/condition-patient-reference-userinfo.json --envelope '#envelope-resource' \
+  --facts fixtures/facts/condition-cond-htn-1.ttl --vocabularies ../cascade-vocabulary \
   --out ../one.ttl --finding-rows ../one-rows.tsv
-diff ../one.ttl fixtures/expected/condition-categories-after-the-first-not-carried.ttl
-diff ../one-rows.tsv fixtures/findings/condition-categories-after-the-first-not-carried.tsv
+diff ../one.ttl fixtures/expected/condition-patient-reference-userinfo.ttl
+diff ../one-rows.tsv fixtures/findings/condition-patient-reference-userinfo.tsv
 ```
 
 The expected graph is compared as a graph, so a text diff can differ only in the order of triples and the labels of
