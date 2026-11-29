@@ -55,6 +55,8 @@ in/sparql/               the detect rule, the document table, the mappings and t
 vocab/                   this adapter's own namespace: its gap scheme, the list of fields it carries and its lookup tables
 fixtures/                the test manifest and the inputs and facts its cases read
 tests/                   the small tests, a file for each kind of record, each test naming one carried field
+views/                   one SELECT for each kind of record, over a Bridge's graph; no Bridge runs them
+bench/                   the large inputs the performance workflow converts, and its manifest
 .github/workflows/       runs the specification's checks, then the small tests
 ```
 

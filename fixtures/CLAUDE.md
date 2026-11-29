@@ -22,9 +22,10 @@ file under `in/` unnormalised.
 An input is committed once. A case that needs the same bytes twice names one
 file in both of its entries.
 
-An input of a pair validates against
+An input of a case validates against
 the source schema: a Condition or MedicationStatement with nothing to say still
-names its `subject`.
+names its `subject`. What a conversion writes is said by the small tests of
+`../tests/`; no saved graph is compared whole.
 
 ## Checks CI cannot run
 

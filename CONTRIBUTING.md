@@ -128,13 +128,11 @@ Rules for the tests of the next kind of record:
 
 ## Say what the adapter carries
 
-[`vocab/fhir-carried.txt`](vocab/fhir-carried.txt) lists what the adapter carries, one line for each place: the type,
-then the path below it, as `AllergyIntolerance/criticality`
+[`vocab/fhir-carried.txt`](vocab/fhir-carried.txt) lists what the adapter carries
 ([the rule](https://github.com/the-cascade-protocol/cascade-bridge-spec/blob/main/adapter/README.md#saying-what-the-adapter-carries)).
 A path is written from the resource, so a reaction's severity is `AllergyIntolerance/reaction/severity`. The lines
 ending in `/extension`, such as `Condition/_onsetDateTime/extension`, are the places where `absent-reasons.rq` reads a
-data-absent-reason extension. A change that makes the adapter carry a field adds its line and a
-[small test](#small-tests) whose name starts with it; a change that stops carrying one removes the line and its test.
+data-absent-reason extension.
 
 ## What a pull request must pass
 
@@ -145,8 +143,7 @@ them you ran.
 ## Commits and pull requests
 
 Use conventional commits: `feat(adapter): ...`, `docs: ...`, `fix(fixtures): ...`. A fact copied from HL7 or a sibling
-repository names its source and date. Do not put a closing keyword (`closes`, `fixes`, `resolves`) before an issue the
-pull request does not finish: GitHub closes it whatever the rest of the sentence says.
+repository names its source and date.
 
 ## A change that spans two repositories
 
