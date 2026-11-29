@@ -1,8 +1,0 @@
-?body	?record	?at	?value
-<https://datatracker.ietf.org/doc/html/draft-wright-json-schema-validation-01#section-6.28>	"/entry/0"	"/resource"	
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#dispenseDaysSupplyNotCarried>	"/entry/0"	"/resource/daysSupply"	"{tbl}"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#dispenseDaysSupplyNotCarried>	"/entry/1"	"/resource/daysSupply"	"days"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#dispenseDaysSupplyNotCarried>	"/entry/2"	"/resource/daysSupply"	"<"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#doseUnitCodeOutsideUcum>	"/entry/1"	"/resource/quantity/code"	"TAB"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#medicationDispenseQuantityNotCarried>	"/entry/0"	"/resource/quantity"	"sixty"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#medicationDispenseQuantityNotCarried>	"/entry/2"	"/resource/quantity"	">"

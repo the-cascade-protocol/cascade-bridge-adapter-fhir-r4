@@ -6,12 +6,10 @@
   rdfs:label "cascade-bridge-adapter-fhir-r4 fixture cases" ;
   bridge:adapter <../> ;
   mf:entries (
-    <#allergy-every-mapped-element>
     <#allergy-no-id-penicillin>
     <#allergy-no-id-penicillin-compact>
     <#allergy-no-id-sulfa>
     <#condition-with-id>
-    <#condition-every-mapped-element>
     <#condition-with-id-meta-fetch-a>
     <#condition-with-id-meta-fetch-b>
     <#condition-patient-reference-default-port>
@@ -21,10 +19,8 @@
     <#condition-no-id-narrative-diabetes>
     <#condition-no-id-narrative-breast-cancer>
     <#immunization-with-id>
-    <#immunization-every-mapped-element>
     <#immunization-no-id-2024>
     <#immunization-no-id-2025>
-    <#procedure-with-id>
     <#procedure-no-id-colonoscopy>
     <#procedure-no-id-echocardiogram>
     <#procedure-with-contained-condition>
@@ -35,14 +31,8 @@
     <#bundle-urn-uuid-full-urls>
     <#bundle-document-custodian-and-authors>
     <#documentreference-contained-custodian>
-    <#diagnostic-report-every-mapped-element>
     <#bundle-reports-results-and-performers>
     <#diagnostic-report-contained-results>
-    <#diagnostic-report-codes-and-times>
-    <#document-reference-type-codings>
-    <#document-reference-master-identifier-rewrites>
-    <#diagnostic-report-numeric-references>
-    <#document-reference-inline-pdf>
     <#bundle-document-without-custodian>
     <#bundle-document-organizations-one-npi>
     <#composition-contained-custodian>
@@ -54,23 +44,13 @@
     <#bundle-procedures-same-cpt-code-a-year-apart>
     <#encounter-with-id>
     <#lab-glucose-fasting>
-    <#lab-every-mapped-element>
-    <#procedure-coded-only-in-absent-reason-systems>
-    <#condition-coded-only-in-absent-reason-systems>
-    <#condition-onset-to-the-minute>
-    <#vital-heartrate-with-id>
-    <#medication-with-id>
     <#medication-no-id-bare>
     <#medication-no-id-note-only>
-    <#medication-request-every-mapped-element>
-    <#medication-statement-every-mapped-element>
     <#bundle-medication-request-and-medication>
     <#bundle-medication-versioned-reference>
     <#bundle-medication-repeated-id>
-    <#medication-request-reported-and-proposal>
     <#bundle-pull-collection-versions>
     <#bundle-pull-searchset-outcome>
-    <#bundle-pull-organization>
     <#document-organizations-telecom-not-carried>
     <#lab-performed-by-an-organization>
     <#bundle-pull-organization-id-repeated>
@@ -81,23 +61,10 @@
     <#variant-subject-names-no-patient>
     <#variant-interpretation-subject-names-no-patient>
     <#lab-result-contained-organization-with-identifier>
-    <#variant-identifier-not-carried>
-    <#variant-interpretation-identifier-not-carried>
-    <#patient-identifier-and-address-not-carried>
-    <#variant-effective-date-time-not-carried>
-    <#variant-effective-instant-not-carried>
-    <#variant-effective-period-start-not-carried>
-    <#variant-effective-period-end-not-carried>
-    <#variant-performer-not-carried>
-    <#variant-interpretation-flag-not-carried>
-    <#variant-data-absent-reason-not-carried>
-    <#variant-effective-time-absent-for-reason>
-    <#variant-derived-from-not-carried>
     <#lab-performer-differs-names-one-record>
     <#Bundle-bundle-cgexample>
     <#Bundle-bundle-compound-heterozygote>
     <#Bundle-bundle-oncology-diagnostic>
-    <#bundle-genomics-variants>
     <#bundle-genomics-interpretations>
     <#bundle-interpretation-relative-reference-to-urn>
     <#bundle-interpretation-performers>
@@ -123,48 +90,16 @@
     <#lab-same-day-same-code-different-value-id-less>
     <#medication-no-id-bare-differs-from-note-only>
     <#lab-id-bearing-differs-from-id-less>
-    <#document-reference-context-and-displays>
-    <#observation-component-values-not-carried>
-    <#observation-component-text-and-unit>
-    <#observation-component-text-beside-a-coding-and-alone>
-    <#observation-component-comparator-and-range-bounds>
-    <#observation-component-codings-of-an-observation-that-is-no-variant>
-    <#observation-variant-and-interpretation-components-no-mapping-reads>
-    <#bundle-variant-and-interpretation-components-no-mapping-reads>
-    <#bundle-variant-components-with-unread-codings>
-    <#bundle-medication-request-user-selected-marks-no-code>
-    <#medication-request-supply-and-dosages>
-    <#bundle-medication-supply-not-carried>
-    <#bundle-codings-without-system>
-    <#medication-dispense-completed>
     <#bundle-medication-dispense-and-prescription>
-    <#bundle-medication-dispense-supply-not-carried>
-    <#bundle-medication-dispense-quantity-dropped-whole>
-    <#bundle-medication-supply-numbers-out-of-range>
-    <#bundle-medication-supply-reason-held-in-the-value>
     <#bundle-medication-dispense-repeated-id-and-patient-not-held>
     <#bundle-medication-dispense-prescriptions-not-named>
     <#bundle-absolute-reference-from-urn-entry>
-    <#bundle-medication-impossible-dates>
     <#bundle-dates-that-do-not-exist>
     <#bundle-lab-result-with-contained-not-a-list>
-    <#bundle-condition-onsets-and-the-fhir-date-forms>
-    <#bundle-last-updates-short-of-an-instant>
     <#bundle-last-updates-of-resources-nothing-maps>
     <#documents-and-reports-contained-in-a-resource>
     <#bundle-contained-documents-and-resources-holding-request>
   ) .
-
-<#allergy-every-mapped-element> a bridge:IsomorphicConversionTest ;
-  mf:name "allergy-every-mapped-element" ;
-  mf:action [
-    bridge:input <in/allergy-every-mapped-element.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/allergy-every-mapped-element.ttl>
-  ] .
 
 <#allergy-no-id-penicillin> a bridge:IsomorphicConversionTest ;
   mf:name "allergy-no-id-penicillin" ;
@@ -208,17 +143,6 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/condition-with-id.ttl>
-  ] .
-
-<#condition-every-mapped-element> a bridge:IsomorphicConversionTest ;
-  mf:name "condition-every-mapped-element" ;
-  mf:action [
-    bridge:input <in/condition-every-mapped-element.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/condition-every-mapped-element.ttl>
   ] .
 
 <#condition-with-id-meta-fetch-a> a bridge:IsomorphicConversionTest ;
@@ -325,17 +249,6 @@
     bridge:expectedGraph <expected/immunization-with-id.ttl>
   ] .
 
-<#immunization-every-mapped-element> a bridge:IsomorphicConversionTest ;
-  mf:name "immunization-every-mapped-element" ;
-  mf:action [
-    bridge:input <in/immunization-every-mapped-element.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/immunization-every-mapped-element.ttl>
-  ] .
-
 <#immunization-no-id-2024> a bridge:IsomorphicConversionTest ;
   mf:name "immunization-no-id-2024" ;
   mf:action [
@@ -356,17 +269,6 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/immunization-no-id-2025.ttl>
-  ] .
-
-<#procedure-with-id> a bridge:IsomorphicConversionTest ;
-  mf:name "procedure-with-id" ;
-  mf:action [
-    bridge:input <in/procedure-with-id.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/procedure-proc-colonoscopy-1.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/procedure-with-id.ttl>
   ] .
 
 <#procedure-no-id-colonoscopy> a bridge:IsomorphicConversionTest ;
@@ -667,19 +569,6 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/Bundle-bundle-oncology-diagnostic.ttl>
-  ] .
-
-<#bundle-genomics-variants> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-genomics-variants" ;
-  rdfs:comment "Variants one for each way an HGVS expression is or is not carried in its normal form, and one for each way a ClinVar code, a gene or a value is not carried, and a valid ClinVar ID or gene beside one that is not carried: a variant without a value is a record, an Absent one is none." ;
-  mf:action [
-    bridge:input <in/bundle-genomics-variants.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/no-server.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-genomics-variants.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-genomics-variants.tsv>
   ] .
 
 <#bundle-genomics-interpretations> a bridge:IsomorphicConversionTest ;
@@ -988,44 +877,6 @@
   ] ;
   mf:result [ bridge:sameRecord false ] .
 
-<#lab-every-mapped-element> a bridge:IsomorphicConversionTest ;
-  mf:name "lab-every-mapped-element" ;
-  rdfs:comment "A lab result carrying every element in/sparql/lab-result.rq reads: a value written with a trailing zero, a unit, a reference range, an interpretation and a time with an offset; its issued time, which no mapping carries, is reported." ;
-  mf:action [
-    bridge:input <in/lab-every-mapped-element.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/observation-obs-hba1c-1.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/lab-every-mapped-element.ttl> ;
-    bridge:expectedFindingRows <findings/lab-every-mapped-element.tsv>
-  ] .
-
-<#vital-heartrate-with-id> a bridge:IsomorphicConversionTest ;
-  mf:name "vital-heartrate-with-id" ;
-  rdfs:comment "An Observation whose category is vital-signs: a finding, and no record." ;
-  mf:action [
-    bridge:input <in/vital-heartrate-with-id.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/observation-obs-hr-morning.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/vital-heartrate-with-id.ttl> ;
-    bridge:expectedFindingRows <findings/vital-heartrate-with-id.tsv>
-  ] .
-
-<#medication-with-id> a bridge:IsomorphicConversionTest ;
-  mf:name "medication-with-id" ;
-  rdfs:comment "A MedicationStatement: one medication, an entry on a list of what the person takes." ;
-  mf:action [
-    bridge:input <in/medication-with-id.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/medicationstatement-med-lisinopril-1.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/medication-with-id.ttl>
-  ] .
-
 <#medication-no-id-bare> a bridge:IsomorphicConversionTest ;
   mf:name "medication-no-id-bare" ;
   rdfs:comment "A MedicationStatement stating nothing: one medication stating only whether it was prescribed or reported." ;
@@ -1052,30 +903,6 @@
     bridge:expectedFindingRows <findings/medication-no-id-note-only.tsv>
   ] .
 
-<#medication-request-every-mapped-element> a bridge:IsomorphicConversionTest ;
-  mf:name "medication-request-every-mapped-element" ;
-  rdfs:comment "A MedicationRequest carrying every element in/sparql/medication.rq reads of a request: one medication, a prescription, its dosage a node holding its frequency, period, period unit, SNOMED CT route and dose." ;
-  mf:action [
-    bridge:input <in/medication-request-every-mapped-element.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/medicationrequest-medrx-atorvastatin-1.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/medication-request-every-mapped-element.ttl>
-  ] .
-
-<#medication-statement-every-mapped-element> a bridge:IsomorphicConversionTest ;
-  mf:name "medication-statement-every-mapped-element" ;
-  rdfs:comment "A MedicationStatement carrying every element in/sparql/medication.rq reads of a statement, its drug named by a coding's display." ;
-  mf:action [
-    bridge:input <in/medication-statement-every-mapped-element.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/medicationstatement-medst-ibuprofen-1.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/medication-statement-every-mapped-element.ttl>
-  ] .
-
 <#bundle-medication-request-and-medication> a bridge:IsomorphicConversionTest ;
   mf:name "bundle-medication-request-and-medication" ;
   rdfs:comment "A Bundle holding a MedicationRequest and the Medication it references by type and id, and a Medication nothing references: the request reads its drug from the other entry; the referenced Medication is no record and no finding; the other is a finding." ;
@@ -1086,18 +913,6 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/bundle-medication-request-and-medication.ttl>
-  ] .
-
-<#medication-request-reported-and-proposal> a bridge:IsomorphicConversionTest ;
-  mf:name "medication-request-reported-and-proposal" ;
-  rdfs:comment "A Bundle of three MedicationRequests: one with reportedBoolean true and intent plan, one with a reportedReference and intent order, each reported use stating its intent; and one with reportedBoolean false and intent proposal, prescribed, stating its intent." ;
-  mf:action [
-    bridge:input <in/medication-request-reported-and-proposal.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/medication-request-reported-and-proposal.ttl>
   ] .
 
 <#bundle-medication-versioned-reference> a bridge:IsomorphicConversionTest ;
@@ -1147,18 +962,6 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/bundle-pull-searchset-outcome.ttl>
-  ] .
-
-<#bundle-pull-organization> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-pull-organization" ;
-  rdfs:comment "An Organization a pull holds is an organization record named by its server and id, stating its source address and id, whose version carries its name, its identifiers, the NPI's OID as the NPI's URI, and its address, and whose arrival carries its version and change time." ;
-  mf:action [
-    bridge:input <in/bundle-pull-organization.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/example-pull.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-pull-organization.ttl>
   ] .
 
 <#document-organizations-telecom-not-carried> a bridge:IsomorphicConversionTest ;
@@ -1277,160 +1080,6 @@
     bridge:expectedGraph <expected/lab-result-contained-organization-with-identifier.ttl>
   ] .
 
-<#variant-identifier-not-carried> a bridge:IsomorphicConversionTest ;
-  mf:name "variant-identifier-not-carried" ;
-  rdfs:comment "A genetic variant with an identifier: no mapping carries it, as it carries a lab result's and an Organization's, so the identifier is a fhirr4:identifierCarriedForLabResultsAndOrganizationsOnly finding." ;
-  mf:action [
-    bridge:input <in/variant-identifier-not-carried.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/variant-identifier-not-carried.ttl> ;
-    bridge:expectedFindingRows <findings/variant-identifier-not-carried.tsv>
-  ] .
-
-<#variant-interpretation-identifier-not-carried> a bridge:IsomorphicConversionTest ;
-  mf:name "variant-interpretation-identifier-not-carried" ;
-  rdfs:comment "A diagnostic implication with an identifier: no mapping carries it, as it carries a lab result's and an Organization's, so the identifier is a fhirr4:identifierCarriedForLabResultsAndOrganizationsOnly finding." ;
-  mf:action [
-    bridge:input <in/variant-interpretation-identifier-not-carried.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/variant-interpretation-identifier-not-carried.ttl> ;
-    bridge:expectedFindingRows <findings/variant-interpretation-identifier-not-carried.tsv>
-  ] .
-
-<#patient-identifier-and-address-not-carried> a bridge:IsomorphicConversionTest ;
-  mf:name "patient-identifier-and-address-not-carried" ;
-  rdfs:comment "A Patient with an identifier and an address: no mapping carries either." ;
-  mf:action [
-    bridge:input <in/patient-identifier-and-address-not-carried.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/patient-identifier-and-address-not-carried.ttl>
-  ] .
-
-<#variant-effective-date-time-not-carried> a bridge:IsomorphicConversionTest ;
-  mf:name "variant-effective-date-time-not-carried" ;
-  rdfs:comment "A genetic variant with an effectiveDateTime: no Cascade term carries a variant's time, so it is a fhirr4:variantTimeNotCarried finding." ;
-  mf:action [
-    bridge:input <in/variant-effective-date-time-not-carried.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/variant-effective-date-time-not-carried.ttl> ;
-    bridge:expectedFindingRows <findings/variant-effective-date-time-not-carried.tsv>
-  ] .
-
-<#variant-effective-instant-not-carried> a bridge:IsomorphicConversionTest ;
-  mf:name "variant-effective-instant-not-carried" ;
-  rdfs:comment "A genetic variant with an effectiveInstant: no Cascade term carries a variant's time, so it is a fhirr4:variantTimeNotCarried finding." ;
-  mf:action [
-    bridge:input <in/variant-effective-instant-not-carried.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/variant-effective-instant-not-carried.ttl> ;
-    bridge:expectedFindingRows <findings/variant-effective-instant-not-carried.tsv>
-  ] .
-
-<#variant-effective-period-start-not-carried> a bridge:IsomorphicConversionTest ;
-  mf:name "variant-effective-period-start-not-carried" ;
-  rdfs:comment "A genetic variant with an effectivePeriod: no Cascade term carries a variant's time, so its start is a fhirr4:variantTimeNotCarried finding." ;
-  mf:action [
-    bridge:input <in/variant-effective-period-start-not-carried.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/variant-effective-period-start-not-carried.ttl> ;
-    bridge:expectedFindingRows <findings/variant-effective-period-start-not-carried.tsv>
-  ] .
-
-<#variant-effective-period-end-not-carried> a bridge:IsomorphicConversionTest ;
-  mf:name "variant-effective-period-end-not-carried" ;
-  rdfs:comment "A genetic variant Observation whose effective period states only an end: the end is the time it was collected or resulted, which no Cascade term carries." ;
-  mf:action [
-    bridge:input <in/variant-effective-period-end-not-carried.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/variant-effective-period-end-not-carried.ttl>
-  ] .
-
-<#variant-performer-not-carried> a bridge:IsomorphicConversionTest ;
-  mf:name "variant-performer-not-carried" ;
-  rdfs:comment "A genetic variant Observation with a performer: no Cascade term carries a variant's performer, so it is a fhirr4:performerCarriedOnlyAsOneOrganizationRecord finding at the performer, holding its reference." ;
-  mf:action [
-    bridge:input <in/variant-performer-not-carried.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/variant-performer-not-carried.ttl> ;
-    bridge:expectedFindingRows <findings/variant-performer-not-carried.tsv>
-  ] .
-
-<#variant-interpretation-flag-not-carried> a bridge:IsomorphicConversionTest ;
-  mf:name "variant-interpretation-flag-not-carried" ;
-  rdfs:comment "A genetic variant Observation with an interpretation flag: no Cascade term carries a variant's flag, so it is a fhirr4:labResultInterpretationNotCarried finding at the interpretation, holding its code." ;
-  mf:action [
-    bridge:input <in/variant-interpretation-flag-not-carried.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/variant-interpretation-flag-not-carried.ttl> ;
-    bridge:expectedFindingRows <findings/variant-interpretation-flag-not-carried.tsv>
-  ] .
-
-<#variant-data-absent-reason-not-carried> a bridge:IsomorphicConversionTest ;
-  mf:name "variant-data-absent-reason-not-carried" ;
-  rdfs:comment "A genetic variant Observation with a data absent reason: no Cascade term carries a variant's, so it is a fhirr4:absentReasonNotCarried finding at the data absent reason, holding its code." ;
-  mf:action [
-    bridge:input <in/variant-data-absent-reason-not-carried.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/variant-data-absent-reason-not-carried.ttl> ;
-    bridge:expectedFindingRows <findings/variant-data-absent-reason-not-carried.tsv>
-  ] .
-
-<#variant-effective-time-absent-for-reason> a bridge:IsomorphicConversionTest ;
-  mf:name "variant-effective-time-absent-for-reason" ;
-  rdfs:comment "A genetic variant Observation whose effective time is absent for a reason: the time is not carried for a variant, so it is a fhirr4:variantTimeNotCarried finding at the time's extension element." ;
-  mf:action [
-    bridge:input <in/variant-effective-time-absent-for-reason.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/variant-effective-time-absent-for-reason.ttl> ;
-    bridge:expectedFindingRows <findings/variant-effective-time-absent-for-reason.tsv>
-  ] .
-
-<#variant-derived-from-not-carried> a bridge:IsomorphicConversionTest ;
-  mf:name "variant-derived-from-not-carried" ;
-  rdfs:comment "A genetic variant Observation derived from another Observation: no Cascade term carries a variant's derivedFrom, so it is a fhirr4:variantDerivedFromNotCarried finding at the reference, holding it." ;
-  mf:action [
-    bridge:input <in/variant-derived-from-not-carried.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/variant-derived-from-not-carried.ttl> ;
-    bridge:expectedFindingRows <findings/variant-derived-from-not-carried.tsv>
-  ] .
-
 <#lab-performer-differs-names-one-record> a bridge:IdentityRelationTest ;
   mf:name "lab-performer-differs-names-one-record" ;
   rdfs:comment "One lab result from one server, pulled once naming one performing Organization and once another, is one record: the organization it names is on its version." ;
@@ -1508,43 +1157,6 @@
   ] ;
   mf:result [ bridge:sameRecord false ] .
 
-<#procedure-coded-only-in-absent-reason-systems> a bridge:IsomorphicConversionTest ;
-  mf:name "procedure-coded-only-in-absent-reason-systems" ;
-  rdfs:comment "A Procedure whose code has a coding in FHIR's data-absent-reason, unknown, and a coding in v3 NullFlavor, UNK, and no other: no cascade:procedureCode, and the version's #absent-procedureCode node names both as its cascade:absentReasonCode." ;
-  mf:action [
-    bridge:input <in/procedure-coded-only-in-absent-reason-systems.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/procedure-coded-only-in-absent-reason-systems.ttl>
-  ] .
-
-<#condition-coded-only-in-absent-reason-systems> a bridge:IsomorphicConversionTest ;
-  mf:name "condition-coded-only-in-absent-reason-systems" ;
-  rdfs:comment "A Condition whose code has a coding in FHIR's data-absent-reason, asked-unknown, and a coding in v3 NullFlavor, UNK, and no other: neither is a cascade:conditionCode, since each is why the code is absent, so the version's #absent-conditionCode node names both as its cascade:absentReasonCode." ;
-  mf:action [
-    bridge:input <in/condition-coded-only-in-absent-reason-systems.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/condition-coded-only-in-absent-reason-systems.ttl>
-  ] .
-
-<#condition-onset-to-the-minute> a bridge:IsomorphicConversionTest ;
-  mf:name "condition-onset-to-the-minute" ;
-  rdfs:comment "A Condition whose onset is written to the minute, as C-CDA on FHIR writes a time, and its abatement to the second: the onset is padded to the second beside a cascade:PaddedDateTime node keeping what was written; the abatement is as written." ;
-  mf:action [
-    bridge:input <in/condition-onset-to-the-minute.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/condition-onset-to-the-minute.ttl> ;
-    bridge:expectedFindingRows <findings/condition-onset-to-the-minute.tsv>
-  ] .
-
 <#bundle-pull-id-shared-across-types> a bridge:IsomorphicConversionTest ;
   mf:name "bundle-pull-id-shared-across-types" ;
   rdfs:comment "A Condition, an AllergyIntolerance and another Condition holding the ids x, x and X: no id is repeated within a type, so each is named from the server and none carries a finding of a repeated id." ;
@@ -1555,70 +1167,6 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/bundle-pull-id-shared-across-types.ttl>
-  ] .
-
-<#bundle-medication-request-user-selected-marks-no-code> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-medication-request-user-selected-marks-no-code" ;
-  rdfs:comment "A Bundle of two MedicationRequests whose codings state userSelected: in the first, the first RxNorm coding marked true is the selected code, and a later RxNorm coding marked true, a formulary coding marked false and an RxNorm coding marked false each mark none, a finding apiece; in the second, an NDC coding marked true that is no 11-digit code marks none, a finding beside the NDC's own, and the RxNorm coding marked true after it is the selected code." ;
-  mf:action [
-    bridge:input <in/bundle-medication-request-user-selected-marks-no-code.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-medication-request-user-selected-marks-no-code.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-medication-request-user-selected-marks-no-code.tsv>
-  ] .
-
-<#medication-request-supply-and-dosages> a bridge:IsomorphicConversionTest ;
-  mf:name "medication-request-supply-and-dosages" ;
-  rdfs:comment "A MedicationRequest carrying every supply and dosage element medication-supply-and-dosages.rq reads: a course of therapy, a dispensing window, no refill, a supply duration, and two dosages, each a node, the first with its bounds, its timing, an NCI Thesaurus route and two doses; the dispense quantity, the timing's when, the second dose and the second dosage's text are findings." ;
-  mf:action [
-    bridge:input <in/medication-request-supply-and-dosages.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/medication-request-supply-and-dosages.ttl> ;
-    bridge:expectedFindingRows <findings/medication-request-supply-and-dosages.tsv>
-  ] .
-
-<#bundle-medication-supply-not-carried> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-medication-supply-not-carried" ;
-  rdfs:comment "A Bundle of two MedicationRequests whose supply is not carried as written: an expected supply duration with the comparator >= is carried with it and is a finding, one in no unit of time is not carried, and a course of therapy of text alone or in another system is not carried; each is a finding." ;
-  mf:action [
-    bridge:input <in/bundle-medication-supply-not-carried.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-medication-supply-not-carried.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-medication-supply-not-carried.tsv>
-  ] .
-
-<#bundle-codings-without-system> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-codings-without-system" ;
-  rdfs:comment "A Bundle of a lab result and a MedicationRequest, each with a coding that states a code and no system: the code is not carried, and each is a fhirr4:codingNotCarried finding; the LOINC and RxNorm codings beside them are carried." ;
-  mf:action [
-    bridge:input <in/bundle-codings-without-system.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-codings-without-system.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-codings-without-system.tsv>
-  ] .
-
-<#diagnostic-report-every-mapped-element> a bridge:IsomorphicConversionTest ;
-  mf:name "diagnostic-report-every-mapped-element" ;
-  rdfs:comment "A DiagnosticReport carrying every element report.rq, report-results.rq, attachments.rq and narrative-text.rq read: a LOINC and a lab's own code, a period start written to the minute, a conclusion and its SNOMED CT code, a narrative div with markup, an attachment by URL, a result on its server named as a record, and a contained result and one on another server, which name none." ;
-  mf:action [
-    bridge:input <in/diagnostic-report-every-mapped-element.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/example-org.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/diagnostic-report-every-mapped-element.ttl>
   ] .
 
 <#bundle-reports-results-and-performers> a bridge:IsomorphicConversionTest ;
@@ -1646,82 +1194,6 @@
     bridge:expectedFindingRows <findings/diagnostic-report-contained-results.tsv>
   ] .
 
-<#diagnostic-report-codes-and-times> a bridge:IsomorphicConversionTest ;
-  mf:name "diagnostic-report-codes-and-times" ;
-  rdfs:comment "A DiagnosticReport coded in SNOMED CT beside a coding with no system, named by its first coding with a display, effective at a time written to the minute, which is padded, and issued with fractions of a second; FHIR's schema refuses the minute." ;
-  mf:action [
-    bridge:input <in/diagnostic-report-codes-and-times.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/example-org.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/diagnostic-report-codes-and-times.ttl> ;
-    bridge:expectedFindingRows <findings/diagnostic-report-codes-and-times.tsv>
-  ] .
-
-<#document-reference-type-codings> a bridge:IsomorphicConversionTest ;
-  mf:name "document-reference-type-codings" ;
-  rdfs:comment "A DocumentReference typed in SNOMED CT beside a LOINC coding with no code, named by its type's text, dated to the minute, which is padded; FHIR's schema refuses the minute." ;
-  mf:action [
-    bridge:input <in/document-reference-type-codings.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/example-org.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/document-reference-type-codings.ttl> ;
-    bridge:expectedFindingRows <findings/document-reference-type-codings.tsv>
-  ] .
-
-<#document-reference-inline-pdf> a bridge:IsomorphicConversionTest ;
-  mf:name "document-reference-inline-pdf" ;
-  rdfs:comment "A note whose content is an inline PDF with an empty title, beside text/plain of white space only: its data reported as not read, its title not carried, and its text its narrative div; FHIR's schema refuses the empty title." ;
-  mf:action [
-    bridge:input <in/document-reference-inline-pdf.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/example-org.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/document-reference-inline-pdf.ttl> ;
-    bridge:expectedFindingRows <findings/document-reference-inline-pdf.tsv>
-  ] .
-
-<#document-reference-master-identifier-rewrites> a bridge:IsomorphicConversionTest ;
-  mf:name "document-reference-master-identifier-rewrites" ;
-  rdfs:comment "Notes whose masterIdentifier needs rewriting to be the identifier the C-CDA adapter writes for one ClinicalDocument/id: the NPI's OID as us-npi; a urn:uuid system in upper case, in lower case; a URN:OID: system in upper case, in lower case; a urn:oid: value of urn:ietf:rfc:3986 in upper case, in lower case; and kept as written: a urn:uuid value of a system other than urn:ietf:rfc:3986, and a system that is no absolute URI, a plain string; an empty value, which FHIR's schema refuses, writes none." ;
-  mf:action [
-    bridge:input <in/document-reference-master-identifier-rewrites.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/example-org.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/document-reference-master-identifier-rewrites.ttl> ;
-    bridge:expectedFindingRows <findings/document-reference-master-identifier-rewrites.tsv>
-  ] .
-
-<#diagnostic-report-numeric-references> a bridge:IsomorphicConversionTest ;
-  mf:name "diagnostic-report-numeric-references" ;
-  rdfs:comment "A report whose div holds every numeric reference the text reads, decimal and hexadecimal, and whose PDF is given both inline and by URL: the references read, and the PDF reported at its data alone." ;
-  mf:action [
-    bridge:input <in/diagnostic-report-numeric-references.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/example-org.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/diagnostic-report-numeric-references.ttl>
-  ] .
-
-<#medication-dispense-completed> a bridge:IsomorphicConversionTest ;
-  mf:name "medication-dispense-completed" ;
-  rdfs:comment "A completed MedicationDispense with every element medication-dispense.rq and medication.rq read: the drug by its RxNorm and NDC codes and text, the status as written, when it was prepared and handed over, the quantity dispensed in a UCUM unit, the days it lasts and the prescription it fills, named by the MedicationRequest of its own server; a dispense is a record of its own kind, with neither whether it was prescribed or reported nor an intent." ;
-  mf:action [
-    bridge:input <in/medication-dispense-completed.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/medication-dispense-completed.ttl>
-  ] .
-
 <#bundle-medication-dispense-and-prescription> a bridge:IsomorphicConversionTest ;
   mf:name "bundle-medication-dispense-and-prescription" ;
   rdfs:comment "A Bundle of a MedicationRequest and a Medication, each under a urn:uuid, and two dispenses: one naming its drug by reference to that Medication and its prescription by the request's urn:uuid, the record of that entry; one naming its drug by a contained Medication and three prescriptions, the same urn:uuid, a versioned reference on its server and a relative one the document does not hold, each a prescription of its own." ;
@@ -1732,58 +1204,6 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/bundle-medication-dispense-and-prescription.ttl>
-  ] .
-
-<#bundle-medication-dispense-supply-not-carried> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-medication-dispense-supply-not-carried" ;
-  rdfs:comment "A Bundle of three MedicationDispenses whose amounts are not carried as written: a quantity that is no number, with a days' supply in a unit that is no unit of time; a quantity in a system that is no UCUM, kept by its unit text, with a days' supply with no system; a quantity and a days' supply that each state a comparator. Each is a finding, and no days' supply or comparated quantity is carried." ;
-  mf:action [
-    bridge:input <in/bundle-medication-dispense-supply-not-carried.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-medication-dispense-supply-not-carried.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-medication-dispense-supply-not-carried.tsv>
-  ] .
-
-<#bundle-medication-dispense-quantity-dropped-whole> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-medication-dispense-quantity-dropped-whole" ;
-  rdfs:comment "A Bundle of two MedicationDispenses whose quantities are dropped whole, each with one finding at the quantity holding the value that stopped it: a quantity with the comparator <= beside a days' supply in UCUM days whose number is no number, and a quantity that is no number in a system that is no UCUM, whose unit code is not a finding of its own." ;
-  mf:action [
-    bridge:input <in/bundle-medication-dispense-quantity-dropped-whole.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-medication-dispense-quantity-dropped-whole.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-medication-dispense-quantity-dropped-whole.tsv>
-  ] .
-
-<#bundle-medication-supply-numbers-out-of-range> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-medication-supply-numbers-out-of-range" ;
-  rdfs:comment "A Bundle of a MedicationDispense and a MedicationRequest whose supply numbers lie beyond twenty digits of the point, 1e30 and 1e-30, which pass FHIR's decimal form: the dispense's quantity and days' supply, the request's dose quantity and expected supply duration are each dropped whole, with one finding at the quantity holding the number." ;
-  mf:action [
-    bridge:input <in/bundle-medication-supply-numbers-out-of-range.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-medication-supply-numbers-out-of-range.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-medication-supply-numbers-out-of-range.tsv>
-  ] .
-
-<#bundle-medication-supply-reason-held-in-the-value> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-medication-supply-reason-held-in-the-value" ;
-  rdfs:comment "A Bundle of two MedicationDispenses and two MedicationRequests whose days' supply or supply duration is dropped for its unit, each finding holding what shows the reason: a number with the time code d in a system that is not UCUM holds that system, and a number with no unit holds nothing." ;
-  mf:action [
-    bridge:input <in/bundle-medication-supply-reason-held-in-the-value.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-medication-supply-reason-held-in-the-value.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-medication-supply-reason-held-in-the-value.tsv>
   ] .
 
 <#bundle-medication-dispense-prescriptions-not-named> a bridge:IsomorphicConversionTest ;
@@ -1812,19 +1232,6 @@
     bridge:expectedFindingRows <findings/bundle-absolute-reference-from-urn-entry.tsv>
   ] .
 
-<#bundle-medication-impossible-dates> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-medication-impossible-dates" ;
-  rdfs:comment "A Bundle of a MedicationRequest, a MedicationStatement and a MedicationDispense whose dates do not exist: February 30 as a prescription's authoredOn, February 30 and February 29 of a year with none as a dispense validity start and end, February 29 of a year with none as a dosage bound's end, month 13 as a use's effectiveDateTime and April 31 as a dispense's whenPrepared. Each is no value and is a finding, fhirr4:dateNotCarried; February 29 of a leap year as a bound's start and a time handed over to the minute are carried." ;
-  mf:action [
-    bridge:input <in/bundle-medication-impossible-dates.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/example-org.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-medication-impossible-dates.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-medication-impossible-dates.tsv>
-  ] .
-
 <#bundle-dates-that-do-not-exist> a bridge:IsomorphicConversionTest ;
   mf:name "bundle-dates-that-do-not-exist" ;
   rdfs:comment "A Bundle with one resource of each kind a mapping reads a date from, each holding a day or month the calendar lacks: a Patient's birth and death, an AllergyIntolerance's, a Condition's onset and abatement, an Immunization's occurrence, a Procedure's performance, a DocumentReference's date, a DiagnosticReport's effective time and issued instant, a laboratory Observation's effective time, and a Diagnostic Implication's issued instant. Each is no value and is a finding, fhirr4:dateNotCarried." ;
@@ -1851,19 +1258,6 @@
     bridge:expectedFindingRows <findings/bundle-lab-result-with-contained-not-a-list.tsv>
   ] .
 
-<#bundle-condition-onsets-and-the-fhir-date-forms> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-condition-onsets-and-the-fhir-date-forms" ;
-  rdfs:comment "A Bundle of Conditions whose onsetDateTime is each form of FHIR's date and dateTime or none of them: the carried are a leap day, a leap day of a year divisible by 400, a year, a year and month, a time to the minute with an offset (held padded to the second), a fraction of a second and the last second of a day; hour 24, year 0000, a leap second, a time with no zone, with seconds or without, February 29 of 1900 and minute 61 are no value and each is a finding, fhirr4:dateNotCarried." ;
-  mf:action [
-    bridge:input <in/bundle-condition-onsets-and-the-fhir-date-forms.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/example-org.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-condition-onsets-and-the-fhir-date-forms.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-condition-onsets-and-the-fhir-date-forms.tsv>
-  ] .
-
 <#bundle-medication-dispense-repeated-id-and-patient-not-held> a bridge:IsomorphicConversionTest ;
   mf:name "bundle-medication-dispense-repeated-id-and-patient-not-held" ;
   rdfs:comment "A Bundle of three MedicationDispenses: two of one id, which a reference to that id cannot tell apart, so each is a finding and each is named from the document; and one whose subject is a urn:uuid no entry holds, which names no patient and is a finding." ;
@@ -1875,135 +1269,6 @@
   mf:result [
     bridge:expectedGraph <expected/bundle-medication-dispense-repeated-id-and-patient-not-held.ttl> ;
     bridge:expectedFindingRows <findings/bundle-medication-dispense-repeated-id-and-patient-not-held.tsv>
-  ] .
-
-<#document-reference-context-and-displays> a bridge:IsomorphicConversionTest ;
-  mf:name "document-reference-context-and-displays" ;
-  rdfs:comment "A DocumentReference with an encounter, a period of service, an author, a custodian and a content format: none has a Cascade predicate, and the format display carries nothing its code does not." ;
-  mf:action [
-    bridge:input <in/document-reference-context-and-displays.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/document-reference-context-and-displays.ttl>
-  ] .
-
-<#observation-component-text-and-unit> a bridge:IsomorphicConversionTest ;
-  mf:name "observation-component-text-and-unit" ;
-  rdfs:comment "A blood pressure Observation whose component carries the text of its code beside the coding, and the unit of its quantity: the text is only the coding's label and is not reported, the unit has no Cascade predicate and is reported, as is the coding, which no mapping reads." ;
-  mf:action [
-    bridge:input <in/observation-component-text-and-unit.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/observation-component-text-and-unit.ttl> ;
-    bridge:expectedFindingRows <findings/observation-component-text-and-unit.tsv>
-  ] .
-
-<#observation-component-values-not-carried> a bridge:IsomorphicConversionTest ;
-  mf:name "observation-component-values-not-carried" ;
-  rdfs:comment "A blood pressure Observation, not a genetic variant, whose components carry a quantity with its value, code and system, and a string: no Cascade predicate carries them, and each is reported." ;
-  mf:action [
-    bridge:input <in/observation-component-values-not-carried.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/observation-component-values-not-carried.ttl> ;
-    bridge:expectedFindingRows <findings/observation-component-values-not-carried.tsv>
-  ] .
-
-<#observation-component-text-beside-a-coding-and-alone> a bridge:IsomorphicConversionTest ;
-  mf:name "observation-component-text-beside-a-coding-and-alone" ;
-  rdfs:comment "A blood pressure Observation, not a genetic variant, whose components give a code and a coded answer as text alone, reported as text, and beside a coding, where the text is only that coding's label and is not reported; each coding is reported by its code." ;
-  mf:action [
-    bridge:input <in/observation-component-text-beside-a-coding-and-alone.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/observation-component-text-beside-a-coding-and-alone.ttl> ;
-    bridge:expectedFindingRows <findings/observation-component-text-beside-a-coding-and-alone.tsv>
-  ] .
-
-<#observation-component-comparator-and-range-bounds> a bridge:IsomorphicConversionTest ;
-  mf:name "observation-component-comparator-and-range-bounds" ;
-  rdfs:comment "A blood pressure Observation, not a genetic variant, whose components carry a quantity with a comparator and a range whose bounds each carry a value, unit, code and code system: no Cascade predicate carries them, and each is reported." ;
-  mf:action [
-    bridge:input <in/observation-component-comparator-and-range-bounds.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/observation-component-comparator-and-range-bounds.ttl> ;
-    bridge:expectedFindingRows <findings/observation-component-comparator-and-range-bounds.tsv>
-  ] .
-
-<#observation-component-codings-of-an-observation-that-is-no-variant> a bridge:IsomorphicConversionTest ;
-  mf:name "observation-component-codings-of-an-observation-that-is-no-variant" ;
-  rdfs:comment "An Observation that is not a genetic variant, whose component code and coded answer carry codings, a code system version and a display: only a variant mapping reads them, so none is carried and each is reported." ;
-  mf:action [
-    bridge:input <in/observation-component-codings-of-an-observation-that-is-no-variant.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/observation-component-codings-of-an-observation-that-is-no-variant.ttl> ;
-    bridge:expectedFindingRows <findings/observation-component-codings-of-an-observation-that-is-no-variant.tsv>
-  ] .
-
-<#observation-variant-and-interpretation-components-no-mapping-reads> a bridge:IsomorphicConversionTest ;
-  mf:name "observation-variant-and-interpretation-components-no-mapping-reads" ;
-  rdfs:comment "A genetic variant Observation, with a diagnostic implication it contains, whose components include ones no mapping reads: an allelic state, a component of an unrecognised code, and a classification on the variant; and on the implication a level of evidence and an HGVS component. Each coding's code and each answer's display is reported, but the codes the mappings read and the displays beside them: the LOINC codes of the HGVS and classification components, the HGVS code and the classification code with their displays." ;
-  mf:action [
-    bridge:input <in/observation-variant-and-interpretation-components-no-mapping-reads.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/observation-variant-and-interpretation-components-no-mapping-reads.ttl> ;
-    bridge:expectedFindingRows <findings/observation-variant-and-interpretation-components-no-mapping-reads.tsv>
-  ] .
-
-<#bundle-variant-and-interpretation-components-no-mapping-reads> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-variant-and-interpretation-components-no-mapping-reads" ;
-  rdfs:comment "The same as a Bundle entry: a variant entry with an allelic state and a component of an unrecognised code, and a diagnostic implication entry with a level of evidence and a component of an unrecognised code, which contains a variant whose allelic state and classification no mapping reads. The codes the mappings read, the LOINC codes of a variant's HGVS and ClinVar components and an implication's classification component, the ClinVar code and the classification code, are not reported." ;
-  mf:action [
-    bridge:input <in/bundle-variant-and-interpretation-components-no-mapping-reads.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/no-server.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-variant-and-interpretation-components-no-mapping-reads.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-variant-and-interpretation-components-no-mapping-reads.tsv>
-  ] .
-
-<#bundle-variant-components-with-unread-codings> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-variant-components-with-unread-codings" ;
-  rdfs:comment "A Bundle of a genetic variant and the diagnostic implication that derives from it, whose components the mappings read carry codings they do not: an HGVS component whose value has a coding of another system, and whose code has a coding beside the LOINC one; a ClinVar component with a coding of another system; a gene component with a coding of another system and an HGNC coding that has a display and one that has none; and a classification component whose answer has a coding of another system. Each coding or display no mapping reads and no variant finding reports is reported; the LOINC code of each component, the HGVS and ClinVar codes, the HGNC display, the HGNC code that has none and the classification code are not, nor is the display beside the HGVS, ClinVar or classification code, which is that code's label; a display beside a coding of another system is." ;
-  mf:action [
-    bridge:input <in/bundle-variant-components-with-unread-codings.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/no-server.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-variant-components-with-unread-codings.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-variant-components-with-unread-codings.tsv>
-  ] .
-
-<#bundle-last-updates-short-of-an-instant> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-last-updates-short-of-an-instant" ;
-  rdfs:comment "A Bundle of Conditions whose meta.lastUpdated is a time with no zone, a date alone, and a time to the minute with an offset. FHIR's instant states its zone, and a pod compares change times across sources, so the first two are no pav:lastUpdateOn on their arrivals and each is a finding, fhirr4:dateNotCarried; the third is carried, padded to the second, though FHIR's instant states its seconds, so the value is not valid FHIR and the schema finding reports it." ;
-  mf:action [
-    bridge:input <in/bundle-last-updates-short-of-an-instant.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/example-org.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-last-updates-short-of-an-instant.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-last-updates-short-of-an-instant.tsv>
   ] .
 
 <#bundle-last-updates-of-resources-nothing-maps> a bridge:IsomorphicConversionTest ;

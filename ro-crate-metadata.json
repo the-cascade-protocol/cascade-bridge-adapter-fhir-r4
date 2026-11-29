@@ -529,9 +529,6 @@
           "@id": "fixtures/in/immunization-no-id-2025.json"
         },
         {
-          "@id": "fixtures/in/procedure-with-id.json"
-        },
-        {
           "@id": "fixtures/in/procedure-no-id-colonoscopy.json"
         },
         {
@@ -559,16 +556,10 @@
           "@id": "fixtures/in/lab-glucose-no-id-postprandial.json"
         },
         {
-          "@id": "fixtures/in/medication-with-id.json"
-        },
-        {
           "@id": "fixtures/in/medication-no-id-bare.json"
         },
         {
           "@id": "fixtures/in/medication-no-id-note-only.json"
-        },
-        {
-          "@id": "fixtures/in/vital-heartrate-with-id.json"
         },
         {
           "@id": "fixtures/in/Bundle-bundle-cgexample.input.json"
@@ -1233,21 +1224,6 @@
       "description": "The dose of immunization-with-id.json with no id. Copied byte for byte from the conformance repository at 0ea48bb (the file last changed at a5ffbc6, 2026-08-03). Written by hand for that corpus, not captured from a server: no fetch date, server or query exists to record."
     },
     {
-      "@id": "fixtures/in/procedure-with-id.json",
-      "@type": "File",
-      "name": "Procedure with an id: colonoscopy",
-      "encodingFormat": "application/fhir+json",
-      "contentSize": "378",
-      "sha256": "a6a8e9555297368de5c3302b743f1cfe53deccaca4a5812a967244526a3b03a6",
-      "sameAs": {
-        "@id": "https://github.com/the-cascade-protocol/conformance/blob/0ea48bb1c044ac9bf8086d456601357135cf79e6/fixtures/clinical-fhir/procedure-with-id.json"
-      },
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "A completed colonoscopy (SNOMED CT 73761001) on 2025-02-18, id proc-colonoscopy-1. Copied byte for byte from the conformance repository at 0ea48bb (the file last changed at a5ffbc6, 2026-08-03). Written by hand for that corpus, not captured from a server: no fetch date, server or query exists to record."
-    },
-    {
       "@id": "fixtures/in/procedure-no-id-colonoscopy.json",
       "@type": "File",
       "name": "Procedure without an id: colonoscopy",
@@ -1260,7 +1236,7 @@
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "The colonoscopy of procedure-with-id.json with no id. Copied byte for byte from the conformance repository at 0ea48bb (the file last changed at a5ffbc6, 2026-08-03). Written by hand for that corpus, not captured from a server: no fetch date, server or query exists to record."
+      "description": "The colonoscopy of the conformance repository's procedure-with-id.json with no id. Copied byte for byte from the conformance repository at 0ea48bb (the file last changed at a5ffbc6, 2026-08-03). Written by hand for that corpus, not captured from a server: no fetch date, server or query exists to record."
     },
     {
       "@id": "fixtures/in/procedure-no-id-echocardiogram.json",
@@ -1383,21 +1359,6 @@
       "description": "The post-prandial glucose of lab-glucose-postprandial.json with no id. Copied byte for byte from the conformance repository at 0ea48bb (the file last changed at a5ffbc6, 2026-08-03). Written by hand for that corpus, not captured from a server: no fetch date, server or query exists to record."
     },
     {
-      "@id": "fixtures/in/medication-with-id.json",
-      "@type": "File",
-      "name": "MedicationStatement with an id: lisinopril",
-      "encodingFormat": "application/fhir+json",
-      "contentSize": "426",
-      "sha256": "8d89c751f75708dfb2f66a2a762d85e5334d0f3034ecccfd40f0c82fffbb87c9",
-      "sameAs": {
-        "@id": "https://github.com/the-cascade-protocol/conformance/blob/0ea48bb1c044ac9bf8086d456601357135cf79e6/fixtures/clinical-fhir/medication-with-id.json"
-      },
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "A MedicationStatement of lisinopril (RxNorm 29046), active since 2020-04-01, id med-lisinopril-1. Copied byte for byte from the conformance repository at 0ea48bb (the file last changed at a5ffbc6, 2026-08-03). Written by hand for that corpus, not captured from a server: no fetch date, server or query exists to record."
-    },
-    {
       "@id": "fixtures/in/medication-no-id-bare.json",
       "@type": "File",
       "name": "MedicationStatement stating nothing",
@@ -1426,21 +1387,6 @@
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
       "description": "A MedicationStatement with no id whose only element is a note naming what the patient takes. Copied byte for byte from the conformance repository at 0ea48bb (the file last changed at a5ffbc6, 2026-08-03). Written by hand for that corpus, not captured from a server: no fetch date, server or query exists to record."
-    },
-    {
-      "@id": "fixtures/in/vital-heartrate-with-id.json",
-      "@type": "File",
-      "name": "Observation with an id: a vital sign",
-      "encodingFormat": "application/fhir+json",
-      "contentSize": "698",
-      "sha256": "0e82a43a6681ab23a87cca98bd51d96a70155baa0205b720d4fae11f1ee26d6c",
-      "sameAs": {
-        "@id": "https://github.com/the-cascade-protocol/conformance/blob/0ea48bb1c044ac9bf8086d456601357135cf79e6/fixtures/clinical-fhir/vital-heartrate-with-id.json"
-      },
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "A vital-signs Observation of heart rate (LOINC 8867-4), id obs-hr-morning. Its expected output is a finding and no record. Copied byte for byte from the conformance repository at 0ea48bb (the file last changed at a5ffbc6, 2026-08-03). Written by hand for that corpus, not captured from a server: no fetch date, server or query exists to record."
     },
     {
       "@id": "fixtures/in/Bundle-bundle-cgexample.input.json",

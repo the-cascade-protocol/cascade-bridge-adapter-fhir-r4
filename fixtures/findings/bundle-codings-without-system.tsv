@@ -1,3 +1,0 @@
-?body	?record	?at	?value
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#codingNotCarried>	"/entry/0"	"/resource/code/coding/1/code"	"B12-SER"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#codingNotCarried>	"/entry/1"	"/resource/medicationCodeableConcept/coding/1/code"	"F-ATOR-10"

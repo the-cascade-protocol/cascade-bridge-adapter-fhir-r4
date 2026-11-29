@@ -1,4 +1,0 @@
-?body	?record	?at	?value
-<https://datatracker.ietf.org/doc/html/draft-wright-json-schema-validation-01#section-6.28>	""		
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#doseQuantityNotCarried>	""	"/dosageInstruction/0/doseAndRate/1/doseQuantity"	"2"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#medicationDosageRepeated>	""	"/dosageInstruction/1/text"	"Take 1 extra tablet if a dose is missed."

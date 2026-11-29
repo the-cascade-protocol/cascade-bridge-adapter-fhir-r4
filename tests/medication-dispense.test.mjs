@@ -307,6 +307,41 @@ test("MedicationDispense/daysSupply with no value is reported at the days' suppl
   assert.deepEqual(note, { "fhirr4:dispenseDaysSupplyNotCarried": "d" });
 });
 
+test("MedicationDispense/daysSupply/value that is no number is reported, holding it", () => {
+  const noNumber = convert(change(source, "daysSupply.value", "thirty"), { facts });
+  assert.equal(noNumber.version["cascade:dispenseDaysSupply"], undefined);
+  assert.deepEqual(noNumber.notes["/daysSupply"], { "fhirr4:dispenseDaysSupplyNotCarried": "thirty" });
+});
+
+test("MedicationDispense/daysSupply with a value and a unit only is reported, holding the unit", () => {
+  const unitOnly = convert(change(source, "daysSupply", { value: 30, unit: "days" }), { facts });
+  assert.deepEqual(unitOnly.notes["/daysSupply"], { "fhirr4:dispenseDaysSupplyNotCarried": "days" });
+});
+
+test("MedicationDispense/daysSupply with only a value is reported, holding nothing", () => {
+  const valueOnly = convert(change(source, "daysSupply", { value: 30 }), { facts });
+  assert.equal(valueOnly.version["cascade:dispenseDaysSupply"], undefined);
+  assert.deepEqual(valueOnly.notes["/daysSupply"], { "fhirr4:dispenseDaysSupplyNotCarried": undefined });
+});
+
+test("MedicationDispense/quantity/value beyond twenty digits is reported at the quantity, not carried", () => {
+  const huge = convert(change(source, "quantity.value", 1e30), { facts });
+  assert.equal(huge.version["cascade:dispenseQuantity"], undefined);
+  assert.deepEqual(huge.notes["/quantity"], { "fhirr4:medicationDispenseQuantityNotCarried": "1e+30" });
+});
+
+test("MedicationDispense/daysSupply/value beyond twenty digits after the point is reported, not carried", () => {
+  const tiny = convert(change(source, "daysSupply.value", 1e-30), { facts });
+  assert.equal(tiny.version["cascade:dispenseDaysSupply"], undefined);
+  assert.deepEqual(tiny.notes["/daysSupply"], { "fhirr4:dispenseDaysSupplyNotCarried": "1e-30" });
+});
+
+test("MedicationDispense/whenPrepared that is no date is reported, not carried", () => {
+  const nonsense = convert(change(source, "whenPrepared", "2026-04-31"), { facts });
+  assert.equal(nonsense.version["cascade:dispensePreparedTime"], undefined);
+  assert.deepEqual(nonsense.notes["/whenPrepared"], { "fhirr4:dateNotCarried": "2026-04-31" });
+});
+
 test("MedicationDispense/quantity/code in a system other than UCUM's is reported as outside UCUM", () => {
   const other = convert(change(source, "quantity.system", "http://example.org/units"), { facts });
   assert.deepEqual(other.notes["/quantity/code"], { "fhirr4:doseUnitCodeOutsideUcum": "{tbl}" });

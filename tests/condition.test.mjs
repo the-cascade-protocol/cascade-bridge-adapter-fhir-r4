@@ -146,6 +146,38 @@ test("Condition/onsetDateTime written to the minute is onsetDate padded to the s
   assert.deepEqual(minute.version["cascade:onsetDate"], ["2019-03-14T09:30:00Z^^xsd:dateTime"]);
 });
 
+test("Condition/onsetDateTime written to the minute with an offset keeps the offset", () => {
+  const offset = convert(change(source, "onsetDateTime", "2026-05-01T09:30-05:00"));
+  assert.deepEqual(offset.version["cascade:onsetDate"], ["2026-05-01T09:30:00-05:00^^xsd:dateTime"]);
+});
+
+test("Condition/onsetDateTime with a fraction of a second and an offset of +00:00 is written with Z", () => {
+  const fraction = convert(change(source, "onsetDateTime", "2026-05-01T09:30:15.5+00:00"));
+  assert.deepEqual(fraction.version["cascade:onsetDate"], ["2026-05-01T09:30:15.5Z^^xsd:dateTime"]);
+});
+
+test("Condition/onsetDateTime of a leap day is carried only in a leap year", () => {
+  const leap = convert(change(source, "onsetDateTime", "2000-02-29"));
+  assert.deepEqual(leap.version["cascade:onsetDate"], ["2000-02-29^^xsd:date"]);
+  assert.equal(convert(change(source, "onsetDateTime", "1900-02-29")).version["cascade:onsetDate"], undefined);
+});
+
+test("Condition/onsetDateTime of the year 0000 is not carried", () => {
+  assert.equal(convert(change(source, "onsetDateTime", "0000-01-01")).version["cascade:onsetDate"], undefined);
+});
+
+test("Condition/onsetDateTime with a time and no offset is not carried, and is reported", () => {
+  const unzoned = convert(change(source, "onsetDateTime", "2026-05-01T09:00"), { facts });
+  assert.equal(unzoned.version["cascade:onsetDate"], undefined);
+  assert.deepEqual(unzoned.notes["/onsetDateTime"], { "fhirr4:dateNotCarried": "2026-05-01T09:00" });
+});
+
+test("Condition/onsetDateTime with an hour of 24, a minute of 61 or a second of 60 is not carried", () => {
+  for (const written of ["2026-05-01T24:00:00Z", "2026-05-01T09:61:00Z", "2026-05-01T23:59:60Z"]) {
+    assert.equal(convert(change(source, "onsetDateTime", written)).version["cascade:onsetDate"], undefined, written);
+  }
+});
+
 test("Condition/_onsetDateTime/extension: a data-absent-reason says why there is no onsetDate", () => {
   const withoutOnset = change(source, "onsetDateTime", undefined);
   const unknown = convert(change(withoutOnset, "_onsetDateTime", { extension: [ABSENT_REASON] }));
