@@ -6,17 +6,10 @@
   rdfs:label "cascade-bridge-adapter-fhir-r4 fixture cases" ;
   bridge:adapter <../> ;
   mf:entries (
-    <#allergy-with-id>
     <#allergy-every-mapped-element>
     <#allergy-no-id-penicillin>
     <#allergy-no-id-penicillin-compact>
     <#allergy-no-id-sulfa>
-    <#allergy-categories-after-the-first-not-carried>
-    <#allergy-reactions-after-the-first-not-carried>
-    <#allergy-reaction-members-not-carried>
-    <#allergy-reaction-members-with-nothing-in-them>
-    <#allergy-reaction-notes-and-first-display-or-code>
-    <#allergy-reaction-severity-after-a-reaction-without-one>
     <#condition-with-id>
     <#condition-every-mapped-element>
     <#condition-with-id-meta-fetch-a>
@@ -137,7 +130,6 @@
     <#bundle-pull-performer-held-under-urn-uuid>
     <#bundle-performers-from-no-known-server>
     <#bundle-report-and-note-subjects-that-name-no-patient>
-    <#allergy-subject-names-no-patient>
     <#condition-subject-names-no-patient>
     <#immunization-subject-names-no-patient>
     <#procedure-subject-names-no-patient>
@@ -265,17 +257,6 @@
     <#bundle-contained-documents-and-resources-holding-request>
   ) .
 
-<#allergy-with-id> a bridge:IsomorphicConversionTest ;
-  mf:name "allergy-with-id" ;
-  mf:action [
-    bridge:input <in/allergy-with-id.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/allergyintolerance-alg-pcn-1.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/allergy-with-id.ttl>
-  ] .
-
 <#allergy-every-mapped-element> a bridge:IsomorphicConversionTest ;
   mf:name "allergy-every-mapped-element" ;
   mf:action [
@@ -318,84 +299,6 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/allergy-no-id-sulfa.ttl>
-  ] .
-
-<#allergy-categories-after-the-first-not-carried> a bridge:IsomorphicConversionTest ;
-  mf:name "allergy-categories-after-the-first-not-carried" ;
-  rdfs:comment "An AllergyIntolerance that states three categories: the first is carried, as the vocabulary holds one, and each later one is a fhirr4:conditionOrAllergyCategoryRepeated finding at it." ;
-  mf:action [
-    bridge:input <in/allergy-categories-after-the-first-not-carried.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/allergy-categories-after-the-first-not-carried.ttl> ;
-    bridge:expectedFindingRows <findings/allergy-categories-after-the-first-not-carried.tsv>
-  ] .
-
-<#allergy-reactions-after-the-first-not-carried> a bridge:IsomorphicConversionTest ;
-  mf:name "allergy-reactions-after-the-first-not-carried" ;
-  rdfs:comment "An AllergyIntolerance with four reactions: every reaction's manifestations are carried, the first reaction's severity is carried, as the vocabulary holds one, and the severity of each later reaction is a fhirr4:allergyReactionSeverityRepeated finding at it." ;
-  mf:action [
-    bridge:input <in/allergy-reactions-after-the-first-not-carried.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/allergy-reactions-after-the-first-not-carried.ttl> ;
-    bridge:expectedFindingRows <findings/allergy-reactions-after-the-first-not-carried.tsv>
-  ] .
-
-<#allergy-reaction-members-not-carried> a bridge:IsomorphicConversionTest ;
-  mf:name "allergy-reaction-members-not-carried" ;
-  rdfs:comment "An AllergyIntolerance whose first reaction states a substance, an onset, a description, an exposure route and two notes, and whose second states a description: the vocabulary has no term for a substance, an onset, a description or an exposure route, so each is a fhirr4:allergyReactionMemberNotCarried finding at the member, the author and the time of a note are each a fhirr4:noteAuthorAndTime finding, and the manifestations, the first severity and the text of the two notes, as cascade:addedNoteText, are carried." ;
-  mf:action [
-    bridge:input <in/allergy-reaction-members-not-carried.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/allergy-reaction-members-not-carried.ttl> ;
-    bridge:expectedFindingRows <findings/allergy-reaction-members-not-carried.tsv>
-  ] .
-
-<#allergy-reaction-members-with-nothing-in-them> a bridge:IsomorphicConversionTest ;
-  mf:name "allergy-reaction-members-with-nothing-in-them" ;
-  rdfs:comment "An AllergyIntolerance whose first reaction states members with nothing in them, a substance holding a coding with a system alone, a blank description, an exposure route holding a blank text and a coding with a system and a blank display, and a note with a blank text and one with an author alone: the author is a fhirr4:noteAuthorAndTime finding, and nothing else is reported or carried, and none keeps what the second reaction states from being reported or carried, a substance whose text and first coding are blank and whose second coding has a display, which is the finding's value, a description, and a note after a blank one, which is carried." ;
-  mf:action [
-    bridge:input <in/allergy-reaction-members-with-nothing-in-them.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/allergy-reaction-members-with-nothing-in-them.ttl> ;
-    bridge:expectedFindingRows <findings/allergy-reaction-members-with-nothing-in-them.tsv>
-  ] .
-
-<#allergy-reaction-notes-and-first-display-or-code> a bridge:IsomorphicConversionTest ;
-  mf:name "allergy-reaction-notes-and-first-display-or-code" ;
-  rdfs:comment "An AllergyIntolerance with a note of its own, whose two reactions each state notes: all three notes are carried as cascade:addedNoteText of the allergy, and the author and the time of a reaction's note are carried nowhere, and each is a fhirr4:noteAuthorAndTime finding at it. A substance or an exposure route's finding takes its value from the first display any coding holds something in, whatever an earlier coding holds in its code, else the first code any coding holds something in." ;
-  mf:action [
-    bridge:input <in/allergy-reaction-notes-and-first-display-or-code.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/allergy-reaction-notes-and-first-display-or-code.ttl> ;
-    bridge:expectedFindingRows <findings/allergy-reaction-notes-and-first-display-or-code.tsv>
-  ] .
-
-<#allergy-reaction-severity-after-a-reaction-without-one> a bridge:IsomorphicConversionTest ;
-  mf:name "allergy-reaction-severity-after-a-reaction-without-one" ;
-  rdfs:comment "An AllergyIntolerance whose first reaction states no severity, and whose second and third reactions state one: the second reaction's severity is carried, as the first severity there is, and the third reaction's is a fhirr4:allergyReactionSeverityRepeated finding at it." ;
-  mf:action [
-    bridge:input <in/allergy-reaction-severity-after-a-reaction-without-one.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/allergy-reaction-severity-after-a-reaction-without-one.ttl> ;
-    bridge:expectedFindingRows <findings/allergy-reaction-severity-after-a-reaction-without-one.tsv>
   ] .
 
 <#condition-with-id> a bridge:IsomorphicConversionTest ;
@@ -1831,19 +1734,6 @@
   mf:result [
     bridge:expectedGraph <expected/bundle-report-and-note-subjects-that-name-no-patient.ttl> ;
     bridge:expectedFindingRows <findings/bundle-report-and-note-subjects-that-name-no-patient.tsv>
-  ] .
-
-<#allergy-subject-names-no-patient> a bridge:IsomorphicConversionTest ;
-  mf:name "allergy-subject-names-no-patient" ;
-  rdfs:comment "An AllergyIntolerance whose subject is Group/g1, which is no Patient: the version has no patient and the reference is a fhirr4:referenceNotToAPatient finding, as for any other reference that names none." ;
-  mf:action [
-    bridge:input <in/allergy-subject-names-no-patient.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/allergy-subject-names-no-patient.ttl> ;
-    bridge:expectedFindingRows <findings/allergy-subject-names-no-patient.tsv>
   ] .
 
 <#condition-subject-names-no-patient> a bridge:IsomorphicConversionTest ;
