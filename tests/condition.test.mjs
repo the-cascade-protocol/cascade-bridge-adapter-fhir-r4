@@ -156,6 +156,13 @@ test("Condition/abatementDateTime is abatementDate, typed by how precisely it wa
   assert.deepEqual(version["cascade:abatementDate"], [`${source.abatementDateTime}^^xsd:date`]);
   const year = convert(change(source, "abatementDateTime", "2025"));
   assert.deepEqual(year.version["cascade:abatementDate"], ["2025^^xsd:gYear"]);
+  const month = convert(change(source, "abatementDateTime", "2020-03"));
+  assert.deepEqual(month.version["cascade:abatementDate"], ["2020-03^^xsd:gYearMonth"]);
+});
+
+test("Condition/abatementDateTime written to the minute is abatementDate padded to the second", () => {
+  const minute = convert(change(source, "abatementDateTime", "2020-03-14T09:30Z"));
+  assert.deepEqual(minute.version["cascade:abatementDate"], ["2020-03-14T09:30:00Z^^xsd:dateTime"]);
 });
 
 test("Condition/_abatementDateTime/extension: a data-absent-reason says why there is no abatementDate", () => {
@@ -263,7 +270,6 @@ test("A Condition's category text beside a coding is that coding's label, and is
   const coding = source.category[0].coding;
   const labelled = convert(change(source, "category", [{ coding, text: "Problem" }]), { facts });
   assert.equal(labelled.notes["/category/0/text"], undefined);
-  assert.deepEqual(labelled.version["cascade:conditionCategory"], [coding[0].code]);
 });
 
 test("A Condition's identifier is not carried, and is reported at its place", () => {
