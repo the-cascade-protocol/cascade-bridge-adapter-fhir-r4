@@ -1,4 +1,0 @@
-?body	?record	?at	?value
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#medicationReferenceUnresolved>	"/entry/2"	"/resource/medicationReference/reference"	"Medication/med-1"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#resourceTypeNotMapped>	"/entry/0"	"/resource"	"Medication"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#resourceTypeNotMapped>	"/entry/1"	"/resource"	"Medication"

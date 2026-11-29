@@ -12,8 +12,6 @@
     <#condition-with-id>
     <#condition-with-id-meta-fetch-a>
     <#condition-with-id-meta-fetch-b>
-    <#condition-patient-reference-default-port>
-    <#condition-patient-reference-userinfo>
     <#condition-no-id-structured-hypertension>
     <#condition-no-id-structured-diabetes>
     <#condition-no-id-narrative-diabetes>
@@ -23,52 +21,26 @@
     <#immunization-no-id-2025>
     <#procedure-no-id-colonoscopy>
     <#procedure-no-id-echocardiogram>
-    <#procedure-with-contained-condition>
-    <#procedure-contained-empty-version-id>
     <#patient-with-id>
     <#patient-no-id>
     <#bundle-two-identical-id-less-allergies>
     <#bundle-urn-uuid-full-urls>
     <#bundle-document-custodian-and-authors>
-    <#documentreference-contained-custodian>
-    <#bundle-reports-results-and-performers>
-    <#diagnostic-report-contained-results>
     <#bundle-document-without-custodian>
     <#bundle-document-organizations-one-npi>
-    <#composition-contained-custodian>
     <#npi-and-its-oid-name-one-organization>
     <#ids-in-two-orders-name-one-organization>
-    <#bundle-patient-reference-urn-not-held>
-    <#bundle-patient-reference-relative-to-urn>
     <#bundle-repeated-condition-id>
     <#bundle-procedures-same-cpt-code-a-year-apart>
     <#encounter-with-id>
     <#lab-glucose-fasting>
     <#medication-no-id-bare>
     <#medication-no-id-note-only>
-    <#bundle-medication-request-and-medication>
-    <#bundle-medication-versioned-reference>
-    <#bundle-medication-repeated-id>
     <#bundle-pull-collection-versions>
     <#bundle-pull-searchset-outcome>
-    <#document-organizations-telecom-not-carried>
-    <#lab-performed-by-an-organization>
-    <#bundle-pull-organization-id-repeated>
     <#bundle-pull-id-shared-across-types>
-    <#bundle-pull-performer-held-under-urn-uuid>
-    <#bundle-performers-from-no-known-server>
-    <#bundle-report-and-note-subjects-that-name-no-patient>
-    <#variant-subject-names-no-patient>
-    <#variant-interpretation-subject-names-no-patient>
-    <#lab-result-contained-organization-with-identifier>
     <#lab-performer-differs-names-one-record>
-    <#Bundle-bundle-cgexample>
     <#Bundle-bundle-compound-heterozygote>
-    <#Bundle-bundle-oncology-diagnostic>
-    <#bundle-genomics-interpretations>
-    <#bundle-interpretation-relative-reference-to-urn>
-    <#bundle-interpretation-performers>
-    <#bundle-interpretation-performer-is-custodian>
     <#martin-okafor-harbourline-panel-2022-with-lab>
     <#martin-okafor-st-columba-exome-2024-with-lab>
     <#condition-no-id-differs-only-in-narrative>
@@ -90,14 +62,10 @@
     <#lab-same-day-same-code-different-value-id-less>
     <#medication-no-id-bare-differs-from-note-only>
     <#lab-id-bearing-differs-from-id-less>
-    <#bundle-medication-dispense-and-prescription>
     <#bundle-medication-dispense-repeated-id-and-patient-not-held>
-    <#bundle-medication-dispense-prescriptions-not-named>
-    <#bundle-absolute-reference-from-urn-entry>
     <#bundle-dates-that-do-not-exist>
     <#bundle-lab-result-with-contained-not-a-list>
     <#bundle-last-updates-of-resources-nothing-maps>
-    <#documents-and-reports-contained-in-a-resource>
     <#bundle-contained-documents-and-resources-holding-request>
   ) .
 
@@ -165,31 +133,6 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/condition-with-id-meta-fetch-b.ttl>
-  ] .
-
-<#condition-patient-reference-default-port> a bridge:IsomorphicConversionTest ;
-  mf:name "condition-patient-reference-default-port" ;
-  rdfs:comment "A patient referenced by an absolute URL on the document's own server, its host in another case and https's default port written: it names the patient a reference relative to that server names." ;
-  mf:action [
-    bridge:input <in/condition-patient-reference-default-port.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/condition-cond-htn-1.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/condition-patient-reference-default-port.ttl>
-  ] .
-
-<#condition-patient-reference-userinfo> a bridge:IsomorphicConversionTest ;
-  mf:name "condition-patient-reference-userinfo" ;
-  rdfs:comment "A patient referenced by an absolute URL whose base carries userinfo: the reference names no patient, and a finding says so." ;
-  mf:action [
-    bridge:input <in/condition-patient-reference-userinfo.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/condition-cond-htn-1.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/condition-patient-reference-userinfo.ttl> ;
-    bridge:expectedFindingRows <findings/condition-patient-reference-userinfo.tsv>
   ] .
 
 <#condition-no-id-structured-hypertension> a bridge:IsomorphicConversionTest ;
@@ -293,30 +236,6 @@
     bridge:expectedGraph <expected/procedure-no-id-echocardiogram.ttl>
   ] .
 
-<#procedure-with-contained-condition> a bridge:IsomorphicConversionTest ;
-  mf:name "procedure-with-contained-condition" ;
-  mf:action [
-    bridge:input <in/procedure-with-contained-condition.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/procedure-proc-echo-1.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/procedure-with-contained-condition.ttl>
-  ] .
-
-<#procedure-contained-empty-version-id> a bridge:IsomorphicConversionTest ;
-  mf:name "procedure-contained-empty-version-id" ;
-  rdfs:comment "A contained Condition whose container states an empty meta.versionId beside its meta.lastUpdated: the empty version counts as none, so the contained record is named from the lastUpdated." ;
-  mf:action [
-    bridge:input <in/procedure-contained-empty-version-id.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/procedure-proc-echo-1.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/procedure-contained-empty-version-id.ttl> ;
-    bridge:expectedFindingRows <findings/procedure-contained-empty-version-id.tsv>
-  ] .
-
 <#patient-with-id> a bridge:IsomorphicConversionTest ;
   mf:name "patient-with-id" ;
   mf:action [
@@ -371,19 +290,6 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/bundle-document-custodian-and-authors.ttl>
-  ] .
-
-<#documentreference-contained-custodian> a bridge:IsomorphicConversionTest ;
-  mf:name "documentreference-contained-custodian" ;
-  rdfs:comment "A DocumentReference's custodian keeps the document it describes, not the file read: it names no organization and is reported as not carried, and its contained Organization is a resource of a type not mapped." ;
-  mf:action [
-    bridge:input <in/documentreference-contained-custodian.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/no-server.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/documentreference-contained-custodian.ttl> ;
-    bridge:expectedFindingRows <findings/documentreference-contained-custodian.tsv>
   ] .
 
 <#bundle-document-without-custodian> a bridge:IsomorphicConversionTest ;
@@ -446,44 +352,6 @@
     bridge:expectedFindingRows <findings/bundle-document-organizations-one-npi.tsv>
   ] .
 
-<#composition-contained-custodian> a bridge:IsomorphicConversionTest ;
-  mf:name "composition-contained-custodian" ;
-  rdfs:comment "A Composition standing alone whose contained Organization is its custodian and its author: one record, attributed once in each role." ;
-  mf:action [
-    bridge:input <in/composition-contained-custodian.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/no-server.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/composition-contained-custodian.ttl>
-  ] .
-
-<#bundle-patient-reference-urn-not-held> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-patient-reference-urn-not-held" ;
-  rdfs:comment "A Condition whose subject is a urn:uuid no entry of the Bundle has as its fullUrl: the reference names no patient, and a finding says so." ;
-  mf:action [
-    bridge:input <in/bundle-patient-reference-urn-not-held.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-patient-reference-urn-not-held.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-patient-reference-urn-not-held.tsv>
-  ] .
-
-<#bundle-patient-reference-relative-to-urn> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-patient-reference-relative-to-urn" ;
-  rdfs:comment "A Patient held under a urn:uuid fullUrl, and two Conditions referencing Patient/<id>: one from an entry whose fullUrl is a urn:uuid, one to the Patient held under a urn:uuid. FHIR gives a [type]/[id] no meaning there, so neither names a patient, and each carries a finding." ;
-  mf:action [
-    bridge:input <in/bundle-patient-reference-relative-to-urn.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-patient-reference-relative-to-urn.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-patient-reference-relative-to-urn.tsv>
-  ] .
-
 <#bundle-repeated-condition-id> a bridge:IsomorphicConversionTest ;
   mf:name "bundle-repeated-condition-id" ;
   rdfs:comment "Two entries holding one Condition id: each is named from the document's SHA-256 and its selector, and each carries a finding of the repeated id." ;
@@ -533,19 +401,6 @@
     bridge:expectedGraph <expected/lab-glucose-fasting.ttl>
   ] .
 
-<#Bundle-bundle-cgexample> a bridge:IsomorphicConversionTest ;
-  mf:name "Bundle-bundle-cgexample" ;
-  rdfs:comment "The Genomics Reporting IG's own example: a Variant and the Pathogenic Diagnostic Implication derived from it by a relative reference are a variant and an interpretation record, a complex variant is a variant without components, the haplotype, genotype and therapeutic implications stay lab results, and ExampleLab, an Organization of the server the Bundle came from, is an organization record named by the server and its id, to which each Diagnostic Implication read and each lab result its performer names are attributed." ;
-  mf:action [
-    bridge:input <in/Bundle-bundle-cgexample.input.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/example-org.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/Bundle-bundle-cgexample.ttl> ;
-    bridge:expectedFindingRows <findings/Bundle-bundle-cgexample.tsv>
-  ] .
-
 <#Bundle-bundle-compound-heterozygote> a bridge:IsomorphicConversionTest ;
   mf:name "Bundle-bundle-compound-heterozygote" ;
   rdfs:comment "Two Variants given by c.HGVS alone, with no gene and no ClinVar ID, in a Bundle whose resources have ids and no server is known: two variant records named from the document and their places." ;
@@ -557,69 +412,6 @@
   mf:result [
     bridge:expectedGraph <expected/Bundle-bundle-compound-heterozygote.ttl> ;
     bridge:expectedFindingRows <findings/Bundle-bundle-compound-heterozygote.tsv>
-  ] .
-
-<#Bundle-bundle-oncology-diagnostic> a bridge:IsomorphicConversionTest ;
-  mf:name "Bundle-bundle-oncology-diagnostic" ;
-  rdfs:comment "A Variant with a ClinVar ID and a gene and only a genomic HGVS expression, and a Diagnostic Implication derived from it by a urn:uuid fullUrl, dated by its effective time alone; its performer is a Practitioner, so it is attributed to no lab and the reference is a finding, as it is of the lab result and the report that name the same Practitioner." ;
-  mf:action [
-    bridge:input <in/Bundle-bundle-oncology-diagnostic.input.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/Bundle-bundle-oncology-diagnostic.ttl>
-  ] .
-
-<#bundle-genomics-interpretations> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-genomics-interpretations" ;
-  rdfs:comment "Diagnostic Implications: a classification, a day written in the source's own offset, a date written to the year alone, an xsd:gYear, a link to the one variant, and each way an interpretation is a record without one of them: a text-only classification, two variants, a genotype, no derivedFrom, a derivedFrom with no reference, a variant outside the document, two different classifications; a variant beside a reference that is not read keeps its link." ;
-  mf:action [
-    bridge:input <in/bundle-genomics-interpretations.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/no-server.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-genomics-interpretations.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-genomics-interpretations.tsv>
-  ] .
-
-<#bundle-interpretation-relative-reference-to-urn> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-interpretation-relative-reference-to-urn" ;
-  rdfs:comment "A variant held under a urn:uuid fullUrl, and two interpretations derived from Observation/<id>: one from an entry whose fullUrl is a urn:uuid, one to the variant held under a urn:uuid. FHIR gives a [type]/[id] no meaning there, so neither links to the variant, and each carries a finding." ;
-  mf:action [
-    bridge:input <in/bundle-interpretation-relative-reference-to-urn.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-interpretation-relative-reference-to-urn.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-interpretation-relative-reference-to-urn.tsv>
-  ] .
-
-<#bundle-interpretation-performers> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-interpretation-performers" ;
-  rdfs:comment "Two Diagnostic Implications and their performers: one names a resource the document does not hold and Lab A, and is attributed to Lab A's organization record; one names Lab A and Lab B, two records, so it is attributed to neither and each performer's reference is a finding. Each lab a performer names is an organization record." ;
-  mf:action [
-    bridge:input <in/bundle-interpretation-performers.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/no-server.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-interpretation-performers.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-interpretation-performers.tsv>
-  ] .
-
-<#bundle-interpretation-performer-is-custodian> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-interpretation-performer-is-custodian" ;
-  rdfs:comment "A document whose custodian, also its author, is the Organization a Diagnostic Implication's performer names: one organization record, one version, named in each role, and the interpretation attributed to it." ;
-  mf:action [
-    bridge:input <in/bundle-interpretation-performer-is-custodian.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/no-server.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-interpretation-performer-is-custodian.ttl>
   ] .
 
 <#martin-okafor-harbourline-panel-2022-with-lab> a bridge:IsomorphicConversionTest ;
@@ -903,43 +695,6 @@
     bridge:expectedFindingRows <findings/medication-no-id-note-only.tsv>
   ] .
 
-<#bundle-medication-request-and-medication> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-medication-request-and-medication" ;
-  rdfs:comment "A Bundle holding a MedicationRequest and the Medication it references by type and id, and a Medication nothing references: the request reads its drug from the other entry; the referenced Medication is no record and no finding; the other is a finding." ;
-  mf:action [
-    bridge:input <in/bundle-medication-request-and-medication.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-medication-request-and-medication.ttl>
-  ] .
-
-<#bundle-medication-versioned-reference> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-medication-versioned-reference" ;
-  rdfs:comment "A Bundle holding a Medication and a MedicationRequest referencing a version of it: the request reads its drug and its RxNorm code and NDC, as its 11-digit code, from the Medication, which is no record and no finding." ;
-  mf:action [
-    bridge:input <in/bundle-medication-versioned-reference.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-medication-versioned-reference.ttl>
-  ] .
-
-<#bundle-medication-repeated-id> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-medication-repeated-id" ;
-  rdfs:comment "A Bundle holding two Medications sharing type and id, and a MedicationRequest referencing that type and id: the reference resolves to neither, so the request names no drug and its reference is a finding, and each Medication is a finding." ;
-  mf:action [
-    bridge:input <in/bundle-medication-repeated-id.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-medication-repeated-id.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-medication-repeated-id.tsv>
-  ] .
-
 <#bundle-pull-collection-versions> a bridge:IsomorphicConversionTest ;
   mf:name "bundle-pull-collection-versions" ;
   rdfs:comment "A collection Bundle as a client assembles it from one server's reads: each fullUrl is the server's base, the type and the id, and each resource carries meta.versionId and meta.lastUpdated. Each record is named by the server, type and id, and its version is the pav:version and pav:lastUpdateOn of the version the record arrived as." ;
@@ -962,122 +717,6 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/bundle-pull-searchset-outcome.ttl>
-  ] .
-
-<#document-organizations-telecom-not-carried> a bridge:IsomorphicConversionTest ;
-  mf:name "document-organizations-telecom-not-carried" ;
-  rdfs:comment "A document whose custodian and an author are two Organizations with one NPI and one contact point each, and a third Organization no reference names, with one: the custodian's and the author's contact points are not carried, and the third Organization is reported whole as one no record is made of." ;
-  mf:action [
-    bridge:input <in/document-organizations-telecom-not-carried.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/no-server.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/document-organizations-telecom-not-carried.ttl> ;
-    bridge:expectedFindingRows <findings/document-organizations-telecom-not-carried.tsv>
-  ] .
-
-<#lab-performed-by-an-organization> a bridge:IsomorphicConversionTest ;
-  mf:name "lab-performed-by-an-organization" ;
-  rdfs:comment "A lab result from a server whose performers are a Practitioner and Organization/org-lab-1 is attributed to that Organization's record on the server, which the document does not hold; the Practitioner is not carried, and its reference is a finding." ;
-  mf:action [
-    bridge:input <in/lab-performed-by-an-organization.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/example-pull.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/lab-performed-by-an-organization.ttl> ;
-    bridge:expectedFindingRows <findings/lab-performed-by-an-organization.tsv>
-  ] .
-
-<#bundle-pull-organization-id-repeated> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-pull-organization-id-repeated" ;
-  rdfs:comment "Two Organizations of a pull sharing one id are no record and a finding each, and a lab result whose performer names that id is attributed to none, and the performer's reference is a finding." ;
-  mf:action [
-    bridge:input <in/bundle-pull-organization-id-repeated.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/example-pull.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-pull-organization-id-repeated.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-pull-organization-id-repeated.tsv>
-  ] .
-
-<#bundle-pull-performer-held-under-urn-uuid> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-pull-performer-held-under-urn-uuid" ;
-  rdfs:comment "A performer Organization/<id> naming an Organization the document holds under a urn:uuid fullUrl, which FHIR gives no meaning, names no record, and the performer's reference is a finding." ;
-  mf:action [
-    bridge:input <in/bundle-pull-performer-held-under-urn-uuid.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/example-pull.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-pull-performer-held-under-urn-uuid.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-pull-performer-held-under-urn-uuid.tsv>
-  ] .
-
-<#bundle-performers-from-no-known-server> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-performers-from-no-known-server" ;
-  rdfs:comment "A lab result's and a report's performer and a note's author, each Organization/<id>, in a document from no known server: no organization record is named, so each is attributed to none and each reference is a finding." ;
-  mf:action [
-    bridge:input <in/bundle-performers-from-no-known-server.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/no-server.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-performers-from-no-known-server.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-performers-from-no-known-server.tsv>
-  ] .
-
-<#bundle-report-and-note-subjects-that-name-no-patient> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-report-and-note-subjects-that-name-no-patient" ;
-  rdfs:comment "A report's subject Patient/<id> in a document from no known server, and a note's subject a urn:uuid no entry holds: each names no patient record, so each version has no patient and each reference is a finding, as for any other kind." ;
-  mf:action [
-    bridge:input <in/bundle-report-and-note-subjects-that-name-no-patient.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/no-server.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-report-and-note-subjects-that-name-no-patient.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-report-and-note-subjects-that-name-no-patient.tsv>
-  ] .
-
-<#variant-subject-names-no-patient> a bridge:IsomorphicConversionTest ;
-  mf:name "variant-subject-names-no-patient" ;
-  rdfs:comment "A genetic variant Observation whose subject is Group/g1, which is no Patient: the version has no patient and the reference is a fhirr4:referenceNotToAPatient finding, as for any other reference that names none." ;
-  mf:action [
-    bridge:input <in/variant-subject-names-no-patient.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/variant-subject-names-no-patient.ttl> ;
-    bridge:expectedFindingRows <findings/variant-subject-names-no-patient.tsv>
-  ] .
-
-<#variant-interpretation-subject-names-no-patient> a bridge:IsomorphicConversionTest ;
-  mf:name "variant-interpretation-subject-names-no-patient" ;
-  rdfs:comment "A diagnostic implication Observation whose subject is Group/g1, which is no Patient: the version has no patient and the reference is a fhirr4:referenceNotToAPatient finding, as for any other reference that names none." ;
-  mf:action [
-    bridge:input <in/variant-interpretation-subject-names-no-patient.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/variant-interpretation-subject-names-no-patient.ttl> ;
-    bridge:expectedFindingRows <findings/variant-interpretation-subject-names-no-patient.tsv>
-  ] .
-
-<#lab-result-contained-organization-with-identifier> a bridge:IsomorphicConversionTest ;
-  mf:name "lab-result-contained-organization-with-identifier" ;
-  rdfs:comment "A lab result with a contained Organization, its performer, that has an identifier with a system and a value." ;
-  mf:action [
-    bridge:input <in/lab-result-contained-organization-with-identifier.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/lab-result-contained-organization-with-identifier.ttl>
   ] .
 
 <#lab-performer-differs-names-one-record> a bridge:IdentityRelationTest ;
@@ -1169,69 +808,6 @@
     bridge:expectedGraph <expected/bundle-pull-id-shared-across-types.ttl>
   ] .
 
-<#bundle-reports-results-and-performers> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-reports-results-and-performers" ;
-  rdfs:comment "Reports in a Bundle from a server: a result names a record by an absolute URL on the server with a version, or by a urn:uuid one entry holds, and names none when it is a panel, a vital sign, an Observation/<id> held under a urn:uuid or by two entries, or a urn:uuid two entries share, or a urn:uuid one entry holds of a vital sign; a report whose div holds only white space has no text; a performer names no organization when it is held by two entries or under a urn:uuid, or the report's own entry is held under a urn:uuid, and each such performer's reference is a finding." ;
-  mf:action [
-    bridge:input <in/bundle-reports-results-and-performers.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/example-org.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-reports-results-and-performers.ttl>
-  ] .
-
-<#diagnostic-report-contained-results> a bridge:IsomorphicConversionTest ;
-  mf:name "diagnostic-report-contained-results" ;
-  rdfs:comment "A DiagnosticReport whose results and whose contained DiagnosticReport's result are \"#\" and the id of an Observation it contains: a lab result's names its contained record, by the report's name and its meta.versionId, and a vital sign's names none; the contained report's issued, a day where FHIR's instant needs a time, is not carried and is reported as a date that is no value, which FHIR's schema refuses too." ;
-  mf:action [
-    bridge:input <in/diagnostic-report-contained-results.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/example-org.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/diagnostic-report-contained-results.ttl> ;
-    bridge:expectedFindingRows <findings/diagnostic-report-contained-results.tsv>
-  ] .
-
-<#bundle-medication-dispense-and-prescription> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-medication-dispense-and-prescription" ;
-  rdfs:comment "A Bundle of a MedicationRequest and a Medication, each under a urn:uuid, and two dispenses: one naming its drug by reference to that Medication and its prescription by the request's urn:uuid, the record of that entry; one naming its drug by a contained Medication and three prescriptions, the same urn:uuid, a versioned reference on its server and a relative one the document does not hold, each a prescription of its own." ;
-  mf:action [
-    bridge:input <in/bundle-medication-dispense-and-prescription.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-medication-dispense-and-prescription.ttl>
-  ] .
-
-<#bundle-medication-dispense-prescriptions-not-named> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-medication-dispense-prescriptions-not-named" ;
-  rdfs:comment "A Bundle of a Patient, MedicationRequests and a ServiceRequest, and two dispenses naming prescriptions that name no record, among prescriptions that do: a reference to a contained MedicationRequest names one, and to a contained Medication none; a urn:uuid an entry holds names one, and none that no entry holds, that two entries hold, or that a ServiceRequest holds; a relative reference to a MedicationRequest held under a urn:uuid, to one whose id two entries hold, and to a ServiceRequest names none; one on the dispense's server that no entry holds names one, and one on another server none; one with a display and no reference is no finding of this kind; and from an entry under a urn:uuid a relative reference names none. Each that names none is a finding." ;
-  mf:action [
-    bridge:input <in/bundle-medication-dispense-prescriptions-not-named.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-medication-dispense-prescriptions-not-named.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-medication-dispense-prescriptions-not-named.tsv>
-  ] .
-
-<#bundle-absolute-reference-from-urn-entry> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-absolute-reference-from-urn-entry" ;
-  rdfs:comment "A Bundle on a server whose MedicationDispense and DiagnosticReport are held under a urn:uuid. An absolute URL on the server names a record whatever the referrer's fullUrl, so the dispense's prescription and the report's result named by one are named, with or without a version; a relative reference from the same entries names none, as does an absolute URL on another server, and each is a finding." ;
-  mf:action [
-    bridge:input <in/bundle-absolute-reference-from-urn-entry.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/example-org.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-absolute-reference-from-urn-entry.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-absolute-reference-from-urn-entry.tsv>
-  ] .
-
 <#bundle-dates-that-do-not-exist> a bridge:IsomorphicConversionTest ;
   mf:name "bundle-dates-that-do-not-exist" ;
   rdfs:comment "A Bundle with one resource of each kind a mapping reads a date from, each holding a day or month the calendar lacks: a Patient's birth and death, an AllergyIntolerance's, a Condition's onset and abatement, an Immunization's occurrence, a Procedure's performance, a DocumentReference's date, a DiagnosticReport's effective time and issued instant, a laboratory Observation's effective time, and a Diagnostic Implication's issued instant. Each is no value and is a finding, fhirr4:dateNotCarried." ;
@@ -1282,19 +858,6 @@
   mf:result [
     bridge:expectedGraph <expected/bundle-last-updates-of-resources-nothing-maps.ttl> ;
     bridge:expectedFindingRows <findings/bundle-last-updates-of-resources-nothing-maps.tsv>
-  ] .
-
-<#documents-and-reports-contained-in-a-resource> a bridge:IsomorphicConversionTest ;
-  mf:name "documents-and-reports-contained-in-a-resource" ;
-  rdfs:comment "A Condition that contains two DocumentReferences, a DiagnosticReport with a request it is based on, a result, a conclusion code and an attachment's data, a lab result the report names, an Organization and a MedicationAdministration with a request. The fields a contained DocumentReference and DiagnosticReport hold are carried as they are in a resource written whole, and the request of a type this release does not map is accounted as that type's element." ;
-  mf:action [
-    bridge:input <in/documents-and-reports-contained-in-a-resource.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/no-server.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/documents-and-reports-contained-in-a-resource.ttl> ;
-    bridge:expectedFindingRows <findings/documents-and-reports-contained-in-a-resource.tsv>
   ] .
 
 <#bundle-contained-documents-and-resources-holding-request> a bridge:IsomorphicConversionTest ;

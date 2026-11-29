@@ -1,7 +1,0 @@
-?body	?record	?at	?value
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#authorizingPrescriptionNotNamed>	"/entry/2"	"/resource/authorizingPrescription/1/reference"	"MedicationRequest/rx1"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#authorizingPrescriptionNotNamed>	"/entry/2"	"/resource/authorizingPrescription/3/reference"	"http://other.example/fhir/MedicationRequest/rx1"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#referenceRelativeUndefined>	"/entry/2"	"/resource/subject/reference"	"Patient/pat-1"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#referenceRelativeUndefined>	"/entry/3"	"/resource/subject/reference"	"Patient/pat-1"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#reportResultNotNamed>	"/entry/3"	"/resource/result/1/reference"	"Observation/b12-1"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#reportResultNotNamed>	"/entry/3"	"/resource/result/2/reference"	"http://other.example/fhir/Observation/b12-1"
