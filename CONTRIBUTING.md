@@ -64,17 +64,17 @@ cd cascade-bridge-adapter-fhir-r4
 bridge test . --vocabularies ../cascade-vocabulary
 ```
 
-It prints a line for each case, `passed` or `failed` with what differs, and ends with a count: `22 passed`, or, as an
-example of a run where cases fail, `3 failed, 19 passed`. It takes seconds, and exits 1 when a case failed.
+It prints a line for each case and a count, and exits 1 when a case failed.
 
 All 22 cases are a `bridge:IdentityRelationTest`: a pair of conversions and whether they name one record or two.
-`test` runs every case; none can be named. To read one, convert each input
-as its entry in [`fixtures/manifest.ttl`](fixtures/manifest.ttl) names it (`bridge:input`, `bridge:facts`, and
-`bridge:envelope` from the `#` on) and read the record each graph names. A test of what one input is converted to is a
-small test, below.
+`test` runs every case; none can be named. To read one, convert its input as its entry in
+[`fixtures/manifest.ttl`](fixtures/manifest.ttl) names it (`bridge:input`, `bridge:facts`, `bridge:envelope`) and read the record
+the graph names; a test of what one input is converted to is a small test, below.
 
 ```sh
-bridge convert . fixtures/in/condition-no-id-narrative-diabetes-with-subject.json \n  --envelope '#envelope-resource' --facts fixtures/facts/meridian.ttl \n  --vocabularies ../cascade-vocabulary --out ../one.ttl
+bridge convert . fixtures/in/condition-no-id-narrative-diabetes-with-subject.json \
+  --envelope '#envelope-resource' --facts fixtures/facts/meridian.ttl \
+  --vocabularies ../cascade-vocabulary --out ../one.ttl
 ```
 
 ## Small tests
@@ -112,18 +112,9 @@ test("AllergyIntolerance/category: a later one is reported, not carried", () => 
 });
 ```
 
-`convert` gives `version` (the facts the adapter wrote, each a sorted list), `record`, `arrival`, `absent` (the values
-the source said were absent, and why) and `notes` (what it reported, by place). Pass `{ facts }`, the adapter's path to
-a facts file, whenever a test reads the `record`, its `sourceUrl` or the link to the patient: without it the record has
-no `sourceUrl` and no patient link, and the conversion reports an extra `fhirr4:referenceWithoutServer` note at
-`/patient/reference`. For a resource inside a Bundle, `{ at: "/entry/0" }` names the record to read, and a wrong `at` says
-the places the adapter did make a record at. `change` makes the array or the object a path needs.
-`node(version[term])` is the node a term points at, `{ }` where the adapter wrote none, so a test fails on the value it
-expected: `const quantity = node(version["cascade:resultQuantity"]);` then `assert.deepEqual(quantity["cascade:ucumUnit"], ["mmol/L"]);`.
-`reportedWithoutRecord(document)` gives the `notes` of a resource the adapter made no record of, such as a vital sign, and
-throws where it did (use `convert`). The comments of
-[`small-tests.mjs`](https://github.com/the-cascade-protocol/cascade-bridge-rs/blob/main/hosts/node/small-tests.mjs) say
-the rest. The tests run from the adapter's root, from `tests/` or from any other folder.
+`convert` gives `version`, `record`, `arrival`, `absent` and `notes`, and `{ at: "/entry/0" }` names a record inside a
+Bundle; the comments of
+[`small-tests.mjs`](https://github.com/the-cascade-protocol/cascade-bridge-rs/blob/main/hosts/node/small-tests.mjs) say the rest.
 
 Rules for the tests of the next kind of record:
 
@@ -169,24 +160,8 @@ pull request does not finish: GitHub closes it whatever the rest of the sentence
 
 ## A change that spans two repositories
 
-Nothing here pins another repository. A change that must land here and in another, usually the Bridge or the
-specification, is a set of pull requests, each naming the others it needs in its description on a line of its own,
-with the full URL:
-
-```
-Depends-On: https://github.com/the-cascade-protocol/cascade-bridge-rs/pull/123
-```
-
-The `adapter` check then runs the named pull requests together, and `ready-to-merge` holds each until the others can
-merge. A pull request that names none is tried against the other repository's branch of the same name as the branch it
-targets, and failing that its default branch. A change to a named pull request retests nothing: re-run the dependent
-pull request's workflow with `gh run rerun`. Do the same after editing the description of your own pull request from a
-fork: a fork's token is read-only, so the edit re-runs nothing.
-
-A named pull request must be from a branch of its repository itself: one from a fork fails the check. A contributor
-without write access to the other repository asks a maintainer to open the counterpart.
-
-The full rules are in the specification's
+A change that must land here and in another repository is a set of pull requests, each naming the others on a
+`Depends-On: <full URL>` line; the rules, and what is done by hand, are the specification's
 [`compatibility.md`](https://github.com/the-cascade-protocol/cascade-bridge-spec/blob/main/compatibility.md).
 
 ## Licence

@@ -6,10 +6,6 @@ term is minted here.
 
 ## A lookup table is a concept map, and its rows are transcribed
 
-What a concept map holds, and the form a `skos:notation` is written in, is
-[`shapes/concept-map.shapes.ttl`](https://github.com/the-cascade-protocol/cascade-bridge-spec/blob/main/shapes/concept-map.shapes.ttl)'s
-to say, and a failing run prints it.
-
 - `skos:closeMatch` where the code and the term do not mean the same thing.
 - **A row is transcribed, never invented.** Adding one, removing one or changing
   what a code maps to changes what this adapter carries; the crate's
@@ -47,7 +43,4 @@ rather than to the rule that finds it.
 
 ## The list of carried fields says what the adapter carries
 
-`fhir-carried.txt` is the file the crate names as `bridge:carriedFields`, one line for each place the adapter carries
-([the rule](https://github.com/the-cascade-protocol/cascade-bridge-spec/blob/main/adapter/README.md#saying-what-the-adapter-carries)).
-A change that makes the adapter carry a field adds its line to it and a small test whose name starts with that line
-(`CONTRIBUTING.md`, "Small tests"); a change that stops carrying one removes the line and its test.
+`fhir-carried.txt` is the crate's `bridge:carriedFields`; [`CONTRIBUTING.md`](../CONTRIBUTING.md#say-what-the-adapter-carries) says when a change edits it.
