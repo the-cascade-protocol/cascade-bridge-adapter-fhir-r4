@@ -248,13 +248,10 @@ test("DocumentReference/masterIdentifier/system of the NPI's OID is typed by the
   assert.deepEqual(npi, ["1234567893^^http://hl7.org/fhir/sid/us-npi"]);
 });
 
-test("DocumentReference/masterIdentifier/system of a urn:uuid is written in lower case", () => {
-  const uuid = identified({ system: "urn:uuid:A1B2C3D4-E5F6-4711-8899-AABBCCDDEEFF", value: "E-2" });
-  assert.deepEqual(uuid, ["E-2^^urn:uuid:a1b2c3d4-e5f6-4711-8899-aabbccddeeff"]);
-});
-
-test("DocumentReference/masterIdentifier/system of a urn:oid is written in lower case", () => {
-  assert.deepEqual(identified({ system: `URN:OID:${SHARED_OID}`, value: "E-1" }), [`E-1^^urn:oid:${SHARED_OID}`]);
+test("DocumentReference/masterIdentifier/system of a urn:uuid or a urn:oid is written in lower case", () => {
+  for (const system of [`URN:OID:${SHARED_OID}`, "urn:uuid:A1B2C3D4-E5F6-4711-8899-AABBCCDDEEFF"]) {
+    assert.deepEqual(identified({ system, value: "E-1" }), [`E-1^^${system.toLowerCase()}`], system);
+  }
 });
 
 test("DocumentReference/masterIdentifier/value of a urn:oid beside the RFC 3986 system is lower case", () => {

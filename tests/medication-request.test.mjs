@@ -21,6 +21,10 @@ const CODING = "medicationCodeableConcept.coding";
 const DOSAGE = "dosageInstruction[0]";
 const DOSE = "dosageInstruction[0].doseAndRate[0].doseQuantity";
 const DURATION = "dispenseRequest.expectedSupplyDuration";
+const DURATION_NOTE = "/dispenseRequest/expectedSupplyDuration";
+const DURATION_NOT_CARRIED = "fhirr4:expectedSupplyDurationNotCarried";
+const DATE_NOT_CARRIED = "fhirr4:dateNotCarried";
+const DOSE_NOTE ="/dosageInstruction/0/doseAndRate/0/doseQuantity";
 const RXNORM_AND_NDC_CODINGS = [
   { system: RXNORM, code: "617312" },
   { system: RXNORM, code: "617314" },
@@ -336,20 +340,23 @@ test("MedicationRequest/medicationCodeableConcept/coding/userSelected that marks
   assert.deepEqual(note, { "fhirr4:userSelectedNotCarried": "true" });
 });
 
+const CODINGS = "/medicationCodeableConcept/coding";
+const rx = (code, userSelected) => ({ system: RXNORM, code, userSelected });
+const selected = convert(change(source, CODING, [rx("1", true), rx("2", true), rx("3", false)]), { facts }).notes;
+
+test("MedicationRequest/medicationCodeableConcept/coding/userSelected of the first coding is not reported", () => {
+  assert.equal(selected[`${CODINGS}/0/userSelected`], undefined);
+});
+
 test("MedicationRequest/medicationCodeableConcept/coding/userSelected after the first is reported, false too", () => {
-  const rx = (code, userSelected) => ({ system: RXNORM, code, userSelected });
-  const coded = convert(change(source, CODING, [rx("1", true), rx("2", true), rx("3", false)]), { facts });
-  assert.equal(coded.notes["/medicationCodeableConcept/coding/0/userSelected"], undefined);
-  const place = "/medicationCodeableConcept/coding";
-  assert.deepEqual(coded.notes[`${place}/1/userSelected`], { [USER_SELECTED_NOT_CARRIED]: "true" });
-  assert.deepEqual(coded.notes[`${place}/2/userSelected`], { [USER_SELECTED_NOT_CARRIED]: "false" });
+  assert.deepEqual(selected[`${CODINGS}/1/userSelected`], { [USER_SELECTED_NOT_CARRIED]: "true" });
+  assert.deepEqual(selected[`${CODINGS}/2/userSelected`], { [USER_SELECTED_NOT_CARRIED]: "false" });
 });
 
 test("MedicationRequest/medicationCodeableConcept/coding/userSelected on an NDC that is no code is reported", () => {
   const coded = convert(change(source, CODING, [{ system: NDC, code: "12345", userSelected: true }]), { facts });
   assert.equal(coded.version["cascade:userSelectedCode"], undefined);
-  const note = coded.notes["/medicationCodeableConcept/coding/0/userSelected"];
-  assert.deepEqual(note, { [USER_SELECTED_NOT_CARRIED]: "true" });
+  assert.deepEqual(coded.notes[`${CODINGS}/0/userSelected`], { [USER_SELECTED_NOT_CARRIED]: "true" });
 });
 
 test("Dosage/text after the first is reported, not carried", () => {
@@ -417,22 +424,24 @@ test("MedicationRequest/authoredOn that is no date is reported, not carried", ()
 test("MedicationRequest/dispenseRequest/validityPeriod/start that is no date is reported, not carried", () => {
   const impossible = convert(change(source, "dispenseRequest.validityPeriod.start", "2026-02-30"), { facts });
   assert.equal(impossible.version["cascade:dispenseRequestValidityPeriodStart"], undefined);
-  const note = impossible.notes["/dispenseRequest/validityPeriod/start"];
-  assert.deepEqual(note, { "fhirr4:dateNotCarried": "2026-02-30" });
+  assert.deepEqual(impossible.notes["/dispenseRequest/validityPeriod/start"], { [DATE_NOT_CARRIED]: "2026-02-30" });
 });
 
-test("Dosage/timing/repeat/boundsPeriod/end that is no date is reported, not carried", () => {
-  const impossible = change(source, `${DOSAGE}.timing.repeat.boundsPeriod.end`, "2025-02-29");
-  const note = convert(impossible, { facts }).notes["/dosageInstruction/0/timing/repeat/boundsPeriod/end"];
+const impossibleBoundsEnd = change(source, `${DOSAGE}.timing.repeat.boundsPeriod.end`, "2025-02-29");
+
+test("Dosage/timing/repeat/boundsPeriod/end that is no date is reported", () => {
+  const note = convert(impossibleBoundsEnd, { facts }).notes["/dosageInstruction/0/timing/repeat/boundsPeriod/end"];
   assert.deepEqual(note, { "fhirr4:dateNotCarried": "2025-02-29" });
-  assert.equal(dosageOf(impossible)["cascade:dosageBoundsPeriodEnd"], undefined);
+});
+
+test("Dosage/timing/repeat/boundsPeriod/end that is no date is not carried", () => {
+  assert.equal(dosageOf(impossibleBoundsEnd)["cascade:dosageBoundsPeriodEnd"], undefined);
 });
 
 test("MedicationRequest/dispenseRequest/validityPeriod/end that is no date is reported, not carried", () => {
   const impossible = convert(change(source, "dispenseRequest.validityPeriod.end", "2025-02-29"), { facts });
   assert.equal(impossible.version["cascade:dispenseRequestValidityPeriodEnd"], undefined);
-  const note = impossible.notes["/dispenseRequest/validityPeriod/end"];
-  assert.deepEqual(note, { "fhirr4:dateNotCarried": "2025-02-29" });
+  assert.deepEqual(impossible.notes["/dispenseRequest/validityPeriod/end"], { [DATE_NOT_CARRIED]: "2025-02-29" });
 });
 
 test("MedicationRequest/courseOfTherapyType/coding/code outside the three, or after the first, is reported", () => {
@@ -494,15 +503,13 @@ test("MedicationRequest/dispenseRequest/expectedSupplyDuration with only a syste
 test("MedicationRequest/dispenseRequest/expectedSupplyDuration with no value is reported, holding its code", () => {
   const valueless = change(source, `${DURATION}.value`, undefined);
   assert.equal(convert(valueless).version["cascade:expectedSupplyDuration"], undefined);
-  const note = convert(valueless, { facts }).notes["/dispenseRequest/expectedSupplyDuration"];
-  assert.deepEqual(note, { "fhirr4:expectedSupplyDurationNotCarried": "d" });
+  assert.deepEqual(convert(valueless, { facts }).notes[DURATION_NOTE], { [DURATION_NOT_CARRIED]: "d" });
 });
 
 test("MedicationRequest/dispenseRequest/expectedSupplyDuration with only a value is reported, holding nothing", () => {
   const valueOnly = convert(change(source, DURATION, { value: 30 }), { facts });
   assert.equal(valueOnly.version["cascade:expectedSupplyDuration"], undefined);
-  const note = valueOnly.notes["/dispenseRequest/expectedSupplyDuration"];
-  assert.deepEqual(note, { "fhirr4:expectedSupplyDurationNotCarried": undefined });
+  assert.deepEqual(valueOnly.notes[DURATION_NOTE], { [DURATION_NOT_CARRIED]: undefined });
 });
 
 test("MedicationRequest/dispenseRequest/expectedSupplyDuration of a value and a unit is reported, holding it", () => {
@@ -514,15 +521,13 @@ test("MedicationRequest/dispenseRequest/expectedSupplyDuration of a value and a 
 test("MedicationRequest/dispenseRequest/expectedSupplyDuration/value beyond twenty digits is reported", () => {
   const huge = convert(change(source, `${DURATION}.value`, 1e30), { facts });
   assert.equal(huge.version["cascade:expectedSupplyDuration"], undefined);
-  const note = huge.notes["/dispenseRequest/expectedSupplyDuration"];
-  assert.deepEqual(note, { "fhirr4:expectedSupplyDurationNotCarried": "1e+30" });
+  assert.deepEqual(huge.notes[DURATION_NOTE], { [DURATION_NOT_CARRIED]: "1e+30" });
 });
 
 test("Dosage/doseAndRate/doseQuantity/value beyond twenty digits is reported at the dose quantity, not carried", () => {
   const huge = change(source, `${DOSE}.value`, 1e30);
   assert.equal(dosageOf(huge)["cascade:dosageDoseQuantity"], undefined);
-  const note = convert(huge, { facts }).notes["/dosageInstruction/0/doseAndRate/0/doseQuantity"];
-  assert.deepEqual(note, { "fhirr4:doseQuantityNotCarried": "1e+30" });
+  assert.deepEqual(convert(huge, { facts }).notes[DOSE_NOTE], { "fhirr4:doseQuantityNotCarried": "1e+30" });
 });
 
 test("Dosage/doseAndRate/doseQuantity with no value is reported at the dose quantity, holding its code", () => {

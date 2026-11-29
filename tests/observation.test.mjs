@@ -650,36 +650,43 @@ test("An Observation that is no lab result reports each component's code, not ca
   assert.deepEqual(pressure["/component/0/code/coding/0/code"], { [COMPONENT_NOT_CARRIED]: "8480-6" });
 });
 
+const MEAN_CODE = { coding: [{ system: LOINC, code: "8478-0" }, { system: SNOMED, code: "6797001" }] };
+
 test("An Observation that is no lab result reports each coding of a component's code", () => {
-  const mean = { coding: [{ system: LOINC, code: "8478-0" }, { system: SNOMED, code: "6797001" }] };
-  const meaned = change(vitalSigns, "component", [{ code: mean, valueQuantity: { value: 90 } }]);
-  const reported = reportedWithoutRecord(meaned);
+  const reported = reportedWithoutRecord(change(vitalSigns, "component", [{ ...SYSTOLIC, code: MEAN_CODE }]));
   assert.deepEqual(reported["/component/0/code/coding/0/code"], { [COMPONENT_NOT_CARRIED]: "8478-0" });
   assert.deepEqual(reported["/component/0/code/coding/1/code"], { [COMPONENT_NOT_CARRIED]: "6797001" });
 });
 
-test("An Observation that is no lab result reports the code and display of each coding of a component's answer", () => {
-  const place = "/component/0/valueCodeableConcept/coding/0";
-  const sitting = { coding: [{ system: SNOMED, code: "33586001", display: "Sitting position" }] };
-  const answered = change(vitalSigns, "component", [{ ...SYSTOLIC, valueCodeableConcept: sitting }]);
-  const reported = reportedWithoutRecord(answered);
-  assert.deepEqual(reported[`${place}/code`], { [COMPONENT_NOT_CARRIED]: "33586001" });
-  assert.deepEqual(reported[`${place}/display`], { [COMPONENT_NOT_CARRIED]: "Sitting position" });
+const SITTING = { coding: [{ system: SNOMED, code: "33586001", display: "Sitting position" }] };
+const ANSWER_AT = "/component/0/valueCodeableConcept/coding/0";
+const SITTING_SYSTOLIC = { ...SYSTOLIC, valueCodeableConcept: SITTING };
+const answered = reportedWithoutRecord(change(vitalSigns, "component", [SITTING_SYSTOLIC]));
+
+test("An Observation that is no lab result reports the code of each coding of a component's answer", () => {
+  assert.deepEqual(answered[`${ANSWER_AT}/code`], { [COMPONENT_NOT_CARRIED]: "33586001" });
+});
+
+test("An Observation that is no lab result reports the display of each coding of a component's answer", () => {
+  assert.deepEqual(answered[`${ANSWER_AT}/display`], { [COMPONENT_NOT_CARRIED]: "Sitting position" });
+});
+
+const QUANTITY = { value: 90, comparator: "<", unit: "mmHg", system: UCUM, code: "mm[Hg]" };
+const VALUES = [{ valueQuantity: QUANTITY }, { valueString: "seventy-six" }, { valueRange: { low: QUANTITY } }];
+const reportedForEachValue = VALUES.map((value) => {
+  const reported = reportedWithoutRecord(change(vitalSigns, "component", [{ code: SYSTOLIC.code, ...value }]));
+  return Object.keys(reported).filter(Boolean);
 });
 
 test("An Observation that is no lab result reports a component at its code alone, whatever its value", () => {
-  const quantity = { value: 90, comparator: "<", unit: "mmHg", system: UCUM, code: "mm[Hg]" };
-  const values = [{ valueQuantity: quantity }, { valueString: "seventy-six" }, { valueRange: { low: quantity } }];
-  for (const value of values) {
-    const reported = reportedWithoutRecord(change(vitalSigns, "component", [{ code: SYSTOLIC.code, ...value }]));
-    assert.deepEqual(Object.keys(reported).filter(Boolean), ["/component/0/code/coding/0/code"], Object.keys(value)[0]);
-  }
+  assert.deepEqual(reportedForEachValue, VALUES.map(() => ["/component/0/code/coding/0/code"]));
 });
 
+const POSTURE = { code: { text: "Posture" }, valueCodeableConcept: { text: "Sitting" } };
+const TEXTED = { code: { ...SYSTOLIC.code, text: "Systolic" }, valueQuantity: SYSTOLIC.valueQuantity };
+
 test("An Observation that is no lab result reports no component's text, beside a coding or alone", () => {
-  const posture = { code: { text: "Posture" }, valueCodeableConcept: { text: "Sitting" } };
-  const texted = { code: { ...SYSTOLIC.code, text: "Systolic" }, valueQuantity: SYSTOLIC.valueQuantity };
-  const reported = reportedWithoutRecord(change(vitalSigns, "component", [posture, texted]));
+  const reported = reportedWithoutRecord(change(vitalSigns, "component", [POSTURE, TEXTED]));
   assert.deepEqual(Object.keys(reported).filter(Boolean), ["/component/1/code/coding/0/code"]);
 });
 
