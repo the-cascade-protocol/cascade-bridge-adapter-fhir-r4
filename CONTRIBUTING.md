@@ -66,7 +66,6 @@ bridge test . --vocabularies ../cascade-vocabulary
 
 It prints a line for each case and a count, and exits 1 when a case failed.
 
-All 22 cases are a `bridge:IdentityRelationTest`: a pair of conversions and whether they name one record or two.
 `test` runs every case; none can be named. To read one, convert its input as its entry in
 [`fixtures/manifest.ttl`](fixtures/manifest.ttl) names it (`bridge:input`, `bridge:facts`, `bridge:envelope`) and read the record
 the graph names; a test of what one input is converted to is a small test, below.
@@ -138,16 +137,6 @@ data-absent-reason extension. A change that makes the adapter carry a field adds
 [small test](#small-tests) whose name starts with it; a change that stops carrying one removes the line and its test.
 
 ## What a pull request must pass
-
-CI runs on every pull request. Both of these are required status checks on `main`, so do not rename a job.
-
-- **`adapter`**: lints the package, then runs each Bridge `compatibility.json` names over it and judges the report,
-  then runs the small tests.
-- **`ready-to-merge`**: holds a pull request until every pull request it depends on can merge (see "A change that spans
-  two repositories").
-
-The workflows pick no version and judge no report, by design. A check that needs writing is a change to the
-specification, made there.
 
 By hand, [`in/CLAUDE.md`](in/CLAUDE.md), [`fixtures/CLAUDE.md`](fixtures/CLAUDE.md) and
 [`schema/CLAUDE.md`](schema/CLAUDE.md) each list what CI cannot run for that directory. Say in the commit which of
