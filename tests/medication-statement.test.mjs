@@ -1,0 +1,175 @@
+// How each field of a FHIR MedicationStatement is mapped: a test for each line of vocab/fhir-carried.txt, its name
+// starting with that line. `source` is converted once; a test that needs the document to differ converts a copy with
+// that one place changed. The Dosage it holds is tested in medication-request.test.mjs, the same dosage nodes made.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+
+const source = JSON.parse(readFileSync(new URL("./medication-statement.json", import.meta.url), "utf8"));
+const facts = "fixtures/facts/meridian.ttl";
+const { version, record, arrival, notes, node } = convert(source, { facts });
+const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
+const RXNORM = "http://www.nlm.nih.gov/research/umls/rxnorm";
+const CODES = "https://ns.cascadeprotocol.org/codes";
+const CODING = "medicationCodeableConcept.coding";
+const instantless = change(source, "effectivePeriod", undefined); // the statement with no effectivePeriod
+
+test("MedicationStatement/id is the record's sourceRecordId, and the end of its sourceUrl", () => {
+  assert.deepEqual(record["cascade:sourceRecordId"], [source.id]);
+  assert.deepEqual(record["cascade:sourceUrl"], [`${SERVER}/MedicationStatement/${source.id}`]);
+});
+
+test("MedicationStatement/id names the record: another id, another record; the same id, the same", () => {
+  assert.notEqual(convert(change(source, "id", "another"), { facts }).record.id, record.id);
+  assert.equal(convert(change(source, "status", "stopped"), { facts }).record.id, record.id);
+});
+
+test("MedicationStatement/meta: versionId and lastUpdated are the arrival's pav:version and pav:lastUpdateOn", () => {
+  assert.deepEqual(arrival["pav:version"], [source.meta.versionId]);
+  assert.deepEqual(arrival["pav:lastUpdateOn"], [`${source.meta.lastUpdated}^^xsd:dateTime`]);
+});
+
+test("MedicationStatement/status is workflowStatus; a statement is always a reportedUse, with no intent", () => {
+  assert.deepEqual(version["cascade:workflowStatus"], [source.status]);
+  assert.deepEqual(version["cascade:prescribedOrReported"], ["reportedUse"]);
+  assert.equal(version["cascade:medicationRequestIntent"], undefined);
+});
+
+test("MedicationStatement/medicationCodeableConcept/coding/system decides the property: RxNorm, any other", () => {
+  assert.deepEqual(version["cascade:rxNormCode"], [`${CODES}/rxnorm/310965`]);
+  assert.deepEqual(version["cascade:medicationCodeInOtherSystem"], ["387207008^^http://snomed.info/sct"]);
+});
+
+test("MedicationStatement/medicationCodeableConcept/coding/code is the code, trimmed of whitespace", () => {
+  const padded = convert(change(source, `${CODING}[0].code`, " 310965 "));
+  assert.deepEqual(padded.version["cascade:rxNormCode"], [`${CODES}/rxnorm/310965`]);
+});
+
+test("MedicationStatement/medicationCodeableConcept/coding/display is drugName without text: the first", () => {
+  const untexted = change(source, "medicationCodeableConcept.text", undefined);
+  assert.deepEqual(convert(untexted).version["cascade:drugName"], ["ibuprofen 200 MG Oral Tablet"]);
+  const firstWithout = change(untexted, `${CODING}[0].display`, undefined);
+  assert.deepEqual(convert(firstWithout).version["cascade:drugName"], ["Ibuprofen"]);
+});
+
+test("MedicationStatement/medicationCodeableConcept/coding/userSelected: the first is userSelectedCode", () => {
+  const rx = (code, userSelected) => ({ system: RXNORM, code, userSelected });
+  const selected = convert(change(source, CODING, [rx("1", false), rx("2", true), rx("3", true)]));
+  assert.deepEqual(selected.version["cascade:userSelectedCode"], [`${CODES}/rxnorm/2`]);
+  assert.equal(version["cascade:userSelectedCode"], undefined);
+});
+
+test("MedicationStatement/medicationCodeableConcept/text is drugName, before any display", () => {
+  assert.deepEqual(version["cascade:drugName"], ["Ibuprofen 200 mg tablet"]);
+});
+
+test("MedicationStatement/medicationReference/reference: the Medication it names gives drugName and codes", () => {
+  const advil = { text: "Advil", coding: [{ system: RXNORM, code: "1" }] };
+  const medication = { resourceType: "Medication", id: "m1", code: advil };
+  const unnamed = change(source, "medicationCodeableConcept", undefined);
+  const referring = change(unnamed, "medicationReference", { reference: "#m1" });
+  const named = convert(change(referring, "contained", [medication]));
+  assert.deepEqual(named.version["cascade:drugName"], ["Advil"]);
+  assert.deepEqual(named.version["cascade:rxNormCode"], [`${CODES}/rxnorm/1`]);
+});
+
+test("MedicationStatement/medicationReference/display is drugName when no Medication is the one named", () => {
+  const unnamed = change(source, "medicationCodeableConcept", undefined);
+  const referring = change(unnamed, "medicationReference", { reference: "Medication/m9", display: "Painkiller" });
+  assert.deepEqual(convert(referring).version["cascade:drugName"], ["Painkiller"]);
+});
+
+test("MedicationStatement/subject/reference links the statement to that patient's record", () => {
+  const patient = convert({ resourceType: "Patient", id: source.subject.reference.split("/")[1] }, { facts });
+  assert.deepEqual(version["cascade:patient"], [patient.record.id]);
+});
+
+test("MedicationStatement/effectiveDateTime is medicationUseStartDate, typed by how precisely it was written", () => {
+  const dated = (effectiveDateTime) => convert(change(instantless, "effectiveDateTime", effectiveDateTime));
+  assert.deepEqual(dated("2026-01-10").version["cascade:medicationUseStartDate"], ["2026-01-10^^xsd:date"]);
+  assert.deepEqual(dated("2026").version["cascade:medicationUseStartDate"], ["2026^^xsd:gYear"]);
+  assert.deepEqual(dated("2026-01").version["cascade:medicationUseStartDate"], ["2026-01^^xsd:gYearMonth"]);
+  const written = dated("2026-01-10T09:30:15+01:00");
+  assert.deepEqual(written.version["cascade:medicationUseStartDate"], ["2026-01-10T09:30:15+01:00^^xsd:dateTime"]);
+});
+
+test("MedicationStatement/effectiveDateTime written to the minute is padded to the second", () => {
+  const minute = convert(change(instantless, "effectiveDateTime", "2026-01-10T09:30Z"));
+  assert.deepEqual(minute.version["cascade:medicationUseStartDate"], ["2026-01-10T09:30:00Z^^xsd:dateTime"]);
+  const padded = minute.node(minute.version["cascade:paddedDateTime"][0]);
+  assert.deepEqual(padded["cascade:paddedDateTimeProperty"], ["cascade:medicationUseStartDate"]);
+  assert.deepEqual(padded["cascade:timeAsWritten"], ["2026-01-10T09:30Z"]);
+});
+
+test("MedicationStatement/_effectiveDateTime/extension: a data-absent-reason says why no start date", () => {
+  const reason = { url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: "unknown" };
+  const unknown = convert(change(instantless, "_effectiveDateTime", { extension: [reason] }));
+  assert.deepEqual(unknown.absent, { "cascade:medicationUseStartDate": `${CODES}/data-absent-reason/unknown` });
+});
+
+test("MedicationStatement/effectivePeriod/start is medicationUseStartDate", () => {
+  assert.deepEqual(version["cascade:medicationUseStartDate"], ["2026-01-10^^xsd:date"]);
+});
+
+test("MedicationStatement/effectivePeriod/end is medicationUseEndDate", () => {
+  assert.deepEqual(version["cascade:medicationUseEndDate"], ["2026-03-20^^xsd:date"]);
+});
+
+test("MedicationStatement/dosage is a structuredDosage for each dosage, and the first text", () => {
+  assert.equal(version["cascade:structuredDosage"].length, 2);
+  assert.deepEqual(version["cascade:dosageInstructionText"], ["Take 1 or 2 tablets every 6 hours as needed."]);
+  assert.deepEqual(node(version["cascade:structuredDosage"][0])["cascade:dosageRepeatFrequency"], ["4^^xsd:integer"]);
+});
+
+// Beyond the list: what the mapping chooses, and what it reports at the place that holds what it leaves out.
+
+test("MedicationStatement/effectiveDateTime is the start, before effectivePeriod/start", () => {
+  const both = convert(change(source, "effectiveDateTime", "2026-02-01"));
+  assert.deepEqual(both.version["cascade:medicationUseStartDate"], ["2026-02-01^^xsd:date"]);
+  assert.deepEqual(both.version["cascade:medicationUseEndDate"], ["2026-03-20^^xsd:date"]);
+});
+
+test("MedicationStatement is a PrescribedOrReportedMedication record", () => {
+  assert.deepEqual(record["rdf:type"], ["cascade:PrescribedOrReportedMedication"]);
+});
+
+test("MedicationStatement/subject/reference to a Group names no patient, and is reported", () => {
+  const toGroup = convert(change(source, "subject.reference", "Group/g1"), { facts });
+  assert.equal(toGroup.version["cascade:patient"], undefined);
+  assert.deepEqual(toGroup.notes["/subject/reference"], { "fhirr4:referenceNotToAPatient": "Group/g1" });
+});
+
+test("MedicationStatement/note/text is reported, not carried", () => {
+  assert.deepEqual(notes["/note/0/text"], { "fhirr4:medicationNote": "For knee pain." });
+});
+
+test("MedicationStatement/dosage/text after the first is reported, not carried", () => {
+  const note = notes["/dosage/1/text"];
+  assert.deepEqual(note, { "fhirr4:medicationDosageRepeated": "Take no more than 6 tablets a day." });
+});
+
+test("MedicationStatement/medicationReference/reference that names no Medication of the document is reported", () => {
+  const unnamed = change(source, "medicationCodeableConcept", undefined);
+  const referring = change(unnamed, "medicationReference", { reference: "Medication/m9" });
+  const note = convert(referring, { facts }).notes["/medicationReference/reference"];
+  assert.deepEqual(note, { "fhirr4:medicationReferenceUnresolved": "Medication/m9" });
+});
+
+test("MedicationStatement/effectiveDateTime that is no date is reported, not carried", () => {
+  const nonsense = convert(change(instantless, "effectiveDateTime", "last spring"), { facts });
+  assert.equal(nonsense.version["cascade:medicationUseStartDate"], undefined);
+  assert.deepEqual(nonsense.notes["/effectiveDateTime"], { "fhirr4:dateNotCarried": "last spring" });
+});
+
+test("MedicationStatement/effectivePeriod/start that is no date is reported, not carried", () => {
+  const impossible = convert(change(source, "effectivePeriod.start", "2026-13-01"), { facts });
+  assert.equal(impossible.version["cascade:medicationUseStartDate"], undefined);
+  assert.deepEqual(impossible.notes["/effectivePeriod/start"], { "fhirr4:dateNotCarried": "2026-13-01" });
+});
+
+test("MedicationStatement/effectivePeriod/end that is no date is reported, not carried", () => {
+  const impossible = convert(change(source, "effectivePeriod.end", "2026-02-30"), { facts });
+  assert.equal(impossible.version["cascade:medicationUseEndDate"], undefined);
+  assert.deepEqual(impossible.notes["/effectivePeriod/end"], { "fhirr4:dateNotCarried": "2026-02-30" });
+});

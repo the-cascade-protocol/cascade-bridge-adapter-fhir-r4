@@ -1,0 +1,78 @@
+{
+  "resourceType": "MedicationRequest",
+  "id": "medrx-atorvastatin-1",
+  "meta": {
+    "versionId": "2",
+    "lastUpdated": "2026-03-02T09:15:00Z"
+  },
+  "status": "active",
+  "intent": "order",
+  "medicationCodeableConcept": {
+    "coding": [
+      {
+        "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+        "code": "617312",
+        "display": "atorvastatin calcium 10 MG Oral Tablet"
+      },
+      {
+        "system": "http://snomed.info/sct",
+        "code": "329528005",
+        "display": "Atorvastatin 10 mg oral tablet"
+      }
+    ],
+    "text": "Atorvastatin 10 mg tablet"
+  },
+  "subject": {
+    "reference": "Patient/pat-conformance-1"
+  },
+  "authoredOn": "2026-03-02",
+  "courseOfTherapyType": {
+    "coding": [
+      { "system": "http://terminology.hl7.org/CodeSystem/medicationrequest-course-of-therapy", "code": "continuous" }
+    ]
+  },
+  "dosageInstruction": [
+    {
+      "text": "Take 1 tablet by mouth at bedtime.",
+      "timing": {
+        "repeat": {
+          "boundsPeriod": { "start": "2026-03-02", "end": "2026-09-02" },
+          "frequency": 1,
+          "period": 1,
+          "periodUnit": "d"
+        }
+      },
+      "route": {
+        "coding": [
+          { "system": "http://snomed.info/sct", "code": "26643006", "display": "Oral route" }
+        ]
+      },
+      "doseAndRate": [
+        {
+          "doseQuantity": {
+            "value": 1,
+            "unit": "tablet",
+            "system": "http://unitsofmeasure.org",
+            "code": "{tbl}"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Take 2 tablets when pain is severe."
+    }
+  ],
+  "dispenseRequest": {
+    "validityPeriod": { "start": "2026-03-02", "end": "2026-09-02" },
+    "numberOfRepeatsAllowed": 5,
+    "expectedSupplyDuration": {
+      "value": 30,
+      "unit": "days",
+      "system": "http://unitsofmeasure.org",
+      "code": "d"
+    }
+  },
+  "note": [
+    { "text": "Recheck lipid panel in three months." }
+  ]
+}
