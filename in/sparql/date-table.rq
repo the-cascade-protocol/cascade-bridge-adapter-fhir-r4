@@ -1,0 +1,42 @@
+PREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>
+PREFIX xyz:    <http://sparql.xyz/facade-x/data/>
+PREFIX fhirr4: <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
+
+# One row for each value the record writes at a member a query reads a date from
+# that is a FHIR dateTime, and the time a mapping reads it as, typed by the
+# precision it was written to: a year an xsd:gYear, a year and month an
+# xsd:gYearMonth, a day an xsd:date, a time an xsd:dateTime. A time written to
+# the minute, as C-CDA on FHIR writes one, is padded to the second, and
+# fhirr4:dateReadIsPadded says so, for the mapping to keep the time as written
+# beside it. A FHIR date is a row's value of no more than ten characters. A query
+# reads the row of a value by fhirr4:dateWritten; a value with no row is no FHIR
+# dateTime. A row is named by the SHA-256 of the value, so that the records of
+# one document give one row for it. A query reading a date from a member not
+# listed here finds no row wherever no listed member holds the same text, so the
+# list is kept in step with the queries.
+
+CONSTRUCT {
+  ?row fhirr4:dateWritten ?written ;
+    fhirr4:dateRead ?read ;
+    fhirr4:dateReadIsPadded ?padded .
+}
+WHERE {
+  {
+    SELECT DISTINCT ?written WHERE {
+      VALUES ?member {
+        xyz:abatementDateTime xyz:authoredOn xyz:birthDate xyz:date xyz:deceasedDateTime xyz:effectiveDateTime
+        xyz:effectiveInstant xyz:end xyz:issued xyz:lastUpdated xyz:occurrenceDateTime xyz:onsetDateTime
+        xyz:performedDateTime xyz:start xyz:whenHandedOver xyz:whenPrepared
+      }
+      ?node ?member ?written .
+    }
+  }
+  FILTER (REGEX(?written, "^(([0-9]{3}[1-9]|[0-9]{2}[1-9]0|[0-9][1-9]00|[1-9]000)(-(0[1-9]|1[0-2])|-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00)))?)?|([0-9]{2}(0[48]|[2468][048]|[13579][26])|(0[48]|[2468][048]|[13579][26])00)-02-29(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00)))?)$"))
+  BIND (IF(STRLEN(?written) = 4, STRDT(?written, xsd:gYear),
+        IF(STRLEN(?written) = 7, STRDT(?written, xsd:gYearMonth),
+        IF(STRLEN(?written) = 10, STRDT(?written, xsd:date),
+           STRDT(CONCAT(SUBSTR(?written, 1, 16), IF(SUBSTR(?written, 17, 1) = ":", "", ":00"), SUBSTR(?written, 17)), xsd:dateTime))))
+        AS ?read)
+  BIND (STRLEN(?written) > 10 && SUBSTR(?written, 17, 1) != ":" AS ?padded)
+  BIND (IRI(CONCAT("urn:cascade:date-written:", SHA256(?written))) AS ?row)
+}

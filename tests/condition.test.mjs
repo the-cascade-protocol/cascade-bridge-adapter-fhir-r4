@@ -150,17 +150,23 @@ test("Condition/subject/reference to a Group, in a Bundle entry: no link, report
   assert.deepEqual(group.notes["/resource/subject/reference"], { "fhirr4:referenceNotToAPatient": "Group/g1" });
 });
 
+// date-table.rq's tests: every query reads a date as Condition/onsetDateTime is read here.
+
 test("Condition/onsetDateTime is onsetDate, typed by how precisely it was written", () => {
   assert.deepEqual(version["cascade:onsetDate"], [`${source.onsetDateTime}^^xsd:date`]);
+  assert.equal(notes["/onsetDateTime"], undefined);
   const year = convert(change(source, "onsetDateTime", "2019"));
   assert.deepEqual(year.version["cascade:onsetDate"], ["2019^^xsd:gYear"]);
   const month = convert(change(source, "onsetDateTime", "2019-03"));
   assert.deepEqual(month.version["cascade:onsetDate"], ["2019-03^^xsd:gYearMonth"]);
 });
 
-test("Condition/onsetDateTime written to the minute is onsetDate padded to the second", () => {
+test("Condition/onsetDateTime written to the minute is onsetDate padded to the second, what was written kept", () => {
   const minute = convert(change(source, "onsetDateTime", "2019-03-14T09:30Z"));
   assert.deepEqual(minute.version["cascade:onsetDate"], ["2019-03-14T09:30:00Z^^xsd:dateTime"]);
+  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
+  assert.deepEqual(padded["cascade:paddedDateTimeProperty"], ["cascade:onsetDate"]);
+  assert.deepEqual(padded["cascade:timeAsWritten"], ["2019-03-14T09:30Z"]);
 });
 
 test("Condition/onsetDateTime written to the minute with an offset keeps the offset", () => {
@@ -183,6 +189,11 @@ test("Condition/onsetDateTime of the year 0000 is not carried", () => {
   assert.equal(convert(change(source, "onsetDateTime", "0000-01-01")).version["cascade:onsetDate"], undefined);
 });
 
+test("Condition/onsetDateTime written as an object, not a string, is not carried", () => {
+  const object = convert(change(source, "onsetDateTime", { written: "2020-01-01" }));
+  assert.equal(object.version["cascade:onsetDate"], undefined);
+});
+
 test("Condition/onsetDateTime with a time and no offset is not carried, and is reported", () => {
   const unzoned = convert(change(source, "onsetDateTime", "2026-05-01T09:00"), { facts });
   assert.equal(unzoned.version["cascade:onsetDate"], undefined);
@@ -201,17 +212,8 @@ test("Condition/_onsetDateTime/extension: a data-absent-reason says why there is
   assert.deepEqual(unknown.absent, { "cascade:onsetDate": UNKNOWN });
 });
 
-test("Condition/abatementDateTime is abatementDate, typed by how precisely it was written", () => {
+test("Condition/abatementDateTime is abatementDate", () => {
   assert.deepEqual(version["cascade:abatementDate"], [`${source.abatementDateTime}^^xsd:date`]);
-  const year = convert(change(source, "abatementDateTime", "2025"));
-  assert.deepEqual(year.version["cascade:abatementDate"], ["2025^^xsd:gYear"]);
-  const month = convert(change(source, "abatementDateTime", "2020-03"));
-  assert.deepEqual(month.version["cascade:abatementDate"], ["2020-03^^xsd:gYearMonth"]);
-});
-
-test("Condition/abatementDateTime written to the minute is abatementDate padded to the second", () => {
-  const minute = convert(change(source, "abatementDateTime", "2020-03-14T09:30Z"));
-  assert.deepEqual(minute.version["cascade:abatementDate"], ["2020-03-14T09:30:00Z^^xsd:dateTime"]);
 });
 
 test("Condition/_abatementDateTime/extension: a data-absent-reason says why there is no abatementDate", () => {

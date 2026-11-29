@@ -284,12 +284,7 @@ WHERE {
       FILTER EXISTS { ?doseQuantity xyz:value ?doseStated }
       FILTER NOT EXISTS {
         ?doseQuantity xyz:value ?doseWritten .
-        BIND (STR(?doseWritten) AS ?doseNumber)
-        BIND (REPLACE(REPLACE(?doseNumber, "^[+-]", ""), "[eE].*$", "") AS ?doseMantissa)
-        BIND (IF(CONTAINS(?doseMantissa, "."), STRBEFORE(?doseMantissa, "."), ?doseMantissa) AS ?doseWhole)
-        BIND (STRLEN(?doseWhole) + IF(REGEX(?doseNumber, "[eE]"), xsd:integer(REPLACE(?doseNumber, "^[^eE]*[eE]", "")), 0) AS ?dosePoint)
-        FILTER (!REGEX(?doseNumber, "^[+-]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)([eE][+-]?[0-9]+)?$")
-          || COALESCE(?dosePoint + 20 < 0 || ?dosePoint - STRLEN(CONCAT(?doseWhole, STRAFTER(?doseMantissa, "."))) > 20, true))
+        FILTER NOT EXISTS { ?doseRow fhirr4:numberWritten ?doseWritten ; fhirr4:numberRead ?doseDecimal }
       }
       BIND ("/code" AS ?doseLeaf)
       BIND (fhirr4:doseUnitCodeOutsideUcum AS ?gap)
@@ -297,12 +292,7 @@ WHERE {
     UNION
     {
       ?doseQuantity xyz:value ?value .
-      BIND (STR(?value) AS ?doseNumber)
-      BIND (REPLACE(REPLACE(?doseNumber, "^[+-]", ""), "[eE].*$", "") AS ?doseMantissa)
-      BIND (IF(CONTAINS(?doseMantissa, "."), STRBEFORE(?doseMantissa, "."), ?doseMantissa) AS ?doseWhole)
-      BIND (STRLEN(?doseWhole) + IF(REGEX(?doseNumber, "[eE]"), xsd:integer(REPLACE(?doseNumber, "^[^eE]*[eE]", "")), 0) AS ?dosePoint)
-      FILTER (!REGEX(?doseNumber, "^[+-]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)([eE][+-]?[0-9]+)?$")
-        || COALESCE(?dosePoint + 20 < 0 || ?dosePoint - STRLEN(CONCAT(?doseWhole, STRAFTER(?doseMantissa, "."))) > 20, true))
+      FILTER NOT EXISTS { ?doseRow fhirr4:numberWritten ?value ; fhirr4:numberRead ?doseDecimal }
       BIND ("" AS ?doseLeaf)
       BIND (fhirr4:doseQuantityNotCarried AS ?gap)
     }
@@ -351,7 +341,7 @@ WHERE {
     UNION
     {
       ?repeat xyz:period ?value .
-      FILTER (!REGEX(STR(?value), "^[+-]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)([eE][+-]?[0-9]+)?$"))
+      FILTER NOT EXISTS { ?periodRow fhirr4:numberWritten ?value ; fhirr4:numberRead ?periodDecimal }
       BIND ("period" AS ?repeatLeaf)
       BIND (fhirr4:medicationNumberNotCarried AS ?gap)
     }
@@ -380,13 +370,8 @@ WHERE {
       ?supplyDuration xyz:system "http://unitsofmeasure.org" ;
         xyz:code ?supplyUnit ;
         xyz:value ?value .
-      BIND (STR(?value) AS ?supplyNumber)
-      BIND (REPLACE(REPLACE(?supplyNumber, "^[+-]", ""), "[eE].*$", "") AS ?supplyMantissa)
-      BIND (IF(CONTAINS(?supplyMantissa, "."), STRBEFORE(?supplyMantissa, "."), ?supplyMantissa) AS ?supplyWhole)
-      BIND (STRLEN(?supplyWhole) + IF(REGEX(?supplyNumber, "[eE]"), xsd:integer(REPLACE(?supplyNumber, "^[^eE]*[eE]", "")), 0) AS ?supplyPoint)
       FILTER (?supplyUnit IN ("s", "min", "h", "d", "wk", "mo", "a")
-        && (!REGEX(?supplyNumber, "^[+-]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)([eE][+-]?[0-9]+)?$")
-          || COALESCE(?supplyPoint + 20 < 0 || ?supplyPoint - STRLEN(CONCAT(?supplyWhole, STRAFTER(?supplyMantissa, "."))) > 20, true)))
+              && NOT EXISTS { ?supplyRow fhirr4:numberWritten ?value ; fhirr4:numberRead ?supplyDecimal })
       BIND ("/dispenseRequest/expectedSupplyDuration" AS ?step)
       BIND (fhirr4:expectedSupplyDurationNotCarried AS ?gap)
     }
@@ -443,8 +428,7 @@ WHERE {
       BIND (CONCAT(?boundsStep, STR(xsd:integer(STRAFTER(STR(?boundsDosageSlot), "#_")) - 1), "/timing/repeat/boundsPeriod",
                    ?boundsEdgeStep) AS ?step)
     }
-    BIND (STR(?value) AS ?written)
-    FILTER (!REGEX(?written, "^(([0-9]{3}[1-9]|[0-9]{2}[1-9]0|[0-9][1-9]00|[1-9]000)(-(0[1-9]|1[0-2])|-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00)))?)?|([0-9]{2}(0[48]|[2468][048]|[13579][26])|(0[48]|[2468][048]|[13579][26])00)-02-29(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00)))?)$"))
+    FILTER (isLiteral(?value) && NOT EXISTS { ?dateRow fhirr4:dateWritten ?value ; fhirr4:dateRead ?read })
     BIND (fhirr4:dateNotCarried AS ?gap)
   }
   FILTER (IF(?type = "Medication",

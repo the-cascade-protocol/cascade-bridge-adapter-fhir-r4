@@ -129,20 +129,8 @@ test("DocumentReference/subject/reference to a Group links nothing and is report
   assert.deepEqual(toGroup.notes["/subject/reference"], { "fhirr4:referenceNotToAPatient": "Group/g1" });
 });
 
-test("DocumentReference/date is noteOrDocumentDate, typed by how precisely it was written", () => {
+test("DocumentReference/date is noteOrDocumentDate", () => {
   assert.deepEqual(version["cascade:noteOrDocumentDate"], [`${source.date}^^xsd:dateTime`]);
-  const year = convert(change(source, "date", "2026"));
-  assert.deepEqual(year.version["cascade:noteOrDocumentDate"], ["2026^^xsd:gYear"]);
-});
-
-test("DocumentReference/date written to the month is noteOrDocumentDate as a gYearMonth", () => {
-  const month = convert(change(source, "date", "2026-07"));
-  assert.deepEqual(month.version["cascade:noteOrDocumentDate"], ["2026-07^^xsd:gYearMonth"]);
-});
-
-test("DocumentReference/date written to the day is noteOrDocumentDate as a date", () => {
-  const day = convert(change(source, "date", "2026-07-02"));
-  assert.deepEqual(day.version["cascade:noteOrDocumentDate"], ["2026-07-02^^xsd:date"]);
 });
 
 test("DocumentReference/date that is not a date is not carried, and is reported", () => {
@@ -333,9 +321,11 @@ test("DocumentReference/type/text that is empty leaves no TypeName, though a cod
   assert.equal(convert(change(source, "type.text", "")).version["cascade:noteOrDocumentTypeName"], undefined);
 });
 
-test("DocumentReference/date written to the minute is noteOrDocumentDate padded to the second", () => {
+test("DocumentReference/date written to the minute keeps what was written on its padded node", () => {
   const minute = convert(change(source, "date", "2026-07-02T16:00Z"));
-  assert.deepEqual(minute.version["cascade:noteOrDocumentDate"], ["2026-07-02T16:00:00Z^^xsd:dateTime"]);
+  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
+  assert.deepEqual(padded["cascade:paddedDateTimeProperty"], ["cascade:noteOrDocumentDate"]);
+  assert.deepEqual(padded["cascade:timeAsWritten"], ["2026-07-02T16:00Z"]);
 });
 
 test("DocumentReference/type/coding/display is the second coding's when the first has none", () => {

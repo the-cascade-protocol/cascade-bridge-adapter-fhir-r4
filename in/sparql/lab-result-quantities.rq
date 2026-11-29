@@ -11,12 +11,12 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # valueRatio's numerator and denominator, a valueRange's low and high, and the
 # low and high of its one typed reference range, the one whose type is normal
 # in referencerange-meaning, or its only one. The number is written twice: as
-# the lift wrote it, and as a canonical xsd:decimal, an exponent written out,
+# the lift wrote it, and as the canonical xsd:decimal number-table.rq reads it,
 # so that every Bridge names the version alike. A unit is a UCUM code only
 # where its system is UCUM's; the unit's display is its text. A comparator is
 # one of FHIR R4's four, and a bound carries none, as sqty-1 says. A number
-# refused, one not in FHIR's decimal form, beyond twenty digits either side of
-# the point, or carrying a comparator it may not, is no node, and nor is any
+# refused, one number-table.rq has no row for or one carrying a comparator it
+# may not, is no node, and nor is any
 # other number of its value or its reference range: the value is text
 # (lab-result.rq), a range's text keeps both bounds, and half a range would
 # say it is one-sided. lab-result-findings.rq reports each refused number.
@@ -105,15 +105,7 @@ WHERE {
       ?range ?siblingSide ?siblingQuantity . VALUES ?siblingSide { xyz:low xyz:high }
       ?siblingQuantity xyz:value ?siblingWritten .
       OPTIONAL { ?siblingQuantity xyz:comparator ?siblingComparator }
-      BIND (STR(?siblingWritten) AS ?siblingText)
-      BIND (REPLACE(REPLACE(?siblingText, "^[+-]", ""), "[eE].*$", "") AS ?siblingMantissa)
-      BIND (IF(CONTAINS(?siblingMantissa, "."), STRBEFORE(?siblingMantissa, "."), ?siblingMantissa) AS ?siblingWhole)
-      BIND (STRLEN(?siblingWhole)
-            + IF(REGEX(?siblingText, "[eE]"), xsd:integer(REPLACE(?siblingText, "^[^eE]*[eE]", "")), 0) AS ?siblingPoint)
-      FILTER (!REGEX(?siblingText, "^[+-]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)([eE][+-]?[0-9]+)?$")
-              || COALESCE(?siblingPoint + 20 < 0
-                          || ?siblingPoint - STRLEN(CONCAT(?siblingWhole, STRAFTER(?siblingMantissa, "."))) > 20, true)
-              || BOUND(?siblingComparator))
+      FILTER (NOT EXISTS { ?siblingRow fhirr4:numberWritten ?siblingWritten ; fhirr4:numberRead ?siblingDecimal } || BOUND(?siblingComparator))
     }
     BIND (true AS ?bound)
   }
@@ -144,14 +136,7 @@ WHERE {
       OPTIONAL { ?refusedQuantity xyz:comparator ?refusedComparator }
       BIND (true AS ?refusedBound)
     }
-    BIND (STR(?refusedWritten) AS ?refusedText)
-    BIND (REPLACE(REPLACE(?refusedText, "^[+-]", ""), "[eE].*$", "") AS ?refusedMantissa)
-    BIND (IF(CONTAINS(?refusedMantissa, "."), STRBEFORE(?refusedMantissa, "."), ?refusedMantissa) AS ?refusedWhole)
-    BIND (STRLEN(?refusedWhole)
-          + IF(REGEX(?refusedText, "[eE]"), xsd:integer(REPLACE(?refusedText, "^[^eE]*[eE]", "")), 0) AS ?refusedPoint)
-    FILTER (!REGEX(?refusedText, "^[+-]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)([eE][+-]?[0-9]+)?$")
-            || COALESCE(?refusedPoint + 20 < 0
-                        || ?refusedPoint - STRLEN(CONCAT(?refusedWhole, STRAFTER(?refusedMantissa, "."))) > 20, true)
+    FILTER (NOT EXISTS { ?refusedRow fhirr4:numberWritten ?refusedWritten ; fhirr4:numberRead ?refusedDecimal }
             || (BOUND(?refusedComparator) && (?refusedBound || !(?refusedComparator IN ("<", "<=", ">=", ">")))))
   })
 
@@ -161,24 +146,6 @@ WHERE {
   FILTER (!BOUND(?statedComparator) || (!?bound && ?statedComparator IN ("<", "<=", ">=", ">")))
   BIND (?statedComparator AS ?comparator)
 
-  FILTER (REGEX(?written, "^[+-]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)([eE][+-]?[0-9]+)?$"))
-  BIND (STRSTARTS(?written, "-") AS ?negative)
-  BIND (REPLACE(?written, "^[+-]", "") AS ?unsigned)
-  BIND (REPLACE(?unsigned, "[eE].*$", "") AS ?mantissa)
-  BIND (IF(REGEX(?unsigned, "[eE]"), xsd:integer(REPLACE(?unsigned, "^[^eE]*[eE]", "")), 0) AS ?exponent)
-  BIND (IF(CONTAINS(?mantissa, "."), STRBEFORE(?mantissa, "."), ?mantissa) AS ?whole)
-  BIND (CONCAT(?whole, STRAFTER(?mantissa, ".")) AS ?digits)
-  BIND (STRLEN(?whole) + ?exponent AS ?point)
-  BIND ("000000000000000000000000000000000000000000000000000000000000" AS ?zeros)
-  BIND (IF(?point + 20 < 0 || ?point - STRLEN(?digits) > 20, 1/0,
-           IF(?point <= 0, CONCAT("0.", SUBSTR(?zeros, 1, 0 - ?point), ?digits),
-              IF(?point >= STRLEN(?digits), CONCAT(?digits, SUBSTR(?zeros, 1, ?point - STRLEN(?digits))),
-                 CONCAT(SUBSTR(?digits, 1, ?point), ".", SUBSTR(?digits, ?point + 1))))) AS ?plain)
-  BIND (REPLACE(IF(CONTAINS(?plain, "."), STRBEFORE(?plain, "."), ?plain), "^0+", "") AS ?wholeDigits)
-  BIND (REPLACE(STRAFTER(?plain, "."), "0+$", "") AS ?fractionDigits)
-  BIND (CONCAT(IF(?wholeDigits = "", "0", ?wholeDigits), IF(?fractionDigits = "", "", CONCAT(".", ?fractionDigits)))
-        AS ?magnitude)
-  BIND (STRDT(CONCAT(IF(?negative && ?magnitude != "0", "-", ""), ?magnitude), xsd:decimal) AS ?decimal)
-  FILTER (BOUND(?decimal))
+  ?numberRow fhirr4:numberWritten ?written ; fhirr4:numberRead ?decimal .
   BIND (IRI(CONCAT(STR(?version), "#", ?role)) AS ?node)
 }

@@ -1,0 +1,44 @@
+PREFIX xsd:    <http://www.w3.org/2001/XMLSchema#>
+PREFIX xyz:    <http://sparql.xyz/facade-x/data/>
+PREFIX fhirr4: <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
+
+# One row for each value the record writes at a member a query reads a number
+# from that is a FHIR decimal, and the canonical xsd:decimal a mapping writes
+# beside it: no exponent, no leading or trailing zero, no sign on zero. A value
+# that is no decimal, or one of more than 20 places either side of the point,
+# has no row, and the queries refuse it. A query reads the row of a value by
+# fhirr4:numberWritten. The member list is kept in step with the queries, as
+# date-table.rq's is.
+
+CONSTRUCT {
+  ?row fhirr4:numberWritten ?written ;
+    fhirr4:numberRead ?decimal .
+}
+WHERE {
+  {
+    SELECT DISTINCT ?written WHERE {
+      VALUES ?member { xyz:value xyz:valueInteger xyz:period }
+      ?node ?member ?written .
+    }
+  }
+  FILTER (REGEX(?written, "^[+-]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)([eE][+-]?[0-9]+)?$"))
+  BIND (STRSTARTS(?written, "-") AS ?negative)
+  BIND (REPLACE(?written, "^[+-]", "") AS ?unsigned)
+  BIND (REPLACE(?unsigned, "[eE].*$", "") AS ?mantissa)
+  BIND (IF(REGEX(?unsigned, "[eE]"), xsd:integer(REPLACE(?unsigned, "^[^eE]*[eE]", "")), 0) AS ?exponent)
+  BIND (IF(CONTAINS(?mantissa, "."), STRBEFORE(?mantissa, "."), ?mantissa) AS ?whole)
+  BIND (CONCAT(?whole, STRAFTER(?mantissa, ".")) AS ?digits)
+  BIND (STRLEN(?whole) + ?exponent AS ?point)
+  BIND ("000000000000000000000000000000000000000000000000000000000000" AS ?zeros)
+  BIND (IF(?point + 20 < 0 || ?point - STRLEN(?digits) > 20, 1/0,
+           IF(?point <= 0, CONCAT("0.", SUBSTR(?zeros, 1, 0 - ?point), ?digits),
+              IF(?point >= STRLEN(?digits), CONCAT(?digits, SUBSTR(?zeros, 1, ?point - STRLEN(?digits))),
+                 CONCAT(SUBSTR(?digits, 1, ?point), ".", SUBSTR(?digits, ?point + 1))))) AS ?plain)
+  BIND (REPLACE(IF(CONTAINS(?plain, "."), STRBEFORE(?plain, "."), ?plain), "^0+", "") AS ?wholeDigits)
+  BIND (REPLACE(STRAFTER(?plain, "."), "0+$", "") AS ?fractionDigits)
+  BIND (CONCAT(IF(?wholeDigits = "", "0", ?wholeDigits), IF(?fractionDigits = "", "", CONCAT(".", ?fractionDigits)))
+        AS ?magnitude)
+  BIND (STRDT(CONCAT(IF(?negative && ?magnitude != "0", "-", ""), ?magnitude), xsd:decimal) AS ?decimal)
+  FILTER (BOUND(?decimal))
+  BIND (IRI(CONCAT("urn:cascade:number-written:", SHA256(STR(?written)))) AS ?row)
+}

@@ -39,12 +39,9 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # kind, never a medication: its drug, codes and status are read here as a
 # request's are, and it states neither whether it was prescribed or reported,
 # nor an intent, a dosage or a date of use; medication-dispense.rq reads the
-# rest. A date is typed by the precision FHIR wrote it
-# to: a year is an xsd:gYear, a year and month an xsd:gYearMonth, a day an
-# xsd:date, a time an xsd:dateTime.
-# A time written to the minute, as C-CDA on FHIR writes one, is padded to the
-# second and keeps a cascade:PaddedDateTime node, <version>#padded- and its
-# property's local name, holding what was written.
+# rest. A date is read as date-table.rq reads it; one it pads keeps a
+# cascade:PaddedDateTime node, <version>#padded- and its property's local name,
+# holding what was written.
 
 CONSTRUCT {
   ?version cascade:prescribedOrReported ?prescribedOrReported ;
@@ -203,25 +200,16 @@ WHERE {
 
   OPTIONAL { ?resource xyz:effectiveDateTime ?effective }
   OPTIONAL { ?resource xyz:effectivePeriod ?startPeriod . ?startPeriod xyz:start ?periodStart }
-  OPTIONAL { ?resource xyz:authoredOn ?authored }
-  BIND (COALESCE(?effective, ?periodStart) AS ?started)
-  BIND (IF(!REGEX(?started, "^(([0-9]{3}[1-9]|[0-9]{2}[1-9]0|[0-9][1-9]00|[1-9]000)(-(0[1-9]|1[0-2])|-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00)))?)?|([0-9]{2}(0[48]|[2468][048]|[13579][26])|(0[48]|[2468][048]|[13579][26])00)-02-29(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00)))?)$"), 1/0,
-           IF(STRLEN(?started) = 4, STRDT(?started, xsd:gYear),
-           IF(STRLEN(?started) = 7, STRDT(?started, xsd:gYearMonth),
-           IF(STRLEN(?started) = 10, STRDT(?started, xsd:date),
-              STRDT(CONCAT(SUBSTR(?started, 1, 16), IF(SUBSTR(?started, 17, 1) = ":", "", ":00"), SUBSTR(?started, 17)), xsd:dateTime))))) AS ?startDate)
-  BIND (IF(!REGEX(?authored, "^(([0-9]{3}[1-9]|[0-9]{2}[1-9]0|[0-9][1-9]00|[1-9]000)(-(0[1-9]|1[0-2])|-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00)))?)?|([0-9]{2}(0[48]|[2468][048]|[13579][26])|(0[48]|[2468][048]|[13579][26])00)-02-29(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00)))?)$"), 1/0,
-           IF(STRLEN(?authored) = 4, STRDT(?authored, xsd:gYear),
-           IF(STRLEN(?authored) = 7, STRDT(?authored, xsd:gYearMonth),
-           IF(STRLEN(?authored) = 10, STRDT(?authored, xsd:date),
-              STRDT(CONCAT(SUBSTR(?authored, 1, 16), IF(SUBSTR(?authored, 17, 1) = ":", "", ":00"), SUBSTR(?authored, 17)), xsd:dateTime))))) AS ?writtenDate)
-
-  OPTIONAL { ?resource xyz:effectivePeriod ?endPeriod . ?endPeriod xyz:end ?ended }
-  BIND (IF(!REGEX(?ended, "^(([0-9]{3}[1-9]|[0-9]{2}[1-9]0|[0-9][1-9]00|[1-9]000)(-(0[1-9]|1[0-2])|-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00)))?)?|([0-9]{2}(0[48]|[2468][048]|[13579][26])|(0[48]|[2468][048]|[13579][26])00)-02-29(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00)))?)$"), 1/0,
-           IF(STRLEN(?ended) = 4, STRDT(?ended, xsd:gYear),
-           IF(STRLEN(?ended) = 7, STRDT(?ended, xsd:gYearMonth),
-           IF(STRLEN(?ended) = 10, STRDT(?ended, xsd:date),
-              STRDT(CONCAT(SUBSTR(?ended, 1, 16), IF(SUBSTR(?ended, 17, 1) = ":", "", ":00"), SUBSTR(?ended, 17)), xsd:dateTime))))) AS ?endDate)
+  BIND (COALESCE(?effective, ?periodStart, "") AS ?started)
+  OPTIONAL { ?startedRow fhirr4:dateWritten ?started ; fhirr4:dateRead ?startDate ; fhirr4:dateReadIsPadded ?startedIsPadded }
+  OPTIONAL {
+    ?resource xyz:authoredOn ?authored .
+    ?authoredRow fhirr4:dateWritten ?authored ; fhirr4:dateRead ?writtenDate ; fhirr4:dateReadIsPadded ?authoredIsPadded .
+  }
+  OPTIONAL {
+    ?resource xyz:effectivePeriod ?endPeriod . ?endPeriod xyz:end ?ended .
+    ?endedRow fhirr4:dateWritten ?ended ; fhirr4:dateRead ?endDate ; fhirr4:dateReadIsPadded ?endedIsPadded .
+  }
 
   OPTIONAL {
     ?resource ?dosageMember ?dosages .
@@ -229,10 +217,10 @@ WHERE {
     ?dosages rdf:_1 ?firstDosage .
     ?firstDosage xyz:text ?dosage .
   }
-  BIND (IF(BOUND(?startDate) && STRLEN(?started) > 10 && SUBSTR(?started, 17, 1) != ":", ?started, 1/0) AS ?startDateWritten)
+  BIND (IF(?startedIsPadded, ?started, 1/0) AS ?startDateWritten)
   BIND (IF(BOUND(?startDateWritten), IRI(CONCAT(STR(?version), "#padded-medicationUseStartDate")), 1/0) AS ?startDatePadded)
-  BIND (IF(BOUND(?writtenDate) && STRLEN(?authored) > 10 && SUBSTR(?authored, 17, 1) != ":", ?authored, 1/0) AS ?authoredDateWritten)
+  BIND (IF(?authoredIsPadded, ?authored, 1/0) AS ?authoredDateWritten)
   BIND (IF(BOUND(?authoredDateWritten), IRI(CONCAT(STR(?version), "#padded-prescriptionWrittenDate")), 1/0) AS ?authoredDatePadded)
-  BIND (IF(BOUND(?endDate) && STRLEN(?ended) > 10 && SUBSTR(?ended, 17, 1) != ":", ?ended, 1/0) AS ?endDateWritten)
+  BIND (IF(?endedIsPadded, ?ended, 1/0) AS ?endDateWritten)
   BIND (IF(BOUND(?endDateWritten), IRI(CONCAT(STR(?version), "#padded-medicationUseEndDate")), 1/0) AS ?endDatePadded)
 }

@@ -3,16 +3,16 @@ PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
 PREFIX bridge:   <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX cascade:  <https://ns.cascadeprotocol.org/cascade#>
+PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 
 # A MedicationDispense's times and amounts, on the version medication.rq writes
 # its drug and status on: when it was prepared and when it was handed over, each
-# typed by the precision FHIR wrote it to, as medication.rq types a date, a time
-# written to the minute padded to the second with a cascade:PaddedDateTime node,
-# <version>#padded- and its property's local name; the quantity dispensed, a
+# read as date-table.rq reads a date, one it pads with a cascade:PaddedDateTime
+# node, <version>#padded- and its property's local name; the quantity dispensed, a
 # quantity node <version>#dispense-quantity; and the days it is meant to last, a
 # quantity node <version>#dispense-days-supply, only in one of UCUM's seven units
 # of time, as FHIR's Duration allows. A quantity states the number as written and
-# as a canonical xsd:decimal, as medication-supply-and-dosages.rq writes one, its
+# as the canonical xsd:decimal number-table.rq reads it, its
 # unit text, and its unit only where its system is UCUM's. A quantity with a
 # comparator is none, since FHIR's SimpleQuantity forbids one. Its prescriptions
 # are medication-dispense-prescription.rq's. medication-dispense-findings.rq
@@ -57,12 +57,8 @@ WHERE {
       (xyz:whenPrepared cascade:dispensePreparedTime)
       (xyz:whenHandedOver cascade:dispenseHandedOverTime)
     }
-    BIND (IF(!REGEX(?when, "^(([0-9]{3}[1-9]|[0-9]{2}[1-9]0|[0-9][1-9]00|[1-9]000)(-(0[1-9]|1[0-2])|-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00)))?)?|([0-9]{2}(0[48]|[2468][048]|[13579][26])|(0[48]|[2468][048]|[13579][26])00)-02-29(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00)))?)$"), 1/0,
-             IF(STRLEN(?when) = 4, STRDT(?when, xsd:gYear),
-             IF(STRLEN(?when) = 7, STRDT(?when, xsd:gYearMonth),
-             IF(STRLEN(?when) = 10, STRDT(?when, xsd:date),
-                STRDT(CONCAT(SUBSTR(?when, 1, 16), IF(SUBSTR(?when, 17, 1) = ":", "", ":00"), SUBSTR(?when, 17)), xsd:dateTime))))) AS ?timeValue)
-    BIND (IF(BOUND(?timeValue) && STRLEN(?when) > 10 && SUBSTR(?when, 17, 1) != ":", ?when, 1/0) AS ?writtenTime)
+    ?dateRow fhirr4:dateWritten ?when ; fhirr4:dateRead ?timeValue ; fhirr4:dateReadIsPadded ?isPadded .
+    BIND (IF(?isPadded, ?when, 1/0) AS ?writtenTime)
   }
   UNION
   {
@@ -77,25 +73,7 @@ WHERE {
     FILTER NOT EXISTS { ?quantity xyz:comparator ?quantityComparator }
     FILTER (?quantityMember = xyz:quantity || ?quantityUcum IN ("s", "min", "h", "d", "wk", "mo", "a"))
     BIND (STR(?quantityWritten) AS ?number)
-    FILTER (REGEX(?number, "^[+-]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)([eE][+-]?[0-9]+)?$"))
-    BIND (STRSTARTS(?number, "-") AS ?negative)
-    BIND (REPLACE(?number, "^[+-]", "") AS ?unsigned)
-    BIND (REPLACE(?unsigned, "[eE].*$", "") AS ?mantissa)
-    BIND (IF(REGEX(?unsigned, "[eE]"), xsd:integer(REPLACE(?unsigned, "^[^eE]*[eE]", "")), 0) AS ?exponent)
-    BIND (IF(CONTAINS(?mantissa, "."), STRBEFORE(?mantissa, "."), ?mantissa) AS ?whole)
-    BIND (CONCAT(?whole, STRAFTER(?mantissa, ".")) AS ?digits)
-    BIND (STRLEN(?whole) + ?exponent AS ?point)
-    BIND ("000000000000000000000000000000000000000000000000000000000000" AS ?zeros)
-    BIND (IF(?point + 20 < 0 || ?point - STRLEN(?digits) > 20, 1/0,
-             IF(?point <= 0, CONCAT("0.", SUBSTR(?zeros, 1, 0 - ?point), ?digits),
-                IF(?point >= STRLEN(?digits), CONCAT(?digits, SUBSTR(?zeros, 1, ?point - STRLEN(?digits))),
-                   CONCAT(SUBSTR(?digits, 1, ?point), ".", SUBSTR(?digits, ?point + 1))))) AS ?plain)
-    BIND (REPLACE(IF(CONTAINS(?plain, "."), STRBEFORE(?plain, "."), ?plain), "^0+", "") AS ?wholeDigits)
-    BIND (REPLACE(STRAFTER(?plain, "."), "0+$", "") AS ?fractionDigits)
-    BIND (CONCAT(IF(?wholeDigits = "", "0", ?wholeDigits), IF(?fractionDigits = "", "", CONCAT(".", ?fractionDigits)))
-          AS ?magnitude)
-    BIND (STRDT(CONCAT(IF(?negative && ?magnitude != "0", "-", ""), ?magnitude), xsd:decimal) AS ?canonical)
-    FILTER (BOUND(?canonical))
+    ?numberRow fhirr4:numberWritten ?quantityWritten ; fhirr4:numberRead ?canonical .
   }
   BIND (IF(BOUND(?objectSuffix), IRI(CONCAT(STR(?version), ?objectSuffix)), 1/0) AS ?quantityNode)
   BIND (COALESCE(?quantityNode, ?timeValue) AS ?o)

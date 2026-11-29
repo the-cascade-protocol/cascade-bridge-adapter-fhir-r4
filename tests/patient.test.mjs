@@ -76,12 +76,8 @@ test("Patient/_gender/extension: a data-absent-reason says why there is no admin
   assert.deepEqual(unknown.absent, { "cascade:administrativeGender": UNKNOWN });
 });
 
-test("Patient/birthDate is dateOfBirth, typed by how precisely it was written: a day, a month or a year", () => {
+test("Patient/birthDate is dateOfBirth", () => {
   assert.deepEqual(version["cascade:dateOfBirth"], [`${source.birthDate}^^xsd:date`]);
-  const month = convert(change(source, "birthDate", "1984-07"));
-  assert.deepEqual(month.version["cascade:dateOfBirth"], ["1984-07^^xsd:gYearMonth"]);
-  const year = convert(change(source, "birthDate", "1984"));
-  assert.deepEqual(year.version["cascade:dateOfBirth"], ["1984^^xsd:gYear"]);
 });
 
 test("Patient/_birthDate/extension: a data-absent-reason says why there is no dateOfBirth", () => {
@@ -97,11 +93,9 @@ test("Patient/deceasedBoolean is deceased, true or false", () => {
   assert.deepEqual(alive.version["cascade:deceased"], ["false^^xsd:boolean"]);
 });
 
-test("Patient/deceasedDateTime says the person died: deceased true, and dateOfDeath typed by its precision", () => {
+test("Patient/deceasedDateTime says the person died: deceased true, and dateOfDeath", () => {
   assert.deepEqual(version["cascade:deceased"], ["true^^xsd:boolean"]);
   assert.deepEqual(version["cascade:dateOfDeath"], [`${source.deceasedDateTime}^^xsd:dateTime`]);
-  const day = convert(change(source, "deceasedDateTime", "2026-03-01"));
-  assert.deepEqual(day.version["cascade:dateOfDeath"], ["2026-03-01^^xsd:date"]);
 });
 
 // Beyond the list: what the mapping chooses between, and what it reports and does not carry.
@@ -128,9 +122,8 @@ test("A Patient that states neither deceased element states nothing about death"
   assert.equal(unstated.version["cascade:dateOfDeath"], undefined);
 });
 
-test("A Patient's deceasedDateTime to the minute is padded to the second, and what was written is kept", () => {
+test("A Patient's deceasedDateTime written to the minute keeps what was written on its padded node", () => {
   const minute = convert(change(source, "deceasedDateTime", "2026-03-01T09:30Z"));
-  assert.deepEqual(minute.version["cascade:dateOfDeath"], ["2026-03-01T09:30:00Z^^xsd:dateTime"]);
   const padded = minute.node(minute.version["cascade:paddedDateTime"]);
   assert.deepEqual(padded["cascade:timeAsWritten"], ["2026-03-01T09:30Z"]);
   assert.deepEqual(padded["cascade:paddedDateTimeProperty"], ["cascade:dateOfDeath"]);
@@ -140,6 +133,12 @@ test("A Patient's birthDate that is not a FHIR date is not carried, and is repor
   const impossible = convert(change(source, "birthDate", "1984-02-30"), { facts });
   assert.equal(impossible.version["cascade:dateOfBirth"], undefined);
   assert.deepEqual(impossible.notes["/birthDate"], { "fhirr4:dateNotCarried": "1984-02-30" });
+});
+
+test("A Patient's birthDate with a time is no FHIR date: not carried, and reported at its place", () => {
+  const timed = convert(change(source, "birthDate", "1984-07-01T10:00:00Z"), { facts });
+  assert.equal(timed.version["cascade:dateOfBirth"], undefined);
+  assert.deepEqual(timed.notes["/birthDate"], { "fhirr4:dateNotCarried": "1984-07-01T10:00:00Z" });
 });
 
 test("A Patient's deceasedDateTime that is not a FHIR date is not carried, and is reported at its place", () => {

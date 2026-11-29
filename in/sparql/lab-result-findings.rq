@@ -163,12 +163,7 @@ WHERE {
       ?quantity xyz:value ?value .
       BIND ("/value" AS ?suffix)
       BIND (fhirr4:labResultNumberRefused AS ?quantityGap)
-      BIND (STR(?value) AS ?number)
-      BIND (REPLACE(REPLACE(?number, "^[+-]", ""), "[eE].*$", "") AS ?mantissa)
-      BIND (IF(CONTAINS(?mantissa, "."), STRBEFORE(?mantissa, "."), ?mantissa) AS ?whole)
-      BIND (STRLEN(?whole) + IF(REGEX(?number, "[eE]"), xsd:integer(REPLACE(?number, "^[^eE]*[eE]", "")), 0) AS ?point)
-      FILTER (!REGEX(?number, "^[+-]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)([eE][+-]?[0-9]+)?$")
-              || COALESCE(?point + 20 < 0 || ?point - STRLEN(CONCAT(?whole, STRAFTER(?mantissa, "."))) > 20, true))
+      FILTER NOT EXISTS { ?numberRow fhirr4:numberWritten ?value ; fhirr4:numberRead ?decimal }
     }
     BIND (IF(?suffix != "/comparator" || ?held = "bound", ?quantityGap,
              IF(?value IN ("<", "<=", ">=", ">"), 1/0, fhirr4:labResultNumberRefused)) AS ?gap)
@@ -180,12 +175,7 @@ WHERE {
     ?resource xyz:valueInteger ?value .
     BIND ("/valueInteger" AS ?step)
     BIND (fhirr4:labResultNumberRefused AS ?gap)
-    BIND (STR(?value) AS ?number)
-    BIND (REPLACE(REPLACE(?number, "^[+-]", ""), "[eE].*$", "") AS ?mantissa)
-    BIND (IF(CONTAINS(?mantissa, "."), STRBEFORE(?mantissa, "."), ?mantissa) AS ?whole)
-    BIND (STRLEN(?whole) + IF(REGEX(?number, "[eE]"), xsd:integer(REPLACE(?number, "^[^eE]*[eE]", "")), 0) AS ?point)
-    FILTER (!REGEX(?number, "^[+-]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)([eE][+-]?[0-9]+)?$")
-            || COALESCE(?point + 20 < 0 || ?point - STRLEN(CONCAT(?whole, STRAFTER(?mantissa, "."))) > 20, true))
+    FILTER NOT EXISTS { ?numberRow fhirr4:numberWritten ?value ; fhirr4:numberRead ?decimal }
   }
   UNION
   {

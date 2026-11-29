@@ -15,8 +15,8 @@ PREFIX cascade: <https://ns.cascadeprotocol.org/cascade#>
 # record.rq or organization-from-server.rq writes an arrival of, and writes as
 # no value, because it matches none of the forms of FHIR's date and dateTime:
 # a day the calendar lacks, month 00 or 13, year 0000, hour 24 or
-# a leap second, or a time with no zone. The test is the mappings' own, written
-# once in each of them; a birth date may hold no time, and a last update, an
+# a leap second, or a time with no zone: no row of date-table.rq, which the
+# mappings read too. A birth date may hold no time, and a last update, an
 # instant, must. medication-findings.rq and
 # medication-dispense-findings.rq make it for a medication. A procedure's period start
 # is read only where the procedure has no performedDateTime, as procedure.rq does; beside
@@ -176,6 +176,9 @@ WHERE {
   }))
   BIND (STR(?value) AS ?written)
   BIND (COALESCE(?fixedGap, fhirr4:dateNotCarried) AS ?gap)
-  FILTER (BOUND(?fixedGap) || (?step = "/issued" && ?type = "DiagnosticReport" && SUBSTR(?written, 17, 1) != ":") || IF(?step = "/birthDate",!REGEX(?written, "^(([0-9]{3}[1-9]|[0-9]{2}[1-9]0|[0-9][1-9]00|[1-9]000)(-(0[1-9]|1[0-2])|-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8])))?|([0-9]{2}(0[48]|[2468][048]|[13579][26])|(0[48]|[2468][048]|[13579][26])00)-02-29)$"), !REGEX(?written, "^(([0-9]{3}[1-9]|[0-9]{2}[1-9]0|[0-9][1-9]00|[1-9]000)(-(0[1-9]|1[0-2])|-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00)))?)?|([0-9]{2}(0[48]|[2468][048]|[13579][26])|(0[48]|[2468][048]|[13579][26])00)-02-29(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00)))?)$") || (?step = "/meta/lastUpdated" && STRLEN(?written) <= 10)))
+  FILTER (BOUND(?fixedGap) || (?step = "/issued" && ?type = "DiagnosticReport" && SUBSTR(?written, 17, 1) != ":")
+          || (isLiteral(?value) && (NOT EXISTS { ?dateRow fhirr4:dateWritten ?value ; fhirr4:dateRead ?read }
+                                    || (?step = "/birthDate" && STRLEN(?written) > 10)
+                                    || (?step = "/meta/lastUpdated" && STRLEN(?written) <= 10))))
   BIND (CONCAT(?topStep, ?containedStep, ?step) AS ?pointer)
 }

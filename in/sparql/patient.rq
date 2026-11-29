@@ -5,20 +5,19 @@ PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
 PREFIX bridge:   <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX cascade:  <https://ns.cascadeprotocol.org/cascade#>
 PREFIX foaf:     <http://xmlns.com/foaf/0.1/>
+PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 
 # Only one name a Patient states is carried, the first that has something to carry (a family,
 # a text or a given name that is not blank) whose use is official, else the first that has
 # something, and of it the first given name that is not blank: the vocabulary holds one of
 # each, and writes no blank name, and a name with nothing in it never shadows one with
 # something. patient-findings.rq reports the rest.
-# A birth date is typed by the precision FHIR wrote it to: a year is an
-# xsd:gYear, a year and month an xsd:gYearMonth, a day an xsd:date. A gender is
+# A date is read as date-table.rq reads it, a birth date only where it is a FHIR
+# date; one it pads keeps a cascade:PaddedDateTime node,
+# <version>#padded-dateOfDeath, holding what was written. A gender is
 # carried only as one of the four codes its required binding allows; any other
 # is reported by patient-findings.rq. A death time says the person died, so it
-# states cascade:deceased true beside the date, typed as a birth date is or, a
-# time, as an xsd:dateTime; a time written to the minute, as C-CDA on FHIR
-# writes one, is padded to the second and keeps a cascade:PaddedDateTime node,
-# <version>#padded-dateOfDeath, holding what was written. A patient stating
+# states cascade:deceased true beside the date. A patient stating
 # neither deceased element states nothing about death, never that they live.
 
 CONSTRUCT {
@@ -89,12 +88,14 @@ WHERE {
   }
   UNION
   {
-    ?resource xyz:birthDate ?birthDate .
-    BIND (cascade:dateOfBirth AS ?p)
-    BIND (IF(!REGEX(?birthDate, "^(([0-9]{3}[1-9]|[0-9]{2}[1-9]0|[0-9][1-9]00|[1-9]000)(-(0[1-9]|1[0-2])|-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8])))?|([0-9]{2}(0[48]|[2468][048]|[13579][26])|(0[48]|[2468][048]|[13579][26])00)-02-29)$"), 1/0,
-             IF(STRLEN(?birthDate) = 4, STRDT(?birthDate, xsd:gYear),
-             IF(STRLEN(?birthDate) = 7, STRDT(?birthDate, xsd:gYearMonth),
-                STRDT(?birthDate, xsd:date)))) AS ?o)
+    ?resource ?dateMember ?when .
+    VALUES (?dateMember ?p) {
+      (xyz:birthDate cascade:dateOfBirth)
+      (xyz:deceasedDateTime cascade:dateOfDeath)
+    }
+    ?dateRow fhirr4:dateWritten ?when ; fhirr4:dateRead ?o ; fhirr4:dateReadIsPadded ?padded .
+    FILTER (?p = cascade:dateOfDeath || STRLEN(?when) <= 10)
+    BIND (IF(?padded, ?when, 1/0) AS ?writtenTime)
   }
   UNION
   {
@@ -114,17 +115,6 @@ WHERE {
     ?resource xyz:deceasedDateTime ?diedAt .
     BIND (cascade:deceased AS ?p)
     BIND (true AS ?o)
-  }
-  UNION
-  {
-    ?resource xyz:deceasedDateTime ?when .
-    BIND (cascade:dateOfDeath AS ?p)
-    BIND (IF(!REGEX(?when, "^(([0-9]{3}[1-9]|[0-9]{2}[1-9]0|[0-9][1-9]00|[1-9]000)(-(0[1-9]|1[0-2])|-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00)))?)?|([0-9]{2}(0[48]|[2468][048]|[13579][26])|(0[48]|[2468][048]|[13579][26])00)-02-29(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00)))?)$"), 1/0,
-             IF(STRLEN(?when) = 4, STRDT(?when, xsd:gYear),
-             IF(STRLEN(?when) = 7, STRDT(?when, xsd:gYearMonth),
-             IF(STRLEN(?when) = 10, STRDT(?when, xsd:date),
-                STRDT(CONCAT(SUBSTR(?when, 1, 16), IF(SUBSTR(?when, 17, 1) = ":", "", ":00"), SUBSTR(?when, 17)), xsd:dateTime))))) AS ?o)
-    BIND (IF(BOUND(?o) && STRLEN(?when) > 10 && SUBSTR(?when, 17, 1) != ":", ?when, 1/0) AS ?writtenTime)
   }
   BIND (IF(BOUND(?writtenTime), IRI(CONCAT(STR(?version), "#padded-", STRAFTER(STR(?p), "#"))), 1/0) AS ?paddedNode)
 }

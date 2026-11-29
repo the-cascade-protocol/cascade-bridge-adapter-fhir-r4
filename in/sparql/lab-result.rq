@@ -4,7 +4,6 @@ PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
 PREFIX bridge:   <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX cascade:  <https://ns.cascadeprotocol.org/cascade#>
-PREFIX skos:     <http://www.w3.org/2004/02/skos/core#>
 PREFIX void:     <http://rdfs.org/ns/void#>
 PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 
@@ -23,13 +22,10 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # inclusive; its typed bounds are lab-result-quantities.rq's. A lab result
 # states one reference range text, the first; its test codes and its
 # interpretations are lab-result-codes.rq's. The time a result was issued is not when it was performed, and is not
-# carried. A date is typed by the precision FHIR wrote it to: a year is an
-# xsd:gYear, a year and month an xsd:gYearMonth, a day an xsd:date, a time an
-# xsd:dateTime. A value absent for a reason FHIR names is
-# absent-reasons.rq's.
-# A time written to the minute, as C-CDA on FHIR writes one, is padded to the
-# second and keeps a cascade:PaddedDateTime node, <version>#padded- and its
-# property's local name, holding what was written.
+# carried. A value absent for a reason FHIR names is absent-reasons.rq's.
+# A date is read as date-table.rq reads it; one it pads keeps a
+# cascade:PaddedDateTime node, <version>#padded- and its property's local name,
+# holding what was written.
 
 CONSTRUCT {
   ?version cascade:testName ?testName ;
@@ -138,14 +134,7 @@ WHERE {
       OPTIONAL { ?refusedQuantity xyz:comparator ?refusedComparator }
       BIND (true AS ?refusedBound)
     }
-    BIND (STR(?refusedWritten) AS ?refusedText)
-    BIND (REPLACE(REPLACE(?refusedText, "^[+-]", ""), "[eE].*$", "") AS ?refusedMantissa)
-    BIND (IF(CONTAINS(?refusedMantissa, "."), STRBEFORE(?refusedMantissa, "."), ?refusedMantissa) AS ?refusedWhole)
-    BIND (STRLEN(?refusedWhole)
-          + IF(REGEX(?refusedText, "[eE]"), xsd:integer(REPLACE(?refusedText, "^[^eE]*[eE]", "")), 0) AS ?refusedPoint)
-    FILTER (!REGEX(?refusedText, "^[+-]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)([eE][+-]?[0-9]+)?$")
-            || COALESCE(?refusedPoint + 20 < 0
-                        || ?refusedPoint - STRLEN(CONCAT(?refusedWhole, STRAFTER(?refusedMantissa, "."))) > 20, true)
+    FILTER (NOT EXISTS { ?refusedRow fhirr4:numberWritten ?refusedWritten ; fhirr4:numberRead ?refusedDecimal }
             || (BOUND(?refusedComparator) && (?refusedBound || !(?refusedComparator IN ("<", "<=", ">=", ">")))))
   } AS ?valueRefused)
   OPTIONAL { ?resource xyz:valueQuantity ?writtenQuantity . ?writtenQuantity xyz:value ?quantityValue }
@@ -197,16 +186,12 @@ WHERE {
   OPTIONAL { ?resource xyz:effectiveDateTime ?effective }
   OPTIONAL { ?resource xyz:effectivePeriod ?period . ?period xyz:start ?periodStart }
   OPTIONAL { ?resource xyz:effectiveInstant ?instant }
-  BIND (COALESCE(?effective, ?periodStart, ?instant) AS ?performed)
-  BIND (IF(!REGEX(?performed, "^(([0-9]{3}[1-9]|[0-9]{2}[1-9]0|[0-9][1-9]00|[1-9]000)(-(0[1-9]|1[0-2])|-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00)))?)?|([0-9]{2}(0[48]|[2468][048]|[13579][26])|(0[48]|[2468][048]|[13579][26])00)-02-29(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00)))?)$"), 1/0,
-           IF(STRLEN(?performed) = 4, STRDT(?performed, xsd:gYear),
-           IF(STRLEN(?performed) = 7, STRDT(?performed, xsd:gYearMonth),
-           IF(STRLEN(?performed) = 10, STRDT(?performed, xsd:date),
-              STRDT(CONCAT(SUBSTR(?performed, 1, 16), IF(SUBSTR(?performed, 17, 1) = ":", "", ":00"), SUBSTR(?performed, 17)), xsd:dateTime))))) AS ?performedDate)
+  BIND (COALESCE(?effective, ?periodStart, ?instant, "") AS ?performed)
+  OPTIONAL { ?performedRow fhirr4:dateWritten ?performed ; fhirr4:dateRead ?performedDate ; fhirr4:dateReadIsPadded ?performedIsPadded }
 
   OPTIONAL { ?resource xyz:note ?notes . ?notes ?noteSlot ?noteItem . ?noteItem xyz:text ?note }
 
   OPTIONAL { ?resource xyz:status ?status }
-  BIND (IF(BOUND(?performedDate) && STRLEN(?performed) > 10 && SUBSTR(?performed, 17, 1) != ":", ?performed, 1/0) AS ?performedDateWritten)
+  BIND (IF(?performedIsPadded, ?performed, 1/0) AS ?performedDateWritten)
   BIND (IF(BOUND(?performedDateWritten), IRI(CONCAT(STR(?version), "#padded-resultClinicallyRelevantTime")), 1/0) AS ?performedDatePadded)
 }

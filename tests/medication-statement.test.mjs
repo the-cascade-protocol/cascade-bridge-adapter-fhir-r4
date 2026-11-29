@@ -110,18 +110,13 @@ test("MedicationStatement/subject/reference links the statement to that patient'
   assert.deepEqual(version["cascade:patient"], [patient.record.id]);
 });
 
-test("MedicationStatement/effectiveDateTime is medicationUseStartDate, typed by how precisely it was written", () => {
-  const dated = (effectiveDateTime) => convert(change(withoutPeriod, "effectiveDateTime", effectiveDateTime));
-  assert.deepEqual(dated("2026-01-10").version["cascade:medicationUseStartDate"], ["2026-01-10^^xsd:date"]);
-  assert.deepEqual(dated("2026").version["cascade:medicationUseStartDate"], ["2026^^xsd:gYear"]);
-  assert.deepEqual(dated("2026-01").version["cascade:medicationUseStartDate"], ["2026-01^^xsd:gYearMonth"]);
-  const written = dated("2026-01-10T09:30:15+01:00");
-  assert.deepEqual(written.version["cascade:medicationUseStartDate"], ["2026-01-10T09:30:15+01:00^^xsd:dateTime"]);
+test("MedicationStatement/effectiveDateTime is medicationUseStartDate", () => {
+  const dated = convert(change(withoutPeriod, "effectiveDateTime", "2026-01-10"));
+  assert.deepEqual(dated.version["cascade:medicationUseStartDate"], ["2026-01-10^^xsd:date"]);
 });
 
-test("MedicationStatement/effectiveDateTime written to the minute is padded to the second", () => {
+test("MedicationStatement/effectiveDateTime written to the minute keeps what was written on its padded node", () => {
   const minute = convert(change(withoutPeriod, "effectiveDateTime", "2026-01-10T09:30Z"));
-  assert.deepEqual(minute.version["cascade:medicationUseStartDate"], ["2026-01-10T09:30:00Z^^xsd:dateTime"]);
   const padded = minute.node(minute.version["cascade:paddedDateTime"]);
   assert.deepEqual(padded["cascade:paddedDateTimeProperty"], ["cascade:medicationUseStartDate"]);
   assert.deepEqual(padded["cascade:timeAsWritten"], ["2026-01-10T09:30Z"]);

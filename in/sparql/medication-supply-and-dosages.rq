@@ -23,11 +23,11 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # period unit, its bounds period's start and end, and every route code, SNOMED
 # CT's as IRIs and any other system's as literals typed by the system as
 # coding-system-table.rq reads it. A number is written as the source wrote it
-# and as a canonical xsd:decimal, as lab-result-quantities.rq writes one, and a
-# unit is a UCUM code only where its system is UCUM's. A date is typed by the
-# precision FHIR wrote it to, and a time written to the minute padded to the
-# second with a cascade:PaddedDateTime node, <holder>#padded- and its
-# property's local name, or <holder>-padded- where the holder is a dosage node.
+# and as the canonical xsd:decimal number-table.rq reads it, and a
+# unit is a UCUM code only where its system is UCUM's. A date is read as
+# date-table.rq reads it, one it pads with a cascade:PaddedDateTime node,
+# <holder>#padded- and its property's local name, or <holder>-padded- where the
+# holder is a dosage node.
 # medication-findings.rq reports what is not carried.
 
 CONSTRUCT {
@@ -173,12 +173,8 @@ WHERE {
       }
       BIND (CONCAT("#dosage-", STRAFTER(STR(?dosageSlot), "#_")) AS ?suffix)
     }
-    BIND (IF(!REGEX(?when, "^(([0-9]{3}[1-9]|[0-9]{2}[1-9]0|[0-9][1-9]00|[1-9]000)(-(0[1-9]|1[0-2])|-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00)))?)?|([0-9]{2}(0[48]|[2468][048]|[13579][26])|(0[48]|[2468][048]|[13579][26])00)-02-29(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00)))?)$"), 1/0,
-             IF(STRLEN(?when) = 4, STRDT(?when, xsd:gYear),
-             IF(STRLEN(?when) = 7, STRDT(?when, xsd:gYearMonth),
-             IF(STRLEN(?when) = 10, STRDT(?when, xsd:date),
-                STRDT(CONCAT(SUBSTR(?when, 1, 16), IF(SUBSTR(?when, 17, 1) = ":", "", ":00"), SUBSTR(?when, 17)), xsd:dateTime))))) AS ?value)
-    BIND (IF(BOUND(?value) && STRLEN(?when) > 10 && SUBSTR(?when, 17, 1) != ":", ?when, 1/0) AS ?writtenTime)
+    ?dateRow fhirr4:dateWritten ?when ; fhirr4:dateRead ?value ; fhirr4:dateReadIsPadded ?padded .
+    BIND (IF(?padded, ?when, 1/0) AS ?writtenTime)
   }
   UNION
   {
@@ -189,7 +185,7 @@ WHERE {
         xyz:code ?quantityUcum .
       FILTER (?quantityUcum IN ("s", "min", "h", "d", "wk", "mo", "a"))
       OPTIONAL { ?quantity xyz:comparator ?statedComparator }
-      ?quantity xyz:value ?quantityWritten .
+      ?quantity xyz:value ?numberWritten .
       OPTIONAL { ?quantity xyz:unit ?quantityUnit }
       FILTER (!BOUND(?statedComparator) || ?statedComparator IN ("<", "<=", ">=", ">"))
       BIND ("" AS ?suffix)
@@ -203,7 +199,7 @@ WHERE {
       ?dosages ?dosageSlot ?dosage .
       ?dosage xyz:doseAndRate ?doseRates . ?doseRates ?doseSlot ?doseRate .
       ?doseRate xyz:doseQuantity ?quantity .
-      ?quantity xyz:value ?quantityWritten .
+      ?quantity xyz:value ?numberWritten .
       OPTIONAL { ?quantity xyz:unit ?quantityUnit }
       OPTIONAL { ?quantity xyz:system "http://unitsofmeasure.org" ; xyz:code ?quantityUcum }
       FILTER NOT EXISTS { ?quantity xyz:comparator ?doseComparator }
@@ -221,37 +217,18 @@ WHERE {
       VALUES ?dosageMember { xyz:dosage xyz:dosageInstruction }
       ?dosages ?dosageSlot ?dosage .
       ?dosage xyz:timing ?periodTiming . ?periodTiming xyz:repeat ?periodRepeat .
-      ?periodRepeat xyz:period ?periodWritten .
+      ?periodRepeat xyz:period ?numberWritten .
       BIND (CONCAT("#dosage-", STRAFTER(STR(?dosageSlot), "#_")) AS ?suffix)
       BIND (cascade:dosageRepeatPeriod AS ?p)
     }
-    BIND (STR(COALESCE(?quantityWritten, ?periodWritten)) AS ?number)
-    FILTER (REGEX(?number, "^[+-]?([0-9]+(\\.[0-9]*)?|\\.[0-9]+)([eE][+-]?[0-9]+)?$"))
-    BIND (STRSTARTS(?number, "-") AS ?negative)
-    BIND (REPLACE(?number, "^[+-]", "") AS ?unsigned)
-    BIND (REPLACE(?unsigned, "[eE].*$", "") AS ?mantissa)
-    BIND (IF(REGEX(?unsigned, "[eE]"), xsd:integer(REPLACE(?unsigned, "^[^eE]*[eE]", "")), 0) AS ?exponent)
-    BIND (IF(CONTAINS(?mantissa, "."), STRBEFORE(?mantissa, "."), ?mantissa) AS ?whole)
-    BIND (CONCAT(?whole, STRAFTER(?mantissa, ".")) AS ?digits)
-    BIND (STRLEN(?whole) + ?exponent AS ?point)
-    BIND ("000000000000000000000000000000000000000000000000000000000000" AS ?zeros)
-    BIND (IF(?point + 20 < 0 || ?point - STRLEN(?digits) > 20, 1/0,
-             IF(?point <= 0, CONCAT("0.", SUBSTR(?zeros, 1, 0 - ?point), ?digits),
-                IF(?point >= STRLEN(?digits), CONCAT(?digits, SUBSTR(?zeros, 1, ?point - STRLEN(?digits))),
-                   CONCAT(SUBSTR(?digits, 1, ?point), ".", SUBSTR(?digits, ?point + 1))))) AS ?plain)
-    BIND (REPLACE(IF(CONTAINS(?plain, "."), STRBEFORE(?plain, "."), ?plain), "^0+", "") AS ?wholeDigits)
-    BIND (REPLACE(STRAFTER(?plain, "."), "0+$", "") AS ?fractionDigits)
-    BIND (CONCAT(IF(?wholeDigits = "", "0", ?wholeDigits), IF(?fractionDigits = "", "", CONCAT(".", ?fractionDigits)))
-          AS ?magnitude)
-    BIND (STRDT(CONCAT(IF(?negative && ?magnitude != "0", "-", ""), ?magnitude), xsd:decimal) AS ?canonical)
-    FILTER (BOUND(?canonical))
+    ?numberRow fhirr4:numberWritten ?numberWritten ; fhirr4:numberRead ?canonical .
     BIND (IF(BOUND(?quantity), 1/0, ?canonical) AS ?value)
   }
   BIND (IRI(CONCAT(STR(?version), ?suffix)) AS ?subject)
   BIND (COALESCE(?value, IRI(CONCAT(STR(?version), ?objectSuffix))) AS ?o)
   BIND (IF(BOUND(?quantity), ?o, 1/0) AS ?quantityNode)
   BIND (IF(BOUND(?quantity), ?canonical, 1/0) AS ?decimal)
-  BIND (IF(BOUND(?quantity), STR(?quantityWritten), 1/0) AS ?written)
+  BIND (IF(BOUND(?quantity), STR(?numberWritten), 1/0) AS ?written)
   BIND (?statedComparator AS ?comparator)
   BIND (?quantityUcum AS ?ucumUnit)
   BIND (?quantityUnit AS ?unitText)

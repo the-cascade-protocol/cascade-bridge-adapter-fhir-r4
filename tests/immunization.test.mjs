@@ -73,17 +73,15 @@ test("Immunization/patient/reference to a Group, in a Bundle entry: no link, rep
   assert.deepEqual(group.notes["/resource/patient/reference"], { "fhirr4:referenceNotToAPatient": "Group/g1" });
 });
 
-test("Immunization/occurrenceDateTime is vaccinationOccurrenceTime, typed by how precisely it was written", () => {
+test("Immunization/occurrenceDateTime is vaccinationOccurrenceTime", () => {
   assert.deepEqual(version["cascade:vaccinationOccurrenceTime"], [`${source.occurrenceDateTime}^^xsd:date`]);
-  const year = convert(change(source, "occurrenceDateTime", "2019"));
-  assert.deepEqual(year.version["cascade:vaccinationOccurrenceTime"], ["2019^^xsd:gYear"]);
-  const month = convert(change(source, "occurrenceDateTime", "2019-03"));
-  assert.deepEqual(month.version["cascade:vaccinationOccurrenceTime"], ["2019-03^^xsd:gYearMonth"]);
 });
 
-test("Immunization/occurrenceDateTime written to the minute is vaccinationOccurrenceTime padded to the second", () => {
+test("Immunization/occurrenceDateTime written to the minute keeps what was written on its padded node", () => {
   const minute = convert(change(source, "occurrenceDateTime", "2019-03-14T09:30Z"));
-  assert.deepEqual(minute.version["cascade:vaccinationOccurrenceTime"], ["2019-03-14T09:30:00Z^^xsd:dateTime"]);
+  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
+  assert.deepEqual(padded["cascade:paddedDateTimeProperty"], ["cascade:vaccinationOccurrenceTime"]);
+  assert.deepEqual(padded["cascade:timeAsWritten"], ["2019-03-14T09:30Z"]);
 });
 
 test("Immunization/_occurrenceDateTime/extension: a data-absent-reason says why there is no occurrence time", () => {

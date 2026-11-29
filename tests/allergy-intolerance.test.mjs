@@ -107,15 +107,15 @@ test("AllergyIntolerance/patient/reference to a Group, in a Bundle entry: no lin
   assert.deepEqual(group.notes["/resource/patient/reference"], { "fhirr4:referenceNotToAPatient": "Group/g1" });
 });
 
-test("AllergyIntolerance/onsetDateTime is onsetDate, typed by how precisely it was written", () => {
+test("AllergyIntolerance/onsetDateTime is onsetDate", () => {
   assert.deepEqual(version["cascade:onsetDate"], [`${source.onsetDateTime}^^xsd:date`]);
-  const year = convert(change(source, "onsetDateTime", "2019"));
-  assert.deepEqual(year.version["cascade:onsetDate"], ["2019^^xsd:gYear"]);
 });
 
-test("AllergyIntolerance/onsetDateTime written to the minute is onsetDate padded to the second", () => {
+test("AllergyIntolerance/onsetDateTime written to the minute keeps what was written on its padded node", () => {
   const minute = convert(change(source, "onsetDateTime", "2019-03-14T09:30Z"));
-  assert.deepEqual(minute.version["cascade:onsetDate"], ["2019-03-14T09:30:00Z^^xsd:dateTime"]);
+  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
+  assert.deepEqual(padded["cascade:paddedDateTimeProperty"], ["cascade:onsetDate"]);
+  assert.deepEqual(padded["cascade:timeAsWritten"], ["2019-03-14T09:30Z"]);
 });
 
 test("AllergyIntolerance/_onsetDateTime/extension: a data-absent-reason says why there is no onsetDate", () => {
