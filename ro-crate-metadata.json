@@ -23,6 +23,8 @@
       "bridge:findingsQuery": "bridge:findingsQuery",
       "bridge:documentTableQuery": "bridge:documentTableQuery",
       "bridge:sourceAccounting": "bridge:sourceAccounting",
+      "bridge:carriedFields": "bridge:carriedFields",
+      "bridge:pathOfTypeIdBelowNode": "bridge:pathOfTypeIdBelowNode",
       "bridge:table": "bridge:table"
     }
   ],
@@ -46,7 +48,7 @@
       "identifier": "fhir-r4",
       "name": "FHIR R4 JSON",
       "version": "0.1.0",
-      "description": "The Cascade Bridge Adapter for FHIR R4 JSON: the package of data a Cascade Bridge runs to turn FHIR R4 resources, alone or as the entries of a Bundle, into Cascade records. Import-only. This crate is the adapter's manifest: a Bridge reads the root entity first, for the format id, the source media type, the source schema, the two envelopes, the detect rule, the document table queries, the mappings, the findings queries and the table they read, the profile the Bridge must offer, the vocabulary repository and the paths, in it, of the ontology and shapes files the adapter is read against, the gap scheme every finding takes its body from, each gap declaring the sh:resultSeverity its findings carry where that is not sh:Info, the source accounting, and the test manifest. The data entities carry provenance for every committed file, and a sha256 checksum of each copied input and of the schema. Twenty-seven inputs are copied byte for byte from the conformance repository's fixtures/clinical-fhir and three from its fixtures/genomics/fhir-genomics-ig, at the commit isBasedOn names; the others are authored here, and each says so.",
+      "description": "The Cascade Bridge Adapter for FHIR R4 JSON: the package of data a Cascade Bridge runs to turn FHIR R4 resources, alone or as the entries of a Bundle, into Cascade records. Import-only. This crate is the adapter's manifest: a Bridge reads the root entity first, for the format id, the source media type, the source schema, the two envelopes, the detect rule, the document table queries, the mappings, the findings queries and the table they read, the profile the Bridge must offer, the vocabulary repository and the paths, in it, of the ontology and shapes files the adapter is read against, the gap scheme every finding takes its body from, each gap declaring the sh:resultSeverity its findings carry where that is not sh:Info, the source accounting, the list of the fields it carries, and the test manifest. The data entities carry provenance for every committed file, and a sha256 checksum of each copied input and of the schema. Twenty-seven inputs are copied byte for byte from the conformance repository's fixtures/clinical-fhir and three from its fixtures/genomics/fhir-genomics-ig, at the commit isBasedOn names; the others are authored here, and each says so.",
       "datePublished": "2026-09-27",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
@@ -297,6 +299,13 @@
       "bridge:sourceAccounting": {
         "@id": "vocab/fhir-accounting.ttl"
       },
+      "bridge:carriedFields": {
+        "@id": "vocab/fhir-carried.txt"
+      },
+      "bridge:pathOfTypeIdBelowNode": [
+        "*/resourceType",
+        "Extension/url"
+      ],
       "bridge:testManifest": {
         "@id": "fixtures/manifest.ttl"
       },
@@ -483,6 +492,9 @@
         },
         {
           "@id": "vocab/fhir-accounting.ttl"
+        },
+        {
+          "@id": "vocab/fhir-carried.txt"
         },
         {
           "@id": "in/sparql/reference-without-server-findings.rq"
@@ -3172,6 +3184,16 @@
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
       "description": "The file the crate names as bridge:sourceAccounting: one bridge:PathEntry for each path a mapping in in/sparql/ reads and each path the judged inputs carry, written as JSON Pointer reference tokens from the record, at every place a resource stands in one: the record under the resource envelope, /resource under the Bundle envelope, and /contained under either; each with its verdict against in/sparql/, and for a carried or carriedInPart one the Cascade property it becomes and the class of the record it is written on (bridge:carriedAs)."
+    },
+    {
+      "@id": "vocab/fhir-carried.txt",
+      "@type": "File",
+      "name": "FHIR R4 JSON carried fields",
+      "encodingFormat": "text/plain",
+      "license": {
+        "@id": "https://spdx.org/licenses/Apache-2.0"
+      },
+      "description": "The file the crate names as bridge:carriedFields: one line for each place of a FHIR R4 JSON document this adapter carries, a type of the schema (schema/fhir.schema.json) and then the path below it, and nothing for what it does not carry. A resource is judged by its own lines wherever it stands, so Bundle/entry/resource and */contained name the places a resource may sit, and DataAbsentReason is the one extension a mapping reads."
     },
     {
       "@id": "in/sparql/organization-findings.rq",
