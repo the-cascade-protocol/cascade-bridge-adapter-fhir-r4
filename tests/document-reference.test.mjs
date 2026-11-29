@@ -12,6 +12,7 @@ const facts = "fixtures/facts/meridian.ttl";
 const { version, record, arrival, notes, node } = convert(source, { facts });
 const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
 const LOINC = "http://loinc.org";
+const ONLY_ONE_ORGANIZATION = "fhirr4:performerCarriedOnlyAsOneOrganizationRecord";
 const ABSENT_REASON = { url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: "unknown" };
 const UNKNOWN = "https://ns.cascadeprotocol.org/codes/data-absent-reason/unknown";
 const IHE_FORMATS = "http://ihe.net/fhir/ValueSet/IHE.FormatCode.codesystem";
@@ -156,12 +157,33 @@ test("DocumentReference/_date/extension: a data-absent-reason says why there is 
   assert.deepEqual(unknown.absent, { "cascade:noteOrDocumentDate": UNKNOWN });
 });
 
+const LOST = "urn:uuid:7d2f4c0e-3b9a-4e51-8c6d-1a5b9e0f3c27";
+const lostSubject = { resourceType: "Bundle", type: "collection", entry: [{ resource: change(source, "subject.reference", LOST) }] };
+
+test("DocumentReference/subject/reference to a urn:uuid that no entry holds links nothing, and is reported", () => {
+  const unheld = convert(lostSubject, { at: "/entry/0", facts });
+  assert.equal(unheld.version["cascade:patient"], undefined);
+  assert.deepEqual(unheld.notes["/resource/subject/reference"], { "fhirr4:referenceNotHeld": LOST });
+});
+
+test("DocumentReference contained in another resource is read at its place, as one on its own is", () => {
+  const holder = { resourceType: "Condition", id: "holder", contained: [source] };
+  const contained = convert(holder, { at: "/contained/0", facts });
+  assert.deepEqual(contained.version["cascade:noteOrDocumentDate"], version["cascade:noteOrDocumentDate"]);
+});
+
 test("DocumentReference/author/reference attributes the document to that Organization's record", () => {
   const clinic = { resourceType: "Organization", id: "clinic-1", name: "Clinic One" };
   const entries = [{ fullUrl: `${SERVER}/Organization/clinic-1`, resource: clinic }, { resource: source }];
   const bundle = { resourceType: "Bundle", type: "collection", entry: entries };
   const organization = convert(bundle, { at: "/entry/0", facts });
   assert.deepEqual(version["prov:wasAttributedTo"], [organization.record.id]);
+});
+
+test("DocumentReference/author/reference, from no known server, attributes nothing and is reported", () => {
+  const unplaced = convert(source);
+  assert.equal(unplaced.version["prov:wasAttributedTo"], undefined);
+  assert.deepEqual(unplaced.notes["/author/0/reference"], { [ONLY_ONE_ORGANIZATION]: "Organization/clinic-1" });
 });
 
 test("DocumentReference/author/reference to a Practitioner attributes nothing and is reported", () => {
@@ -282,6 +304,12 @@ test("DocumentReference/type/coding/code that is missing is not carried, and is 
 test("DocumentReference/custodian is not carried", () => {
   const kept = convert(change(source, "custodian", { reference: "Organization/keeper" }), { facts });
   assert.deepEqual(kept.version["prov:wasAttributedTo"], version["prov:wasAttributedTo"]);
+});
+
+test("DocumentReference/custodian naming a contained Organization makes no record of it, and reports it", () => {
+  const keeper = { resourceType: "Organization", id: "keeper", name: "Kestrel Harbor Hospital" };
+  const kept = change(change(source, "contained", [keeper]), "custodian", { reference: "#keeper" });
+  assert.deepEqual(convert(kept, { facts }).notes["/contained/0"], { "fhirr4:resourceTypeNotMapped": "Organization" });
 });
 
 test("DocumentReference/context/encounter is not carried", () => {

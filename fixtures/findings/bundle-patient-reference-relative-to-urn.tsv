@@ -1,3 +1,0 @@
-?body	?record	?at	?value
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#referenceRelativeUndefined>	"/entry/1"	"/resource/subject/reference"	"Patient/other"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#referenceRelativeUndefined>	"/entry/2"	"/resource/subject/reference"	"Patient/p1"

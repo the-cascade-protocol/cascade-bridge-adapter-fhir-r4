@@ -1,5 +1,0 @@
-?body	?record	?at	?value
-<https://datatracker.ietf.org/doc/html/draft-wright-json-schema-validation-01#section-6.28>	""		
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#dateNotCarried>	""	"/contained/2/issued"	"2026-08-15"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationNotLabResult>	""	"/contained/1"	"vital-signs"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#reportResultNotNamed>	""	"/result/1/reference"	"#hr"

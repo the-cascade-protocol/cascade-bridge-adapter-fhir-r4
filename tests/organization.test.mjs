@@ -109,6 +109,11 @@ test("An Organization's contact points are not carried", () => {
   assert.deepEqual(contacted.version, convert(change(source, "telecom", undefined), { facts }).version);
 });
 
+test("An Organization a document names does not carry its contact points either", () => {
+  const contacted = asCustodian(change(source, "telecom", [{ system: "email", value: "records@example.org" }]));
+  assert.deepEqual(contacted.version, custodian.version);
+});
+
 test("A document's Composition is no record", () => {
   assert.doesNotThrow(() => reportedWithoutRecord(named([source], source), { at: "/entry/0" }));
 });

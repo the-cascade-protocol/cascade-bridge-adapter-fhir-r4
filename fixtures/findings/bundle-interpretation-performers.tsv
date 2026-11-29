@@ -1,3 +1,0 @@
-?body	?record	?at	?value
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#performerCarriedOnlyAsOneOrganizationRecord>	"/entry/2"	"/resource/performer/0/reference"	"urn:uuid:5d0f2a7c-81e3-4b96-a4c2-9e7b3f1d6c11"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#performerCarriedOnlyAsOneOrganizationRecord>	"/entry/2"	"/resource/performer/1/reference"	"urn:uuid:5d0f2a7c-81e3-4b96-a4c2-9e7b3f1d6c12"
