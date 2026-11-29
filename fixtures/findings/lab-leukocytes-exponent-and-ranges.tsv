@@ -1,6 +1,0 @@
-?body	?record	?at	?value
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#labResultBoundWithComparator>	""	"/referenceRange/1/low/comparator"	">="
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#labResultRangeRepeated>	""	"/referenceRange/1/high/value"	"1.10e4"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#labResultRangeRepeated>	""	"/referenceRange/1/low/value"	"4.0e3"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#labResultRangeRepeated>	""	"/referenceRange/1/text"	"4.0-11.0 x10^3/uL"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#labResultUnitCodeOutsideUcum>	""	"/referenceRange/0/high/code"	"cells/mcL"

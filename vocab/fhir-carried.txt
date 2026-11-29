@@ -125,10 +125,8 @@ MedicationDispense/medicationReference/reference
 MedicationDispense/medicationReference/display
 MedicationDispense/subject/reference
 MedicationDispense/authorizingPrescription/reference
-MedicationDispense/quantity/comparator
 MedicationDispense/quantity/system
 MedicationDispense/quantity/code
-MedicationDispense/daysSupply/comparator
 MedicationDispense/daysSupply/system
 MedicationDispense/daysSupply/code
 MedicationDispense/whenPrepared
@@ -288,7 +286,6 @@ Dosage/timing/repeat/period
 Dosage/timing/repeat/periodUnit
 Dosage/route/coding/system
 Dosage/route/coding/code
-Dosage/doseAndRate/doseQuantity/comparator
 Dosage/doseAndRate/doseQuantity/system
 Dosage/doseAndRate/doseQuantity/code
 

@@ -1,3 +1,0 @@
-?body	?record	?at	?value
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#absentReasonNotCarried>	""	"/dataAbsentReason/coding/2"	"HEMOLYZED"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#codedValueText>	""	"/dataAbsentReason/text"	"/dataAbsentReason/text"

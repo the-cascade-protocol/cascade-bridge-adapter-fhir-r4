@@ -1,0 +1,671 @@
+// How each field of a FHIR Observation that is a lab result is mapped: a test for each line of vocab/fhir-carried.txt,
+// its name starting with that line. `source` is converted once; a test that needs the document to differ converts
+// a copy with that one place changed. `changed` converts without `facts`, so its `version` is the lab result's alone;
+// a test that reads the record or the link to a patient or an organization passes `{ facts }`. What an Observation
+// holds that is a variant or a diagnostic implication is in observation-genomics.test.mjs.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { change, convert, reportedWithoutRecord } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+
+const source = JSON.parse(readFileSync(new URL("./observation.json", import.meta.url), "utf8"));
+const facts = "fixtures/facts/meridian.ttl";
+const { version, record, arrival, notes, node } = convert(source, { facts });
+const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
+const UCUM = "http://unitsofmeasure.org";
+const NOT_UCUM = "http://example.org/units";
+const LOINC = "http://loinc.org";
+const SNOMED = "http://snomed.info/sct";
+const DAR = "http://terminology.hl7.org/CodeSystem/data-absent-reason";
+const NULL_FLAVOR = "http://terminology.hl7.org/CodeSystem/v3-NullFlavor";
+const V3_FLAGS = "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation";
+const REFERENCE_RANGE_MEANING = "http://terminology.hl7.org/CodeSystem/referencerange-meaning";
+const FLAG = "https://ns.cascadeprotocol.org/codes/observationinterpretation/";
+const REASON = "https://ns.cascadeprotocol.org/codes/";
+const TIME = "cascade:resultClinicallyRelevantTime";
+const TEST_CODE = "cascade:testCode";
+const NOT_A_LAB_RESULT = "fhirr4:observationNotLabResult";
+const ONLY_ONE_ORGANIZATION = "fhirr4:performerCarriedOnlyAsOneOrganizationRecord";
+const COMPONENT_NOT_CARRIED = "fhirr4:observationComponentDataNotCarried";
+const OUTSIDE_UCUM = "fhirr4:labResultUnitCodeOutsideUcum";
+const NUMBER_REFUSED = "fhirr4:labResultNumberRefused";
+const BOUND_COMPARATOR = "fhirr4:labResultBoundWithComparator";
+const RANGE_REPEATED = "fhirr4:labResultRangeRepeated";
+const ELSEWHERE = "https://other.example/fhir/Organization/org-lab-1";
+const TEST_CODES = ["http://loinc.org/rdf/2345-7", "http://snomed.info/id/166900001"];
+const ORDER = "GLU-2026-0414^^https://lab.meridian.example/orders";
+const BOUNDS = { low: { value: 1, system: UCUM, code: "mmol/L" }, high: { value: 2, system: UCUM, code: "mmol/L" } };
+const MG_RANGE = { low: { value: 1, system: UCUM, code: "mg" }, high: { value: 5, system: UCUM, code: "mg" } };
+const CODED = { coding: [{ system: SNOMED, code: "10828004" }, { system: LOINC, code: "LA6576-8" }] };
+const POSITIVE = { system: SNOMED, code: "10828004", display: "Positive" };
+const SECOND = { system: LOINC, code: "LA6576-8", display: "Second" };
+const SYSTOLIC = { code: { coding: [{ system: LOINC, code: "8480-6" }] }, valueQuantity: { value: 120 } };
+
+const text = JSON.stringify(source);
+const changed = (path, value) => convert(change(source, path, value));
+const valueless = change(source, "valueQuantity", undefined);
+const withValue = (name, value) => convert(change(valueless, name, value));
+const nodeOf = (result, term) => result.node(result.version[term]);
+const quantity = node(version["cascade:resultQuantity"]);
+const low = node(version["cascade:referenceRangeLow"]);
+const high = node(version["cascade:referenceRangeHigh"]);
+const undated = change(source, "effectiveDateTime", undefined);
+const uncategorised = change(source, "category", undefined);
+const vitalSigns = change(source, "category[0].coding[0].code", "vital-signs");
+const toGroup = change(source, "subject.reference", "Group/g1");
+const textless = change(source, "code.text", undefined);
+const rangeTextless = change(source, "referenceRange[0].text", undefined);
+const rfc3986 = change(source, "identifier[0].system", "urn:ietf:rfc:3986");
+const meaning = (code, system = REFERENCE_RANGE_MEANING) => ({ coding: [{ system, code }] });
+const critical = { ...source.referenceRange[0], type: meaning("critical") };
+const huge = changed("valueQuantity.value", 1e25);
+const bigInteger = withValue("valueInteger", 1e25);
+const later = changed("referenceRange[1]", BOUNDS);
+const beside = convert(change(source, "performer[1]", { reference: "Practitioner/p1" }), { facts });
+const two = changed("performer[1]", { reference: "Organization/org-lab-2" });
+
+const comparatorOf = (comparator) =>
+  nodeOf(changed("valueQuantity.comparator", comparator), "cascade:resultQuantity")["cascade:quantityComparator"];
+const idOf = (document) => convert(document, { facts }).record.id;
+const identifiedBy = (system) => changed("identifier[0].system", system).version["dcterms:identifier"];
+const performedBy = (reference, options) => convert(change(source, "performer[0].reference", reference), options);
+const reasonCoded = (system, code) => withValue("dataAbsentReason", { coding: [{ system, code }] });
+const ratio = (numerator, denominator) => withValue("valueRatio", { numerator, denominator });
+const typed = (code, system) => ({ ...BOUNDS, type: meaning(code, system) });
+
+test("Observation/id is the record's sourceRecordId, and the end of its sourceUrl", () => {
+  assert.deepEqual(record["cascade:sourceRecordId"], [source.id]);
+  assert.deepEqual(record["cascade:sourceUrl"], [`${SERVER}/Observation/${source.id}`]);
+});
+
+test("Observation/id names the record: another id, another record; the same id, other content, the same", () => {
+  assert.notEqual(idOf(change(source, "id", "another")), record.id);
+  assert.equal(idOf(change(source, "status", "amended")), record.id);
+});
+
+test("Observation/meta: versionId and lastUpdated are the arrival's pav:version and pav:lastUpdateOn", () => {
+  assert.deepEqual(arrival["pav:version"], [source.meta.versionId]);
+  assert.deepEqual(arrival["pav:lastUpdateOn"], [`${source.meta.lastUpdated}^^xsd:dateTime`]);
+});
+
+test("Observation/identifier/system types the identifier; with none, or none a URI, it is a plain string", () => {
+  assert.deepEqual(version["dcterms:identifier"], [ORDER]);
+  assert.deepEqual(identifiedBy(undefined), ["GLU-2026-0414"]);
+  assert.deepEqual(identifiedBy("mysys"), ["GLU-2026-0414"]);
+});
+
+test("Observation/identifier/system types each identifier by its own, in a sorted list", () => {
+  assert.equal(source.identifier.length, 1);
+  const second = changed("identifier[1]", { system: "https://lab.meridian.example/accessions", value: "A-1" });
+  assert.deepEqual(second.version["dcterms:identifier"], ["A-1^^https://lab.meridian.example/accessions", ORDER]);
+});
+
+test("Observation/identifier/value is a dcterms:identifier; a blank or missing one is not carried", () => {
+  assert.equal(changed("identifier[0].value", "").version["dcterms:identifier"], undefined);
+  assert.equal(changed("identifier[0].value", undefined).version["dcterms:identifier"], undefined);
+});
+
+test("Observation/status is workflowStatus", () => {
+  assert.deepEqual(version["cascade:workflowStatus"], [source.status]);
+});
+
+test("Observation/category/coding/system: a laboratory code of another system makes no lab result, reported", () => {
+  const other = change(source, "category[0].coding[0].system", "http://example.org/categories");
+  assert.deepEqual(reportedWithoutRecord(other)[""], { [NOT_A_LAB_RESULT]: "laboratory" });
+});
+
+test("Observation/category/coding/code: laboratory makes a lab result; any other category makes none, reported", () => {
+  assert.deepEqual(record["rdf:type"], ["cascade:LaboratoryTestResult"]);
+  assert.deepEqual(reportedWithoutRecord(vitalSigns)[""], { [NOT_A_LAB_RESULT]: "vital-signs" });
+});
+
+test("Observation/code/coding/system: a LOINC or SNOMED CT code is a testCode; another's is kept as it is", () => {
+  const other = changed("code.coding[1]", { system: "http://acme.example/codes", code: "GLU" });
+  assert.deepEqual(other.version[TEST_CODE], ["http://loinc.org/rdf/2345-7"]);
+  assert.deepEqual(other.version["cascade:testCodeInOtherSystem"], ["GLU^^http://acme.example/codes"]);
+});
+
+test("Observation/code/coding/code is a testCode: the code's term in its system's table, for every coding", () => {
+  assert.deepEqual(version[TEST_CODE], TEST_CODES);
+});
+
+test("Observation/code/coding/code written with spaces around it is the same testCode", () => {
+  assert.deepEqual(changed("code.coding[0].code", " 2345-7 ").version[TEST_CODE], TEST_CODES);
+});
+
+test("Observation/code/coding/system missing: the coding is not carried, and reported at its code", () => {
+  const unsystemed = changed("code.coding[1]", { code: "GLU" });
+  assert.deepEqual(unsystemed.version[TEST_CODE], ["http://loinc.org/rdf/2345-7"]);
+  assert.deepEqual(unsystemed.notes["/code/coding/1/code"], { "fhirr4:codingNotCarried": "GLU" });
+});
+
+test("Observation/code/coding/display is testName when there is no code/text: the first display", () => {
+  assert.deepEqual(convert(textless).version["cascade:testName"], ["Glucose [Mass/volume] in Serum or Plasma"]);
+});
+
+test("Observation/code/coding/display is testName when there is no code/text: the first that there is", () => {
+  const firstWithout = convert(change(textless, "code.coding[0].display", undefined));
+  assert.deepEqual(firstWithout.version["cascade:testName"], ["Serum glucose level"]);
+});
+
+test("Observation/code/text is testName", () => {
+  assert.deepEqual(version["cascade:testName"], [source.code.text]);
+});
+
+test("Observation/subject/reference links the lab result to that patient's record", () => {
+  const patient = convert({ resourceType: "Patient", id: "pat-conformance-1" }, { facts });
+  assert.deepEqual(version["cascade:patient"], [patient.record.id]);
+});
+
+test("Observation/subject/reference to a Group: no link, reported", () => {
+  const group = convert(toGroup, { facts });
+  assert.equal(group.version["cascade:patient"], undefined);
+  assert.deepEqual(group.notes["/subject/reference"], { "fhirr4:referenceNotToAPatient": "Group/g1" });
+});
+
+test("Observation/subject/reference in a Bundle entry: the entry's resource is a lab result", () => {
+  const entry = convert({ resourceType: "Bundle", entry: [{ resource: toGroup }] }, { at: "/entry/0", facts });
+  assert.deepEqual(entry.version["cascade:testName"], version["cascade:testName"]);
+});
+
+test("Observation/effectiveDateTime is resultClinicallyRelevantTime", () => {
+  assert.deepEqual(version[TIME], [`${source.effectiveDateTime}^^xsd:dateTime`]);
+});
+
+test("Observation/effectiveDateTime is typed by how precisely it was written", () => {
+  assert.deepEqual(changed("effectiveDateTime", "2026-04-14").version[TIME], ["2026-04-14^^xsd:date"]);
+  assert.deepEqual(changed("effectiveDateTime", "2026-04").version[TIME], ["2026-04^^xsd:gYearMonth"]);
+  assert.deepEqual(changed("effectiveDateTime", "2026").version[TIME], ["2026^^xsd:gYear"]);
+});
+
+test("Observation/effectiveDateTime written to the minute is padded to the second, keeping what was written", () => {
+  const minute = changed("effectiveDateTime", "2026-04-14T08:05-04:00");
+  assert.deepEqual(minute.version[TIME], ["2026-04-14T08:05:00-04:00^^xsd:dateTime"]);
+  assert.deepEqual(nodeOf(minute, "cascade:paddedDateTime")["cascade:timeAsWritten"], ["2026-04-14T08:05-04:00"]);
+});
+
+test("Observation/effectiveDateTime that is no date is not carried, and is reported", () => {
+  const impossible = changed("effectiveDateTime", "2026-02-30");
+  assert.equal(impossible.version[TIME], undefined);
+  assert.deepEqual(impossible.notes["/effectiveDateTime"], { "fhirr4:dateNotCarried": "2026-02-30" });
+});
+
+test("Observation/_effectiveDateTime/extension: a data-absent-reason says why there is no time", () => {
+  const reason = { url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: "unknown" };
+  const unknown = convert(change(undated, "_effectiveDateTime", { extension: [reason] }));
+  assert.deepEqual(unknown.absent, { [TIME]: `${REASON}data-absent-reason/unknown` });
+});
+
+test("Observation/effectivePeriod/start is the time where there is no effectiveDateTime", () => {
+  const spanned = convert(change(undated, "effectivePeriod", { start: "2026-04-14T08:00:00Z" }));
+  assert.deepEqual(spanned.version[TIME], ["2026-04-14T08:00:00Z^^xsd:dateTime"]);
+});
+
+test("Observation/effectivePeriod/start: its end is reported, not carried", () => {
+  const end = "2026-04-14T09:00:00Z";
+  const spanned = convert(change(undated, "effectivePeriod", { end }));
+  assert.deepEqual(spanned.notes["/effectivePeriod/end"], { "fhirr4:effectivePeriodEndNotCarried": end });
+});
+
+test("Observation/effectiveInstant is resultClinicallyRelevantTime where there is no effectiveDateTime", () => {
+  const instant = convert(change(undated, "effectiveInstant", "2026-04-14T08:00:00Z"));
+  assert.deepEqual(instant.version[TIME], ["2026-04-14T08:00:00Z^^xsd:dateTime"]);
+});
+
+test("Observation/performer/reference: the Organization it names is who the lab result is attributed to", () => {
+  const lab = convert({ resourceType: "Organization", id: "org-lab-1" }, { facts });
+  assert.deepEqual(version["prov:wasAttributedTo"], [lab.record.id]);
+});
+
+test("Observation/valueQuantity/comparator is quantityComparator of the value, where it is one of <, <=, >=, >", () => {
+  for (const comparator of ["<", "<=", ">=", ">"]) {
+    assert.deepEqual(comparatorOf(comparator), [comparator]);
+  }
+});
+
+test("Observation/valueQuantity/comparator missing: the value has no quantityComparator", () => {
+  assert.equal(quantity["cascade:quantityComparator"], undefined);
+});
+
+test("Observation/valueQuantity/comparator that is none of the four: the value is text, and it is reported", () => {
+  const equal = changed("valueQuantity.comparator", "=");
+  assert.deepEqual(equal.version["cascade:resultValueText"], ["=6.8"]);
+  assert.deepEqual(equal.notes["/valueQuantity/comparator"], { [NUMBER_REFUSED]: "=" });
+});
+
+test("Observation/valueQuantity/system: the quantity's code is a ucumUnit only where this is UCUM", () => {
+  const other = changed("valueQuantity.system", NOT_UCUM);
+  assert.equal(nodeOf(other, "cascade:resultQuantity")["cascade:ucumUnit"], undefined);
+  assert.deepEqual(other.notes["/valueQuantity/code"], { [OUTSIDE_UCUM]: "mmol/L" });
+});
+
+test("Observation/valueQuantity/code is the value's ucumUnit", () => {
+  assert.deepEqual(quantity["cascade:ucumUnit"], ["mmol/L"]);
+});
+
+test("Quantity/value is the decimalValue of the number, and its writtenValue", () => {
+  assert.deepEqual(quantity["cascade:decimalValue"], ["6.8^^xsd:decimal"]);
+  assert.deepEqual(quantity["cascade:writtenValue"], ["6.8"]);
+});
+
+test("Quantity/value written with an exponent is the decimalValue of the number, its writtenValue as written", () => {
+  const exponent = nodeOf(convert(text.replace('"value":6.8', '"value":6.20E3')), "cascade:resultQuantity");
+  assert.deepEqual(exponent["cascade:decimalValue"], ["6200^^xsd:decimal"]);
+  assert.deepEqual(exponent["cascade:writtenValue"], ["6.20E3"]);
+});
+
+test("Quantity/value of a bound is the decimalValue of the number, its writtenValue as written", () => {
+  const bound = nodeOf(convert(text.replace('"value":3.9', '"value":4.0e3')), "cascade:referenceRangeLow");
+  assert.deepEqual(bound["cascade:decimalValue"], ["4000^^xsd:decimal"]);
+  assert.deepEqual(bound["cascade:writtenValue"], ["4.0e3"]);
+});
+
+test("Quantity/value that is beyond twenty digits is no number: the value is text", () => {
+  assert.equal(huge.version["cascade:resultQuantity"], undefined);
+  assert.deepEqual(huge.version["cascade:resultValueText"], ["1e+25"]);
+});
+
+test("Quantity/value that is beyond twenty digits keeps the unit as text, and the number is reported", () => {
+  assert.deepEqual(huge.version["cascade:resultUnitText"], ["mmol/L"]);
+  assert.deepEqual(huge.notes["/valueQuantity/value"], { [NUMBER_REFUSED]: "1e+25" });
+});
+
+test("Quantity/unit is the unitText of the number", () => {
+  assert.deepEqual(quantity["cascade:unitText"], ["mmol/L"]);
+});
+
+test("Observation/valueInteger is a quantity of that number", () => {
+  const integer = withValue("valueInteger", 12);
+  assert.deepEqual(integer.version["cascade:resultValueKind"], ["cascade:QuantityResultValue"]);
+  assert.deepEqual(nodeOf(integer, "cascade:resultQuantity")["cascade:decimalValue"], ["12^^xsd:decimal"]);
+});
+
+test("Observation/valueInteger that is beyond twenty digits is no number: text, and reported", () => {
+  assert.deepEqual(bigInteger.version["cascade:resultValueText"], ["1e+25"]);
+  assert.deepEqual(bigInteger.notes["/valueInteger"], { [NUMBER_REFUSED]: "1e+25" });
+});
+
+test("Observation/valueString is resultValueText of a text result", () => {
+  const answer = withValue("valueString", "Positive");
+  assert.deepEqual(answer.version["cascade:resultValueKind"], ["cascade:TextResultValue"]);
+  assert.deepEqual(answer.version["cascade:resultValueText"], ["Positive"]);
+});
+
+test("Observation/valueCodeableConcept/coding/system: only SNOMED CT and LOINC codes are carried", () => {
+  const other = withValue("valueCodeableConcept", { coding: [{ system: "http://acme.example/values", code: "POS" }] });
+  assert.equal(other.version["cascade:resultValueCode"], undefined);
+  assert.deepEqual(other.notes["/valueCodeableConcept/coding/0/code"], { "fhirr4:labResultValueCode": "POS" });
+});
+
+test("Observation/valueCodeableConcept/coding/code makes the result a coded result", () => {
+  const answer = withValue("valueCodeableConcept", CODED);
+  assert.deepEqual(answer.version["cascade:resultValueKind"], ["cascade:CodedResultValue"]);
+});
+
+test("Observation/valueCodeableConcept/coding/code is a resultValueCode of the result, for every coding", () => {
+  const codes = ["http://loinc.org/rdf/LA6576-8", "http://snomed.info/id/10828004"];
+  assert.deepEqual(withValue("valueCodeableConcept", CODED).version["cascade:resultValueCode"], codes);
+});
+
+test("Observation/valueCodeableConcept/coding/display is resultValueText when there is no text: the first", () => {
+  const displayed = withValue("valueCodeableConcept", { coding: [POSITIVE, SECOND] });
+  assert.deepEqual(displayed.version["cascade:resultValueText"], ["Positive"]);
+});
+
+test("Observation/valueCodeableConcept/text is resultValueText, before any display", () => {
+  const texted = withValue("valueCodeableConcept", { coding: [POSITIVE], text: "Detected" });
+  assert.deepEqual(texted.version["cascade:resultValueText"], ["Detected"]);
+});
+
+test("Observation/valueRange/low/system: a bound's code is a ucumUnit only where this is UCUM", () => {
+  const range = withValue("valueRange", { low: { value: 1, unit: "mg", system: NOT_UCUM, code: "mg" } });
+  assert.equal(nodeOf(range, "cascade:resultValueRangeLow")["cascade:ucumUnit"], undefined);
+  assert.deepEqual(nodeOf(range, "cascade:resultValueRangeLow")["cascade:unitText"], ["mg"]);
+});
+
+test("Observation/valueRange/low/code is the low bound's ucumUnit", () => {
+  const ranged = withValue("valueRange", MG_RANGE);
+  assert.deepEqual(ranged.version["cascade:resultValueKind"], ["cascade:RangeResultValue"]);
+  assert.deepEqual(nodeOf(ranged, "cascade:resultValueRangeLow")["cascade:ucumUnit"], ["mg"]);
+});
+
+test("Observation/valueRange/high/system: a bound's code is a ucumUnit only where this is UCUM", () => {
+  const other = withValue("valueRange", { high: { value: 5, system: NOT_UCUM, code: "mg" } });
+  assert.equal(nodeOf(other, "cascade:resultValueRangeHigh")["cascade:ucumUnit"], undefined);
+  assert.deepEqual(other.notes["/valueRange/high/code"], { [OUTSIDE_UCUM]: "mg" });
+});
+
+test("Observation/valueRange/high/code is the high bound's ucumUnit, and its value the decimalValue", () => {
+  const bound = nodeOf(withValue("valueRange", MG_RANGE), "cascade:resultValueRangeHigh");
+  assert.deepEqual(bound["cascade:ucumUnit"], ["mg"]);
+  assert.deepEqual(bound["cascade:decimalValue"], ["5^^xsd:decimal"]);
+});
+
+test("Observation/valueRatio/numerator/comparator is the numerator's quantityComparator", () => {
+  const titre = ratio({ value: 1, comparator: ">" }, { value: 128 });
+  assert.deepEqual(titre.version["cascade:resultValueKind"], ["cascade:RatioResultValue"]);
+  assert.deepEqual(nodeOf(titre, "cascade:resultRatioNumerator")["cascade:quantityComparator"], [">"]);
+});
+
+test("Observation/valueRatio/numerator/comparator that is none of the four is reported", () => {
+  const titre = ratio({ value: 1, comparator: "=" }, { value: 128 });
+  assert.deepEqual(titre.notes["/valueRatio/numerator/comparator"], { [NUMBER_REFUSED]: "=" });
+});
+
+test("Observation/valueRatio/numerator/system: the numerator's code is a ucumUnit only where this is UCUM", () => {
+  const titre = ratio({ value: 1, system: NOT_UCUM, code: "mg" }, { value: 128 });
+  assert.equal(nodeOf(titre, "cascade:resultRatioNumerator")["cascade:ucumUnit"], undefined);
+  assert.deepEqual(titre.notes["/valueRatio/numerator/code"], { [OUTSIDE_UCUM]: "mg" });
+});
+
+test("Observation/valueRatio/numerator/code is the numerator's ucumUnit", () => {
+  const titre = ratio({ value: 1, system: UCUM, code: "mg" }, { value: 128 });
+  assert.deepEqual(nodeOf(titre, "cascade:resultRatioNumerator")["cascade:ucumUnit"], ["mg"]);
+});
+
+test("Observation/valueRatio/denominator/comparator is the denominator's quantityComparator", () => {
+  const titre = ratio({ value: 1 }, { value: 128, comparator: "<" });
+  assert.deepEqual(nodeOf(titre, "cascade:resultRatioDenominator")["cascade:quantityComparator"], ["<"]);
+});
+
+test("Observation/valueRatio/denominator/comparator that is none of the four is reported", () => {
+  const titre = ratio({ value: 1 }, { value: 128, comparator: "=" });
+  assert.deepEqual(titre.notes["/valueRatio/denominator/comparator"], { [NUMBER_REFUSED]: "=" });
+});
+
+test("Observation/valueRatio/denominator/system: the denominator's code is a ucumUnit only where this is UCUM", () => {
+  const titre = ratio({ value: 1 }, { value: 128, system: NOT_UCUM, code: "mL" });
+  assert.equal(nodeOf(titre, "cascade:resultRatioDenominator")["cascade:ucumUnit"], undefined);
+  assert.deepEqual(titre.notes["/valueRatio/denominator/code"], { [OUTSIDE_UCUM]: "mL" });
+});
+
+test("Observation/valueRatio/denominator/code is the denominator's ucumUnit", () => {
+  const titre = ratio({ value: 1 }, { value: 128, system: UCUM, code: "mL" });
+  assert.deepEqual(nodeOf(titre, "cascade:resultRatioDenominator")["cascade:ucumUnit"], ["mL"]);
+});
+
+test("Observation/valueRange/high/code: a comparator on the bound is reported", () => {
+  const range = withValue("valueRange", { low: { value: 1 }, high: { value: 5, comparator: "<" } });
+  assert.equal(range.notes["/valueRange/high/comparator"][BOUND_COMPARATOR], "<");
+});
+
+test("Observation/dataAbsentReason/coding/system: a code of another system says nothing, and is reported", () => {
+  const unsaid = reasonCoded("http://example.org/reasons", "unknown");
+  assert.deepEqual(unsaid.absent, {});
+  assert.deepEqual(unsaid.notes["/dataAbsentReason/coding/0"], { "fhirr4:absentReasonNotCarried": "unknown" });
+});
+
+test("Observation/dataAbsentReason/coding/system: a code of HL7 v3's NullFlavor says why, as FHIR's do", () => {
+  const unsaid = reasonCoded(NULL_FLAVOR, "OTH");
+  assert.deepEqual(unsaid.absent, { "cascade:resultValueKind": `${REASON}nullflavor/OTH` });
+});
+
+test("Observation/dataAbsentReason/coding/code is why there is no value, as the result's resultValueKind", () => {
+  const unknown = reasonCoded(DAR, "unknown");
+  assert.deepEqual(unknown.absent, { "cascade:resultValueKind": `${REASON}data-absent-reason/unknown` });
+  assert.equal(unknown.version["cascade:resultValueKind"], undefined);
+});
+
+test("Observation/interpretation/coding/system: only a flag of HL7's v3 ObservationInterpretation is carried", () => {
+  const v2 = changed("interpretation[0].coding[0].system", "http://terminology.hl7.org/CodeSystem/v2-0078");
+  assert.equal(v2.version["cascade:resultInterpretationCode"], undefined);
+  assert.deepEqual(v2.notes["/interpretation/0/coding/0/code"], { "fhirr4:labResultInterpretationNotCarried": "H" });
+});
+
+test("Observation/interpretation/coding/code is a resultInterpretationCode", () => {
+  assert.deepEqual(version["cascade:resultInterpretationCode"], [`${FLAG}H`]);
+});
+
+test("Observation/interpretation/coding/code is a resultInterpretationCode of its case as written", () => {
+  const lowerCase = changed("interpretation[0].coding[1]", { system: V3_FLAGS, code: "a" });
+  assert.deepEqual(lowerCase.version["cascade:resultInterpretationCode"], [`${FLAG}H`, `${FLAG}a`]);
+});
+
+test("Observation/note/text is addedNoteText", () => {
+  assert.deepEqual(version["cascade:addedNoteText"], ["Drawn after a twelve hour fast."]);
+});
+
+test("Observation/note/text of each note is an addedNoteText", () => {
+  assert.equal(source.note.length, 1);
+  const both = changed("note[1]", { text: "Repeat in a week." });
+  assert.deepEqual(both.version["cascade:addedNoteText"], ["Drawn after a twelve hour fast.", "Repeat in a week."]);
+});
+
+test("Observation/referenceRange/text is referenceRangeText", () => {
+  assert.deepEqual(version["cascade:referenceRangeText"], ["3.9 to 5.5 mmol/L"]);
+});
+
+test("Observation/referenceRange/text of a later range is reported, not carried", () => {
+  const second = changed("referenceRange[1]", { text: "Second" });
+  assert.deepEqual(second.version["cascade:referenceRangeText"], ["3.9 to 5.5 mmol/L"]);
+  assert.deepEqual(second.notes["/referenceRange/1/text"], { [RANGE_REPEATED]: "Second" });
+});
+
+test("Observation/referenceRange/low/code of a later range: its bounds are reported, not carried", () => {
+  assert.deepEqual(later.notes["/referenceRange/1/low/value"], { [RANGE_REPEATED]: "1" });
+  assert.deepEqual(later.notes["/referenceRange/1/high/value"], { [RANGE_REPEATED]: "2" });
+});
+
+test("Observation/referenceRange/high/code of a later range: the first range's bounds alone are carried", () => {
+  assert.deepEqual(nodeOf(later, "cascade:referenceRangeLow")["cascade:decimalValue"], ["3.9^^xsd:decimal"]);
+  assert.deepEqual(nodeOf(later, "cascade:referenceRangeHigh")["cascade:decimalValue"], ["5.5^^xsd:decimal"]);
+});
+
+test("Observation/referenceRange/low/system: a bound's code is a ucumUnit only where this is UCUM", () => {
+  const other = changed("referenceRange[0].low.system", NOT_UCUM);
+  assert.equal(nodeOf(other, "cascade:referenceRangeLow")["cascade:ucumUnit"], undefined);
+  assert.deepEqual(other.notes["/referenceRange/0/low/code"], { [OUTSIDE_UCUM]: "mmol/L" });
+});
+
+test("Observation/referenceRange/low/code is the low bound's ucumUnit, and its value the decimalValue", () => {
+  assert.deepEqual(low["cascade:ucumUnit"], ["mmol/L"]);
+  assert.deepEqual(low["cascade:decimalValue"], ["3.9^^xsd:decimal"]);
+});
+
+test("Observation/referenceRange/high/system: a bound's code is a ucumUnit only where this is UCUM", () => {
+  const other = changed("referenceRange[0].high.system", NOT_UCUM);
+  assert.equal(nodeOf(other, "cascade:referenceRangeHigh")["cascade:ucumUnit"], undefined);
+  assert.deepEqual(other.notes["/referenceRange/0/high/code"], { [OUTSIDE_UCUM]: "mmol/L" });
+});
+
+test("Observation/referenceRange/high/code is the high bound's ucumUnit, and its value the decimalValue", () => {
+  assert.deepEqual(high["cascade:ucumUnit"], ["mmol/L"]);
+  assert.deepEqual(high["cascade:decimalValue"], ["5.5^^xsd:decimal"]);
+});
+
+test("Observation/referenceRange/type/coding/system: a type of another system names no normal range", () => {
+  const ranged = changed("referenceRange", [typed("normal", "http://example.org/meanings"), typed("critical")]);
+  assert.equal(ranged.version["cascade:referenceRangeLow"], undefined);
+  assert.equal(ranged.version["cascade:referenceRangeHigh"], undefined);
+});
+
+test("Observation/referenceRange/type/coding/code: of several ranges, the one typed normal gives the bounds", () => {
+  const ranged = changed("referenceRange", [critical, typed("normal", REFERENCE_RANGE_MEANING)]);
+  assert.deepEqual(nodeOf(ranged, "cascade:referenceRangeLow")["cascade:decimalValue"], ["1^^xsd:decimal"]);
+  assert.deepEqual(nodeOf(ranged, "cascade:referenceRangeHigh")["cascade:decimalValue"], ["2^^xsd:decimal"]);
+});
+
+// Beyond the list: what the mapping decides that the list does not say.
+
+test("An Observation with no category is a lab result when it has a LOINC code that is no vital sign's", () => {
+  assert.deepEqual(convert(uncategorised).version[TEST_CODE], version[TEST_CODE]);
+  const heartRate = change(uncategorised, "code.coding[0].code", "8867-4");
+  assert.deepEqual(reportedWithoutRecord(heartRate)[""], { [NOT_A_LAB_RESULT]: "8867-4" });
+});
+
+test("An Observation with no category and no LOINC code is no lab result, and is reported by its type", () => {
+  const snomed = change(uncategorised, "code.coding", [{ system: SNOMED, code: "166900001" }]);
+  assert.deepEqual(reportedWithoutRecord(snomed)[""], { [NOT_A_LAB_RESULT]: "Observation" });
+});
+
+test("An Observation with members is a panel, no lab result, and is reported with its member", () => {
+  const panel = change(source, "hasMember", [{ reference: "Observation/x" }]);
+  assert.deepEqual(reportedWithoutRecord(panel)[""], { [NOT_A_LAB_RESULT]: "Observation/x" });
+});
+
+test("An Observation with a laboratory category among others is a lab result", () => {
+  const both = changed("category", [vitalSigns.category[0], source.category[0]]);
+  assert.deepEqual(both.version[TEST_CODE], version[TEST_CODE]);
+});
+
+test("An Observation with no id is named by what it holds: same content, same record; other, another", () => {
+  const unnamed = change(source, "id", undefined);
+  assert.equal(idOf(unnamed), idOf(unnamed));
+  assert.notEqual(idOf(change(unnamed, "valueQuantity.value", 7)), idOf(unnamed));
+});
+
+test("An Observation's effectiveDateTime is read before its effectivePeriod and its effectiveInstant", () => {
+  const withPeriod = change(source, "effectivePeriod", { start: "2026-01-01" });
+  assert.deepEqual(convert(withPeriod).version[TIME], version[TIME]);
+  assert.deepEqual(changed("effectiveInstant", "2026-02-02").version[TIME], version[TIME]);
+});
+
+test("An Observation's issued time is reported, not carried", () => {
+  assert.deepEqual(notes["/issued"], { "fhirr4:issuedNotCarried": source.issued });
+});
+
+test("An Observation's performer that is no Organization is reported", () => {
+  assert.equal(source.performer.length, 1);
+  assert.deepEqual(beside.notes["/performer/1/reference"], { [ONLY_ONE_ORGANIZATION]: "Practitioner/p1" });
+});
+
+test("An Observation's performer that is no Organization leaves the Organization beside it attributing", () => {
+  assert.deepEqual(beside.version["prov:wasAttributedTo"], version["prov:wasAttributedTo"]);
+});
+
+test("An Observation's performers that name two Organizations attribute it to none", () => {
+  assert.equal(two.version["prov:wasAttributedTo"], undefined);
+});
+
+test("An Observation's performers that name two Organizations are each reported", () => {
+  assert.deepEqual(two.notes["/performer/0/reference"], { [ONLY_ONE_ORGANIZATION]: "Organization/org-lab-1" });
+  assert.deepEqual(two.notes["/performer/1/reference"], { [ONLY_ONE_ORGANIZATION]: "Organization/org-lab-2" });
+});
+
+test("An Observation's performer on a server of its own names no Organization, and is reported", () => {
+  const named = performedBy(ELSEWHERE, { facts });
+  assert.equal(named.version["prov:wasAttributedTo"], undefined);
+  assert.deepEqual(named.notes["/performer/0/reference"], { [ONLY_ONE_ORGANIZATION]: ELSEWHERE });
+});
+
+test("An Observation's performer with no server known names no Organization", () => {
+  assert.equal(convert(source).version["prov:wasAttributedTo"], undefined);
+});
+
+test("An Observation's performer reference that is a version of the Organization names the Organization", () => {
+  const versioned = performedBy(`${SERVER}/Organization/org-lab-1/_history/3`, { facts });
+  assert.deepEqual(versioned.version["prov:wasAttributedTo"], version["prov:wasAttributedTo"]);
+});
+
+test("An Observation's urn:oid: identifier system is written in lower case", () => {
+  assert.deepEqual(identifiedBy("URN:OID:1.2.3.4"), ["GLU-2026-0414^^urn:oid:1.2.3.4"]);
+});
+
+test("An Observation's identifier system that is the NPI's OID is the NPI's URI", () => {
+  assert.deepEqual(identifiedBy("urn:oid:2.16.840.1.113883.4.6"), ["GLU-2026-0414^^http://hl7.org/fhir/sid/us-npi"]);
+});
+
+// A suspected defect: nothing is said of the reason; fixing it changes this test.
+test("An Observation's dataAbsentReason beside a value is neither carried nor reported", () => {
+  const both = changed("dataAbsentReason", { coding: [{ system: DAR, code: "unknown" }] });
+  assert.deepEqual(both.absent, {});
+  assert.deepEqual(both.version["cascade:resultValueKind"], ["cascade:QuantityResultValue"]);
+});
+
+test("An Observation's valueRange with a comparator on a bound is text of both bounds, and is reported", () => {
+  const range = withValue("valueRange", { low: { value: 1, comparator: ">" }, high: { value: 5 } });
+  assert.deepEqual(range.version["cascade:resultValueText"], ["1-5"]);
+  assert.deepEqual(range.notes["/valueRange/low/comparator"][BOUND_COMPARATOR], ">");
+});
+
+test("An Observation's valueRange with one bound is a range of that bound", () => {
+  const above = withValue("valueRange", { low: { value: 1, unit: "mg" } });
+  assert.deepEqual(above.version["cascade:resultValueKind"], ["cascade:RangeResultValue"]);
+  assert.equal(above.version["cascade:resultValueRangeHigh"], undefined);
+});
+
+test("An Observation's referenceRange with no text is written from its bounds and their unit", () => {
+  assert.deepEqual(convert(rangeTextless).version["cascade:referenceRangeText"], ["3.9-5.5 mmol/L"]);
+});
+
+test("An Observation's referenceRange with no text and a low bound alone is written from it", () => {
+  const lowOnly = convert(change(rangeTextless, "referenceRange[0].high", undefined));
+  assert.deepEqual(lowOnly.version["cascade:referenceRangeText"], [">=3.9 mmol/L"]);
+});
+
+test("An Observation's referenceRange with no text and a high bound alone is written from it", () => {
+  const highOnly = convert(change(rangeTextless, "referenceRange[0].low", undefined));
+  assert.deepEqual(highOnly.version["cascade:referenceRangeText"], ["<=5.5 mmol/L"]);
+});
+
+test("An Observation's referenceRange bound with a comparator carries neither bound's number", () => {
+  const compared = changed("referenceRange[0].low.comparator", ">");
+  assert.equal(compared.version["cascade:referenceRangeLow"], undefined);
+  assert.equal(compared.version["cascade:referenceRangeHigh"], undefined);
+});
+
+test("An Observation's referenceRange bound with a comparator is reported", () => {
+  const compared = changed("referenceRange[0].low.comparator", ">");
+  assert.equal(compared.notes["/referenceRange/0/low/comparator"][BOUND_COMPARATOR], ">");
+});
+
+// A suspected defect: a note's author and time are lost, as an allergy's are (fhir-r4 issue 106).
+test("An Observation's note author and time are reported, not carried", () => {
+  const signed = changed("note[0]", { text: "One.", authorString: "Dr Rao", time: "2026-04-14T10:00:00Z" });
+  assert.deepEqual(signed.notes["/note/0/authorString"], { "cascade:SourcePathNotAccounted": "/note/authorString" });
+  assert.deepEqual(signed.notes["/note/0/time"], { "cascade:SourcePathNotAccounted": "/note/time" });
+});
+
+test("An Observation's identifier of the system urn:ietf:rfc:3986 is its value, a urn:oid: in lower case", () => {
+  const oid = convert(change(rfc3986, "identifier[0].value", "URN:OID:1.2.3"));
+  assert.deepEqual(oid.version["dcterms:identifier"], ["urn:oid:1.2.3^^urn:ietf:rfc:3986"]);
+});
+
+test("An Observation's identifier of the system urn:ietf:rfc:3986 is its value, a urn:uuid: in lower case", () => {
+  const uuid = convert(change(rfc3986, "identifier[0].value", "urn:uuid:0F8FAD5B-D9CB-469F-A165-70867728950E"));
+  const lowered = "urn:uuid:0f8fad5b-d9cb-469f-a165-70867728950e^^urn:ietf:rfc:3986";
+  assert.deepEqual(uuid.version["dcterms:identifier"], [lowered]);
+});
+
+test("An Observation's performer reference that is a URL on its own server names the Organization", () => {
+  const absolute = performedBy(`${SERVER}/Organization/org-lab-1`, { facts });
+  assert.deepEqual(absolute.version["prov:wasAttributedTo"], version["prov:wasAttributedTo"]);
+});
+
+test("An Observation's interpretation in two elements gives every flag", () => {
+  assert.equal(source.interpretation.length, 1);
+  const both = changed("interpretation[1]", { coding: [{ system: V3_FLAGS, code: "A" }] });
+  assert.deepEqual(both.version["cascade:resultInterpretationCode"], [`${FLAG}A`, `${FLAG}H`]);
+});
+
+test("An Observation's interpretation text is reported, not carried", () => {
+  const texted = changed("interpretation[0].text", "High");
+  assert.deepEqual(texted.notes["/interpretation/0/text"], { "fhirr4:codedValueText": "/interpretation/text" });
+});
+
+test("An Observation's dataAbsentReason text is reported, not carried", () => {
+  const unsaid = withValue("dataAbsentReason", { text: "Not done", coding: [{ system: DAR, code: "unknown" }] });
+  assert.deepEqual(unsaid.notes["/dataAbsentReason/text"], { "fhirr4:codedValueText": "/dataAbsentReason/text" });
+});
+
+test("An Observation that is no lab result reports each component's code, not carried", () => {
+  const pressure = reportedWithoutRecord(change(vitalSigns, "component", [SYSTOLIC]));
+  assert.deepEqual(pressure["/component/0/code/coding/0/code"], { [COMPONENT_NOT_CARRIED]: "8480-6" });
+});
+
+test("An Observation that is no lab result reports each component's value, not carried", () => {
+  const pressure = reportedWithoutRecord(change(vitalSigns, "component", [SYSTOLIC]));
+  const value = "/component/valueQuantity/value";
+  assert.deepEqual(pressure["/component/0/valueQuantity/value"], { [COMPONENT_NOT_CARRIED]: value });
+});
+
+test("An Observation's flag in the system v3's OID names is read as that system's", () => {
+  const oid = changed("interpretation[0].coding[0].system", "urn:oid:2.16.840.1.113883.5.83");
+  assert.deepEqual(oid.version["cascade:resultInterpretationCode"], [`${FLAG}H`]);
+});
+
+test("An Observation's flag in the system v2's FHIR URL names is read as that system's, and not carried", () => {
+  const v2 = changed("interpretation[0].coding[0].system", "http://hl7.org/fhir/v2/0078");
+  assert.equal(v2.version["cascade:resultInterpretationCode"], undefined);
+  assert.deepEqual(v2.notes["/interpretation/0/coding/0/code"], { "fhirr4:labResultInterpretationNotCarried": "H" });
+});

@@ -1,0 +1,24 @@
+{
+  "resourceType": "Observation",
+  "id": "impl-brca2-1",
+  "meta": { "versionId": "1", "lastUpdated": "2026-05-03T09:00:00Z" },
+  "status": "final",
+  "code": {
+    "coding": [
+      { "system": "http://hl7.org/fhir/uv/genomics-reporting/CodeSystem/tbd-codes-cs", "code": "diagnostic-implication" }
+    ]
+  },
+  "subject": { "reference": "Patient/pat-conformance-1" },
+  "issued": "2026-05-03T09:30:00Z",
+  "effectiveDateTime": "2026-05-02",
+  "performer": [ { "reference": "Organization/org-lab-1" } ],
+  "derivedFrom": [ { "reference": "Observation/var-brca2-1" } ],
+  "component": [
+    {
+      "code": { "coding": [ { "system": "http://loinc.org", "code": "53037-8", "display": "Genetic variation clinical significance" } ] },
+      "valueCodeableConcept": {
+        "coding": [ { "system": "http://loinc.org", "code": "LA6668-3", "display": "Pathogenic" } ]
+      }
+    }
+  ]
+}

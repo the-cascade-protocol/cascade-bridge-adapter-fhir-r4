@@ -1,0 +1,49 @@
+{
+  "resourceType": "MedicationStatement",
+  "id": "medst-ibuprofen-1",
+  "meta": {
+    "versionId": "3",
+    "lastUpdated": "2026-04-01T08:30:00Z"
+  },
+  "status": "active",
+  "medicationCodeableConcept": {
+    "coding": [
+      {
+        "system": "http://www.nlm.nih.gov/research/umls/rxnorm",
+        "code": "310965",
+        "display": "ibuprofen 200 MG Oral Tablet"
+      },
+      {
+        "system": "http://snomed.info/sct",
+        "code": "387207008",
+        "display": "Ibuprofen"
+      }
+    ],
+    "text": "Ibuprofen 200 mg tablet"
+  },
+  "subject": {
+    "reference": "Patient/pat-conformance-1"
+  },
+  "effectivePeriod": {
+    "start": "2026-01-10",
+    "end": "2026-03-20"
+  },
+  "dosage": [
+    {
+      "text": "Take 1 or 2 tablets every 6 hours as needed.",
+      "timing": {
+        "repeat": {
+          "frequency": 4,
+          "period": 1,
+          "periodUnit": "d"
+        }
+      }
+    },
+    {
+      "text": "Take no more than 6 tablets a day."
+    }
+  ],
+  "note": [
+    { "text": "For knee pain." }
+  ]
+}
