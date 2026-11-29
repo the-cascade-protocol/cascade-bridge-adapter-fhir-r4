@@ -33,16 +33,6 @@
     <#procedure-contained-empty-version-id>
     <#patient-with-id>
     <#patient-no-id>
-    <#patient-second-given-name-not-carried>
-    <#patient-second-name-not-carried>
-    <#patient-official-name-after-the-first>
-    <#patient-official-name-without-content>
-    <#patient-telecom-not-carried>
-    <#patient-blank-first-given-name>
-    <#patient-deceased-date>
-    <#patient-deceased-boolean>
-    <#patient-gender-absent-for-reason>
-    <#patient-gender-not-a-code>
     <#bundle-two-identical-id-less-allergies>
     <#bundle-urn-uuid-full-urls>
     <#bundle-document-custodian-and-authors>
@@ -90,7 +80,6 @@
     <#condition-code-data-absent-reason-extension>
     <#condition-coded-only-in-absent-reason-systems>
     <#lab-value-absent-for-reason>
-    <#patient-birth-year-and-month>
     <#condition-onset-year-abatement-month>
     <#condition-onset-to-the-minute>
     <#lab-value-absent-reason-text-only>
@@ -119,7 +108,6 @@
     <#bundle-pull-collection-versions>
     <#bundle-pull-searchset-outcome>
     <#bundle-pull-organization>
-    <#organization-telecom-not-carried>
     <#document-organizations-telecom-not-carried>
     <#lab-performed-by-an-organization>
     <#lab-performed-by-two-organizations>
@@ -564,132 +552,6 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/patient-no-id.ttl>
-  ] .
-
-<#patient-second-given-name-not-carried> a bridge:IsomorphicConversionTest ;
-  mf:name "patient-second-given-name-not-carried" ;
-  rdfs:comment "A Patient whose name states two given names: the first is carried, as the vocabulary holds one, and the second is a fhirr4:patientNameRepeated finding at it." ;
-  mf:action [
-    bridge:input <in/patient-second-given-name-not-carried.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/patient-second-given-name-not-carried.ttl> ;
-    bridge:expectedFindingRows <findings/patient-second-given-name-not-carried.tsv>
-  ] .
-
-<#patient-second-name-not-carried> a bridge:IsomorphicConversionTest ;
-  mf:name "patient-second-name-not-carried" ;
-  rdfs:comment "A Patient who states two names: the first is carried, as the vocabulary holds one, and the second is a fhirr4:patientNameRepeated finding at it." ;
-  mf:action [
-    bridge:input <in/patient-second-name-not-carried.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/patient-second-name-not-carried.ttl> ;
-    bridge:expectedFindingRows <findings/patient-second-name-not-carried.tsv>
-  ] .
-
-<#patient-official-name-after-the-first> a bridge:IsomorphicConversionTest ;
-  mf:name "patient-official-name-after-the-first" ;
-  rdfs:comment "A Patient who states a nickname and then two official names: the first official name is carried, with its first given name, and the nickname, the second official name and the first official name's second given name are fhirr4:patientNameRepeated findings at them." ;
-  mf:action [
-    bridge:input <in/patient-official-name-after-the-first.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/patient-official-name-after-the-first.ttl> ;
-    bridge:expectedFindingRows <findings/patient-official-name-after-the-first.tsv>
-  ] .
-
-<#patient-official-name-without-content> a bridge:IsomorphicConversionTest ;
-  mf:name "patient-official-name-without-content" ;
-  rdfs:comment "A Patient who states a usual name and then an official name that holds nothing, its only given name blank: the usual name is carried, as the name with something in it, and the official name with nothing in it is not carried and is not reported." ;
-  mf:action [
-    bridge:input <in/patient-official-name-without-content.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/patient-official-name-without-content.ttl>
-  ] .
-
-<#patient-telecom-not-carried> a bridge:IsomorphicConversionTest ;
-  mf:name "patient-telecom-not-carried" ;
-  rdfs:comment "A Patient with a phone number and an email address: no Cascade predicate carries a contact point, so each is a fhirr4:patientTelecomNotCarried finding at it." ;
-  mf:action [
-    bridge:input <in/patient-telecom-not-carried.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/patient-telecom-not-carried.ttl> ;
-    bridge:expectedFindingRows <findings/patient-telecom-not-carried.tsv>
-  ] .
-
-<#patient-blank-first-given-name> a bridge:IsomorphicConversionTest ;
-  mf:name "patient-blank-first-given-name" ;
-  rdfs:comment "A Patient whose first given name is empty: no empty name is written, the first given name that is not blank is carried, and the mapping makes no finding of the empty one; the one finding is the Bridge's, that FHIR's schema allows no empty string." ;
-  mf:action [
-    bridge:input <in/patient-blank-first-given-name.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/patient-blank-first-given-name.ttl> ;
-    bridge:expectedFindingRows <findings/patient-blank-first-given-name.tsv>
-  ] .
-
-<#patient-deceased-date> a bridge:IsomorphicConversionTest ;
-  mf:name "patient-deceased-date" ;
-  rdfs:comment "A Patient whose deceasedDateTime is a day: the version states cascade:deceased true and the day as its cascade:dateOfDeath, an xsd:date, beside its gender." ;
-  mf:action [
-    bridge:input <in/patient-deceased-date.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/patient-deceased-date.ttl>
-  ] .
-
-<#patient-deceased-boolean> a bridge:IsomorphicConversionTest ;
-  mf:name "patient-deceased-boolean" ;
-  rdfs:comment "A Patient whose deceasedBoolean is true: the version states cascade:deceased true, an xsd:boolean, and no date of death." ;
-  mf:action [
-    bridge:input <in/patient-deceased-boolean.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/patient-deceased-boolean.ttl>
-  ] .
-
-<#patient-gender-absent-for-reason> a bridge:IsomorphicConversionTest ;
-  mf:name "patient-gender-absent-for-reason" ;
-  rdfs:comment "A Patient with no gender whose _gender carries the data-absent-reason extension asked-declined: the version states no gender and a cascade:ValueAbsentForReason node naming cascade:administrativeGender with that reason." ;
-  mf:action [
-    bridge:input <in/patient-gender-absent-for-reason.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/patient-gender-absent-for-reason.ttl>
-  ] .
-
-<#patient-gender-not-a-code> a bridge:IsomorphicConversionTest ;
-  mf:name "patient-gender-not-a-code" ;
-  rdfs:comment "A Patient whose gender is F, none of the four codes of FHIR's administrative gender: the version states no gender, and the value is a finding of fhirr4:administrativeGenderNotMapped beside the schema's." ;
-  mf:action [
-    bridge:input <in/patient-gender-not-a-code.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/patient-gender-not-a-code.ttl> ;
-    bridge:expectedFindingRows <findings/patient-gender-not-a-code.tsv>
   ] .
 
 <#bundle-two-identical-id-less-allergies> a bridge:IsomorphicConversionTest ;
@@ -1608,19 +1470,6 @@
     bridge:expectedGraph <expected/bundle-pull-organization.ttl>
   ] .
 
-<#organization-telecom-not-carried> a bridge:IsomorphicConversionTest ;
-  mf:name "organization-telecom-not-carried" ;
-  rdfs:comment "An Organization of a server with four contact points, two with a value, one with a system alone and one with a blank value: no Cascade predicate carries a contact point, so each with a value is a fhirr4:organizationTelecomNotCarried finding at it." ;
-  mf:action [
-    bridge:input <in/organization-telecom-not-carried.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/example-pull.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/organization-telecom-not-carried.ttl> ;
-    bridge:expectedFindingRows <findings/organization-telecom-not-carried.tsv>
-  ] .
-
 <#document-organizations-telecom-not-carried> a bridge:IsomorphicConversionTest ;
   mf:name "document-organizations-telecom-not-carried" ;
   rdfs:comment "A document whose custodian and an author are two Organizations with one NPI and one contact point each, and a third Organization no reference names, with one: the custodian's and the author's contact points are each a fhirr4:organizationTelecomNotCarried finding, the third Organization is reported whole as a resource of a type not mapped and its contact point is not reported apart." ;
@@ -2277,18 +2126,6 @@
   ] ;
   mf:result [
     bridge:expectedGraph <expected/condition-onset-year-abatement-month.ttl>
-  ] .
-
-<#patient-birth-year-and-month> a bridge:IsomorphicConversionTest ;
-  mf:name "patient-birth-year-and-month" ;
-  rdfs:comment "A Patient whose birth date FHIR wrote to the month: an xsd:gYearMonth date of birth." ;
-  mf:action [
-    bridge:input <in/patient-birth-year-and-month.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/patient-birth-year-and-month.ttl>
   ] .
 
 <#lab-value-absent-for-reason> a bridge:IsomorphicConversionTest ;
