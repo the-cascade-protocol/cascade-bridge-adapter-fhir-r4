@@ -126,7 +126,11 @@ the source said were absent, and why) and `notes` (what it reported, by place). 
 a facts file, whenever a test reads the `record`, its `sourceUrl` or the link to the patient: without it the record has
 no `sourceUrl` and no patient link, and the conversion reports an extra `fhirr4:referenceWithoutServer` note at
 `/patient/reference`. For a resource inside a Bundle, `{ at: "/entry/0" }` names the record to read, and a wrong `at` says
-the places the adapter did make a record at. `change` makes the array or the object a path needs. The comments of
+the places the adapter did make a record at. `change` makes the array or the object a path needs.
+`node(version[term])` is the node a term points at, `{ }` where the adapter wrote none, so a test fails on the value it
+expected: `const quantity = node(version["cascade:resultQuantity"]);` then `assert.deepEqual(quantity["cascade:ucumUnit"], ["mmol/L"]);`.
+`reportedWithoutRecord(document)` gives the `notes` of a resource the adapter made no record of, such as a vital sign, and
+throws where it did (use `convert`). The comments of
 [`small-tests.mjs`](https://github.com/the-cascade-protocol/cascade-bridge-rs/blob/main/hosts/node/small-tests.mjs) say
 the rest. The tests run from the adapter's root, from `tests/` or from any other folder.
 

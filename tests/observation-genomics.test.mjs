@@ -24,9 +24,7 @@ const variantWith = (path, value) => convert(change(variantSource, path, value),
 const implicationWith = (path, value) => convert(change(implicationSource, path, value), { facts });
 
 test("Observation/id is the sourceRecordId of a variant and of a diagnostic implication", () => {
-  assert.deepEqual(variant.record["rdf:type"], ["cascade:GeneticVariantFinding"]);
   assert.deepEqual(variant.record["cascade:sourceRecordId"], [variantSource.id]);
-  assert.deepEqual(implication.record["rdf:type"], ["cascade:VariantInterpretation"]);
   assert.deepEqual(implication.record["cascade:sourceRecordId"], [implicationSource.id]);
 });
 
@@ -170,6 +168,11 @@ test("Observation/performer/reference: the Organization a Bundle holds that it n
 });
 
 // Beyond the list: which Observation is a variant, and what two states of one say.
+
+test("A variant's record is a GeneticVariantFinding, a diagnostic implication's a VariantInterpretation", () => {
+  assert.deepEqual(variant.record["rdf:type"], ["cascade:GeneticVariantFinding"]);
+  assert.deepEqual(implication.record["rdf:type"], ["cascade:VariantInterpretation"]);
+});
 
 test("An Observation coded 69548-6 whose value is not Present is no variant and no lab result", () => {
   const absent = change(variantSource, "valueCodeableConcept.coding[0].code", "LA9634-2");
