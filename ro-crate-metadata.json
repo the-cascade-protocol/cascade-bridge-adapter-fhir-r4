@@ -3193,7 +3193,7 @@
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
-      "description": "The file the crate names as bridge:carriedFields: one line for each place of a FHIR R4 JSON document this adapter carries, a type of the schema (schema/fhir.schema.json) and then the path below it, and nothing for what it does not carry. A resource is judged by its own lines wherever it stands, so Bundle/entry/resource and */contained name the places a resource may sit, and DataAbsentReason is the one extension a mapping reads."
+      "description": "The file the crate names as bridge:carriedFields: one line for each place of a FHIR R4 JSON document this adapter carries, a type of the schema (schema/fhir.schema.json) and then the path below it, and nothing for what it does not carry. DataAbsentReason is the one extension a mapping reads."
     },
     {
       "@id": "in/sparql/organization-findings.rq",

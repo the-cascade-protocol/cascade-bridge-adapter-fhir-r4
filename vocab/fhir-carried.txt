@@ -1,6 +1,4 @@
 Bundle/entry/fullUrl
-Bundle/entry/resource
-*/contained
 
 AllergyIntolerance/id
 AllergyIntolerance/meta
@@ -13,6 +11,7 @@ AllergyIntolerance/category
 AllergyIntolerance/criticality
 AllergyIntolerance/code/coding/system
 AllergyIntolerance/code/coding/code
+AllergyIntolerance/code/coding/display
 AllergyIntolerance/code/text
 AllergyIntolerance/patient/reference
 AllergyIntolerance/onsetDateTime
@@ -38,6 +37,7 @@ Condition/category/coding/code
 Condition/code/extension
 Condition/code/coding/system
 Condition/code/coding/code
+Condition/code/coding/display
 Condition/code/text
 Condition/subject/reference
 Condition/onsetDateTime
@@ -54,6 +54,7 @@ DiagnosticReport/category/coding/system
 DiagnosticReport/category/coding/code
 DiagnosticReport/code/coding/system
 DiagnosticReport/code/coding/code
+DiagnosticReport/code/coding/display
 DiagnosticReport/code/text
 DiagnosticReport/subject/reference
 DiagnosticReport/effectiveDateTime
@@ -77,6 +78,7 @@ DocumentReference/status
 DocumentReference/docStatus
 DocumentReference/type/coding/system
 DocumentReference/type/coding/code
+DocumentReference/type/coding/display
 DocumentReference/type/text
 DocumentReference/subject/reference
 DocumentReference/date
@@ -92,14 +94,15 @@ Immunization/meta
 Immunization/status
 Immunization/vaccineCode/coding/system
 Immunization/vaccineCode/coding/code
+Immunization/vaccineCode/coding/display
 Immunization/vaccineCode/text
 Immunization/patient/reference
 Immunization/occurrenceDateTime
 Immunization/_occurrenceDateTime/extension
 Immunization/lotNumber
-Immunization/site/coding
+Immunization/site/coding/display
 Immunization/site/text
-Immunization/route/coding
+Immunization/route/coding/display
 Immunization/route/text
 Immunization/doseQuantity
 Immunization/note/text
@@ -107,6 +110,7 @@ Immunization/note/text
 Medication/id
 Medication/code/coding/system
 Medication/code/coding/code
+Medication/code/coding/display
 Medication/code/text
 
 MedicationDispense/id
@@ -114,6 +118,7 @@ MedicationDispense/meta
 MedicationDispense/status
 MedicationDispense/medicationCodeableConcept/coding/system
 MedicationDispense/medicationCodeableConcept/coding/code
+MedicationDispense/medicationCodeableConcept/coding/display
 MedicationDispense/medicationCodeableConcept/coding/userSelected
 MedicationDispense/medicationCodeableConcept/text
 MedicationDispense/medicationReference/reference
@@ -139,6 +144,7 @@ MedicationRequest/reportedBoolean
 MedicationRequest/reportedReference
 MedicationRequest/medicationCodeableConcept/coding/system
 MedicationRequest/medicationCodeableConcept/coding/code
+MedicationRequest/medicationCodeableConcept/coding/display
 MedicationRequest/medicationCodeableConcept/coding/userSelected
 MedicationRequest/medicationCodeableConcept/text
 MedicationRequest/medicationReference/reference
@@ -163,6 +169,7 @@ MedicationStatement/meta
 MedicationStatement/status
 MedicationStatement/medicationCodeableConcept/coding/system
 MedicationStatement/medicationCodeableConcept/coding/code
+MedicationStatement/medicationCodeableConcept/coding/display
 MedicationStatement/medicationCodeableConcept/coding/userSelected
 MedicationStatement/medicationCodeableConcept/text
 MedicationStatement/medicationReference/reference
@@ -183,6 +190,7 @@ Observation/category/coding/system
 Observation/category/coding/code
 Observation/code/coding/system
 Observation/code/coding/code
+Observation/code/coding/display
 Observation/code/text
 Observation/subject/reference
 Observation/effectiveDateTime
@@ -196,6 +204,7 @@ Observation/valueQuantity/system
 Observation/valueQuantity/code
 Observation/valueCodeableConcept/coding/system
 Observation/valueCodeableConcept/coding/code
+Observation/valueCodeableConcept/coding/display
 Observation/valueCodeableConcept/text
 Observation/valueString
 Observation/valueInteger
@@ -242,6 +251,7 @@ Organization/address/country
 
 Patient/id
 Patient/meta
+Patient/name/use
 Patient/name/text
 Patient/name/family
 Patient/name/given
@@ -258,6 +268,7 @@ Procedure/status
 Procedure/code/extension
 Procedure/code/coding/system
 Procedure/code/coding/code
+Procedure/code/coding/display
 Procedure/code/text
 Procedure/subject/reference
 Procedure/performedDateTime

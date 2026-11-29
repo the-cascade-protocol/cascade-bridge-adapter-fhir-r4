@@ -146,10 +146,14 @@ When the vocabulary has the term, write the mapping in `in/sparql/`, change the 
 
 ## Say what the adapter carries
 
-[`vocab/fhir-carried.txt`](vocab/fhir-carried.txt) lists what the adapter carries, a type and a path to a line
+[`vocab/fhir-carried.txt`](vocab/fhir-carried.txt) lists what the adapter carries, one line for each place: the type,
+then the path below it, as `AllergyIntolerance/criticality`
 ([the rule](https://github.com/the-cascade-protocol/cascade-bridge-spec/blob/main/adapter/README.md#saying-what-the-adapter-carries)).
-A change that makes the adapter carry a field adds its line and a test whose expected result shows the value arriving;
-a change that stops carrying one removes the line.
+A path is written from the resource, so a reaction's severity is `AllergyIntolerance/reaction/severity`. The lines
+ending in `/extension`, such as `Condition/_onsetDateTime/extension`, are the places where `absent-reasons.rq` reads a
+data-absent-reason extension. A change that makes the adapter carry a field adds its line and a test whose expected
+result shows the value arriving; a change that stops carrying one removes the line. Until the accounting is deleted, the
+change also edits its entry, as the paragraph above says.
 
 ## What a pull request must pass
 
