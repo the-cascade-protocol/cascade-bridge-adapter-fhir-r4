@@ -1,9 +1,5 @@
-PREFIX rdf:      <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX xsd:      <http://www.w3.org/2001/XMLSchema#>
 PREFIX obo:      <http://purl.obolibrary.org/obo/>
-PREFIX oa:       <http://www.w3.org/ns/oa#>
-PREFIX sh:       <http://www.w3.org/ns/shacl#>
-PREFIX dcterms:  <http://purl.org/dc/terms/>
 PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
 PREFIX bridge:   <https://ns.cascadeprotocol.org/bridge/v1-draft#>
