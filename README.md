@@ -53,10 +53,8 @@ compatibility.json       the Bridges that must pass this adapter
 schema/                  HL7's R4 JSON Schema, byte for byte
 in/sparql/               the detect rule, the document table, the mappings and the findings queries
 vocab/                   this adapter's own namespace: its gap scheme, the list of fields it carries and its lookup tables
-views/                   the records-layer views the comparison with cascade-cli ran
 fixtures/                the test manifest and the inputs and facts its cases read
 tests/                   the small tests, a file for each kind of record, each test naming one carried field
-bench/                   the inputs a benchmark harness runs on, and what it measures on each
 .github/workflows/       runs the specification's checks, then the small tests
 ```
 

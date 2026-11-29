@@ -40,7 +40,3 @@ A gap no findings query constructs is dead, and goes.
 A gap whose findings are not `sh:Info` carries its own `sh:resultSeverity`,
 and no rule reporting it writes one: severity belongs to the kind of problem
 rather than to the rule that finds it.
-
-## The list of carried fields says what the adapter carries
-
-`fhir-carried.txt` is the crate's `bridge:carriedFields`; [`CONTRIBUTING.md`](../CONTRIBUTING.md#say-what-the-adapter-carries) says when a change edits it.

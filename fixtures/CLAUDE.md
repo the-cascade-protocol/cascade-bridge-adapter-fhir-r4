@@ -22,10 +22,7 @@ file under `in/` unnormalised.
 An input is committed once. A case that needs the same bytes twice names one
 file in both of its entries.
 
-What a conversion writes is said by the small tests of `../tests/`, each naming
-one carried field or one note; no saved graph is compared whole. `manifest.ttl`
-holds the `bridge:IdentityRelationTest` pairs, judged by whether two conversions
-name one record or two, and nothing else. An input of a pair validates against
+An input of a pair validates against
 the source schema: a Condition or MedicationStatement with nothing to say still
 names its `subject`.
 
