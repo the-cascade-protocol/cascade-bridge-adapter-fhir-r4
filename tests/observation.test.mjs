@@ -756,3 +756,14 @@ test("An Observation's flag in the system v2's FHIR URL names is read as that sy
   assert.equal(v2.version["cascade:resultInterpretationCode"], undefined);
   assert.deepEqual(v2.notes["/interpretation/0/coding/0/code"], { "fhirr4:labResultInterpretationNotCarried": "H" });
 });
+
+test("An Observation's contained resource held under a key, not in a list, has no place: no date finding", () => {
+  const keyed = convert(change(source, "contained", { k: { ...source, effectiveDateTime: "2026-02-31" } }));
+  assert.deepEqual(keyed.version[TIME], version[TIME]);
+  assert.equal(keyed.notes["/contained/k/effectiveDateTime"], undefined);
+});
+
+test("A vital sign's meta/lastUpdated is not reported: nothing maps an arrival of it", () => {
+  const undated = change(vitalSigns, "meta.lastUpdated", "2026-05-04");
+  assert.equal(reportedWithoutRecord(undated)["/meta/lastUpdated"], undefined);
+});

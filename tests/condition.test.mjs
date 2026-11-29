@@ -335,3 +335,12 @@ test("A Condition with no id is named by what it holds: same content, same recor
   assert.equal(convert(unnamed).record.id, convert(unnamed).record.id);
   assert.notEqual(convert(change(unnamed, "onsetDateTime", "2020-01-01")).record.id, convert(unnamed).record.id);
 });
+
+test("A Condition with no id is named by its narrative too: only the narrative differs, another record", () => {
+  const unnamed = change(source, "id", undefined);
+  assert.notEqual(convert(change(unnamed, "text.div", "<div>Other</div>")).record.id, convert(unnamed).record.id);
+});
+
+test("A Condition fetched again, its meta changed, is the same record", () => {
+  assert.equal(convert(change(source, "meta.versionId", "99"), { facts }).record.id, record.id);
+});

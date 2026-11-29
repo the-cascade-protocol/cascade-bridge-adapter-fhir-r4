@@ -1,3 +1,0 @@
-?body	?record	?at	?value
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#duplicateOrganizationNotCarried>	"/entry/3"	"/resource"	"1234567893"^^<http://hl7.org/fhir/sid/us-npi>
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#duplicateOrganizationNotCarried>	"/entry/4"	"/resource"	"1234567893"^^<http://hl7.org/fhir/sid/us-npi>

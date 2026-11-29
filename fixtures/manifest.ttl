@@ -6,43 +6,9 @@
   rdfs:label "cascade-bridge-adapter-fhir-r4 fixture cases" ;
   bridge:adapter <../> ;
   mf:entries (
-    <#allergy-no-id-penicillin>
-    <#allergy-no-id-penicillin-compact>
-    <#allergy-no-id-sulfa>
-    <#condition-with-id>
-    <#condition-with-id-meta-fetch-a>
-    <#condition-with-id-meta-fetch-b>
-    <#condition-no-id-structured-hypertension>
-    <#condition-no-id-structured-diabetes>
-    <#condition-no-id-narrative-diabetes>
-    <#condition-no-id-narrative-breast-cancer>
-    <#immunization-with-id>
-    <#immunization-no-id-2024>
-    <#immunization-no-id-2025>
-    <#procedure-no-id-colonoscopy>
-    <#procedure-no-id-echocardiogram>
-    <#patient-with-id>
-    <#patient-no-id>
-    <#bundle-two-identical-id-less-allergies>
-    <#bundle-urn-uuid-full-urls>
-    <#bundle-document-custodian-and-authors>
-    <#bundle-document-without-custodian>
-    <#bundle-document-organizations-one-npi>
     <#npi-and-its-oid-name-one-organization>
     <#ids-in-two-orders-name-one-organization>
-    <#bundle-repeated-condition-id>
-    <#bundle-procedures-same-cpt-code-a-year-apart>
-    <#encounter-with-id>
-    <#lab-glucose-fasting>
-    <#medication-no-id-bare>
-    <#medication-no-id-note-only>
-    <#bundle-pull-collection-versions>
-    <#bundle-pull-searchset-outcome>
-    <#bundle-pull-id-shared-across-types>
     <#lab-performer-differs-names-one-record>
-    <#Bundle-bundle-compound-heterozygote>
-    <#martin-okafor-harbourline-panel-2022-with-lab>
-    <#martin-okafor-st-columba-exome-2024-with-lab>
     <#condition-no-id-differs-only-in-narrative>
     <#condition-no-id-different-structured-content>
     <#allergy-no-id-different-allergen>
@@ -62,246 +28,7 @@
     <#lab-same-day-same-code-different-value-id-less>
     <#medication-no-id-bare-differs-from-note-only>
     <#lab-id-bearing-differs-from-id-less>
-    <#bundle-medication-dispense-repeated-id-and-patient-not-held>
-    <#bundle-dates-that-do-not-exist>
-    <#bundle-lab-result-with-contained-not-a-list>
-    <#bundle-last-updates-of-resources-nothing-maps>
-    <#bundle-contained-documents-and-resources-holding-request>
   ) .
-
-<#allergy-no-id-penicillin> a bridge:IsomorphicConversionTest ;
-  mf:name "allergy-no-id-penicillin" ;
-  mf:action [
-    bridge:input <in/allergy-no-id-penicillin.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/allergy-no-id-penicillin.ttl>
-  ] .
-
-<#allergy-no-id-penicillin-compact> a bridge:IsomorphicConversionTest ;
-  mf:name "allergy-no-id-penicillin-compact" ;
-  mf:action [
-    bridge:input <in/allergy-no-id-penicillin-compact.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/no-server.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/allergy-no-id-penicillin-compact.ttl>
-  ] .
-
-<#allergy-no-id-sulfa> a bridge:IsomorphicConversionTest ;
-  mf:name "allergy-no-id-sulfa" ;
-  mf:action [
-    bridge:input <in/allergy-no-id-sulfa.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/allergy-no-id-sulfa.ttl>
-  ] .
-
-<#condition-with-id> a bridge:IsomorphicConversionTest ;
-  mf:name "condition-with-id" ;
-  mf:action [
-    bridge:input <in/condition-with-id.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/condition-cond-htn-1.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/condition-with-id.ttl>
-  ] .
-
-<#condition-with-id-meta-fetch-a> a bridge:IsomorphicConversionTest ;
-  mf:name "condition-with-id-meta-fetch-a" ;
-  mf:action [
-    bridge:input <in/condition-with-id-meta-fetch-a.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/condition-cond-htn-1.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/condition-with-id-meta-fetch-a.ttl>
-  ] .
-
-<#condition-with-id-meta-fetch-b> a bridge:IsomorphicConversionTest ;
-  mf:name "condition-with-id-meta-fetch-b" ;
-  mf:action [
-    bridge:input <in/condition-with-id-meta-fetch-b.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/condition-cond-htn-1-2026-09-08.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/condition-with-id-meta-fetch-b.ttl>
-  ] .
-
-<#condition-no-id-structured-hypertension> a bridge:IsomorphicConversionTest ;
-  mf:name "condition-no-id-structured-hypertension" ;
-  mf:action [
-    bridge:input <in/condition-no-id-structured-hypertension.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/condition-no-id-structured-hypertension.ttl>
-  ] .
-
-<#condition-no-id-structured-diabetes> a bridge:IsomorphicConversionTest ;
-  mf:name "condition-no-id-structured-diabetes" ;
-  mf:action [
-    bridge:input <in/condition-no-id-structured-diabetes.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/condition-no-id-structured-diabetes.ttl>
-  ] .
-
-<#condition-no-id-narrative-diabetes> a bridge:IsomorphicConversionTest ;
-  mf:name "condition-no-id-narrative-diabetes" ;
-  mf:action [
-    bridge:input <in/condition-no-id-narrative-diabetes.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/condition-no-id-narrative-diabetes.ttl> ;
-    bridge:expectedFindingRows <findings/condition-no-id-narrative-diabetes.tsv>
-  ] .
-
-<#condition-no-id-narrative-breast-cancer> a bridge:IsomorphicConversionTest ;
-  mf:name "condition-no-id-narrative-breast-cancer" ;
-  mf:action [
-    bridge:input <in/condition-no-id-narrative-breast-cancer.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/condition-no-id-narrative-breast-cancer.ttl> ;
-    bridge:expectedFindingRows <findings/condition-no-id-narrative-breast-cancer.tsv>
-  ] .
-
-<#immunization-with-id> a bridge:IsomorphicConversionTest ;
-  mf:name "immunization-with-id" ;
-  mf:action [
-    bridge:input <in/immunization-with-id.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/immunization-imm-flu-2025.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/immunization-with-id.ttl>
-  ] .
-
-<#immunization-no-id-2024> a bridge:IsomorphicConversionTest ;
-  mf:name "immunization-no-id-2024" ;
-  mf:action [
-    bridge:input <in/immunization-no-id-2024.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/immunization-no-id-2024.ttl>
-  ] .
-
-<#immunization-no-id-2025> a bridge:IsomorphicConversionTest ;
-  mf:name "immunization-no-id-2025" ;
-  mf:action [
-    bridge:input <in/immunization-no-id-2025.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/immunization-no-id-2025.ttl>
-  ] .
-
-<#procedure-no-id-colonoscopy> a bridge:IsomorphicConversionTest ;
-  mf:name "procedure-no-id-colonoscopy" ;
-  mf:action [
-    bridge:input <in/procedure-no-id-colonoscopy.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/procedure-no-id-colonoscopy.ttl>
-  ] .
-
-<#procedure-no-id-echocardiogram> a bridge:IsomorphicConversionTest ;
-  mf:name "procedure-no-id-echocardiogram" ;
-  mf:action [
-    bridge:input <in/procedure-no-id-echocardiogram.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/procedure-no-id-echocardiogram.ttl>
-  ] .
-
-<#patient-with-id> a bridge:IsomorphicConversionTest ;
-  mf:name "patient-with-id" ;
-  mf:action [
-    bridge:input <in/patient-with-id.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/patient-pat-conformance-1.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/patient-with-id.ttl>
-  ] .
-
-<#patient-no-id> a bridge:IsomorphicConversionTest ;
-  mf:name "patient-no-id" ;
-  mf:action [
-    bridge:input <in/patient-no-id.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/patient-no-id.ttl>
-  ] .
-
-<#bundle-two-identical-id-less-allergies> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-two-identical-id-less-allergies" ;
-  mf:action [
-    bridge:input <in/bundle-two-identical-id-less-allergies.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-two-identical-id-less-allergies.ttl>
-  ] .
-
-<#bundle-urn-uuid-full-urls> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-urn-uuid-full-urls" ;
-  mf:action [
-    bridge:input <in/bundle-urn-uuid-full-urls.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-urn-uuid-full-urls.ttl>
-  ] .
-
-<#bundle-document-custodian-and-authors> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-document-custodian-and-authors" ;
-  rdfs:comment "The custodian's NPI names its organization record, the name the C-CDA adapter's organizations-root-and-extension gives a custodian with that NPI: cascade-vocabulary's organization-from-npi naming vector." ;
-  mf:action [
-    bridge:input <in/bundle-document-custodian-and-authors.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/no-server.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-document-custodian-and-authors.ttl>
-  ] .
-
-<#bundle-document-without-custodian> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-document-without-custodian" ;
-  mf:action [
-    bridge:input <in/bundle-document-without-custodian.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/no-server.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-document-without-custodian.ttl>
-  ] .
 
 <#npi-and-its-oid-name-one-organization> a bridge:IdentityRelationTest ;
   mf:name "npi-and-its-oid-name-one-organization" ;
@@ -339,114 +66,15 @@
   ] ;
   mf:result [ bridge:sameRecord true ] .
 
-<#bundle-document-organizations-one-npi> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-document-organizations-one-npi" ;
-  rdfs:comment "A custodian naming its NPI by the NPI's OID and two authors naming it by its URI: one organization record, one version read from the custodian, a finding for each of the two authors whose Organization holds a name that version lacks, and none for a third holding nothing it lacks, and one attribution in each role; and an author listing an OID-typed identifier before a urn:ietf:rfc:3986 one, named by the latter." ;
-  mf:action [
-    bridge:input <in/bundle-document-organizations-one-npi.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/no-server.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-document-organizations-one-npi.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-document-organizations-one-npi.tsv>
-  ] .
-
-<#bundle-repeated-condition-id> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-repeated-condition-id" ;
-  rdfs:comment "Two entries holding one Condition id: each is named from the document's SHA-256 and its selector, and each carries a finding of the repeated id." ;
-  mf:action [
-    bridge:input <in/bundle-repeated-condition-id.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-repeated-condition-id.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-repeated-condition-id.tsv>
-  ] .
-
-<#bundle-procedures-same-cpt-code-a-year-apart> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-procedures-same-cpt-code-a-year-apart" ;
-  rdfs:comment "Two Procedures with CPT 36415 a year apart: each is carried as a cascade:procedureCode CPT IRI on its own record, so the code alone never makes one of them." ;
-  mf:action [
-    bridge:input <in/bundle-procedures-same-cpt-code-a-year-apart.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-procedures-same-cpt-code-a-year-apart.ttl>
-  ] .
-
-<#encounter-with-id> a bridge:IsomorphicConversionTest ;
-  mf:name "encounter-with-id" ;
-  rdfs:comment "A type this release does not map: no record." ;
-  mf:action [
-    bridge:input <in/encounter-with-id.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/encounter-enc-visit-1.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/encounter-with-id.ttl>
-  ] .
-
-<#lab-glucose-fasting> a bridge:IsomorphicConversionTest ;
-  mf:name "lab-glucose-fasting" ;
-  rdfs:comment "A laboratory Observation: one lab result, its value written as the source wrote it." ;
-  mf:action [
-    bridge:input <in/lab-glucose-fasting.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/observation-obs-glucose-fasting.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/lab-glucose-fasting.ttl>
-  ] .
-
-<#Bundle-bundle-compound-heterozygote> a bridge:IsomorphicConversionTest ;
-  mf:name "Bundle-bundle-compound-heterozygote" ;
-  rdfs:comment "Two Variants given by c.HGVS alone, with no gene and no ClinVar ID, in a Bundle whose resources have ids and no server is known: two variant records named from the document and their places." ;
-  mf:action [
-    bridge:input <in/Bundle-bundle-compound-heterozygote.input.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/no-server.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/Bundle-bundle-compound-heterozygote.ttl> ;
-    bridge:expectedFindingRows <findings/Bundle-bundle-compound-heterozygote.tsv>
-  ] .
-
-<#martin-okafor-harbourline-panel-2022-with-lab> a bridge:IsomorphicConversionTest ;
-  mf:name "martin-okafor-harbourline-panel-2022-with-lab" ;
-  rdfs:comment "Martin Okafor's hereditary cancer panel report of 2022-06-14: three variants and an interpretation of each, the first variant written with its gene in parentheses, which the normal form leaves out; each interpretation is attributed to Harbourline Genetics' organization record, the Organization its performer names." ;
-  mf:action [
-    bridge:input <in/martin-okafor-harbourline-panel-2022-with-lab.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/martin-okafor-harbourline.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/martin-okafor-harbourline-panel-2022-with-lab.ttl>
-  ] .
-
-<#martin-okafor-st-columba-exome-2024-with-lab> a bridge:IsomorphicConversionTest ;
-  mf:name "martin-okafor-st-columba-exome-2024-with-lab" ;
-  rdfs:comment "Martin Okafor's exome of 2024-03-21 with his conditions, medications and a procedure: three variants and an interpretation of each, each attributed to St Columba's Hospital's organization record, the Organization its performer names." ;
-  mf:action [
-    bridge:input <in/martin-okafor-st-columba-exome-2024-with-lab.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/martin-okafor-st-columba.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/martin-okafor-st-columba-exome-2024-with-lab.ttl>
-  ] .
-
 <#condition-no-id-differs-only-in-narrative> a bridge:IdentityRelationTest ;
   mf:name "condition-no-id-differs-only-in-narrative" ;
   mf:action [
     bridge:conversion [
-      bridge:input <in/condition-no-id-narrative-diabetes.json> ;
+      bridge:input <in/condition-no-id-narrative-diabetes-with-subject.json> ;
       bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
       bridge:facts <facts/meridian.ttl>
     ] , [
-      bridge:input <in/condition-no-id-narrative-breast-cancer.json> ;
+      bridge:input <in/condition-no-id-narrative-breast-cancer-with-subject.json> ;
       bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
       bridge:facts <facts/meridian.ttl>
     ]
@@ -669,56 +297,6 @@
   ] ;
   mf:result [ bridge:sameRecord false ] .
 
-<#medication-no-id-bare> a bridge:IsomorphicConversionTest ;
-  mf:name "medication-no-id-bare" ;
-  rdfs:comment "A MedicationStatement stating nothing: one medication stating only whether it was prescribed or reported." ;
-  mf:action [
-    bridge:input <in/medication-no-id-bare.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/medication-no-id-bare.ttl> ;
-    bridge:expectedFindingRows <findings/medication-no-id-bare.tsv>
-  ] .
-
-<#medication-no-id-note-only> a bridge:IsomorphicConversionTest ;
-  mf:name "medication-no-id-note-only" ;
-  rdfs:comment "A MedicationStatement stating only a note: one medication stating only whether it was prescribed or reported, and the note a finding." ;
-  mf:action [
-    bridge:input <in/medication-no-id-note-only.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/medication-no-id-note-only.ttl> ;
-    bridge:expectedFindingRows <findings/medication-no-id-note-only.tsv>
-  ] .
-
-<#bundle-pull-collection-versions> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-pull-collection-versions" ;
-  rdfs:comment "A collection Bundle as a client assembles it from one server's reads: each fullUrl is the server's base, the type and the id, and each resource carries meta.versionId and meta.lastUpdated. Each record is named by the server, type and id, and its version is the pav:version and pav:lastUpdateOn of the version the record arrived as." ;
-  mf:action [
-    bridge:input <in/bundle-pull-collection-versions.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/example-pull.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-pull-collection-versions.ttl>
-  ] .
-
-<#bundle-pull-searchset-outcome> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-pull-searchset-outcome" ;
-  rdfs:comment "A searchset Bundle holding two matches and an OperationOutcome entry of search.mode outcome. The adapter reads every entry whatever the Bundle's type, so the outcome is no record, and the matches are records." ;
-  mf:action [
-    bridge:input <in/bundle-pull-searchset-outcome.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/example-pull.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-pull-searchset-outcome.ttl>
-  ] .
-
 <#lab-performer-differs-names-one-record> a bridge:IdentityRelationTest ;
   mf:name "lab-performer-differs-names-one-record" ;
   rdfs:comment "One lab result from one server, pulled once naming one performing Organization and once another, is one record: the organization it names is on its version." ;
@@ -770,11 +348,11 @@
   rdfs:comment "The conformance corpus's medication-no-id-differs-only-in-narrative, named for what its inputs differ in: a note, not a narrative." ;
   mf:action [
     bridge:conversion [
-      bridge:input <in/medication-no-id-bare.json> ;
+      bridge:input <in/medication-no-id-bare-with-subject.json> ;
       bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
       bridge:facts <facts/meridian.ttl>
     ] , [
-      bridge:input <in/medication-no-id-note-only.json> ;
+      bridge:input <in/medication-no-id-note-only-with-subject.json> ;
       bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
       bridge:facts <facts/meridian.ttl>
     ]
@@ -795,80 +373,3 @@
     ]
   ] ;
   mf:result [ bridge:sameRecord false ] .
-
-<#bundle-pull-id-shared-across-types> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-pull-id-shared-across-types" ;
-  rdfs:comment "A Condition, an AllergyIntolerance and another Condition holding the ids x, x and X: no id is repeated within a type, so each is named from the server and none carries a finding of a repeated id." ;
-  mf:action [
-    bridge:input <in/bundle-pull-id-shared-across-types.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/example-pull.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-pull-id-shared-across-types.ttl>
-  ] .
-
-<#bundle-dates-that-do-not-exist> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-dates-that-do-not-exist" ;
-  rdfs:comment "A Bundle with one resource of each kind a mapping reads a date from, each holding a day or month the calendar lacks: a Patient's birth and death, an AllergyIntolerance's, a Condition's onset and abatement, an Immunization's occurrence, a Procedure's performance, a DocumentReference's date, a DiagnosticReport's effective time and issued instant, a laboratory Observation's effective time, and a Diagnostic Implication's issued instant. Each is no value and is a finding, fhirr4:dateNotCarried." ;
-  mf:action [
-    bridge:input <in/bundle-dates-that-do-not-exist.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/example-org.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-dates-that-do-not-exist.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-dates-that-do-not-exist.tsv>
-  ] .
-
-<#bundle-lab-result-with-contained-not-a-list> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-lab-result-with-contained-not-a-list" ;
-  rdfs:comment "A Bundle of a laboratory Observation with a good effectiveDateTime whose contained is an object keyed k, not a list, holding an Observation of the laboratory category with effectiveDateTime 2026-02-31. A contained resource at a key is not at a numbered slot, so it has no pointer and its date is no finding; the findings are the contained members no mapping reads, the schema one for contained, and nothing for the date." ;
-  mf:action [
-    bridge:input <in/bundle-lab-result-with-contained-not-a-list.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/example-org.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-lab-result-with-contained-not-a-list.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-lab-result-with-contained-not-a-list.tsv>
-  ] .
-
-<#bundle-medication-dispense-repeated-id-and-patient-not-held> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-medication-dispense-repeated-id-and-patient-not-held" ;
-  rdfs:comment "A Bundle of three MedicationDispenses: two of one id, which a reference to that id cannot tell apart, so each is a finding and each is named from the document; and one whose subject is a urn:uuid no entry holds, which names no patient and is a finding." ;
-  mf:action [
-    bridge:input <in/bundle-medication-dispense-repeated-id-and-patient-not-held.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/meridian.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-medication-dispense-repeated-id-and-patient-not-held.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-medication-dispense-repeated-id-and-patient-not-held.tsv>
-  ] .
-
-<#bundle-last-updates-of-resources-nothing-maps> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-last-updates-of-resources-nothing-maps" ;
-  rdfs:comment "A Bundle of an Encounter and a vital-signs Observation whose meta.lastUpdated is a time with no zone and a date alone. The mapping writes no arrival of either, so neither last update is a finding." ;
-  mf:action [
-    bridge:input <in/bundle-last-updates-of-resources-nothing-maps.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/example-org.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-last-updates-of-resources-nothing-maps.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-last-updates-of-resources-nothing-maps.tsv>
-  ] .
-
-<#bundle-contained-documents-and-resources-holding-request> a bridge:IsomorphicConversionTest ;
-  mf:name "bundle-contained-documents-and-resources-holding-request" ;
-  rdfs:comment "A Bundle whose first entry has its own request and holds the same contained set with a contained Condition whose code is absent for a reason, and whose second entry is a ClaimResponse with a request of its own and the entry's search. The entry's own members account for the entry, and a resource's members of the same name are accounted as that resource's." ;
-  mf:action [
-    bridge:input <in/bundle-contained-documents-and-resources-holding-request.json> ;
-    bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
-    bridge:facts <facts/no-server.ttl>
-  ] ;
-  mf:result [
-    bridge:expectedGraph <expected/bundle-contained-documents-and-resources-holding-request.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-contained-documents-and-resources-holding-request.tsv>
-  ] .

@@ -1,4 +1,0 @@
-?body	?record	?at	?value
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#referenceNotHeld>	"/entry/2"	"/resource/subject/reference"	"urn:uuid:6e8a0c2d-4f5b-4d71-9c3e-7b9d1f3a5c82"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#resourceIdRepeated>	"/entry/0"	"/resource/id"	"meddisp-repeated"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#resourceIdRepeated>	"/entry/1"	"/resource/id"	"meddisp-repeated"

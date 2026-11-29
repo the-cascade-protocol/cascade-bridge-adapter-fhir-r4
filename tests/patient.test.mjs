@@ -162,3 +162,9 @@ test("A Patient's telecom is not carried", () => {
   const phone = convert(change(source, "telecom", [{ system: "phone", value: "555-0100" }]), { facts });
   assert.deepEqual(phone.version, convert(change(source, "telecom", undefined), { facts }).version);
 });
+
+test("A Patient with no id is named by what it holds: same content, same record; other, another", () => {
+  const unnamed = change(source, "id", undefined);
+  assert.equal(convert(unnamed).record.id, convert(unnamed).record.id);
+  assert.notEqual(convert(change(unnamed, "birthDate", "1990-01-01")).record.id, convert(unnamed).record.id);
+});

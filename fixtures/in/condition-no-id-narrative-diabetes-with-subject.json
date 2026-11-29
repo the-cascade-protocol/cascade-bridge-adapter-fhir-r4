@@ -3,5 +3,8 @@
   "text": {
     "status": "generated",
     "div": "<div xmlns=\"http://www.w3.org/1999/xhtml\">Type 2 diabetes mellitus</div>"
+  },
+  "subject": {
+    "reference": "Patient/pat-1"
   }
 }

@@ -194,3 +194,14 @@ test("An AllergyIntolerance with no id is named by what it holds: same content, 
   assert.equal(convert(unnamed).record.id, convert(unnamed).record.id);
   assert.notEqual(convert(change(unnamed, "criticality", "high")).record.id, convert(unnamed).record.id);
 });
+
+test("An AllergyIntolerance with no id is named from its document as written: the same in other bytes, another", () => {
+  const unnamed = change(source, "id", undefined);
+  assert.notEqual(convert(JSON.stringify(unnamed, null, 2)).record.id, convert(unnamed).record.id);
+});
+
+test("AllergyIntolerance/onsetDateTime that is no date is not carried, and is reported", () => {
+  const impossible = convert(change(source, "onsetDateTime", "2024-06-31"));
+  assert.equal(impossible.version["cascade:onsetDate"], undefined);
+  assert.deepEqual(impossible.notes["/onsetDateTime"], { "fhirr4:dateNotCarried": "2024-06-31" });
+});

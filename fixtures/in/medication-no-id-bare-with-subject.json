@@ -1,0 +1,6 @@
+{
+  "resourceType": "MedicationStatement",
+  "subject": {
+    "reference": "Patient/pat-1"
+  }
+}

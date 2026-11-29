@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { change, convert, reportedWithoutRecord } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./bundle.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
@@ -165,4 +165,48 @@ test("A data-absent-reason is no reason where the value is there: the value is c
 test("An extension of another url is no data-absent-reason", () => {
   const elsewhere = genderSaying({ url: "http://example.org/why", valueCode: "unknown" });
   assert.deepEqual(elsewhere.absent, {});
+});
+
+// Beyond the list: how the Bundle itself is read.
+
+const idless = (n) => change(source, `entry[${n}].resource.id`, undefined);
+const twins = change(change(idless(1), "entry[2]", source.entry[1]), "entry[2].resource.id", undefined);
+
+test("Two entries of one allergy with no id are two records, named from the document and their places", () => {
+  const [first, second] = ["/entry/1", "/entry/2"].map((at) => convert(twins, { facts, at }).record.id);
+  assert.notEqual(first, second);
+});
+
+test("Entries of different types holding one id repeat nothing: neither is reported at the id", () => {
+  const shared = convert(change(source, "entry[1].resource.id", "pat-1"), { facts, at: "/entry/1" });
+  assert.equal(shared.notes["/resource/id"], undefined);
+});
+
+test("Entries of one type holding the ids x and X repeat nothing: ids are case-sensitive, neither is reported at the id", () => {
+  const cased = change(change(onServer, "entry[1].resource.id", "x"), "entry[2].resource.id", "X");
+  const reported = ["/entry/1", "/entry/2"].map((at) => convert(cased, { facts, at }).notes["/resource/id"]);
+  assert.deepEqual(reported, [undefined, undefined]);
+});
+
+const outcome = { resource: { resourceType: "OperationOutcome", issue: [] }, search: { mode: "outcome" } };
+const searchset = change(change(source, "type", "searchset"), "entry[1]", outcome);
+
+test("A searchset's OperationOutcome entry is no record", () => {
+  assert.doesNotThrow(() => reportedWithoutRecord(searchset, { facts, at: "/entry/1" }));
+});
+
+test("A searchset's matches are records, as a collection's entries are", () => {
+  const match = convert(searchset, { facts, at: "/entry/2" });
+  assert.deepEqual(match.record["cascade:sourceUrl"], [`${SERVER}/AllergyIntolerance/alg-2`]);
+});
+
+test("A resource of a type no mapping reads is no record, and its meta/lastUpdated is not reported", () => {
+  const encounter = { resourceType: "Encounter", id: "e1", meta: { lastUpdated: "2026-05-04T08:45" } };
+  assert.equal(reportedWithoutRecord(encounter, { facts })["/meta/lastUpdated"], undefined);
+});
+
+test("Bundle/entry/request and search are not reported: they are the entry's, not the resource's", () => {
+  const requested = change(source, "entry[1].request", { method: "POST", url: "AllergyIntolerance" });
+  const searched = change(requested, "entry[1].search", { mode: "match" });
+  assert.deepEqual(convert(searched, { facts, at: "/entry/1" }).notes, {});
 });

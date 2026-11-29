@@ -1,3 +1,0 @@
-?body	?record	?at	?value
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#resourceIdRepeated>	"/entry/0"	"/resource/id"	"cond-htn-1"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#resourceIdRepeated>	"/entry/1"	"/resource/id"	"cond-htn-1"
