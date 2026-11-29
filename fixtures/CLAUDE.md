@@ -35,7 +35,7 @@ cascade-vocabulary's `tests/naming.py`, and its version names by the check below
 ## A test names its notes only when it is about one
 
 A conversion writes a note beside its graph for each place the source says something the graph cannot (a gap of
-`vocab/fhir-gaps.ttl`, a rule of the source schema the input broke, a path no entry of the accounting names). A test
+`vocab/fhir-gaps.ttl`, or a rule of the source schema the input broke). A test
 compares notes by naming a rows file, `bridge:expectedFindingRows <findings/<mf:name>.tsv>`, and only when
 
 - **it is about a note**: its name or description says that a path raises a gap, that a loss is reported and not
@@ -45,17 +45,14 @@ compares notes by naming a rows file, `bridge:expectedFindingRows <findings/<mf:
 - **it is the only test that holds a gap in one of the forms a findings query writes it in**: at the document's top
   level, in a Bundle entry, or in a contained resource. A query reads each form by its own branch, so only a rows test
   holding the gap in that form notices the branch stop reporting it or report it at the wrong record. A new gap, or a
-  new branch of a findings query, comes with a rows test that holds it in each form it is written in. Three gaps no
-  input exercises yet, `recordedDate`, `documentNotR4` and `dispenseRequestElementNotCarried`, have none
+  new branch of a findings query, comes with a rows test that holds it in each form it is written in. One gap no
+  input exercises yet, `documentNotR4`, has none
   ([#113](https://github.com/the-cascade-protocol/cascade-bridge-adapter-fhir-r4/issues/113)).
 
 A test about a record, a graph or a naming rule names none, and compares no notes, so a mapping that gains a note changes
 the rows files of the tests about that note and no other. It still fails when the conversion writes
-`cascade:SourcePathNotAccounted` at a path the test does not name by `bridge:testsUnaccountedSourcePath` (or the test
-names a path it draws none at), a rule of the source schema its input breaks, a result of the output's shapes at
-`sh:Violation`, `bridge:predicateNotDeclared`, or an address of a findings query that selects other than one node. An
-input that carries a path no entry of the accounting names is named by `bridge:testsUnaccountedSourcePath`, which needs
-no file.
+a rule of the source schema its input breaks, a result of the output's shapes at
+`sh:Violation`, `bridge:predicateNotDeclared`, or an address of a findings query that selects other than one node.
 
 Write a rows file with the Bridge, never by hand, and read it before committing it: it says what the conversion writes,
 not what it should. A row whose last cells are empty keeps its tabs, so an editor must not trim them

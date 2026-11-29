@@ -7,4 +7,3 @@
 <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#interpretationVariantLink>	"/entry/7"	"/resource/derivedFrom/0/reference"	"urn:uuid:5d2e7a90-1b3c-4f68-a0d4-8e6c9b1f2b13"
 <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#interpretationVariantLink>	"/entry/8"	"/resource/code/coding/0/code"	"diagnostic-implication"
 <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#interpretationVariantLink>	"/entry/9"	"/resource/derivedFrom/0/reference"	"urn:uuid:5d2e7a90-1b3c-4f68-a0d4-8e6c9b1f2b99"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationComponentDataNotCarried>	"/entry/5"	"/resource/component/0/valueCodeableConcept/text"	"Pathogenic"

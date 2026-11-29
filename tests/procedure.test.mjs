@@ -155,15 +155,14 @@ test("A Procedure's performedDateTime that is not a FHIR date is not replaced by
   assert.deepEqual(beside.notes["/performedPeriod/start"], reported);
 });
 
-test("A Procedure's performedPeriod/end is not carried, and is reported at its place", () => {
+test("A Procedure's performedPeriod/end is not carried", () => {
   const ended = convert(performedOver({ start: "2026-02-17", end: "2026-02-18" }), { facts });
-  assert.deepEqual(ended.notes["/performedPeriod/end"], { "fhirr4:procedurePeriodEnd": "/performedPeriod/end" });
+  assert.deepEqual(ended.version, convert(performedOver({ start: "2026-02-17" }), { facts }).version);
 });
 
 test("A Procedure's performedPeriod with an end and no start has no procedureDate", () => {
   const endOnly = convert(performedOver({ end: "2026-02-18" }), { facts });
   assert.equal(endOnly.version["cascade:procedureDate"], undefined);
-  assert.deepEqual(endOnly.notes["/performedPeriod/end"], { "fhirr4:procedurePeriodEnd": "/performedPeriod/end" });
 });
 
 test("A Procedure's performedDateTime that is not a FHIR date is not carried, and is reported at its place", () => {
@@ -208,16 +207,13 @@ test("A Procedure's codings of one system are every one carried", () => {
   ]);
 });
 
-test("A Procedure's encounter is not carried, and is reported at its reference", () => {
+test("A Procedure's encounter is not carried", () => {
   const encountered = convert(change(source, "encounter", { reference: "Encounter/enc-1" }), { facts });
-  const reported = { "fhirr4:encounterNotCarried": "/encounter/reference" };
-  assert.deepEqual(encountered.notes["/encounter/reference"], reported);
   assert.deepEqual(encountered.version, version);
 });
 
-test("A Procedure's category given as text alone is not carried, and is reported at its text", () => {
+test("A Procedure's category given as text alone is not carried", () => {
   const texted = convert(change(source, "category", { text: "Surgical procedure" }), { facts });
-  assert.deepEqual(texted.notes["/category/text"], { "fhirr4:categoryTextNotCarried": "Surgical procedure" });
   assert.deepEqual(texted.version, version);
 });
 

@@ -2,7 +2,6 @@
 <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationComponentDataNotCarried>	"/entry/1"	"/resource/component/2/valueCodeableConcept/coding/0/code"	"HGNC:7127"
 <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationComponentDataNotCarried>	"/entry/12"	"/resource/component/0/valueCodeableConcept/coding/0/code"	"HGNC:7127"
 <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationComponentDataNotCarried>	"/entry/12"	"/resource/component/1/valueCodeableConcept/coding/0/code"	"HGNC:7127"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationComponentDataNotCarried>	"/entry/2"	"/resource/component/1/valueCodeableConcept/coding/0/version"	"/resource/component/valueCodeableConcept/coding/version"
 <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationComponentDataNotCarried>	"/entry/4"	"/resource/component/0/code/coding/0/code"	"51958-7"
 <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationComponentDataNotCarried>	"/entry/4"	"/resource/component/0/valueCodeableConcept/coding/0/code"	"NM_000249.4"
 <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationComponentDataNotCarried>	"/entry/5"	"/resource/component/1/valueCodeableConcept/coding/0/code"	"HGNC:7127"

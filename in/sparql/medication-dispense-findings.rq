@@ -9,11 +9,7 @@ PREFIX bridge:  <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX fhirr4:  <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 PREFIX cascade: <https://ns.cascadeprotocol.org/cascade#>
 
-# What medication-dispense.rq leaves behind, at the path of a dispense: each
-# element a dispense states that no Cascade predicate carries, at the element
-# and not at what it holds, such as its type, category, performers, location,
-# context, destination, receivers, substitution or dosage instructions, whose
-# paths other kinds of resource carry; a quantity or a days' supply that
+# What medication-dispense.rq leaves behind, at the path of a dispense: a quantity or a days' supply that
 # states a comparator, which FHIR's SimpleQuantity forbids, or whose number is
 # absent, in no decimal form or beyond twenty digits of the point, and a days'
 # supply in no UCUM unit of time, and so are none; a dispensed quantity whose
@@ -21,7 +17,7 @@ PREFIX cascade: <https://ns.cascadeprotocol.org/cascade#>
 # form of FHIR's date and dateTime. A quantity that is none is reported at the
 # quantity, holding the value that stopped it (the unit's system where its code
 # is a unit of time and the system is not UCUM's, nothing where it states no
-# unit), so that one finding speaks for its unit, code and number too. A note, a
+# unit), so that one finding speaks for its unit, code and number too. A
 # reference to a Medication and a coding are medication-findings.rq's.
 
 CONSTRUCT {
@@ -59,29 +55,6 @@ WHERE {
   BIND (COALESCE(?contained, ?top) AS ?resource)
   ?resource xyz:resourceType "MedicationDispense" .
 
-  {
-    VALUES (?member ?step) {
-      (xyz:type "/type")
-      (xyz:category "/category")
-      (xyz:statusReasonCodeableConcept "/statusReasonCodeableConcept")
-      (xyz:statusReasonReference "/statusReasonReference")
-      (xyz:partOf "/partOf")
-      (xyz:context "/context")
-      (xyz:supportingInformation "/supportingInformation")
-      (xyz:performer "/performer")
-      (xyz:location "/location")
-      (xyz:destination "/destination")
-      (xyz:receiver "/receiver")
-      (xyz:dosageInstruction "/dosageInstruction")
-      (xyz:substitution "/substitution")
-      (xyz:detectedIssue "/detectedIssue")
-      (xyz:eventHistory "/eventHistory")
-    }
-    ?resource ?member ?element .
-    BIND (?step AS ?value)
-    BIND (fhirr4:medicationDispenseElementNotCarried AS ?gap)
-  }
-  UNION
   {
     VALUES (?quantityMember ?quantityStep ?gap) {
       (xyz:quantity "/quantity" fhirr4:medicationDispenseQuantityNotCarried)

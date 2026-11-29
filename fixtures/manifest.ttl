@@ -229,8 +229,7 @@
     bridge:facts <facts/condition-cond-htn-1.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/condition-with-id-meta-fetch-a.ttl> ;
-    bridge:expectedFindingRows <findings/condition-with-id-meta-fetch-a.tsv>
+    bridge:expectedGraph <expected/condition-with-id-meta-fetch-a.ttl>
   ] .
 
 <#condition-with-id-meta-fetch-b> a bridge:IsomorphicConversionTest ;
@@ -610,15 +609,14 @@
 
 <#encounter-with-id> a bridge:IsomorphicConversionTest ;
   mf:name "encounter-with-id" ;
-  rdfs:comment "A type this release does not map: a finding, and no record." ;
+  rdfs:comment "A type this release does not map: no record." ;
   mf:action [
     bridge:input <in/encounter-with-id.json> ;
     bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
     bridge:facts <facts/encounter-enc-visit-1.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/encounter-with-id.ttl> ;
-    bridge:expectedFindingRows <findings/encounter-with-id.tsv>
+    bridge:expectedGraph <expected/encounter-with-id.ttl>
   ] .
 
 <#lab-glucose-fasting> a bridge:IsomorphicConversionTest ;
@@ -1141,15 +1139,14 @@
 
 <#bundle-pull-searchset-outcome> a bridge:IsomorphicConversionTest ;
   mf:name "bundle-pull-searchset-outcome" ;
-  rdfs:comment "A searchset Bundle holding two matches and an OperationOutcome entry of search.mode outcome. The adapter reads every entry whatever the Bundle's type, so the outcome is a resourceTypeNotMapped finding and no record, and the matches are records." ;
+  rdfs:comment "A searchset Bundle holding two matches and an OperationOutcome entry of search.mode outcome. The adapter reads every entry whatever the Bundle's type, so the outcome is no record, and the matches are records." ;
   mf:action [
     bridge:input <in/bundle-pull-searchset-outcome.json> ;
     bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
     bridge:facts <facts/example-pull.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/bundle-pull-searchset-outcome.ttl> ;
-    bridge:expectedFindingRows <findings/bundle-pull-searchset-outcome.tsv>
+    bridge:expectedGraph <expected/bundle-pull-searchset-outcome.ttl>
   ] .
 
 <#bundle-pull-organization> a bridge:IsomorphicConversionTest ;
@@ -1166,7 +1163,7 @@
 
 <#document-organizations-telecom-not-carried> a bridge:IsomorphicConversionTest ;
   mf:name "document-organizations-telecom-not-carried" ;
-  rdfs:comment "A document whose custodian and an author are two Organizations with one NPI and one contact point each, and a third Organization no reference names, with one: the custodian's and the author's contact points are each a fhirr4:organizationTelecomNotCarried finding, the third Organization is reported whole as a resource of a type not mapped and its contact point is not reported apart." ;
+  rdfs:comment "A document whose custodian and an author are two Organizations with one NPI and one contact point each, and a third Organization no reference names, with one: the custodian's and the author's contact points are not carried, and the third Organization is reported whole as one no record is made of." ;
   mf:action [
     bridge:input <in/document-organizations-telecom-not-carried.json> ;
     bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
@@ -1308,15 +1305,14 @@
 
 <#patient-identifier-and-address-not-carried> a bridge:IsomorphicConversionTest ;
   mf:name "patient-identifier-and-address-not-carried" ;
-  rdfs:comment "A Patient with an identifier and an address: no mapping carries either, so each is a finding, the identifier a fhirr4:identifierCarriedForLabResultsAndOrganizationsOnly and the address a fhirr4:addressCarriedForOrganizationsOnly." ;
+  rdfs:comment "A Patient with an identifier and an address: no mapping carries either." ;
   mf:action [
     bridge:input <in/patient-identifier-and-address-not-carried.json> ;
     bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
     bridge:facts <facts/meridian.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/patient-identifier-and-address-not-carried.ttl> ;
-    bridge:expectedFindingRows <findings/patient-identifier-and-address-not-carried.tsv>
+    bridge:expectedGraph <expected/patient-identifier-and-address-not-carried.ttl>
   ] .
 
 <#variant-effective-date-time-not-carried> a bridge:IsomorphicConversionTest ;
@@ -1360,15 +1356,14 @@
 
 <#variant-effective-period-end-not-carried> a bridge:IsomorphicConversionTest ;
   mf:name "variant-effective-period-end-not-carried" ;
-  rdfs:comment "A genetic variant Observation whose effective period states only an end: the end is the time it was collected or resulted, which no Cascade term carries, so it is a fhirr4:effectivePeriodEndNotCarried finding at the end." ;
+  rdfs:comment "A genetic variant Observation whose effective period states only an end: the end is the time it was collected or resulted, which no Cascade term carries." ;
   mf:action [
     bridge:input <in/variant-effective-period-end-not-carried.json> ;
     bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
     bridge:facts <facts/meridian.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/variant-effective-period-end-not-carried.ttl> ;
-    bridge:expectedFindingRows <findings/variant-effective-period-end-not-carried.tsv>
+    bridge:expectedGraph <expected/variant-effective-period-end-not-carried.ttl>
   ] .
 
 <#variant-performer-not-carried> a bridge:IsomorphicConversionTest ;
@@ -1846,7 +1841,6 @@
 <#bundle-lab-result-with-contained-not-a-list> a bridge:IsomorphicConversionTest ;
   mf:name "bundle-lab-result-with-contained-not-a-list" ;
   rdfs:comment "A Bundle of a laboratory Observation with a good effectiveDateTime whose contained is an object keyed k, not a list, holding an Observation of the laboratory category with effectiveDateTime 2026-02-31. A contained resource at a key is not at a numbered slot, so it has no pointer and its date is no finding; the findings are the contained members no mapping reads, the schema one for contained, and nothing for the date." ;
-  bridge:testsUnaccountedSourcePath "/resource/contained/k" , "/resource/contained/k/category" , "/resource/contained/k/category/coding" , "/resource/contained/k/category/coding/code" , "/resource/contained/k/category/coding/system" , "/resource/contained/k/effectiveDateTime" , "/resource/contained/k/resourceType" ;
   mf:action [
     bridge:input <in/bundle-lab-result-with-contained-not-a-list.json> ;
     bridge:envelope <../ro-crate-metadata.json#envelope-bundle> ;
@@ -1885,15 +1879,14 @@
 
 <#document-reference-context-and-displays> a bridge:IsomorphicConversionTest ;
   mf:name "document-reference-context-and-displays" ;
-  rdfs:comment "A DocumentReference with an encounter, a period of service, an author, a custodian and a content format: none has a Cascade predicate, the encounter, the period and the two displays being reported, and the format display carrying nothing its code does not." ;
+  rdfs:comment "A DocumentReference with an encounter, a period of service, an author, a custodian and a content format: none has a Cascade predicate, and the format display carries nothing its code does not." ;
   mf:action [
     bridge:input <in/document-reference-context-and-displays.json> ;
     bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
     bridge:facts <facts/meridian.ttl>
   ] ;
   mf:result [
-    bridge:expectedGraph <expected/document-reference-context-and-displays.ttl> ;
-    bridge:expectedFindingRows <findings/document-reference-context-and-displays.tsv>
+    bridge:expectedGraph <expected/document-reference-context-and-displays.ttl>
   ] .
 
 <#observation-component-text-and-unit> a bridge:IsomorphicConversionTest ;

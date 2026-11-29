@@ -201,10 +201,9 @@ test("Observation/effectivePeriod/start is the time where there is no effectiveD
   assert.deepEqual(spanned.version[TIME], ["2026-04-14T08:00:00Z^^xsd:dateTime"]);
 });
 
-test("Observation/effectivePeriod/start: its end is reported, not carried", () => {
-  const end = "2026-04-14T09:00:00Z";
-  const spanned = convert(change(undated, "effectivePeriod", { end }));
-  assert.deepEqual(spanned.notes["/effectivePeriod/end"], { "fhirr4:effectivePeriodEndNotCarried": end });
+test("Observation/effectivePeriod/start: its end is not carried", () => {
+  const spanned = convert(change(undated, "effectivePeriod", { end: "2026-04-14T09:00:00Z" }));
+  assert.equal(JSON.stringify(spanned.version).includes("2026-04-14T09:00:00Z"), false);
 });
 
 test("Observation/effectiveInstant is resultClinicallyRelevantTime where there is no effectiveDateTime", () => {
@@ -609,11 +608,10 @@ test("An Observation's referenceRange bound with a comparator is reported", () =
   assert.equal(compared.notes["/referenceRange/0/low/comparator"][BOUND_COMPARATOR], ">");
 });
 
-// A suspected defect: a note's author and time are lost, as an allergy's are (fhir-r4 issue 106).
-test("An Observation's note author and time are reported, not carried", () => {
+test("An Observation's note author and time are not carried", () => {
   const signed = changed("note[0]", { text: "One.", authorString: "Dr Rao", time: "2026-04-14T10:00:00Z" });
-  assert.deepEqual(signed.notes["/note/0/authorString"], { "cascade:SourcePathNotAccounted": "/note/authorString" });
-  assert.deepEqual(signed.notes["/note/0/time"], { "cascade:SourcePathNotAccounted": "/note/time" });
+  assert.equal(JSON.stringify(signed.version).includes("Dr Rao"), false);
+  assert.equal(JSON.stringify(signed.version).includes("2026-04-14T10:00:00Z"), false);
 });
 
 test("An Observation's identifier of the system urn:ietf:rfc:3986 is its value, a urn:oid: in lower case", () => {
@@ -638,25 +636,18 @@ test("An Observation's interpretation in two elements gives every flag", () => {
   assert.deepEqual(both.version["cascade:resultInterpretationCode"], [`${FLAG}A`, `${FLAG}H`]);
 });
 
-test("An Observation's interpretation text is reported, not carried", () => {
-  const texted = changed("interpretation[0].text", "High");
-  assert.deepEqual(texted.notes["/interpretation/0/text"], { "fhirr4:codedValueText": "/interpretation/text" });
+test("An Observation's interpretation text is not carried", () => {
+  assert.equal(JSON.stringify(changed("interpretation[0].text", "Needs repeat").version).includes("Needs repeat"), false);
 });
 
-test("An Observation's dataAbsentReason text is reported, not carried", () => {
+test("An Observation's dataAbsentReason text is not carried", () => {
   const unsaid = withValue("dataAbsentReason", { text: "Not done", coding: [{ system: DAR, code: "unknown" }] });
-  assert.deepEqual(unsaid.notes["/dataAbsentReason/text"], { "fhirr4:codedValueText": "/dataAbsentReason/text" });
+  assert.equal(JSON.stringify(unsaid.version).includes("Not done"), false);
 });
 
 test("An Observation that is no lab result reports each component's code, not carried", () => {
   const pressure = reportedWithoutRecord(change(vitalSigns, "component", [SYSTOLIC]));
   assert.deepEqual(pressure["/component/0/code/coding/0/code"], { [COMPONENT_NOT_CARRIED]: "8480-6" });
-});
-
-test("An Observation that is no lab result reports each component's value, not carried", () => {
-  const pressure = reportedWithoutRecord(change(vitalSigns, "component", [SYSTOLIC]));
-  const value = "/component/valueQuantity/value";
-  assert.deepEqual(pressure["/component/0/valueQuantity/value"], { [COMPONENT_NOT_CARRIED]: value });
 });
 
 test("An Observation's flag in the system v3's OID names is read as that system's", () => {

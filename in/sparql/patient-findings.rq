@@ -13,7 +13,7 @@ PREFIX cascade: <https://ns.cascadeprotocol.org/cascade#>
 # gender; each name with something in it (a family, a text or a given name that is not
 # blank) but the one carried, the first with something in it whose use is official, else
 # the first with something in it, at the name; each given name of that name that is not blank and is not the one
-# carried, at the given name; and each contact point, at the contact point.
+# carried, at the given name.
 
 CONSTRUCT {
   [] a oa:Annotation ;
@@ -105,14 +105,6 @@ WHERE {
     }
     BIND (CONCAT("/name/", STR(xsd:integer(STRAFTER(STR(?nameSlot), "#_")) - 1), "/given/", STR(xsd:integer(STRAFTER(STR(?givenSlot), "#_")) - 1)) AS ?step)
     BIND (fhirr4:patientNameRepeated AS ?gap)
-  }
-  UNION
-  {
-    ?resource xyz:telecom ?contactPoints . ?contactPoints ?contactSlot ?contactPoint .
-    FILTER (STRSTARTS(STR(?contactSlot), STR(rdf:_)))
-    OPTIONAL { ?contactPoint xyz:value ?value }
-    BIND (CONCAT("/telecom/", STR(xsd:integer(STRAFTER(STR(?contactSlot), "#_")) - 1)) AS ?step)
-    BIND (fhirr4:patientTelecomNotCarried AS ?gap)
   }
   BIND (CONCAT(?topStep, ?containedStep, ?step) AS ?pointer)
 }

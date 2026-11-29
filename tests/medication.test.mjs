@@ -81,12 +81,12 @@ test("MedicationRequest/medicationReference/reference that names no Medication i
   assert.equal(notes["/resource/medicationReference/reference"], undefined);
 });
 
-test("Medication/identifier is not carried, and is reported where a request names the Medication", () => {
-  const identifier = [{ value: "m-77" }];
-  const identified = { resourceType: "Medication", id: "m1", code: { text: "Lipitor" }, identifier };
-  const request = { ...source.entry[0].resource, medicationReference: { reference: "#m1" }, contained: [identified] };
-  const note = convert(request, { facts }).notes["/contained/0/identifier/0"];
-  assert.deepEqual(note, { "fhirr4:identifierCarriedForLabResultsAndOrganizationsOnly": "m-77" });
+test("Medication/identifier is not carried", () => {
+  const identified = { resourceType: "Medication", id: "m1", code: { text: "Lipitor" }, identifier: [{ value: "m-77" }] };
+  const bare = { ...identified, identifier: undefined };
+  const request = { ...source.entry[0].resource, medicationReference: { reference: "#m1" } };
+  const converted = convert({ ...request, contained: [identified] }, { facts });
+  assert.deepEqual(converted.version, convert({ ...request, contained: [bare] }, { facts }).version);
 });
 
 test("Medication/code/coding with no system or no code is reported where a request names the Medication", () => {

@@ -1,8 +1,5 @@
 ?body	?record	?at	?value
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationComponentDataNotCarried>	""	"/component/0/code/text"	"Posture"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationComponentDataNotCarried>	""	"/component/0/valueCodeableConcept/text"	"Sitting"
 <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationComponentDataNotCarried>	""	"/component/1/code/coding/0/code"	"8462-4"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationComponentDataNotCarried>	""	"/component/1/valueQuantity/value"	"/component/valueQuantity/value"
 <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationComponentDataNotCarried>	""	"/component/2/code/coding/0/code"	"8478-0"
 <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationComponentDataNotCarried>	""	"/component/2/valueCodeableConcept/coding/0/code"	"33586001"
 <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationComponentDataNotCarried>	""	"/component/2/valueCodeableConcept/coding/0/display"	"Sitting position"

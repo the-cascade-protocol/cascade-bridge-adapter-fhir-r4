@@ -22,7 +22,6 @@
       "bridge:mapping": "bridge:mapping",
       "bridge:findingsQuery": "bridge:findingsQuery",
       "bridge:documentTableQuery": "bridge:documentTableQuery",
-      "bridge:sourceAccounting": "bridge:sourceAccounting",
       "bridge:carriedFields": "bridge:carriedFields",
       "bridge:pathOfTypeIdBelowNode": "bridge:pathOfTypeIdBelowNode",
       "bridge:table": "bridge:table"
@@ -48,7 +47,7 @@
       "identifier": "fhir-r4",
       "name": "FHIR R4 JSON",
       "version": "0.1.0",
-      "description": "The Cascade Bridge Adapter for FHIR R4 JSON: the package of data a Cascade Bridge runs to turn FHIR R4 resources, alone or as the entries of a Bundle, into Cascade records. Import-only. This crate is the adapter's manifest: a Bridge reads the root entity first, for the format id, the source media type, the source schema, the two envelopes, the detect rule, the document table queries, the mappings, the findings queries and the table they read, the profile the Bridge must offer, the vocabulary repository and the paths, in it, of the ontology and shapes files the adapter is read against, the gap scheme every finding takes its body from, each gap declaring the sh:resultSeverity its findings carry where that is not sh:Info, the source accounting, the list of the fields it carries, and the test manifest. The data entities carry provenance for every committed file, and a sha256 checksum of each copied input and of the schema. Twenty-seven inputs are copied byte for byte from the conformance repository's fixtures/clinical-fhir and three from its fixtures/genomics/fhir-genomics-ig, at the commit isBasedOn names; the others are authored here, and each says so.",
+      "description": "The Cascade Bridge Adapter for FHIR R4 JSON: the package of data a Cascade Bridge runs to turn FHIR R4 resources, alone or as the entries of a Bundle, into Cascade records. Import-only. This crate is the adapter's manifest: a Bridge reads the root entity first, for the format id, the source media type, the source schema, the two envelopes, the detect rule, the document table queries, the mappings, the findings queries and the table they read, the profile the Bridge must offer, the vocabulary repository and the paths, in it, of the ontology and shapes files the adapter is read against, the gap scheme every finding takes its body from, each gap declaring the sh:resultSeverity its findings carry where that is not sh:Info, the list of the fields it carries, and the test manifest. The data entities carry provenance for every committed file, and a sha256 checksum of each copied input and of the schema. Twenty-seven inputs are copied byte for byte from the conformance repository's fixtures/clinical-fhir and three from its fixtures/genomics/fhir-genomics-ig, at the commit isBasedOn names; the others are authored here, and each says so.",
       "datePublished": "2026-09-27",
       "license": {
         "@id": "https://spdx.org/licenses/Apache-2.0"
@@ -219,19 +218,10 @@
           "@id": "in/sparql/patient-reference-findings.rq"
         },
         {
-          "@id": "in/sparql/recorded-date-findings.rq"
-        },
-        {
           "@id": "in/sparql/date-findings.rq"
         },
         {
           "@id": "in/sparql/patient-findings.rq"
-        },
-        {
-          "@id": "in/sparql/reference-display-findings.rq"
-        },
-        {
-          "@id": "in/sparql/category-text-findings.rq"
         },
         {
           "@id": "in/sparql/allergy-and-condition-findings.rq"
@@ -295,9 +285,6 @@
       ],
       "bridge:gapScheme": {
         "@id": "vocab/fhir-gaps.ttl"
-      },
-      "bridge:sourceAccounting": {
-        "@id": "vocab/fhir-accounting.ttl"
       },
       "bridge:carriedFields": {
         "@id": "vocab/fhir-carried.txt"
@@ -428,19 +415,10 @@
           "@id": "in/sparql/repeated-id-findings.rq"
         },
         {
-          "@id": "in/sparql/recorded-date-findings.rq"
-        },
-        {
           "@id": "in/sparql/date-findings.rq"
         },
         {
           "@id": "in/sparql/patient-findings.rq"
-        },
-        {
-          "@id": "in/sparql/reference-display-findings.rq"
-        },
-        {
-          "@id": "in/sparql/category-text-findings.rq"
         },
         {
           "@id": "in/sparql/allergy-and-condition-findings.rq"
@@ -489,9 +467,6 @@
         },
         {
           "@id": "in/sparql/identifier-and-address-findings.rq"
-        },
-        {
-          "@id": "vocab/fhir-accounting.ttl"
         },
         {
           "@id": "vocab/fhir-carried.txt"
@@ -903,27 +878,12 @@
       "encodingFormat": "application/sparql-query"
     },
     {
-      "@id": "in/sparql/recorded-date-findings.rq",
-      "@type": "File",
-      "encodingFormat": "application/sparql-query"
-    },
-    {
       "@id": "in/sparql/date-findings.rq",
       "@type": "File",
       "encodingFormat": "application/sparql-query"
     },
     {
       "@id": "in/sparql/patient-findings.rq",
-      "@type": "File",
-      "encodingFormat": "application/sparql-query"
-    },
-    {
-      "@id": "in/sparql/reference-display-findings.rq",
-      "@type": "File",
-      "encodingFormat": "application/sparql-query"
-    },
-    {
-      "@id": "in/sparql/category-text-findings.rq",
       "@type": "File",
       "encodingFormat": "application/sparql-query"
     },
@@ -981,11 +941,6 @@
       "@id": "in/sparql/variant-interpretation-findings.rq",
       "@type": "File",
       "encodingFormat": "application/sparql-query"
-    },
-    {
-      "@id": "vocab/fhir-accounting.ttl",
-      "@type": "File",
-      "encodingFormat": "text/turtle"
     },
     {
       "@id": "vocab/fhir-carried.txt",

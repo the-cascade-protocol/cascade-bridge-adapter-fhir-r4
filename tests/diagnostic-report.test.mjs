@@ -285,18 +285,16 @@ test("Attachment/data of a second text attachment is not carried, and is reporte
 
 // Beyond the list: what the mapping chooses, and what it reports.
 
-test("DiagnosticReport/effectivePeriod/end is not carried, and is reported at the end", () => {
+test("DiagnosticReport/effectivePeriod/end is not carried", () => {
   const withoutTime = change(source, "effectiveDateTime", undefined);
   const period = { start: "2026-08-14T09:30:00Z", end: "2026-08-14T09:45:00Z" };
   const ended = convert(change(withoutTime, "effectivePeriod", period));
-  const reported = { "fhirr4:effectivePeriodEndNotCarried": period.end };
-  assert.deepEqual(ended.notes["/effectivePeriod/end"], reported);
+  assert.equal(JSON.stringify(ended.version).includes(period.end), false);
 });
 
-test("DiagnosticReport/identifier is not carried, and is reported", () => {
+test("DiagnosticReport/identifier is not carried", () => {
   const identified = convert(change(source, "identifier", [{ system: "urn:example", value: "r-1" }]));
-  const reported = { "fhirr4:identifierCarriedForLabResultsAndOrganizationsOnly": "r-1" };
-  assert.deepEqual(identified.notes["/identifier/0"], reported);
+  assert.equal(JSON.stringify(identified.version).includes('"r-1"'), false);
 });
 
 test("DiagnosticReport/conclusion that is empty is not carried", () => {

@@ -206,11 +206,9 @@ test("A variant that states two different genes carries none, and reports both",
   assert.deepEqual(twice.notes["/component/3/valueCodeableConcept/coding/0/display"], { [repeated]: "BRCA1" });
 });
 
-test("A variant's effective time is reported, not carried; so are its issued time and the end of its period", () => {
+test("A variant's effective time is reported, not carried; so is its issued time", () => {
   const timed = variantWith("effectiveDateTime", "2026-05-01T08:00:00Z");
   assert.deepEqual(timed.notes["/effectiveDateTime"], { "fhirr4:variantTimeNotCarried": "2026-05-01T08:00:00Z" });
   const issued = variantWith("issued", "2026-05-02T09:00:00Z");
   assert.deepEqual(issued.notes["/issued"], { "fhirr4:issuedNotCarried": "2026-05-02T09:00:00Z" });
-  const period = variantWith("effectivePeriod", { start: "2026-05-01", end: "2026-05-02" });
-  assert.deepEqual(period.notes["/effectivePeriod/end"], { "fhirr4:effectivePeriodEndNotCarried": "2026-05-02" });
 });

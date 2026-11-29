@@ -210,8 +210,8 @@ test("MedicationStatement/subject/reference to a Group names no patient, and is 
   assert.deepEqual(toGroup.notes["/subject/reference"], { "fhirr4:referenceNotToAPatient": "Group/g1" });
 });
 
-test("MedicationStatement/note/text is reported, not carried", () => {
-  assert.deepEqual(notes["/note/0/text"], { "fhirr4:medicationNote": "For knee pain." });
+test("MedicationStatement/note/text is not carried", () => {
+  assert.deepEqual(convert(change(source, "note", undefined), { facts }).version, version);
 });
 
 test("MedicationStatement/dosage/text after the first is reported, not carried", () => {
