@@ -1,0 +1,22 @@
+{
+  "resourceType": "Organization",
+  "id": "org-harbourline",
+  "meta": {
+    "versionId": "4",
+    "lastUpdated": "2026-05-02T08:15:00Z"
+  },
+  "identifier": [
+    { "system": "urn:oid:2.16.840.1.113883.4.6", "value": "1234567893" },
+    { "system": "http://example.org/ids", "value": "HL-77" }
+  ],
+  "name": "Harbourline Medical Group",
+  "address": [
+    {
+      "line": ["12 Quay Street", "Suite 4"],
+      "city": "Portsmouth",
+      "state": "NH",
+      "postalCode": "03801",
+      "country": "US"
+    }
+  ]
+}

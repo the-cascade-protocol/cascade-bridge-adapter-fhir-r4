@@ -1,0 +1,15 @@
+{
+  "resourceType": "Patient",
+  "id": "pat-conformance-1",
+  "meta": {
+    "versionId": "3",
+    "lastUpdated": "2026-04-08T13:05:00Z"
+  },
+  "name": [
+    { "use": "usual", "family": "Okafor", "given": ["Marty", "Martin"], "text": "Marty Okafor" },
+    { "use": "official", "family": "Okafor-Reyes", "given": ["Martin", "James"], "text": "Martin Okafor-Reyes" }
+  ],
+  "gender": "male",
+  "birthDate": "1984-07-12",
+  "deceasedDateTime": "2026-03-01T09:30:15Z"
+}
