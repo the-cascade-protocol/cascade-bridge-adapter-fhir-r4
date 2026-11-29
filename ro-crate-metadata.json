@@ -562,13 +562,7 @@
           "@id": "fixtures/in/medication-no-id-note-only.json"
         },
         {
-          "@id": "fixtures/in/Bundle-bundle-cgexample.input.json"
-        },
-        {
           "@id": "fixtures/in/Bundle-bundle-compound-heterozygote.input.json"
-        },
-        {
-          "@id": "fixtures/in/Bundle-bundle-oncology-diagnostic.input.json"
         },
         {
           "@id": "fixtures/manifest.ttl"
@@ -1389,21 +1383,6 @@
       "description": "A MedicationStatement with no id whose only element is a note naming what the patient takes. Copied byte for byte from the conformance repository at 0ea48bb (the file last changed at a5ffbc6, 2026-08-03). Written by hand for that corpus, not captured from a server: no fetch date, server or query exists to record."
     },
     {
-      "@id": "fixtures/in/Bundle-bundle-cgexample.input.json",
-      "@type": "File",
-      "name": "Genomics Reporting IG example Bundle: a variant, its diagnostic implication and a complex variant",
-      "encodingFormat": "application/fhir+json",
-      "contentSize": "61829",
-      "sha256": "b8e0ac45bba3dcb759ce646a2009aa81cac2b9fd1d9c7feaa77a1929a3aa143a",
-      "sameAs": {
-        "@id": "https://github.com/the-cascade-protocol/conformance/blob/0ea48bb1c044ac9bf8086d456601357135cf79e6/fixtures/genomics/fhir-genomics-ig/Bundle-bundle-cgexample.input.json"
-      },
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "A collection Bundle of the IG's cgexample, its resources named by absolute fullUrls under http://example.org/fhir: a Patient, a discrete variant with a ClinVar ID, a gene, a c.HGVS expression and a dbSNP code, a Pathogenic diagnostic implication derived from it by the relative reference Observation/discrete-variant, a complex variant that has members and no components and its diagnostic implication, a haplotype, a genotype and three therapeutic implications, and a DiagnosticReport, a Specimen, an Organization, a ServiceRequest and a Task. Copied byte for byte from the conformance repository at 0ea48bb (the file last changed at 9d884e6, 2026-05-05), from the Genomics Reporting IG's examples. Written for that corpus, not captured from a server: no fetch date, server or query exists to record."
-    },
-    {
       "@id": "fixtures/in/Bundle-bundle-compound-heterozygote.input.json",
       "@type": "File",
       "name": "Genomics Reporting IG example Bundle: a compound heterozygote's two variants",
@@ -1417,21 +1396,6 @@
         "@id": "https://spdx.org/licenses/Apache-2.0"
       },
       "description": "A transaction Bundle of two Variants given by c.HGVS alone, a genotype that has them as members, an Organization and a Patient, each with an id and a urn:uuid fullUrl. Copied byte for byte from the conformance repository at 0ea48bb (the file last changed at 9d884e6, 2026-05-05), from the Genomics Reporting IG's examples. Written for that corpus, not captured from a server: no fetch date, server or query exists to record."
-    },
-    {
-      "@id": "fixtures/in/Bundle-bundle-oncology-diagnostic.input.json",
-      "@type": "File",
-      "name": "Genomics Reporting IG example Bundle: an oncology variant and its diagnostic implication",
-      "encodingFormat": "application/fhir+json",
-      "contentSize": "23801",
-      "sha256": "00ee21db9c7aadb5335881fa9150d07306b7111bc8589ad3cff5ffc844608ead",
-      "sameAs": {
-        "@id": "https://github.com/the-cascade-protocol/conformance/blob/0ea48bb1c044ac9bf8086d456601357135cf79e6/fixtures/genomics/fhir-genomics-ig/Bundle-bundle-oncology-diagnostic.input.json"
-      },
-      "license": {
-        "@id": "https://spdx.org/licenses/Apache-2.0"
-      },
-      "description": "A transaction Bundle of a Patient, a Practitioner, a Specimen, a molecular biomarker, a Variant with a ClinVar ID, a gene and only a genomic HGVS expression, a Diagnostic Implication derived from it by a urn:uuid fullUrl and dated by its effective time alone, and a DiagnosticReport. Copied byte for byte from the conformance repository at 0ea48bb (the file last changed at 9d884e6, 2026-05-05), from the Genomics Reporting IG's examples. Written for that corpus, not captured from a server: no fetch date, server or query exists to record."
     },
     {
       "@id": "fixtures/manifest.ttl",

@@ -64,8 +64,8 @@ cd cascade-bridge-adapter-fhir-r4
 bridge test . --vocabularies ../cascade-vocabulary
 ```
 
-It prints a line for each case, `passed` or `failed` with what differs, and ends with a count: `93 passed`, or, as an
-example of a run where cases fail, `3 failed, 90 passed`. It takes seconds, and exits 1 when a case failed.
+It prints a line for each case, `passed` or `failed` with what differs, and ends with a count: `61 passed`, or, as an
+example of a run where cases fail, `3 failed, 58 passed`. It takes seconds, and exits 1 when a case failed.
 
 `test` runs every case; none can be named. To read one, convert its input as its entry in
 [`fixtures/manifest.ttl`](fixtures/manifest.ttl) names it (`bridge:input`, `bridge:facts`, and `bridge:envelope` from the
@@ -74,11 +74,11 @@ example of a run where cases fail, `3 failed, 90 passed`. It takes seconds, and 
 way.
 
 ```sh
-bridge convert . fixtures/in/condition-patient-reference-userinfo.json --envelope '#envelope-resource' \
-  --facts fixtures/facts/condition-cond-htn-1.ttl --vocabularies ../cascade-vocabulary \
+bridge convert . fixtures/in/condition-no-id-narrative-diabetes.json --envelope '#envelope-resource' \
+  --facts fixtures/facts/meridian.ttl --vocabularies ../cascade-vocabulary \
   --out ../one.ttl --finding-rows ../one-rows.tsv
-diff ../one.ttl fixtures/expected/condition-patient-reference-userinfo.ttl
-diff ../one-rows.tsv fixtures/findings/condition-patient-reference-userinfo.tsv
+diff ../one.ttl fixtures/expected/condition-no-id-narrative-diabetes.ttl
+diff ../one-rows.tsv fixtures/findings/condition-no-id-narrative-diabetes.tsv
 ```
 
 The expected graph is compared as a graph, so a text diff can differ only in the order of triples and the labels of
