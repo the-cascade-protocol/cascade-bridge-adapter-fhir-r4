@@ -237,6 +237,51 @@ test("DocumentReference/masterIdentifier of a urn:uuid is written in lower case"
   ]);
 });
 
+const IDENTIFIER = "cascade:noteOrDocumentMasterIdentifier";
+const identified = (masterIdentifier) => {
+  return convert(change(source, "masterIdentifier", masterIdentifier)).version[IDENTIFIER];
+};
+const SHARED_OID = "2.16.840.1.113883.19.5.99999.1";
+
+test("DocumentReference/masterIdentifier/system of the NPI's OID is typed by the NPI's URI", () => {
+  const npi = identified({ system: "urn:oid:2.16.840.1.113883.4.6", value: "1234567893" });
+  assert.deepEqual(npi, ["1234567893^^http://hl7.org/fhir/sid/us-npi"]);
+});
+
+test("DocumentReference/masterIdentifier/system of a urn:uuid is written in lower case", () => {
+  const uuid = identified({ system: "urn:uuid:A1B2C3D4-E5F6-4711-8899-AABBCCDDEEFF", value: "E-2" });
+  assert.deepEqual(uuid, ["E-2^^urn:uuid:a1b2c3d4-e5f6-4711-8899-aabbccddeeff"]);
+});
+
+test("DocumentReference/masterIdentifier/system of a urn:oid is written in lower case", () => {
+  assert.deepEqual(identified({ system: `URN:OID:${SHARED_OID}`, value: "E-1" }), [`E-1^^urn:oid:${SHARED_OID}`]);
+});
+
+test("DocumentReference/masterIdentifier/value of a urn:oid beside the RFC 3986 system is lower case", () => {
+  const upper = identified({ system: "urn:ietf:rfc:3986", value: `URN:OID:${SHARED_OID}` });
+  assert.deepEqual(upper, [`urn:oid:${SHARED_OID}^^urn:ietf:rfc:3986`]);
+});
+
+test("DocumentReference/masterIdentifier/value of a urn:uuid beside any other system is kept as written", () => {
+  const written = "urn:uuid:ABCDEF00-0000-4000-8000-000000000001";
+  const typed = identified({ system: `urn:oid:${SHARED_OID}`, value: written });
+  assert.deepEqual(typed, [`${written}^^urn:oid:${SHARED_OID}`]);
+});
+
+test("DocumentReference/masterIdentifier/system that is no URL or URN leaves the value untyped", () => {
+  assert.deepEqual(identified({ system: "mysys", value: "E-3" }), ["E-3"]);
+});
+
+test("DocumentReference/masterIdentifier/value that is empty is not carried", () => {
+  assert.equal(identified({ system: `urn:oid:${SHARED_OID}`, value: "" }), undefined);
+});
+
+test("DocumentReference/type/coding/code that is missing is not carried, and is reported at the system", () => {
+  const codeless = convert(change(source, "type.coding", [{ system: LOINC, display: "Progress note" }]));
+  assert.equal(codeless.version["cascade:noteOrDocumentTypeCode"], undefined);
+  assert.deepEqual(codeless.notes["/type/coding/0/system"], { "fhirr4:codingNotCarried": LOINC });
+});
+
 test("DocumentReference/custodian is not carried", () => {
   const kept = convert(change(source, "custodian", { reference: "Organization/keeper" }), { facts });
   assert.deepEqual(kept.version["prov:wasAttributedTo"], version["prov:wasAttributedTo"]);
@@ -245,6 +290,11 @@ test("DocumentReference/custodian is not carried", () => {
 test("DocumentReference/context/encounter is not carried", () => {
   const visited = convert(change(source, "context", { encounter: [{ reference: "Encounter/e1" }] }), { facts });
   assert.deepEqual(visited.version, version);
+});
+
+test("DocumentReference/context/period is not carried", () => {
+  const during = convert(change(source, "context", { period: { start: "2026-08-20T13:30:00Z" } }), { facts });
+  assert.deepEqual(during.version, version);
 });
 
 test("DocumentReference/identifier is not carried", () => {

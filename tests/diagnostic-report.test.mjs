@@ -256,6 +256,11 @@ test("Attachment/title is attachmentTitle", () => {
   assert.deepEqual(pdfAttachment["cascade:attachmentTitle"], ["Report"]);
 });
 
+test("Attachment/title that is empty is not carried", () => {
+  const untitled = convert(presenting({ contentType: "application/pdf", url: "Binary/b12-pdf", title: "" }));
+  assert.equal(untitled.node(untitled.version["cascade:attachment"])["cascade:attachmentTitle"], undefined);
+});
+
 test("Attachment/data of type text/plain is narrativeText, decoded", () => {
   assert.deepEqual(version["cascade:narrativeText"], ["Low vitamin B12."]);
 });

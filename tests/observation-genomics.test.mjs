@@ -19,6 +19,9 @@ const DATE = "cascade:variantInterpretationDate";
 const LINK = "fhirr4:interpretationVariantLink";
 const CLASSIFICATION = "fhirr4:interpretationClassification";
 const COMPONENT_0 = "/component/0/valueCodeableConcept/coding/0";
+const IDENTIFIER_NOT_CARRIED = "fhirr4:identifierCarriedForLabResultsAndOrganizationsOnly";
+const ABSENT_REASON_URL = "http://hl7.org/fhir/StructureDefinition/data-absent-reason";
+const OTHER = "http://example.org/other-system";
 
 const variantWith = (path, value) => convert(change(variantSource, path, value), { facts });
 const implicationWith = (path, value) => convert(change(implicationSource, path, value), { facts });
@@ -212,3 +215,141 @@ test("A variant's effective time is reported, not carried; so is its issued time
   const issued = variantWith("issued", "2026-05-02T09:00:00Z");
   assert.deepEqual(issued.notes["/issued"], { "fhirr4:issuedNotCarried": "2026-05-02T09:00:00Z" });
 });
+
+test("A variant's effectiveInstant is reported, not carried", () => {
+  const instant = variantWith("effectiveInstant", "2026-09-29T07:30:00Z");
+  assert.deepEqual(instant.notes["/effectiveInstant"], { "fhirr4:variantTimeNotCarried": "2026-09-29T07:30:00Z" });
+});
+
+test("A variant's effectivePeriod start is reported, not carried", () => {
+  const started = variantWith("effectivePeriod", { start: "2026-09-29T07:30:00Z" });
+  assert.deepEqual(started.notes["/effectivePeriod/start"], { "fhirr4:variantTimeNotCarried": "2026-09-29T07:30:00Z" });
+});
+
+test("A variant's effectivePeriod end alone is not carried, and nothing is reported", () => {
+  const ended = variantWith("effectivePeriod", { end: "2026-09-30T07:30:00Z" });
+  assert.deepEqual(ended.version, variant.version);
+  assert.equal(ended.notes["/effectivePeriod/end"], undefined);
+});
+
+test("A variant's effective time that is absent for a reason is reported at the extension, holding the reason", () => {
+  const unknown = variantWith("_effectiveDateTime", { extension: [{ url: ABSENT_REASON_URL, valueCode: "unknown" }] });
+  assert.deepEqual(unknown.notes["/_effectiveDateTime"], { "fhirr4:variantTimeNotCarried": "unknown" });
+});
+
+test("A variant's identifier is not carried, and is reported at the identifier", () => {
+  const identifier = [{ system: "urn:oid:1.2.3.4", value: "ID-77" }];
+  const identified = variantWith("identifier", identifier);
+  assert.deepEqual(identified.notes["/identifier/0"], { [IDENTIFIER_NOT_CARRIED]: "ID-77" });
+});
+
+test("A diagnostic implication's identifier is not carried, and is reported at the identifier", () => {
+  const identifier = [{ system: "urn:oid:1.2.3.4", value: "ID-77" }];
+  const identified = implicationWith("identifier", identifier);
+  assert.deepEqual(identified.notes["/identifier/0"], { [IDENTIFIER_NOT_CARRIED]: "ID-77" });
+});
+
+test("A variant's performer that is no Organization is reported, not carried", () => {
+  const practitioner = variantWith("performer", [{ reference: "Practitioner/p1" }]);
+  const note = practitioner.notes["/performer/0"];
+  assert.deepEqual(note, { "fhirr4:performerCarriedOnlyAsOneOrganizationRecord": "Practitioner/p1" });
+});
+
+test("A variant's interpretation flag is reported, not carried", () => {
+  const flag = { system: "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation", code: "A" };
+  const flagged = variantWith("interpretation", [{ coding: [flag] }]);
+  assert.deepEqual(flagged.notes["/interpretation/0"], { "fhirr4:labResultInterpretationNotCarried": "A" });
+});
+
+test("A variant's dataAbsentReason is reported, not carried", () => {
+  const unknown = { coding: [{ system: "http://terminology.hl7.org/CodeSystem/data-absent-reason", code: "unknown" }] };
+  const absent = variantWith("dataAbsentReason", unknown);
+  assert.deepEqual(absent.notes["/dataAbsentReason"], { "fhirr4:absentReasonNotCarried": "unknown" });
+});
+
+test("A variant's derivedFrom is reported, not carried", () => {
+  const derived = variantWith("derivedFrom", [{ reference: "Observation/run-1" }]);
+  assert.deepEqual(derived.notes["/derivedFrom/0"], { "fhirr4:variantDerivedFromNotCarried": "Observation/run-1" });
+});
+
+// What each component is read by, and what is reported of a component or a coding no mapping reads.
+
+const coded = (system, code, display) => ({ coding: [{ system, code, display }] });
+const allelicState = { code: coded(LOINC, "53034-5"), valueCodeableConcept: coded(LOINC, "LA6706-1", "Heterozygous") };
+
+test("A variant's component no mapping reads is reported at its code, and at its answer's code and display", () => {
+  const notes = variantWith("component[3]", allelicState).notes;
+  assert.deepEqual(notes["/component/3/code/coding/0/code"], { [NOT_CARRIED]: "53034-5" });
+  assert.deepEqual(notes["/component/3/valueCodeableConcept/coding/0/code"], { [NOT_CARRIED]: "LA6706-1" });
+  assert.deepEqual(notes["/component/3/valueCodeableConcept/coding/0/display"], { [NOT_CARRIED]: "Heterozygous" });
+});
+
+test("A variant's component of a system no mapping knows is reported like any other it does not read", () => {
+  const zed = { code: coded(OTHER, "zz-1"), valueCodeableConcept: coded(OTHER, "zz-answer") };
+  const notes = variantWith("component[3]", zed).notes;
+  assert.deepEqual(notes["/component/3/code/coding/0/code"], { [NOT_CARRIED]: "zz-1" });
+});
+
+test("A variant's component only a diagnostic implication reads is reported", () => {
+  const classified = { code: coded(LOINC, "53037-8"), valueCodeableConcept: coded(LOINC, "LA6668-3") };
+  const notes = variantWith("component[3]", classified).notes;
+  assert.deepEqual(notes["/component/3/code/coding/0/code"], { [NOT_CARRIED]: "53037-8" });
+});
+
+test("A diagnostic implication's component only a variant reads is reported", () => {
+  const answer = coded("http://varnomen.hgvs.org", "NM_1.1:c.1del");
+  const hgvs = { code: coded(LOINC, "48004-6"), valueCodeableConcept: answer };
+  const notes = implicationWith("component[1]", hgvs).notes;
+  assert.deepEqual(notes["/component/1/code/coding/0/code"], { [NOT_CARRIED]: "48004-6" });
+});
+
+test("A variant's component code in another system, beside the LOINC code it is read by, is reported", () => {
+  const beside = variantWith("component[0].code.coding[1]", { system: OTHER, code: "dna-change" });
+  assert.deepEqual(beside.notes["/component/0/code/coding/1/code"], { [NOT_CARRIED]: "dna-change" });
+  const dna = "cascade:hgvsCodingDnaExpression";
+  assert.deepEqual(beside.version[dna], variant.version[dna]);
+});
+
+test("A variant's answer in another system, beside the one it is read by, is reported at its code and display", () => {
+  const registry = { system: OTHER, code: "REG-7", display: "Registry seven" };
+  const beside = variantWith("component[1].valueCodeableConcept.coding[1]", registry);
+  const place = "/component/1/valueCodeableConcept/coding/1";
+  assert.deepEqual(beside.notes[`${place}/display`], { [NOT_CARRIED]: "Registry seven" });
+  assert.deepEqual(beside.notes[`${place}/code`], { "fhirr4:variantDiscreteVariantCode": "REG-7" });
+});
+
+test("A diagnostic implication's classification in another system, beside LOINC's, is reported", () => {
+  const snomed = { system: "http://snomed.info/sct", code: "30807003", display: "Pathogenic" };
+  const beside = implicationWith("component[0].valueCodeableConcept.coding[1]", snomed);
+  assert.deepEqual(beside.notes["/component/0/valueCodeableConcept/coding/1/code"], { [NOT_CARRIED]: "30807003" });
+});
+
+test("A variant's HGVS with no reference sequence is not carried, and is reported", () => {
+  const bare = variantWith("component[0].valueCodeableConcept.coding[0].code", "c.2042C>T");
+  assert.equal(bare.version["cascade:hgvsCodingDnaExpression"], undefined);
+  assert.deepEqual(bare.notes[`${COMPONENT_0}/code`], { "fhirr4:variantHgvsNoReferenceSequence": "c.2042C>T" });
+});
+
+test("A variant's HGVS whose reference sequence has no version is not carried, and is reported", () => {
+  const unversioned = variantWith("component[0].valueCodeableConcept.coding[0].code", "NM_000249:c.2042C>T");
+  assert.equal(unversioned.version["cascade:hgvsCodingDnaExpression"], undefined);
+  const note = unversioned.notes[`${COMPONENT_0}/code`];
+  assert.deepEqual(note, { "fhirr4:variantHgvsNoReferenceSequence": "NM_000249:c.2042C>T" });
+});
+
+test("A variant that states two ClinVar IDs carries none, and reports both", () => {
+  const clinvar = coded("http://www.ncbi.nlm.nih.gov/clinvar", "90012");
+  const second = { code: variantSource.component[1].code, valueCodeableConcept: clinvar };
+  const twice = variantWith("component[3]", second);
+  assert.equal(twice.version["cascade:clinvarVariationId"], undefined);
+  const note = twice.notes["/component/3/valueCodeableConcept/coding/0/code"];
+  assert.deepEqual(note, { "fhirr4:variantClinvarRepeated": "90012" });
+});
+
+test("A variant's gene whose display is only white space has no symbol, and is reported", () => {
+  const blank = variantWith("component[2].valueCodeableConcept.coding[0].display", "   ");
+  assert.equal(blank.version["cascade:geneSymbol"], undefined);
+  const note = blank.notes["/component/2/valueCodeableConcept/coding/0"];
+  assert.deepEqual(note, { "fhirr4:variantGeneWithoutSymbol": "   " });
+});
+

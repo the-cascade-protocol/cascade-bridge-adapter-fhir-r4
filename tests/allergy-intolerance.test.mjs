@@ -167,8 +167,10 @@ test("AllergyIntolerance/reaction/severity: the first given is allergySeverity; 
 
 test("AllergyIntolerance/reaction/note/authorString and AllergyIntolerance/reaction/note/time are not carried", () => {
   const timed = { ...source.reaction[0].note[0], time: "2015-06-02T10:00:00Z" };
-  const signed = convert(change(source, "reaction[0].note", [timed, { authorString: "Dr Rao" }]), { facts });
-  assert.deepEqual(signed.version, version);
+  const second = { text: "Rechecked at the visit." };
+  const signed = convert(change(source, "reaction[0].note", [timed, { ...second, authorString: "Dr Rao" }]), { facts });
+  const unsigned = convert(change(source, "reaction[0].note", [source.reaction[0].note[0], second]), { facts });
+  assert.deepEqual(signed.version, unsigned.version);
 });
 
 test("AllergyIntolerance/reaction/substance and AllergyIntolerance/reaction/exposureRoute are not carried", () => {

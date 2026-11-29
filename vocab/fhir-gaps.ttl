@@ -30,7 +30,7 @@ fhirr4:resourceIdRepeated a skos:Concept ;
   skos:broader bridge:idRepeated .
 
 fhirr4:narrative a skos:Concept ;
-  skos:prefLabel "A resource carries a human-readable narrative, which is carried only as the text of a report or a note or document that has no text attachment, and nothing carries any other."@en ;
+  skos:prefLabel "A DiagnosticReport's or a DocumentReference's narrative is carried only as the text of a report or a note, and where a text attachment is read instead or the reference makes no note, it is not carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
