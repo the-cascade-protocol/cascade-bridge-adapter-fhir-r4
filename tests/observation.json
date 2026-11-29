@@ -1,0 +1,56 @@
+{
+  "resourceType": "Observation",
+  "id": "obs-glucose-2",
+  "meta": {
+    "versionId": "2",
+    "lastUpdated": "2026-04-14T16:20:00Z"
+  },
+  "identifier": [
+    { "system": "https://lab.meridian.example/orders", "value": "GLU-2026-0414" }
+  ],
+  "status": "final",
+  "category": [
+    {
+      "coding": [
+        { "system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "laboratory" }
+      ]
+    }
+  ],
+  "code": {
+    "coding": [
+      { "system": "http://loinc.org", "code": "2345-7", "display": "Glucose [Mass/volume] in Serum or Plasma" },
+      { "system": "http://snomed.info/sct", "code": "166900001", "display": "Serum glucose level" }
+    ],
+    "text": "Glucose"
+  },
+  "subject": { "reference": "Patient/pat-conformance-1" },
+  "effectiveDateTime": "2026-04-14T08:05:00-04:00",
+  "issued": "2026-04-14T16:20:00Z",
+  "performer": [ { "reference": "Organization/org-lab-1" } ],
+  "valueQuantity": {
+    "value": 6.8,
+    "unit": "mmol/L",
+    "system": "http://unitsofmeasure.org",
+    "code": "mmol/L"
+  },
+  "interpretation": [
+    {
+      "coding": [
+        { "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation", "code": "H" }
+      ]
+    }
+  ],
+  "note": [ { "text": "Drawn after a twelve hour fast." } ],
+  "referenceRange": [
+    {
+      "low": { "value": 3.9, "unit": "mmol/L", "system": "http://unitsofmeasure.org", "code": "mmol/L" },
+      "high": { "value": 5.5, "unit": "mmol/L", "system": "http://unitsofmeasure.org", "code": "mmol/L" },
+      "type": {
+        "coding": [
+          { "system": "http://terminology.hl7.org/CodeSystem/referencerange-meaning", "code": "normal" }
+        ]
+      },
+      "text": "3.9 to 5.5 mmol/L"
+    }
+  ]
+}
