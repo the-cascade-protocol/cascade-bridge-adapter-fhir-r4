@@ -32,7 +32,6 @@ FHIR is HL7's, published under CC0. The media type is `application/fhir+json`. W
 - **Envelopes.** A resource arrives alone or as an entry of a Bundle. An entry holds the resource under `resource` and
   usually its `fullUrl`: an absolute URL on the server, or a `urn:uuid:` when the resource has no server address yet,
   which a reference elsewhere in the Bundle may name. The record is the entry, so the `fullUrl` stays with its resource.
-  The crate says where the resource stands in each envelope.
 - **JSON as FHIR writes it.** A primitive's id and extensions sit beside it in a member with a leading underscore
   (`birthDate`, `_birthDate`); in an array `given` and `_given` line up by position, `null` padding whichever has nothing
   there. Objects and arrays are never empty: an element with no content is absent. A contained resource is in its

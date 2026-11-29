@@ -14,9 +14,6 @@
       "bridge:docRootMemberName": "bridge:docRootMemberName",
       "bridge:docRootMemberValue": "bridge:docRootMemberValue",
       "bridge:jsonPathOfEachRecord": "bridge:jsonPathOfEachRecord",
-      "bridge:pathOfContentInRecord": "bridge:pathOfContentInRecord",
-      "bridge:pathOfContainedContentBelowContent": "bridge:pathOfContainedContentBelowContent",
-      "bridge:pathOfRecordKindBelowContent": "bridge:pathOfRecordKindBelowContent",
       "bridge:testManifest": "bridge:testManifest",
       "bridge:detectQuery": "bridge:detectQuery",
       "bridge:mapping": "bridge:mapping",
@@ -564,9 +561,6 @@
       "bridge:docRootMemberName": "resourceType",
       "bridge:docRootMemberValue": "Bundle",
       "bridge:jsonPathOfEachRecord": "$.entry[*]",
-      "bridge:pathOfContentInRecord": "/resource",
-      "bridge:pathOfContainedContentBelowContent": "/contained",
-      "bridge:pathOfRecordKindBelowContent": "/resourceType",
       "description": "A Bundle: each entry is a record, so its fullUrl stays with its resource; README.md, \"The source format\".",
       "bridge:sourceSchema": {
         "@id": "schema/fhir.schema.json#/definitions/Bundle_Entry"
@@ -578,9 +572,6 @@
       "name": "resource",
       "bridge:docRootMemberName": "resourceType",
       "bridge:jsonPathOfEachRecord": "$",
-      "bridge:pathOfContentInRecord": "",
-      "bridge:pathOfContainedContentBelowContent": "/contained",
-      "bridge:pathOfRecordKindBelowContent": "/resourceType",
       "description": "A resource alone: the document is the record.",
       "bridge:sourceSchema": {
         "@id": "schema/fhir.schema.json"
