@@ -1,3 +1,0 @@
-?body	?record	?at	?value
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#organizationTelecomNotCarried>	"/entry/0"	"/resource/telecom/0"	"+1 360 555 0142"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#organizationTelecomNotCarried>	"/entry/0"	"/resource/telecom/1"	"lab@example.org"

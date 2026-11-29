@@ -1,0 +1,33 @@
+{
+  "resourceType": "Bundle",
+  "type": "collection",
+  "entry": [
+    {
+      "fullUrl": "urn:uuid:5f9c1e60-0d43-4a7e-9b52-3f1e2a7c8d10",
+      "resource": {
+        "resourceType": "Patient",
+        "id": "pat-1",
+        "meta": { "versionId": "7", "lastUpdated": "2026-04-08T13:05:00Z" },
+        "gender": "female"
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:a2d4c7f1-6b3e-4c58-8e19-0d7b5a9e3f42",
+      "resource": {
+        "resourceType": "AllergyIntolerance",
+        "id": "alg-1",
+        "type": "allergy",
+        "patient": { "reference": "urn:uuid:5f9c1e60-0d43-4a7e-9b52-3f1e2a7c8d10" }
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/AllergyIntolerance/alg-2",
+      "resource": {
+        "resourceType": "AllergyIntolerance",
+        "id": "alg-2",
+        "type": "allergy",
+        "patient": { "reference": "Patient/pat-1" }
+      }
+    }
+  ]
+}
