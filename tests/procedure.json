@@ -1,0 +1,19 @@
+{
+  "resourceType": "Procedure",
+  "id": "proc-colonoscopy-1",
+  "meta": {
+    "versionId": "2",
+    "lastUpdated": "2026-03-09T16:40:00Z"
+  },
+  "status": "completed",
+  "code": {
+    "coding": [
+      { "system": "http://www.ama-assn.org/go/cpt", "code": "45378", "display": "Diagnostic colonoscopy" },
+      { "system": "http://snomed.info/sct", "code": "73761001", "display": "Colonoscopy" },
+      { "system": "http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets", "code": "G0105" }
+    ],
+    "text": "Colonoscopy"
+  },
+  "subject": { "reference": "Patient/pat-conformance-1" },
+  "performedDateTime": "2026-02-17"
+}
