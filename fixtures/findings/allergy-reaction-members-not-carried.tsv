@@ -1,8 +1,0 @@
-?body	?record	?at	?value
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#allergyReactionMemberNotCarried>	""	"/reaction/0/description"	"Hives within minutes of the first injection, spreading to the trunk"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#allergyReactionMemberNotCarried>	""	"/reaction/0/exposureRoute"	"Injected into the thigh"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#allergyReactionMemberNotCarried>	""	"/reaction/0/onset"	"2015-06-01T09:30:00Z"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#allergyReactionMemberNotCarried>	""	"/reaction/0/substance"	"Bicillin injection"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#allergyReactionMemberNotCarried>	""	"/reaction/1/description"	"Itching of the arms the next morning"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#noteAuthorAndTime>	""	"/reaction/0/note/0/authorString"	"/reaction/note/authorString"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#noteAuthorAndTime>	""	"/reaction/0/note/0/time"	"/reaction/note/time"

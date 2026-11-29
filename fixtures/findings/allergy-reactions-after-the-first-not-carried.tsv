@@ -1,3 +1,0 @@
-?body	?record	?at	?value
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#allergyReactionSeverityRepeated>	""	"/reaction/1/severity"	"severe"
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#allergyReactionSeverityRepeated>	""	"/reaction/2/severity"	"moderate"
