@@ -21,8 +21,7 @@ PREFIX foaf:     <http://xmlns.com/foaf/0.1/>
 # A procedure performed over a period is dated by the period's start, as the
 # vocabulary's procedure date takes the low of a C-CDA effectiveTime, unless it
 # also carries a performedDateTime, which FHIR allows only one of and which wins
-# as the date the source states outright; the end has no term, and the accounting
-# reports it.
+# as the date the source states outright; the end has no term.
 # A date is typed by the precision FHIR wrote it to: a year is an xsd:gYear, a
 # year and month an xsd:gYearMonth, a day an xsd:date, a time an xsd:dateTime.
 # A time written to the minute, as C-CDA on FHIR writes one, is padded to the

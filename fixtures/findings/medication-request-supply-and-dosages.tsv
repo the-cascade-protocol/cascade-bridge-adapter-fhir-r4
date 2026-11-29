@@ -1,6 +1,4 @@
-?body	?record	?at	?value	?count
-<https://datatracker.ietf.org/doc/html/draft-wright-json-schema-validation-01#section-6.28>	""			
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#dispenseQuantityNotCarried>	""	"/dispenseRequest/quantity"	"/dispenseRequest/quantity"	
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#dosageElementNotCarried>	""	"/dosageInstruction/0/timing/repeat/when/0"	"/dosageInstruction/timing/repeat/when"	2
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#doseQuantityNotCarried>	""	"/dosageInstruction/0/doseAndRate/1/doseQuantity"	"2"	
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#medicationDosageRepeated>	""	"/dosageInstruction/1/text"	"Take 1 extra tablet if a dose is missed."	
+?body	?record	?at	?value
+<https://datatracker.ietf.org/doc/html/draft-wright-json-schema-validation-01#section-6.28>	""		
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#doseQuantityNotCarried>	""	"/dosageInstruction/0/doseAndRate/1/doseQuantity"	"2"
+<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#medicationDosageRepeated>	""	"/dosageInstruction/1/text"	"Take 1 extra tablet if a dose is missed."

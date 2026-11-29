@@ -9,10 +9,9 @@ PREFIX bridge:  <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX cascade: <https://ns.cascadeprotocol.org/cascade#>
 PREFIX fhirr4:  <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 
-# Each narrative div narrative-text.rq does not carry, at the div, its path as
-# its value as the source accounting would give it: any resource's but a
-# report's or a note or document's, and theirs where a text attachment is the
-# text carried instead.
+# Each narrative div of a report or a document narrative-text.rq does not carry, at the div, its
+# path as its value: a report's or a note's where a text attachment is the text carried instead, and
+# a document reference's that makes no note. Any other resource's is a row of the count.
 
 CONSTRUCT {
   [] a oa:Annotation ;
@@ -47,6 +46,7 @@ WHERE {
   ?resource xyz:text ?narrative .
   ?narrative xyz:div ?div .
   ?resource xyz:resourceType ?resourceType .
+  FILTER (?resourceType IN ("DiagnosticReport", "DocumentReference"))
   BIND (CONCAT(?recordSelector, ?topStep, ?containedStep) AS ?resourcePointer)
   FILTER (!(NOT EXISTS {
             bridge:thisDocument cascade:sourceFormatVersion ?stated .

@@ -260,10 +260,9 @@ test("A Condition's category after the first, with a coding of another system, i
   assert.deepEqual(later.notes["/category/1"], { "fhirr4:conditionOrAllergyCategoryRepeated": "439401001" });
 });
 
-test("A Condition's category given as text alone is not carried, and is reported at its text", () => {
+test("A Condition's category given as text alone is not carried", () => {
   const texted = convert(change(source, "category", [{ text: "Problem" }]), { facts });
   assert.equal(texted.version["cascade:conditionCategory"], undefined);
-  assert.deepEqual(texted.notes["/category/0/text"], { "fhirr4:categoryTextNotCarried": "Problem" });
 });
 
 test("A Condition's category text beside a coding is that coding's label, and is not reported", () => {
@@ -272,16 +271,13 @@ test("A Condition's category text beside a coding is that coding's label, and is
   assert.equal(labelled.notes["/category/0/text"], undefined);
 });
 
-test("A Condition's identifier is not carried, and is reported at its place", () => {
+test("A Condition's identifier is not carried", () => {
   const identified = convert(change(source, "identifier", [{ system: "urn:oid:1.2.3.4", value: "ID-77" }]), { facts });
-  const reported = { "fhirr4:identifierCarriedForLabResultsAndOrganizationsOnly": "ID-77" };
-  assert.deepEqual(identified.notes["/identifier/0"], reported);
   assert.deepEqual(identified.version, version);
 });
 
-test("A Condition's recordedDate is not carried, and is reported at its place", () => {
+test("A Condition's recordedDate is not carried", () => {
   const recorded = convert(change(source, "recordedDate", "2022-01-01"), { facts });
-  assert.deepEqual(recorded.notes["/recordedDate"], { "fhirr4:recordedDate": "2022-01-01" });
   assert.deepEqual(recorded.version, version);
 });
 

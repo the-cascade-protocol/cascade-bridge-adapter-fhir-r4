@@ -165,75 +165,26 @@ test("AllergyIntolerance/reaction/severity: the first given is allergySeverity; 
 
 // Beyond the list: what the vocabulary has no term for, reported at the place that holds it.
 
-test("AllergyIntolerance/reaction/note/authorString and AllergyIntolerance/reaction/note/time are reported", () => {
+test("AllergyIntolerance/reaction/note/authorString and AllergyIntolerance/reaction/note/time are not carried", () => {
   const timed = { ...source.reaction[0].note[0], time: "2015-06-02T10:00:00Z" };
   const signed = convert(change(source, "reaction[0].note", [timed, { authorString: "Dr Rao" }]), { facts });
-  assert.deepEqual(signed.notes["/reaction/0/note/0/time"], { "fhirr4:noteAuthorAndTime": "/reaction/note/time" });
-  const author = { "fhirr4:noteAuthorAndTime": "/reaction/note/authorString" };
-  assert.deepEqual(signed.notes["/reaction/0/note/1/authorString"], author);
   assert.deepEqual(signed.version, version);
 });
 
-test("AllergyIntolerance/reaction/substance and AllergyIntolerance/reaction/exposureRoute are reported", () => {
+test("AllergyIntolerance/reaction/substance and AllergyIntolerance/reaction/exposureRoute are not carried", () => {
   const substance = { text: "Bicillin injection" };
   const exposureRoute = { text: "Injected into the thigh" };
   const reaction = { ...source.reaction[0], substance, exposureRoute };
   const routed = convert(change(source, "reaction[0]", reaction), { facts });
-  const notCarried = "fhirr4:allergyReactionMemberNotCarried";
-  assert.deepEqual(routed.notes["/reaction/0/substance"], { [notCarried]: "Bicillin injection" });
-  assert.deepEqual(routed.notes["/reaction/0/exposureRoute"], { [notCarried]: "Injected into the thigh" });
   assert.deepEqual(routed.version, version);
 });
 
-test("AllergyIntolerance/reaction/substance with no text holds its first coding display, else its first code", () => {
-  const notCarried = "fhirr4:allergyReactionMemberNotCarried";
-  const codeThenDisplays = [{ code: "1659263" }, { display: " " }, { display: "Penicillin G benzathine" }];
-  const withDisplay = convert(change(source, "reaction[0].substance", { text: " ", coding: codeThenDisplays }));
-  assert.deepEqual(withDisplay.notes["/reaction/0/substance"], { [notCarried]: "Penicillin G benzathine" });
-  const onlyCodes = [{ display: " " }, { code: "1659263" }, { code: "7980" }];
-  const withCode = convert(change(source, "reaction[0].substance", { text: " ", coding: onlyCodes }));
-  assert.deepEqual(withCode.notes["/reaction/0/substance"], { [notCarried]: "1659263" });
-});
-
-test("AllergyIntolerance/reaction/exposureRoute with no text holds its first display, else its first code", () => {
-  const onlyCodes = { coding: [{ display: " " }, { code: "78421000" }, { code: "34206005" }] };
-  const withCode = convert(change(source, "reaction[1].exposureRoute", onlyCodes));
-  const held = { "fhirr4:allergyReactionMemberNotCarried": "78421000" };
-  assert.deepEqual(withCode.notes["/reaction/1/exposureRoute"], held);
-});
-
-test("AllergyIntolerance/reaction/description and AllergyIntolerance/reaction/onset are reported holding it", () => {
+test("AllergyIntolerance/reaction/description and AllergyIntolerance/reaction/onset are not carried", () => {
   const description = "Itching of the arms the next morning";
   const onset = "2015-06-01T09:30:00Z";
   const reaction = { ...source.reaction[1], description, onset };
   const described = convert(change(source, "reaction[1]", reaction), { facts });
-  const notCarried = "fhirr4:allergyReactionMemberNotCarried";
-  assert.deepEqual(described.notes["/reaction/1/description"], { [notCarried]: description });
-  assert.deepEqual(described.notes["/reaction/1/onset"], { [notCarried]: onset });
   assert.deepEqual(described.version, version);
-});
-
-test("AllergyIntolerance/reaction/description that is blank is neither reported nor carried", () => {
-  const blank = convert(change(source, "reaction[0].description", "   "), { facts });
-  assert.equal(blank.notes["/reaction/0/description"], undefined);
-  assert.deepEqual(blank.version, version);
-});
-
-test("AllergyIntolerance/reaction/substance with nothing in it is not reported; a later reaction's still is", () => {
-  const systemOnly = { coding: [{ system: RXNORM }] };
-  const emptied = change(source, "reaction[0].substance", systemOnly);
-  const blank = convert(change(emptied, "reaction[1].substance", { text: "Penicillin" }), { facts });
-  const held = { "fhirr4:allergyReactionMemberNotCarried": "Penicillin" };
-  assert.equal(blank.notes["/reaction/0/substance"], undefined);
-  assert.deepEqual(blank.notes["/reaction/1/substance"], held);
-  assert.deepEqual(blank.version, version);
-});
-
-test("AllergyIntolerance/reaction/exposureRoute with nothing in it is neither reported nor carried", () => {
-  const emptied = { text: " ", coding: [{ display: " " }] };
-  const blank = convert(change(source, "reaction[0].exposureRoute", emptied), { facts });
-  assert.equal(blank.notes["/reaction/0/exposureRoute"], undefined);
-  assert.deepEqual(blank.version, version);
 });
 
 test("An AllergyIntolerance with no id is named by what it holds: same content, same record; other, another", () => {

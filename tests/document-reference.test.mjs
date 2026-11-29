@@ -237,22 +237,19 @@ test("DocumentReference/masterIdentifier of a urn:uuid is written in lower case"
   ]);
 });
 
-test("DocumentReference/custodian is not carried, and is reported at the custodian", () => {
+test("DocumentReference/custodian is not carried", () => {
   const kept = convert(change(source, "custodian", { reference: "Organization/keeper" }), { facts });
-  assert.deepEqual(kept.notes["/custodian"], { "fhirr4:documentReferenceCustodianNotCarried": "Organization/keeper" });
   assert.deepEqual(kept.version["prov:wasAttributedTo"], version["prov:wasAttributedTo"]);
 });
 
-test("DocumentReference/context/encounter is not carried, and is reported", () => {
+test("DocumentReference/context/encounter is not carried", () => {
   const visited = convert(change(source, "context", { encounter: [{ reference: "Encounter/e1" }] }), { facts });
-  const reported = { "fhirr4:encounterNotCarried": "/context/encounter/reference" };
-  assert.deepEqual(visited.notes["/context/encounter/0/reference"], reported);
+  assert.deepEqual(visited.version, version);
 });
 
-test("DocumentReference/identifier is not carried, and is reported", () => {
+test("DocumentReference/identifier is not carried", () => {
   const identified = convert(change(source, "identifier", [{ system: "urn:example", value: "d-1" }]), { facts });
-  const reported = { "fhirr4:identifierCarriedForLabResultsAndOrganizationsOnly": "d-1" };
-  assert.deepEqual(identified.notes["/identifier/0"], reported);
+  assert.deepEqual(identified.version, convert(change(source, "identifier", undefined), { facts }).version);
 });
 
 // This test holds a suspected defect: an empty type/text should not hide a coding's display.

@@ -14,15 +14,7 @@ PREFIX cascade: <https://ns.cascadeprotocol.org/cascade#>
 # an allergy states, the first a condition states with a coding of FHIR's condition-category
 # system, and the first severity of its reactions. Each other category an allergy states or
 # a condition states with a coding, at the category, and each other reaction's severity, at
-# the severity. A category a condition gives as text alone is reported by
-# category-text-findings.rq.
-#
-# A reaction's substance, onset, description and exposure route have no home in the
-# vocabulary, whose allergen and onset are the allergy's own, so each with something in it is
-# reported at the member: a substance or an exposure route holds something where its text or
-# the code or display of one of its codings is not blank, the others where their text is not
-# blank. A substance or an exposure route's value is its text where that holds something, else
-# the first display of its codings that holds something, else the first such code.
+# the severity.
 
 CONSTRUCT {
   [] a oa:Annotation ;
@@ -106,52 +98,6 @@ WHERE {
     }
     BIND (CONCAT("/reaction/", STR(xsd:integer(STRAFTER(STR(?reactionSlot), "#_")) - 1), "/severity") AS ?step)
     BIND (fhirr4:allergyReactionSeverityRepeated AS ?gap)
-  }
-  UNION
-  {
-    ?resource xyz:resourceType "AllergyIntolerance" .
-    ?resource xyz:reaction ?reactions . ?reactions ?reactionSlot ?reaction .
-    FILTER (STRSTARTS(STR(?reactionSlot), STR(rdf:_)))
-    BIND (CONCAT("/reaction/", STR(xsd:integer(STRAFTER(STR(?reactionSlot), "#_")) - 1)) AS ?reactionStep)
-    {
-      ?reaction ?member ?value .
-      FILTER (?member IN (xyz:description, xyz:onset) && isLiteral(?value) && REPLACE(STR(?value), "^\\s+|\\s+$", "") != "")
-      BIND (CONCAT("/", STRAFTER(STR(?member), "http://sparql.xyz/facade-x/data/")) AS ?memberStep)
-    }
-    UNION
-    {
-      ?reaction ?member ?concept .
-      FILTER (?member IN (xyz:substance, xyz:exposureRoute))
-      FILTER (EXISTS { ?concept xyz:text ?conceptHeld . FILTER (REPLACE(STR(?conceptHeld), "^\\s+|\\s+$", "") != "") }
-              || EXISTS {
-                   ?concept xyz:coding ?codings . ?codings ?codingSlot ?coding .
-                   { ?coding xyz:code ?codingHeld } UNION { ?coding xyz:display ?codingHeld }
-                   FILTER (STRSTARTS(STR(?codingSlot), STR(rdf:_)) && REPLACE(STR(?codingHeld), "^\\s+|\\s+$", "") != "")
-                 })
-      OPTIONAL { ?concept xyz:text ?conceptText . FILTER (REPLACE(STR(?conceptText), "^\\s+|\\s+$", "") != "") }
-      OPTIONAL {
-        ?concept xyz:coding ?displayCodings . ?displayCodings ?displaySlot ?displayCoding . ?displayCoding xyz:display ?firstDisplay .
-        FILTER (STRSTARTS(STR(?displaySlot), STR(rdf:_)) && REPLACE(STR(?firstDisplay), "^\\s+|\\s+$", "") != "")
-        FILTER NOT EXISTS {
-          ?displayCodings ?earlierDisplaySlot ?earlierDisplayCoding . ?earlierDisplayCoding xyz:display ?earlierDisplay .
-          FILTER (STRSTARTS(STR(?earlierDisplaySlot), STR(rdf:_)) && REPLACE(STR(?earlierDisplay), "^\\s+|\\s+$", "") != ""
-                  && xsd:integer(STRAFTER(STR(?earlierDisplaySlot), "#_")) < xsd:integer(STRAFTER(STR(?displaySlot), "#_")))
-        }
-      }
-      OPTIONAL {
-        ?concept xyz:coding ?codeCodings . ?codeCodings ?codeSlot ?codeCoding . ?codeCoding xyz:code ?firstCode .
-        FILTER (STRSTARTS(STR(?codeSlot), STR(rdf:_)) && REPLACE(STR(?firstCode), "^\\s+|\\s+$", "") != "")
-        FILTER NOT EXISTS {
-          ?codeCodings ?earlierCodeSlot ?earlierCodeCoding . ?earlierCodeCoding xyz:code ?earlierCode .
-          FILTER (STRSTARTS(STR(?earlierCodeSlot), STR(rdf:_)) && REPLACE(STR(?earlierCode), "^\\s+|\\s+$", "") != ""
-                  && xsd:integer(STRAFTER(STR(?earlierCodeSlot), "#_")) < xsd:integer(STRAFTER(STR(?codeSlot), "#_")))
-        }
-      }
-      BIND (COALESCE(?conceptText, ?firstDisplay, ?firstCode) AS ?value)
-      BIND (CONCAT("/", STRAFTER(STR(?member), "http://sparql.xyz/facade-x/data/")) AS ?memberStep)
-    }
-    BIND (CONCAT(?reactionStep, ?memberStep) AS ?step)
-    BIND (fhirr4:allergyReactionMemberNotCarried AS ?gap)
   }
   BIND (CONCAT(?topStep, ?containedStep, ?step) AS ?pointer)
 }

@@ -148,18 +148,17 @@ test("A Patient's deceasedDateTime that is not a FHIR date is not carried, and i
   assert.deepEqual(impossible.notes["/deceasedDateTime"], { "fhirr4:dateNotCarried": "2026-13-01" });
 });
 
-test("A Patient's identifier is not carried, and is reported at its place", () => {
+test("A Patient's identifier is not carried", () => {
   const mrn = convert(change(source, "identifier", [{ system: "http://example.org/mrn", value: "MRN-1" }]), { facts });
-  const reported = { "fhirr4:identifierCarriedForLabResultsAndOrganizationsOnly": "MRN-1" };
-  assert.deepEqual(mrn.notes["/identifier/0"], reported);
+  assert.deepEqual(mrn.version, convert(change(source, "identifier", undefined), { facts }).version);
 });
 
-test("A Patient's address is not carried, and is reported at its place", () => {
+test("A Patient's address is not carried", () => {
   const home = convert(change(source, "address", [{ text: "1 Main Street" }]), { facts });
-  assert.deepEqual(home.notes["/address/0"], { "fhirr4:addressCarriedForOrganizationsOnly": "1 Main Street" });
+  assert.deepEqual(home.version, convert(change(source, "address", undefined), { facts }).version);
 });
 
-test("A Patient's telecom is not carried, and is reported at its place", () => {
+test("A Patient's telecom is not carried", () => {
   const phone = convert(change(source, "telecom", [{ system: "phone", value: "555-0100" }]), { facts });
-  assert.deepEqual(phone.notes["/telecom/0"], { "fhirr4:patientTelecomNotCarried": "555-0100" });
+  assert.deepEqual(phone.version, convert(change(source, "telecom", undefined), { facts }).version);
 });

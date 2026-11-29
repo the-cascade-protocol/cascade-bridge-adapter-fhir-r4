@@ -1,5 +1,4 @@
 ?body	?record	?at	?value
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#codedValueText>	"/entry/0"	"/resource/courseOfTherapyType/text"	"/resource/courseOfTherapyType/text"
 <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#courseOfTherapyTypeNotMapped>	"/entry/1"	"/resource/courseOfTherapyType/coding/0/code"	"chronic"
 <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#expectedSupplyDurationBound>	"/entry/0"	"/resource/dispenseRequest/expectedSupplyDuration/comparator"	">="
 <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#expectedSupplyDurationNotCarried>	"/entry/1"	"/resource/dispenseRequest/expectedSupplyDuration"	"packs"

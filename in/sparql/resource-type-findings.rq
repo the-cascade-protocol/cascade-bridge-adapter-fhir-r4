@@ -9,16 +9,13 @@ PREFIX bridge:  <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX fhirr4:  <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 PREFIX cascade: <https://ns.cascadeprotocol.org/cascade#>
 
-# An Observation is reported by observation-findings.rq, and a DocumentReference
-# that makes no record by report-and-note-findings.rq. A Medication is read
+# A Medication and an Organization the adapter makes no record of, reported whole. A Medication is read
 # through the medication whose reference resolves to it, as medication-table.rq
 # says, so only one no reference resolves to is reported; an Organization is
 # read where it is from a server, or where a document's custodian or author, or a
 # Diagnostic Implication's performer, resolves to it, as organization-table.rq
 # says, and has an identifier organization.rq names it by, so only another is
-# reported whole. Each contact point with a value that is not blank of an
-# Organization that is read is reported at the contact point instead: no Cascade
-# predicate carries one.
+# reported. Every other type has no mapping and is a row of the count.
 
 CONSTRUCT {
   [] a oa:Annotation ;
@@ -78,35 +75,22 @@ WHERE {
                fhirr4:organizationIdentifierSystem ?organizationIdentifierSystem .
            }),
            false) AS ?organizationIsRead)
-  OPTIONAL {
-    ?resource xyz:telecom ?contactPoints . ?contactPoints ?contactSlot ?contactPoint .
-    FILTER (STRSTARTS(STR(?contactSlot), STR(rdf:_)) && ?organizationIsRead)
-    ?contactPoint xyz:value ?contactValue .
-    FILTER (REPLACE(STR(?contactValue), "^\\s+|\\s+$", "") != "")
-  }
-  BIND (IF(?organizationIsRead,
-           IF(BOUND(?contactValue), fhirr4:organizationTelecomNotCarried, 1/0),
-           IF(?type NOT IN ("AllergyIntolerance", "Condition", "Immunization", "Procedure", "Patient",
-                            "MedicationRequest", "MedicationStatement", "MedicationDispense", "Observation",
-                            "DiagnosticReport", "DocumentReference")
-              && (?type != "Medication" || NOT EXISTS {
-                    ?resolving fhirr4:medicationReferenceFrom ?from ;
-                      fhirr4:medicationReferenceTo ?key ;
-                      fhirr4:medicationScope ?scope .
-                    ?held fhirr4:medicationAt ?medicationPointer ;
-                      fhirr4:medicationKey ?key ;
-                      fhirr4:medicationScope ?scope .
-                    FILTER NOT EXISTS {
-                      ?rival fhirr4:medicationAt ?rivalPointer ;
-                        fhirr4:medicationKey ?key ;
-                        fhirr4:medicationScope ?scope .
-                      FILTER (?rivalPointer != ?medicationPointer)
-                    }
-                  }),
-              fhirr4:resourceTypeNotMapped, 1/0)) AS ?gap)
-  FILTER (BOUND(?gap))
-  BIND (IF(?organizationIsRead, ?contactValue, ?type) AS ?value)
-  BIND (IF(?organizationIsRead,
-           CONCAT(?resourcePointer, "/telecom/", STR(xsd:integer(STRAFTER(STR(?contactSlot), "#_")) - 1)),
-           ?resourcePointer) AS ?pointer)
+  FILTER (?type IN ("Medication", "Organization") && !?organizationIsRead)
+  FILTER (?type != "Medication" || NOT EXISTS {
+    ?resolving fhirr4:medicationReferenceFrom ?from ;
+      fhirr4:medicationReferenceTo ?key ;
+      fhirr4:medicationScope ?scope .
+    ?held fhirr4:medicationAt ?medicationPointer ;
+      fhirr4:medicationKey ?key ;
+      fhirr4:medicationScope ?scope .
+    FILTER NOT EXISTS {
+      ?rival fhirr4:medicationAt ?rivalPointer ;
+        fhirr4:medicationKey ?key ;
+        fhirr4:medicationScope ?scope .
+      FILTER (?rivalPointer != ?medicationPointer)
+    }
+  })
+  BIND (fhirr4:resourceTypeNotMapped AS ?gap)
+  BIND (?type AS ?value)
+  BIND (?resourcePointer AS ?pointer)
 }

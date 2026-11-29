@@ -9,15 +9,8 @@ PREFIX bridge:  <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX fhirr4:  <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 PREFIX cascade: <https://ns.cascadeprotocol.org/cascade#>
 
-# Each identifier and each address of a resource a mapping reads that no mapping
-# carries: an identifier is carried for a lab result, which lab-result-identifiers.rq
-# writes, and for an Organization, which organization.rq and
-# organization-from-server.rq write, and an address for an Organization alone. Every
-# other record's, a patient's address and any record's identifier among them, is
-# reported at the identifier or the address, above the parts its accounting
-# entries name the one gap for. An Organization no record is made of is reported
-# whole by resource-type-findings.rq, and one whose record another gives the
-# version of by organization-findings.rq.
+# Each identifier of a variant or a diagnostic implication, at the identifier: an Observation's identifier is
+# carried for a lab result, which lab-result-identifiers.rq writes, and for no other kind of Observation.
 
 CONSTRUCT {
   [] a oa:Annotation ;
@@ -55,43 +48,15 @@ WHERE {
   BIND (CONCAT(?topStep, ?containedStep) AS ?resourceStep)
   BIND (CONCAT(?recordSelector, ?resourceStep) AS ?resourcePointer)
   ?resource xyz:resourceType ?type .
-  FILTER (?type IN ("AllergyIntolerance", "Condition", "Immunization", "Procedure", "Patient",
-                    "MedicationRequest", "MedicationStatement", "MedicationDispense", "DiagnosticReport")
-          || (?type = "DocumentReference" && EXISTS { ?note fhirr4:noteOrDocumentAt ?resourcePointer })
-          || (?type = "Observation" && EXISTS {
-               { ?variantRow fhirr4:variantAt ?resourcePointer }
-               UNION { ?interpretationRow fhirr4:interpretationAt ?resourcePointer }
-             })
-          || (?type = "Medication" && EXISTS {
-               ?resolving fhirr4:medicationReferenceFrom ?from ;
-                 fhirr4:medicationReferenceTo ?key ;
-                 fhirr4:medicationScope ?scope .
-               ?held fhirr4:medicationAt ?resourcePointer ;
-                 fhirr4:medicationKey ?key ;
-                 fhirr4:medicationScope ?scope .
-               FILTER NOT EXISTS {
-                 ?rival fhirr4:medicationAt ?rivalPointer ;
-                   fhirr4:medicationKey ?key ;
-                   fhirr4:medicationScope ?scope .
-                 FILTER (?rivalPointer != ?resourcePointer)
-               }
-             }))
-  {
-    ?resource xyz:identifier ?items .
-    ?items ?slot ?item .
-    FILTER (STRSTARTS(STR(?slot), STR(rdf:_)))
-    OPTIONAL { ?item xyz:value ?value }
-    BIND ("/identifier/" AS ?list)
-    BIND (fhirr4:identifierCarriedForLabResultsAndOrganizationsOnly AS ?gap)
-  }
-  UNION
-  {
-    ?resource xyz:address ?items .
-    ?items ?slot ?item .
-    FILTER (STRSTARTS(STR(?slot), STR(rdf:_)))
-    OPTIONAL { ?item xyz:text ?value }
-    BIND ("/address/" AS ?list)
-    BIND (fhirr4:addressCarriedForOrganizationsOnly AS ?gap)
-  }
+  FILTER (?type = "Observation" && EXISTS {
+            { ?variantRow fhirr4:variantAt ?resourcePointer }
+            UNION { ?interpretationRow fhirr4:interpretationAt ?resourcePointer }
+          })
+  ?resource xyz:identifier ?items .
+  ?items ?slot ?item .
+  FILTER (STRSTARTS(STR(?slot), STR(rdf:_)))
+  OPTIONAL { ?item xyz:value ?value }
+  BIND ("/identifier/" AS ?list)
+  BIND (fhirr4:identifierCarriedForLabResultsAndOrganizationsOnly AS ?gap)
   BIND (CONCAT(?resourceStep, ?list, STR(xsd:integer(STRAFTER(STR(?slot), "#_")) - 1)) AS ?pointer)
 }

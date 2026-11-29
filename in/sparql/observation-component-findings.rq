@@ -10,9 +10,7 @@ PREFIX fhirr4:  <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 PREFIX cascade: <https://ns.cascadeprotocol.org/cascade#>
 PREFIX skos:    <http://www.w3.org/2004/02/skos/core#>
 
-# What an Observation's components give that no mapping reads. A component's
-# code or coded answer given as text with no coding is reported as that text;
-# text beside a coding is that coding's label and is not. Every coding's code,
+# What an Observation's components give that no mapping reads. Every coding's code,
 # and a coded answer's display, is reported but for the members that
 # variant.rq and variant-interpretation.rq read or variant-findings.rq and
 # variant-interpretation-findings.rq report, and the display beside a code that
@@ -26,8 +24,7 @@ PREFIX skos:    <http://www.w3.org/2004/02/skos/core#>
 # component's code, and of its answer's LOINC coding that is one of the five
 # answers, with the display of that coding. So another coding of those
 # components, a display beside a code that is not read, and any member of any
-# other component or Observation, is reported here. The rest of a component, its quantities, ranges and string, is
-# reported by its entries of the source accounting.
+# other component or Observation, is reported here.
 
 CONSTRUCT {
   [] a oa:Annotation ;
@@ -71,20 +68,6 @@ WHERE {
   BIND (CONCAT(?resourcePointer, "/component/", STR(xsd:integer(STRAFTER(STR(?componentSlot), "#_")) - 1)) AS ?componentPointer)
 
   {
-    ?component xyz:code ?concept .
-    ?concept xyz:text ?value .
-    FILTER NOT EXISTS { ?concept xyz:coding ?anyCoding }
-    BIND ("/code/text" AS ?step)
-  }
-  UNION
-  {
-    ?component xyz:valueCodeableConcept ?concept .
-    ?concept xyz:text ?value .
-    FILTER NOT EXISTS { ?concept xyz:coding ?anyCoding }
-    BIND ("/valueCodeableConcept/text" AS ?step)
-  }
-  UNION
-  {
     {
       ?component xyz:code ?concept .
       BIND ("/code" AS ?conceptStep)
@@ -109,8 +92,8 @@ WHERE {
     BIND (CONCAT(?conceptStep, "/coding/", STR(xsd:integer(STRAFTER(STR(?codingSlot), "#_")) - 1), "/",
                  ?memberName) AS ?step)
   }
-  BIND (BOUND(?conceptStep) && EXISTS { ?variant fhirr4:variantAt ?recordPointer } AS ?onVariant)
-  BIND (BOUND(?conceptStep) && EXISTS { ?interpretation fhirr4:interpretationAt ?recordPointer } AS ?onInterpretation)
+  BIND (EXISTS { ?variant fhirr4:variantAt ?recordPointer } AS ?onVariant)
+  BIND (EXISTS { ?interpretation fhirr4:interpretationAt ?recordPointer } AS ?onInterpretation)
   BIND (?onVariant && EXISTS {
          ?component xyz:code ?readConcept . ?readConcept xyz:coding ?readCodings .
          ?readCodings ?readSlot ?readCoding .
@@ -135,8 +118,7 @@ WHERE {
          ?readCoding xyz:system "http://loinc.org" ;
            xyz:code "53037-8" .
        } AS ?isClassification)
-  FILTER (!BOUND(?conceptStep)
-          || !(
+  FILTER (!(
                (?conceptStep = "/code"
                 && EXISTS { ?coding xyz:system "http://loinc.org" }
                 && ((?onVariant && ?value IN ("48004-6", "81252-9", "48018-6"))

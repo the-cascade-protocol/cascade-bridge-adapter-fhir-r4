@@ -301,8 +301,8 @@ test("MedicationRequest/intent outside the eight is not carried, and is reported
   assert.deepEqual(outside.notes["/intent"], { "fhirr4:medicationRequestIntentNotMapped": "refill" });
 });
 
-test("MedicationRequest/note/text is reported, not carried", () => {
-  assert.deepEqual(notes["/note/0/text"], { "fhirr4:medicationNote": "Recheck lipid panel in three months." });
+test("MedicationRequest/note/text is not carried", () => {
+  assert.deepEqual(convert(change(source, "note", undefined), { facts }).version, version);
 });
 
 test("MedicationRequest/medicationReference/reference that names no Medication of the document is reported", () => {
@@ -517,10 +517,9 @@ test("MedicationRequest/subject/reference to a Group names no patient, and is re
   assert.deepEqual(toGroup.notes["/subject/reference"], { "fhirr4:referenceNotToAPatient": "Group/g1" });
 });
 
-test("MedicationRequest/identifier is not carried, and is reported", () => {
+test("MedicationRequest/identifier is not carried", () => {
   const identified = convert(change(source, "identifier", [{ system: "urn:x", value: "rx-77" }]), { facts });
-  const note = identified.notes["/identifier/0"];
-  assert.deepEqual(note, { "fhirr4:identifierCarriedForLabResultsAndOrganizationsOnly": "rx-77" });
+  assert.deepEqual(identified.version, convert(change(source, "identifier", undefined), { facts }).version);
 });
 
 test("MedicationRequest contained in another resource is read at its place in it, as a request on its own is", () => {

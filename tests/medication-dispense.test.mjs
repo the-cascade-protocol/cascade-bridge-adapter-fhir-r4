@@ -180,21 +180,17 @@ test("MedicationDispense is a record of its own kind: no prescribedOrReported, n
   assert.equal(dosed.version["cascade:structuredDosage"], undefined);
 });
 
-test("MedicationDispense/note/text is reported, not carried", () => {
-  assert.deepEqual(notes["/note/0/text"], { "fhirr4:medicationNote": "Counselled on grapefruit juice." });
+test("MedicationDispense/note/text is not carried", () => {
+  assert.deepEqual(convert(change(source, "note", undefined), { facts }).version, version);
 });
 
-test("MedicationDispense/type, category, performer and the other elements no mapping reads are reported", () => {
+test("MedicationDispense/type, category, performer and the other elements no mapping reads are not carried", () => {
   const elements = ["type", "category", "statusReasonCodeableConcept", "statusReasonReference", "partOf", "context",
     "supportingInformation", "performer", "location", "destination", "receiver", "dosageInstruction", "substitution",
     "detectedIssue", "eventHistory"];
   let stated = source;
   for (const element of elements) stated = change(stated, element, [{ text: "x" }]);
-  const reported = convert(stated, { facts });
-  for (const element of elements) {
-    const note = { "fhirr4:medicationDispenseElementNotCarried": `/${element}` };
-    assert.deepEqual(reported.notes[`/${element}`], note, element);
-  }
+  assert.deepEqual(convert(stated, { facts }).version, version);
 });
 
 test("MedicationDispense/subject/reference to a Group names no patient, and is reported", () => {
@@ -203,15 +199,14 @@ test("MedicationDispense/subject/reference to a Group names no patient, and is r
   assert.deepEqual(toGroup.notes["/subject/reference"], { "fhirr4:referenceNotToAPatient": "Group/g1" });
 });
 
-test("MedicationDispense/identifier is not carried, and is reported", () => {
+test("MedicationDispense/identifier is not carried", () => {
   const identified = convert(change(source, "identifier", [{ value: "RX-77" }]), { facts });
-  const note = identified.notes["/identifier/0"];
-  assert.deepEqual(note, { "fhirr4:identifierCarriedForLabResultsAndOrganizationsOnly": "RX-77" });
+  assert.deepEqual(identified.version, convert(change(source, "identifier", undefined), { facts }).version);
 });
 
-test("MedicationDispense/subject/display is not carried, and is reported", () => {
+test("MedicationDispense/subject/display is not carried", () => {
   const named = convert(change(source, "subject.display", "Pat Conformance"), { facts });
-  assert.deepEqual(named.notes["/subject/display"], { "fhirr4:referenceDisplay": "Pat Conformance" });
+  assert.deepEqual(named.version, version);
 });
 
 test("MedicationDispense/daysSupply with only a system is reported at the days' supply, holding it", () => {

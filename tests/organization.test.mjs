@@ -103,24 +103,14 @@ test("An Organization's address with no text and no part is no address", () => {
   assert.equal(addressOf({ text: "", city: "" }), undefined);
 });
 
-test("An Organization's contact points are not carried, and each with a value is reported at its place", () => {
-  const phone = { system: "phone", value: "555-0100" };
-  const contacts = [phone, { system: "email", value: " " }, { system: "fax" }];
+test("An Organization's contact points are not carried", () => {
+  const contacts = [{ system: "phone", value: "555-0100" }, { system: "email", value: " " }, { system: "fax" }];
   const contacted = convert(change(source, "telecom", contacts), { facts });
-  assert.deepEqual(contacted.notes["/telecom/0"], { "fhirr4:organizationTelecomNotCarried": "555-0100" });
-  assert.equal(contacted.notes["/telecom/1"], undefined);
-  assert.equal(contacted.notes["/telecom/2"], undefined);
+  assert.deepEqual(contacted.version, convert(change(source, "telecom", undefined), { facts }).version);
 });
 
-test("An Organization a document names reports its contact points too, at its place in the entry", () => {
-  const contacted = change(source, "telecom", [{ system: "email", value: "records@example.org" }]);
-  const reported = { "fhirr4:organizationTelecomNotCarried": "records@example.org" };
-  assert.deepEqual(asCustodian(contacted).notes["/resource/telecom/0"], reported);
-});
-
-test("A document's Composition is no record: it is reported whole, at its entry", () => {
-  const reported = reportedWithoutRecord(named([source], source), { at: "/entry/0" });
-  assert.equal(reported["/resource"]["fhirr4:resourceTypeNotMapped"], "Composition");
+test("A document's Composition is no record", () => {
+  assert.doesNotThrow(() => reportedWithoutRecord(named([source], source), { at: "/entry/0" }));
 });
 
 test("An Organization's meta/lastUpdated that is no FHIR instant is not carried, and is reported", () => {

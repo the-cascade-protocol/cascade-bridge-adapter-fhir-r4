@@ -1,3 +1,2 @@
 ?body	?record	?at	?value
 <https://datatracker.ietf.org/doc/html/draft-wright-json-schema-validation-01#section-6.28>	""		
-<https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#medicationNote>	""	"/note/0/text"	"Patient reports taking an over-the-counter antihistamine most evenings."

@@ -145,16 +145,13 @@ test("An Immunization's occurrenceDateTime that is not a FHIR date is not carrie
   assert.deepEqual(impossible.notes["/occurrenceDateTime"], { "fhirr4:dateNotCarried": "2026-02-30" });
 });
 
-test("An Immunization's encounter is not carried, and is reported at its reference", () => {
+test("An Immunization's encounter is not carried", () => {
   const encountered = convert(change(source, "encounter", { reference: "Encounter/enc-1" }), { facts });
-  const reported = { "fhirr4:encounterNotCarried": "/encounter/reference" };
-  assert.deepEqual(encountered.notes["/encounter/reference"], reported);
   assert.deepEqual(encountered.version, version);
 });
 
-test("An Immunization's primarySource is not carried, and is reported at its place", () => {
+test("An Immunization's primarySource is not carried", () => {
   const sourced = convert(change(source, "primarySource", true), { facts });
-  assert.deepEqual(sourced.notes["/primarySource"], { "fhirr4:immunizationPrimarySource": "/primarySource" });
   assert.deepEqual(sourced.version, version);
 });
 

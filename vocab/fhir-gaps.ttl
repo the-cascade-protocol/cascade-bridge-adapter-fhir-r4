@@ -18,18 +18,8 @@ fhirr4:administrativeGenderNotMapped a skos:Concept ;
   skos:broader bridge:valueNotMapped ;
   sh:resultSeverity sh:Warning .
 
-fhirr4:recordedDate a skos:Concept ;
-  skos:prefLabel "An allergy or a condition carries the date it was first recorded, and no Cascade predicate carries it."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:noPredicate .
-
-fhirr4:referenceDisplay a skos:Concept ;
-  skos:prefLabel "A reference carries a display string beside the resource it points at, and no Cascade predicate carries it."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:noPredicate .
-
 fhirr4:resourceTypeNotMapped a skos:Concept ;
-  skos:prefLabel "A resource is of a type this release of the adapter does not map, and nothing in it is carried."@en ;
+  skos:prefLabel "A Medication that no reference resolves to, or an Organization this release of the adapter makes no record of, is not carried, and nothing in it is."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:elementNotCarried ;
   sh:resultSeverity sh:Warning .
@@ -43,16 +33,6 @@ fhirr4:narrative a skos:Concept ;
   skos:prefLabel "A resource carries a human-readable narrative, which is carried only as the text of a report or a note or document that has no text attachment, and nothing carries any other."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
-
-fhirr4:serverSource a skos:Concept ;
-  skos:prefLabel "A resource's metadata names the system its server received it from, and no Cascade predicate carries it."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:noPredicate .
-
-fhirr4:procedureReason a skos:Concept ;
-  skos:prefLabel "A procedure references the resource it was performed for, and no Cascade predicate carries the link."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:noPredicate .
 
 fhirr4:referenceWithoutServer a skos:Concept ;
   skos:prefLabel "A resource references its patient relative to a server, in a document from no known server, so the reference names no record and nothing carries it."@en ;
@@ -96,11 +76,6 @@ fhirr4:medicationReferenceUnresolved a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
-fhirr4:medicationNote a skos:Concept ;
-  skos:prefLabel "A medication carries a note, and no Cascade predicate carries it."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:noPredicate .
-
 fhirr4:ndcNotNormalised a skos:Concept ;
   skos:prefLabel "An NDC not in the 10-digit hyphenated forms 4-4-2, 5-3-2 or 5-4-1, nor 11 digits, so no 11-digit form can be made of it."@en ;
   skos:inScheme fhirr4:gaps ;
@@ -111,11 +86,6 @@ fhirr4:medicationDosageRepeated a skos:Concept ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
-
-fhirr4:effectivePeriodEndNotCarried a skos:Concept ;
-  skos:prefLabel "A lab result, a diagnostic report or a variant carries the end of the period it was performed over or its results are about, and no Cascade predicate carries it; a medication statement's is carried."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:carriedWithLoss .
 
 fhirr4:variantDerivedFromNotCarried a skos:Concept ;
   skos:prefLabel "A variant references the resources it is derived from, and no Cascade predicate carries the link; a diagnostic implication's link to a variant is carried."@en ;
@@ -139,26 +109,6 @@ fhirr4:allergyReactionSeverityRepeated a skos:Concept ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
-
-fhirr4:allergyReactionMemberNotCarried a skos:Concept ;
-  skos:prefLabel "A reaction of an allergy states a substance, an onset, a description or an exposure route, and no Cascade predicate carries it: the allergen and the onset the vocabulary holds are the allergy's own."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:noPredicate .
-
-fhirr4:patientTelecomNotCarried a skos:Concept ;
-  skos:prefLabel "A patient states a contact point, a phone number or an email address, and no Cascade predicate carries it."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:noPredicate .
-
-fhirr4:organizationTelecomNotCarried a skos:Concept ;
-  skos:prefLabel "An organization states a contact point, a phone number or an email address, and no Cascade predicate carries it."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:noPredicate .
-
-fhirr4:codedValueText a skos:Concept ;
-  skos:prefLabel "A coded value carries text beside its coding, such as a therapy course type's, an interpretation's or an absent reason's, and no Cascade predicate carries it."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:noPredicate .
 
 fhirr4:labResultRangeRepeated a skos:Concept ;
   skos:prefLabel "A lab result carries more than one reference range, and only the first is carried."@en ;
@@ -265,7 +215,7 @@ fhirr4:performerCarriedOnlyAsOneOrganizationRecord a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:identifierCarriedForLabResultsAndOrganizationsOnly a skos:Concept ;
-  skos:prefLabel "A resource's business identifiers are carried for a lab result, which the matcher compares within one organization, and for an Organization a document names, which is named by one, or one from a server, whose version states them; any other record's are not, since nothing reads them. An identifier's assigner (Identifier.assigner) is not read: the organization a lab result's identifier belongs to is the one its document names as custodian or author."@en ;
+  skos:prefLabel "A variant's or a diagnostic implication's business identifiers are not carried: an Observation's are carried for a lab result alone, which the matcher compares within one organization."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -286,11 +236,6 @@ fhirr4:absentReasonNotCarried a skos:Concept ;
 
 fhirr4:duplicateOrganizationNotCarried a skos:Concept ;
   skos:prefLabel "Two Organizations of one document carry the identifier one organization record is named by, and the record's one version is read from the one a custodian names, else the first: a name, an identifier or an address only the other holds is not carried."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:carriedWithLoss .
-
-fhirr4:addressCarriedForOrganizationsOnly a skos:Concept ;
-  skos:prefLabel "An address is carried only for an Organization a document names, as its record's version's cascade:organizationAddress: any other resource's address, a patient's among them, is not, since no Cascade predicate carries it, and nor is an Organization's whose record another Organization of the document gives the version of."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -315,11 +260,6 @@ fhirr4:labResultInterpretationNotCarried a skos:Concept ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
-fhirr4:dispenseQuantityNotCarried a skos:Concept ;
-  skos:prefLabel "A prescription states the quantity its dispense supplies, and no Cascade predicate carries it, so a supply is not computed from the quantity and the dose."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:noPredicate .
-
 fhirr4:expectedSupplyDurationNotCarried a skos:Concept ;
   skos:prefLabel "A prescription's expected supply duration is not carried at all, its number, unit and code with it: it is in none of UCUM's seven units of time FHIR's Duration allows, its number is absent, in no decimal form or outside the range a decimal is carried in, or its comparator is none of R4's four."@en ;
   skos:inScheme fhirr4:gaps ;
@@ -337,11 +277,6 @@ fhirr4:courseOfTherapyTypeNotMapped a skos:Concept ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:valueNotMapped ;
   sh:resultSeverity sh:Warning .
-
-fhirr4:dosageElementNotCarried a skos:Concept ;
-  skos:prefLabel "A dosage carries an element no Cascade predicate carries, such as its timing's count, duration, days, times of day or events, a bound that is no period, an as-needed condition, a site, a method, a rate, a dose range, a maximum dose, its sequence, a route coding's version or userSelected, or an instruction beside its text."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:noPredicate .
 
 fhirr4:doseQuantityNotCarried a skos:Concept ;
   skos:prefLabel "A dose quantity is not carried at all, its number, unit and code with it: it states a comparator, which FHIR's SimpleQuantity forbids, its number is absent, in no decimal form or outside the range a decimal is carried in, or it is a dose after the first of its dosage."@en ;
@@ -372,11 +307,6 @@ fhirr4:dosageRepeatPeriodUnitNotCarried a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
-fhirr4:dispenseRequestElementNotCarried a skos:Concept ;
-  skos:prefLabel "A prescription's dispense request states its initial fill, its dispense interval or its performer, and no Cascade predicate carries them."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:noPredicate .
-
 fhirr4:dispenseDaysSupplyNotCarried a skos:Concept ;
   skos:prefLabel "A MedicationDispense's days' supply is not carried at all, its number, unit and code with it: it is in none of UCUM's seven units of time FHIR's Duration allows, its number is absent, in no decimal form or outside the range a decimal is carried in, or it states a comparator, which FHIR's SimpleQuantity forbids."@en ;
   skos:inScheme fhirr4:gaps ;
@@ -388,11 +318,6 @@ fhirr4:medicationDispenseQuantityNotCarried a skos:Concept ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:valueNotMapped ;
   sh:resultSeverity sh:Warning .
-
-fhirr4:medicationDispenseElementNotCarried a skos:Concept ;
-  skos:prefLabel "A MedicationDispense carries an element no Cascade predicate carries, such as its type, category, status reason, performers, location, context, destination, receivers, the resource it is part of, its supporting information, its dosage instructions, its substitution, its detected issues or its event history."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:noPredicate .
 
 fhirr4:authorizingPrescriptionNotNamed a skos:Concept ;
   skos:prefLabel "A MedicationDispense's authorizing prescription references no medication record: one on another server, a resource that is no MedicationRequest, a reference with no entry or an ambiguous one, so the link is not carried."@en ;
@@ -423,47 +348,12 @@ fhirr4:textAttachmentNotCarried a skos:Concept ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
-fhirr4:procedurePeriodEnd a skos:Concept ;
-  skos:prefLabel "A procedure carries the end of the period it was performed over, and no Cascade predicate carries it."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:noPredicate .
-
 fhirr4:performedPeriodStartBesideDate a skos:Concept ;
   skos:prefLabel "A procedure states a period's start beside a performed date, which FHIR allows only one of: the performed date is the procedure's date, the start is not carried, and no Cascade term carries it, whether or not it is a date FHIR allows."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
-fhirr4:encounterNotCarried a skos:Concept ;
-  skos:prefLabel "A resource references the encounter it was recorded at, and no Cascade predicate carries the link."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:noPredicate .
-
-fhirr4:documentServicePeriod a skos:Concept ;
-  skos:prefLabel "A document reference carries the period of the service it documents, and no Cascade predicate carries it."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:noPredicate .
-
-fhirr4:immunizationPrimarySource a skos:Concept ;
-  skos:prefLabel "An immunization says whether its information is the first-hand report of the person who gave it, and no Cascade predicate carries that."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:noPredicate .
-
-fhirr4:categoryTextNotCarried a skos:Concept ;
-  skos:prefLabel "A resource gives a category as text with no coding, and no Cascade predicate carries the text."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:noPredicate .
-
 fhirr4:observationComponentDataNotCarried a skos:Concept ;
-  skos:prefLabel "An Observation's component carries a code or a coded answer, a string, a quantity with its comparator, unit, code and code system, a range's bounds, or text, and no Cascade predicate carries it."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:noPredicate .
-
-fhirr4:documentReferenceCustodianNotCarried a skos:Concept ;
-  skos:prefLabel "A DocumentReference names the organization that keeps the document it describes, and no Cascade term carries it: cascade:CustodianRole is the role of the organization that kept the file read, not of one that keeps a document it describes."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:noPredicate .
-
-fhirr4:noteAuthorAndTime a skos:Concept ;
-  skos:prefLabel "A note carries who wrote it, as a string or a reference to a person or an organization, and when it was written, and no Cascade predicate carries either."@en ;
+  skos:prefLabel "An Observation's component carries a coding whose code or display no Cascade predicate carries."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:noPredicate .
