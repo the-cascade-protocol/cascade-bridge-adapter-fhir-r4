@@ -8,12 +8,34 @@ import { change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.
 
 const source = JSON.parse(readFileSync(new URL("./medication-statement.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
-const { version, record, arrival, notes, node } = convert(source, { facts });
+const { version, record, arrival, notes } = convert(source, { facts });
 const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
 const RXNORM = "http://www.nlm.nih.gov/research/umls/rxnorm";
+const SNOMED = "http://snomed.info/sct";
+const UCUM = "http://unitsofmeasure.org";
 const CODES = "https://ns.cascadeprotocol.org/codes";
 const CODING = "medicationCodeableConcept.coding";
-const instantless = change(source, "effectivePeriod", undefined); // the statement with no effectivePeriod
+const withoutPeriod = change(source, "effectivePeriod", undefined);
+const DOSE = { value: 2, unit: "tablet", system: UCUM, code: "{tbl}" };
+const BOUNDS = { start: "2026-01-10", end: "2026-02-10" };
+const DOSAGE = {
+  timing: { repeat: { frequency: 1, period: 2, periodUnit: "wk", boundsPeriod: BOUNDS } },
+  route: { coding: [{ system: SNOMED, code: "26643006" }] },
+  doseAndRate: [{ doseQuantity: DOSE }],
+};
+// The statement with one dosage, holding what a request's dosageInstruction holds.
+const dosed = change(source, "dosage", [DOSAGE]);
+
+// What a copy of the statement makes of its dosage, and of that dosage's dose quantity.
+function dosageOf(document) {
+  const made = convert(document);
+  return made.node(made.version["cascade:structuredDosage"]);
+}
+function doseOf(document) {
+  const made = convert(document);
+  const dosage = made.node(made.version["cascade:structuredDosage"]);
+  return made.node(dosage["cascade:dosageDoseQuantity"]);
+}
 
 test("MedicationStatement/id is the record's sourceRecordId, and the end of its sourceUrl", () => {
   assert.deepEqual(record["cascade:sourceRecordId"], [source.id]);
@@ -30,8 +52,11 @@ test("MedicationStatement/meta: versionId and lastUpdated are the arrival's pav:
   assert.deepEqual(arrival["pav:lastUpdateOn"], [`${source.meta.lastUpdated}^^xsd:dateTime`]);
 });
 
-test("MedicationStatement/status is workflowStatus; a statement is always a reportedUse, with no intent", () => {
+test("MedicationStatement/status is workflowStatus", () => {
   assert.deepEqual(version["cascade:workflowStatus"], [source.status]);
+});
+
+test("MedicationStatement is always a reportedUse, with no intent", () => {
   assert.deepEqual(version["cascade:prescribedOrReported"], ["reportedUse"]);
   assert.equal(version["cascade:medicationRequestIntent"], undefined);
 });
@@ -81,12 +106,12 @@ test("MedicationStatement/medicationReference/display is drugName when no Medica
 });
 
 test("MedicationStatement/subject/reference links the statement to that patient's record", () => {
-  const patient = convert({ resourceType: "Patient", id: source.subject.reference.split("/")[1] }, { facts });
+  const patient = convert({ resourceType: "Patient", id: "pat-conformance-1" }, { facts });
   assert.deepEqual(version["cascade:patient"], [patient.record.id]);
 });
 
 test("MedicationStatement/effectiveDateTime is medicationUseStartDate, typed by how precisely it was written", () => {
-  const dated = (effectiveDateTime) => convert(change(instantless, "effectiveDateTime", effectiveDateTime));
+  const dated = (effectiveDateTime) => convert(change(withoutPeriod, "effectiveDateTime", effectiveDateTime));
   assert.deepEqual(dated("2026-01-10").version["cascade:medicationUseStartDate"], ["2026-01-10^^xsd:date"]);
   assert.deepEqual(dated("2026").version["cascade:medicationUseStartDate"], ["2026^^xsd:gYear"]);
   assert.deepEqual(dated("2026-01").version["cascade:medicationUseStartDate"], ["2026-01^^xsd:gYearMonth"]);
@@ -95,16 +120,16 @@ test("MedicationStatement/effectiveDateTime is medicationUseStartDate, typed by 
 });
 
 test("MedicationStatement/effectiveDateTime written to the minute is padded to the second", () => {
-  const minute = convert(change(instantless, "effectiveDateTime", "2026-01-10T09:30Z"));
+  const minute = convert(change(withoutPeriod, "effectiveDateTime", "2026-01-10T09:30Z"));
   assert.deepEqual(minute.version["cascade:medicationUseStartDate"], ["2026-01-10T09:30:00Z^^xsd:dateTime"]);
-  const padded = minute.node(minute.version["cascade:paddedDateTime"][0]);
+  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
   assert.deepEqual(padded["cascade:paddedDateTimeProperty"], ["cascade:medicationUseStartDate"]);
   assert.deepEqual(padded["cascade:timeAsWritten"], ["2026-01-10T09:30Z"]);
 });
 
 test("MedicationStatement/_effectiveDateTime/extension: a data-absent-reason says why no start date", () => {
   const reason = { url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: "unknown" };
-  const unknown = convert(change(instantless, "_effectiveDateTime", { extension: [reason] }));
+  const unknown = convert(change(withoutPeriod, "_effectiveDateTime", { extension: [reason] }));
   assert.deepEqual(unknown.absent, { "cascade:medicationUseStartDate": `${CODES}/data-absent-reason/unknown` });
 });
 
@@ -116,10 +141,55 @@ test("MedicationStatement/effectivePeriod/end is medicationUseEndDate", () => {
   assert.deepEqual(version["cascade:medicationUseEndDate"], ["2026-03-20^^xsd:date"]);
 });
 
-test("MedicationStatement/dosage is a structuredDosage for each dosage, and the first text", () => {
+test("MedicationStatement/dosage is a structuredDosage for each dosage", () => {
   assert.equal(version["cascade:structuredDosage"].length, 2);
+});
+
+test("MedicationStatement/dosage text is dosageInstructionText, of the first dosage only", () => {
   assert.deepEqual(version["cascade:dosageInstructionText"], ["Take 1 or 2 tablets every 6 hours as needed."]);
-  assert.deepEqual(node(version["cascade:structuredDosage"][0])["cascade:dosageRepeatFrequency"], ["4^^xsd:integer"]);
+});
+
+test("MedicationStatement/dosage is read as a request's dosageInstruction is: its timing", () => {
+  const dosage = dosageOf(dosed);
+  assert.deepEqual(dosage["cascade:dosageRepeatPeriod"], ["2^^xsd:decimal"]);
+  assert.deepEqual(dosage["cascade:dosageRepeatPeriodUnit"], ["wk"]);
+  assert.deepEqual(dosage["cascade:dosageBoundsPeriodStart"], ["2026-01-10^^xsd:date"]);
+});
+
+test("MedicationStatement/dosage is read as a request's dosageInstruction is: its route", () => {
+  assert.deepEqual(dosageOf(dosed)["cascade:dosageRouteCode"], ["http://snomed.info/id/26643006"]);
+});
+
+test("MedicationStatement/dosage is read as a request's dosageInstruction is: its dose quantity", () => {
+  assert.deepEqual(doseOf(dosed)["cascade:decimalValue"], ["2^^xsd:decimal"]);
+});
+
+test("MedicationStatement/dosage with a comparator on its dose is reported at the dose quantity", () => {
+  const bounded = convert(change(dosed, "dosage[0].doseAndRate[0].doseQuantity.comparator", ">"), { facts });
+  const note = bounded.notes["/dosage/0/doseAndRate/0/doseQuantity"];
+  assert.deepEqual(note, { "fhirr4:doseQuantityNotCarried": ">" });
+});
+
+test("MedicationStatement/dosage with a dose quantity after the first reports it, not carried", () => {
+  const later = convert(change(dosed, "dosage[0].doseAndRate[1]", { doseQuantity: { value: 3 } }), { facts });
+  assert.deepEqual(later.notes["/dosage/0/doseAndRate/1/doseQuantity"], { "fhirr4:doseQuantityNotCarried": "3" });
+});
+
+test("MedicationStatement/dosage with a dose that is no number is reported at the dose quantity", () => {
+  const noNumber = convert(change(dosed, "dosage[0].doseAndRate[0].doseQuantity.value", "a few"), { facts });
+  const note = noNumber.notes["/dosage/0/doseAndRate/0/doseQuantity"];
+  assert.deepEqual(note, { "fhirr4:doseQuantityNotCarried": "a few" });
+});
+
+test("MedicationStatement/dosage with a frequency of 0 is reported at the frequency", () => {
+  const none = convert(change(dosed, "dosage[0].timing.repeat.frequency", 0), { facts });
+  assert.deepEqual(none.notes["/dosage/0/timing/repeat/frequency"], { "fhirr4:medicationNumberNotCarried": "0" });
+});
+
+test("MedicationStatement/dosage with a bound that is no date is reported at the bound", () => {
+  const impossible = convert(change(dosed, "dosage[0].timing.repeat.boundsPeriod.start", "2026-02-30"), { facts });
+  const note = impossible.notes["/dosage/0/timing/repeat/boundsPeriod/start"];
+  assert.deepEqual(note, { "fhirr4:dateNotCarried": "2026-02-30" });
 });
 
 // Beyond the list: what the mapping chooses, and what it reports at the place that holds what it leaves out.
@@ -157,7 +227,7 @@ test("MedicationStatement/medicationReference/reference that names no Medication
 });
 
 test("MedicationStatement/effectiveDateTime that is no date is reported, not carried", () => {
-  const nonsense = convert(change(instantless, "effectiveDateTime", "last spring"), { facts });
+  const nonsense = convert(change(withoutPeriod, "effectiveDateTime", "last spring"), { facts });
   assert.equal(nonsense.version["cascade:medicationUseStartDate"], undefined);
   assert.deepEqual(nonsense.notes["/effectiveDateTime"], { "fhirr4:dateNotCarried": "last spring" });
 });

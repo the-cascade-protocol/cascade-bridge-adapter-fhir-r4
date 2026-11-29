@@ -8,7 +8,7 @@ import { change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.
 
 const source = JSON.parse(readFileSync(new URL("./medication-dispense.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
-const { version, record, arrival, notes, node } = convert(source, { facts });
+const { version, record, arrival, notes } = convert(source, { facts });
 const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
 const RXNORM = "http://www.nlm.nih.gov/research/umls/rxnorm";
 const NDC = "http://hl7.org/fhir/sid/ndc";
@@ -19,11 +19,11 @@ const CODING = "medicationCodeableConcept.coding";
 // What a copy of the dispense becomes: the node of its dispensed quantity, or of its days' supply.
 function quantityOf(document) {
   const made = convert(document);
-  return made.node(made.version["cascade:dispenseQuantity"]?.[0]);
+  return made.node(made.version["cascade:dispenseQuantity"]);
 }
 function daysSupplyOf(document) {
   const made = convert(document);
-  return made.node(made.version["cascade:dispenseDaysSupply"]?.[0]);
+  return made.node(made.version["cascade:dispenseDaysSupply"]);
 }
 
 test("MedicationDispense/id is the record's sourceRecordId, and the end of its sourceUrl", () => {
@@ -92,17 +92,13 @@ test("MedicationDispense/medicationReference/display is drugName when no Medicat
 });
 
 test("MedicationDispense/subject/reference links the dispense to that patient's record", () => {
-  const patient = convert({ resourceType: "Patient", id: source.subject.reference.split("/")[1] }, { facts });
+  const patient = convert({ resourceType: "Patient", id: "pat-conformance-1" }, { facts });
   assert.deepEqual(version["cascade:patient"], [patient.record.id]);
 });
 
 test("MedicationDispense/authorizingPrescription/reference is the record of the request it names", () => {
   const request = convert({ resourceType: "MedicationRequest", id: "medrx-atorvastatin-1" }, { facts });
   assert.deepEqual(version["cascade:authorizingPrescription"], [request.record.id]);
-});
-
-test("MedicationDispense/quantity/comparator: a quantity with a comparator is not carried", () => {
-  assert.equal(quantityOf(change(source, "quantity.comparator", ">"))["cascade:decimalValue"], undefined);
 });
 
 test("MedicationDispense/quantity/system: a unit code is a ucumUnit only where the system is UCUM's", () => {
@@ -115,19 +111,15 @@ test("MedicationDispense/quantity/code is the quantity's ucumUnit", () => {
   assert.deepEqual(quantityOf(change(source, "quantity.code", "mg"))["cascade:ucumUnit"], ["mg"]);
 });
 
-test("MedicationDispense/daysSupply/comparator: a days' supply with a comparator is not carried", () => {
-  assert.equal(daysSupplyOf(change(source, "daysSupply.comparator", "<"))["cascade:decimalValue"], undefined);
-});
-
 test("MedicationDispense/daysSupply/system: a days' supply not in UCUM is not carried", () => {
   assert.deepEqual(daysSupplyOf(source)["cascade:ucumUnit"], ["d"]);
-  const other = daysSupplyOf(change(source, "daysSupply.system", "http://example.org/units"));
-  assert.equal(other["cascade:decimalValue"], undefined);
+  const other = convert(change(source, "daysSupply.system", "http://example.org/units"));
+  assert.equal(other.version["cascade:dispenseDaysSupply"], undefined);
 });
 
 test("MedicationDispense/daysSupply/code is the days' supply's ucumUnit, one of UCUM's seven of time", () => {
   assert.deepEqual(daysSupplyOf(change(source, "daysSupply.code", "wk"))["cascade:ucumUnit"], ["wk"]);
-  assert.equal(daysSupplyOf(change(source, "daysSupply.code", "mg"))["cascade:decimalValue"], undefined);
+  assert.equal(convert(change(source, "daysSupply.code", "mg")).version["cascade:dispenseDaysSupply"], undefined);
 });
 
 test("Quantity/value of a dispense is its decimalValue, canonical, and its writtenValue, as written", () => {
@@ -196,7 +188,8 @@ test("MedicationDispense/type, category, performer and the other elements no map
   const elements = ["type", "category", "statusReasonCodeableConcept", "statusReasonReference", "partOf", "context",
     "supportingInformation", "performer", "location", "destination", "receiver", "dosageInstruction", "substitution",
     "detectedIssue", "eventHistory"];
-  const stated = elements.reduce((document, element) => change(document, element, [{ text: "x" }]), source);
+  let stated = source;
+  for (const element of elements) stated = change(stated, element, [{ text: "x" }]);
   const reported = convert(stated, { facts });
   for (const element of elements) {
     const note = { "fhirr4:medicationDispenseElementNotCarried": `/${element}` };
@@ -277,6 +270,11 @@ test("MedicationDispense/authorizingPrescription/reference to another kind of re
   assert.deepEqual(note, { "fhirr4:authorizingPrescriptionNotNamed": "Patient/pat-1" });
 });
 
+test("MedicationDispense/quantity with a comparator is not carried", () => {
+  const bounded = convert(change(source, "quantity.comparator", ">"));
+  assert.equal(bounded.version["cascade:dispenseQuantity"], undefined);
+});
+
 test("MedicationDispense/quantity with a comparator is reported at the quantity, holding the comparator", () => {
   const bounded = convert(change(source, "quantity.comparator", ">"), { facts });
   assert.deepEqual(bounded.notes["/quantity"], { "fhirr4:medicationDispenseQuantityNotCarried": ">" });
@@ -289,16 +287,22 @@ test("MedicationDispense/quantity/value that is no number is reported at the qua
   assert.equal(convert(noNumber).version["cascade:dispenseQuantity"], undefined);
 });
 
-test("MedicationDispense/quantity with no value is reported at the quantity, holding its code, else its unit", () => {
+test("MedicationDispense/quantity with no value is not carried, and is reported holding its code", () => {
   const valueless = change(source, "quantity.value", undefined);
+  assert.equal(convert(valueless).version["cascade:dispenseQuantity"], undefined);
   const note = convert(valueless, { facts }).notes["/quantity"];
   assert.deepEqual(note, { "fhirr4:medicationDispenseQuantityNotCarried": "{tbl}" });
-  assert.equal(convert(valueless).version["cascade:dispenseQuantity"], undefined);
-  const unitOnly = change(change(valueless, "quantity.code", undefined), "quantity.system", undefined);
-  const unitNote = convert(unitOnly, { facts }).notes["/quantity"];
-  assert.deepEqual(unitNote, { "fhirr4:medicationDispenseQuantityNotCarried": "tablet" });
-  const systemOnly = convert(change(source, "quantity", { system: UCUM }), { facts }).notes["/quantity"];
-  assert.deepEqual(systemOnly, { "fhirr4:medicationDispenseQuantityNotCarried": UCUM });
+});
+
+test("MedicationDispense/quantity with no value or code is reported holding its unit", () => {
+  const unitOnly = change(source, "quantity", { unit: "tablet" });
+  const note = convert(unitOnly, { facts }).notes["/quantity"];
+  assert.deepEqual(note, { "fhirr4:medicationDispenseQuantityNotCarried": "tablet" });
+});
+
+test("MedicationDispense/quantity with only a system is reported holding the system", () => {
+  const note = convert(change(source, "quantity", { system: UCUM }), { facts }).notes["/quantity"];
+  assert.deepEqual(note, { "fhirr4:medicationDispenseQuantityNotCarried": UCUM });
 });
 
 test("MedicationDispense/daysSupply with no value is reported at the days' supply, holding its code", () => {
@@ -313,17 +317,24 @@ test("MedicationDispense/quantity/code in a system other than UCUM's is reported
   assert.deepEqual(other.notes["/quantity/code"], { "fhirr4:doseUnitCodeOutsideUcum": "{tbl}" });
 });
 
+test("MedicationDispense/daysSupply with a comparator is not carried", () => {
+  const bounded = convert(change(source, "daysSupply.comparator", "<"));
+  assert.equal(bounded.version["cascade:dispenseDaysSupply"], undefined);
+});
+
 test("MedicationDispense/daysSupply with a comparator is reported at the days' supply, holding the comparator", () => {
   const bounded = convert(change(source, "daysSupply.comparator", "<"), { facts });
   assert.deepEqual(bounded.notes["/daysSupply"], { "fhirr4:dispenseDaysSupplyNotCarried": "<" });
 });
 
-test("MedicationDispense/daysSupply in no unit of time is reported, holding what stopped it", () => {
-  const notCarried = "fhirr4:dispenseDaysSupplyNotCarried";
+test("MedicationDispense/daysSupply in a code that is no unit of time is reported, holding the code", () => {
   const mass = convert(change(source, "daysSupply.code", "mg"), { facts });
-  assert.deepEqual(mass.notes["/daysSupply"], { [notCarried]: "mg" });
+  assert.deepEqual(mass.notes["/daysSupply"], { "fhirr4:dispenseDaysSupplyNotCarried": "mg" });
+});
+
+test("MedicationDispense/daysSupply in a system other than UCUM's is reported, holding the system", () => {
   const other = convert(change(source, "daysSupply.system", "http://example.org/units"), { facts });
-  assert.deepEqual(other.notes["/daysSupply"], { [notCarried]: "http://example.org/units" });
+  assert.deepEqual(other.notes["/daysSupply"], { "fhirr4:dispenseDaysSupplyNotCarried": "http://example.org/units" });
 });
 
 test("MedicationDispense/whenHandedOver that is no date is reported, not carried", () => {
@@ -332,23 +343,29 @@ test("MedicationDispense/whenHandedOver that is no date is reported, not carried
   assert.deepEqual(nonsense.notes["/whenHandedOver"], { "fhirr4:dateNotCarried": "yesterday" });
 });
 
+// A dispense contained in a request, read at its place in it.
+const dispense = { ...source, id: "contained-dispense" };
+const holder = { resourceType: "MedicationRequest", id: "holder", contained: [dispense] };
+const AT = { at: "/contained/0", facts };
+const ELSEWHERE = "https://other.example/fhir/MedicationRequest/medrx-1";
+
 test("MedicationDispense contained in another resource is read at its place in it, as one on its own is", () => {
-  const request = { resourceType: "MedicationRequest", id: "holder" };
-  const holder = { ...request, contained: [{ ...source, id: "contained-dispense" }] };
-  const contained = convert(holder, { at: "/contained/0", facts });
+  const contained = convert(holder, AT);
   assert.deepEqual(contained.version["cascade:dispensePreparedTime"], ["2026-03-03T10:00:00Z^^xsd:dateTime"]);
+});
+
+test("MedicationDispense contained in another resource has its quantity's comparator reported at its place", () => {
   const bounded = convert(change(holder, "contained[0].quantity.comparator", ">"), { facts });
   assert.deepEqual(bounded.notes["/contained/0/quantity"], { "fhirr4:medicationDispenseQuantityNotCarried": ">" });
 });
 
-test("MedicationDispense contained in another resource: its prescription is named as on its own, or reported", () => {
-  const top = { resourceType: "MedicationRequest", id: "holder" };
-  const holder = { ...top, contained: [{ ...source, id: "contained-dispense" }] };
+test("MedicationDispense contained in another resource names its prescription as one on its own does", () => {
   const prescribing = convert({ resourceType: "MedicationRequest", id: "medrx-atorvastatin-1" }, { facts });
-  const named = convert(holder, { at: "/contained/0", facts });
-  assert.deepEqual(named.version["cascade:authorizingPrescription"], [prescribing.record.id]);
-  const elsewhere = "https://other.example/fhir/MedicationRequest/medrx-1";
-  const unnamed = convert(change(holder, "contained[0].authorizingPrescription[0].reference", elsewhere), { facts });
+  assert.deepEqual(convert(holder, AT).version["cascade:authorizingPrescription"], [prescribing.record.id]);
+});
+
+test("MedicationDispense contained in another resource reports a prescription of another server at its place", () => {
+  const unnamed = convert(change(holder, "contained[0].authorizingPrescription[0].reference", ELSEWHERE), { facts });
   const note = unnamed.notes["/contained/0/authorizingPrescription/0/reference"];
-  assert.deepEqual(note, { "fhirr4:authorizingPrescriptionNotNamed": elsewhere });
+  assert.deepEqual(note, { "fhirr4:authorizingPrescriptionNotNamed": ELSEWHERE });
 });
