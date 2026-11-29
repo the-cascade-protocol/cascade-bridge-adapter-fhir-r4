@@ -12,6 +12,11 @@ indent_size = 2
 [*.md]
 trim_trailing_whitespace = false
 
+# A row of a rows file whose last cells are empty keeps its tabs: without them it has fewer cells than the header and
+# the Bridge refuses the file.
+[fixtures/findings/*.tsv]
+trim_trailing_whitespace = false
+
 # An editor must not touch a byte of a copied file, or its checksum in
 # ro-crate-metadata.json stops being true. Copied and written-here files share
 # schema/ and fixtures/in/, so it touches none of them.

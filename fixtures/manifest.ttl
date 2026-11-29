@@ -6,6 +6,10 @@
   rdfs:label "cascade-bridge-adapter-fhir-r4 fixture cases" ;
   bridge:adapter <../> ;
   mf:entries (
+    <#condition-no-id-narrative-diabetes>
+    <#condition-no-id-narrative-breast-cancer>
+    <#medication-no-id-bare>
+    <#medication-no-id-note-only>
     <#npi-and-its-oid-name-one-organization>
     <#ids-in-two-orders-name-one-organization>
     <#lab-performer-differs-names-one-record>
@@ -373,3 +377,53 @@
     ]
   ] ;
   mf:result [ bridge:sameRecord false ] .
+
+<#condition-no-id-narrative-diabetes> a bridge:IsomorphicConversionTest ;
+  mf:name "condition-no-id-narrative-diabetes" ;
+  mf:action [
+    bridge:input <in/condition-no-id-narrative-diabetes.json> ;
+    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
+    bridge:facts <facts/meridian.ttl>
+  ] ;
+  mf:result [
+    bridge:expectedGraph <expected/condition-no-id-narrative-diabetes.ttl> ;
+    bridge:expectedFindingRows <findings/condition-no-id-narrative-diabetes.tsv>
+  ] .
+
+<#condition-no-id-narrative-breast-cancer> a bridge:IsomorphicConversionTest ;
+  mf:name "condition-no-id-narrative-breast-cancer" ;
+  mf:action [
+    bridge:input <in/condition-no-id-narrative-breast-cancer.json> ;
+    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
+    bridge:facts <facts/meridian.ttl>
+  ] ;
+  mf:result [
+    bridge:expectedGraph <expected/condition-no-id-narrative-breast-cancer.ttl> ;
+    bridge:expectedFindingRows <findings/condition-no-id-narrative-breast-cancer.tsv>
+  ] .
+
+<#medication-no-id-bare> a bridge:IsomorphicConversionTest ;
+  mf:name "medication-no-id-bare" ;
+  rdfs:comment "A MedicationStatement stating nothing: one medication stating only whether it was prescribed or reported." ;
+  mf:action [
+    bridge:input <in/medication-no-id-bare.json> ;
+    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
+    bridge:facts <facts/meridian.ttl>
+  ] ;
+  mf:result [
+    bridge:expectedGraph <expected/medication-no-id-bare.ttl> ;
+    bridge:expectedFindingRows <findings/medication-no-id-bare.tsv>
+  ] .
+
+<#medication-no-id-note-only> a bridge:IsomorphicConversionTest ;
+  mf:name "medication-no-id-note-only" ;
+  rdfs:comment "A MedicationStatement stating only a note: one medication stating only whether it was prescribed or reported, and the note a finding." ;
+  mf:action [
+    bridge:input <in/medication-no-id-note-only.json> ;
+    bridge:envelope <../ro-crate-metadata.json#envelope-resource> ;
+    bridge:facts <facts/meridian.ttl>
+  ] ;
+  mf:result [
+    bridge:expectedGraph <expected/medication-no-id-note-only.ttl> ;
+    bridge:expectedFindingRows <findings/medication-no-id-note-only.tsv>
+  ] .
