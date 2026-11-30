@@ -9,9 +9,9 @@ PREFIX bridge:  <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX cascade: <https://ns.cascadeprotocol.org/cascade#>
 PREFIX fhirr4:  <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 
-# Each narrative div of a report or a document narrative-text.rq does not carry, at the div, its
-# path as its value: a report's or a note's where a text attachment is the text carried instead, and
-# a document reference's that makes no note. Any other resource's is a row of the count.
+# Each narrative div of a report or a document no mapping reads, at the div, its path as its value:
+# a document reference's that makes no note, and every one in a document of another FHIR version.
+# Any other resource's is a row of the count.
 
 CONSTRUCT {
   [] a oa:Annotation ;
@@ -48,23 +48,11 @@ WHERE {
   ?resource xyz:resourceType ?resourceType .
   FILTER (?resourceType IN ("DiagnosticReport", "DocumentReference"))
   BIND (CONCAT(?recordSelector, ?topStep, ?containedStep) AS ?resourcePointer)
-  FILTER (!(NOT EXISTS {
+  FILTER (EXISTS {
             bridge:thisDocument cascade:sourceFormatVersion ?stated .
             FILTER (!STRSTARTS(?stated, "4.0."))
           }
-          && (?resourceType = "DiagnosticReport"
-              || (?resourceType = "DocumentReference" && EXISTS { ?note fhirr4:noteOrDocumentAt ?resourcePointer }))
-          && NOT EXISTS {
-            { ?resource xyz:presentedForm ?forms . ?forms ?formSlot ?decoded }
-            UNION
-            { ?resource xyz:content ?contents . ?contents ?contentSlot ?content . ?content xyz:attachment ?decoded }
-            ?decoded bridge:textDecodedFromBase64 ?decodedText ;
-              xyz:contentType ?decodedType .
-            BIND (REGEX(STR(?decodedType), "^\\s*text/html\\s*(;.*)?$", "i") AS ?decodedHtml)
-            FILTER ((?decodedHtml || REGEX(STR(?decodedType), "^\\s*text/plain\\s*(;.*)?$", "i"))
-                    && REGEX(IF(?decodedHtml, REPLACE(STR(?decodedText), "<[^>]*>|&nbsp;|&#160;|&#[xX][aA]0;", ""),
-                                STR(?decodedText)), "\\S"))
-          }))
+          || (?resourceType = "DocumentReference" && NOT EXISTS { ?note fhirr4:noteOrDocumentAt ?resourcePointer }))
   BIND (CONCAT(?topStep, ?containedStep, "/text/div") AS ?pointer)
   BIND (CONCAT(?topStep, ?containedPath, "/text/div") AS ?value)
 }
