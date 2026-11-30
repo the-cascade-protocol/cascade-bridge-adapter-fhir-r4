@@ -104,6 +104,21 @@ fhirr4:conditionOrAllergyCategoryRepeated a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
+fhirr4:conditionCategoryOutsideConditionCategorySystem a skos:Concept ;
+  skos:prefLabel "No category of a condition has a coding of FHIR's condition-category system, and only such a coding is carried as a condition's category, so its first category is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:valueNotMapped .
+
+fhirr4:allergenOrManifestationCodeOutsideSystemsRead a skos:Concept ;
+  skos:prefLabel "A coding of an allergy's code in a system other than RxNorm or SNOMED CT, or of a reaction's manifestation in one other than SNOMED CT, or in none, is not carried as a code; a text is, and of an allergy's code with no text the first display."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss .
+
+fhirr4:statusCodeOutsideItsSystem a skos:Concept ;
+  skos:prefLabel "A coding of an allergy's or a condition's clinical or verification status is in a system other than FHIR's own for that status, or in none, so it is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:valueNotMapped .
+
 fhirr4:allergyReactionSeverityRepeated a skos:Concept ;
   skos:prefLabel "An allergy states a severity for more than one reaction, and an allergy has one severity: only the first severity its reactions state is carried."@en ;
   skos:inScheme fhirr4:gaps ;

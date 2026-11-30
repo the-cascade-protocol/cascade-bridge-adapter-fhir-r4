@@ -12,6 +12,8 @@ const { version, record, arrival, notes } = convert(source, { facts });
 const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
 const RXNORM = "http://www.nlm.nih.gov/research/umls/rxnorm";
 const SNOMED = "http://snomed.info/sct";
+const STATUS_OUTSIDE = "fhirr4:statusCodeOutsideItsSystem";
+const CODE_OUTSIDE = "fhirr4:allergenOrManifestationCodeOutsideSystemsRead";
 
 test("AllergyIntolerance/id is the record's sourceRecordId, and the end of its sourceUrl", () => {
   assert.deepEqual(record["cascade:sourceRecordId"], [source.id]);
@@ -32,18 +34,20 @@ test("AllergyIntolerance/clinicalStatus/coding/code is clinicalStatus", () => {
   assert.deepEqual(version["cascade:clinicalStatus"], [source.clinicalStatus.coding[0].code]);
 });
 
-test("AllergyIntolerance/clinicalStatus/coding/system: a code of any other system is not carried", () => {
-  const other = convert(change(source, "clinicalStatus.coding[0].system", "http://example.org/statuses"));
+test("AllergyIntolerance/clinicalStatus/coding/system: a code of any other system is not carried, and is reported", () => {
+  const other = convert(change(source, "clinicalStatus.coding[0].system", "http://example.org/statuses"), { facts });
   assert.equal(other.version["cascade:clinicalStatus"], undefined);
+  assert.deepEqual(other.notes["/clinicalStatus/coding/0/code"], { [STATUS_OUTSIDE]: "active" });
 });
 
 test("AllergyIntolerance/verificationStatus/coding/code is verificationStatus", () => {
   assert.deepEqual(version["cascade:verificationStatus"], [source.verificationStatus.coding[0].code]);
 });
 
-test("AllergyIntolerance/verificationStatus/coding/system: a code of any other system is not carried", () => {
-  const other = convert(change(source, "verificationStatus.coding[0].system", "http://example.org/statuses"));
+test("AllergyIntolerance/verificationStatus/coding/system: a code of any other system is not carried, and is reported", () => {
+  const other = convert(change(source, "verificationStatus.coding[0].system", "http://example.org/statuses"), { facts });
   assert.equal(other.version["cascade:verificationStatus"], undefined);
+  assert.deepEqual(other.notes["/verificationStatus/coding/0/code"], { [STATUS_OUTSIDE]: "confirmed" });
 });
 
 test("AllergyIntolerance/type is allergyType", () => {
@@ -73,10 +77,11 @@ test("AllergyIntolerance/code/coding/code is an allergenCode: the code's term in
   ]);
 });
 
-test("AllergyIntolerance/code/coding/system: only RxNorm and SNOMED CT codes are carried", () => {
+test("AllergyIntolerance/code/coding/system: only RxNorm and SNOMED CT codes are carried; another is reported", () => {
   const ndc = { system: "http://hl7.org/fhir/sid/ndc", code: "0054-0156" };
-  const other = convert(change(source, "code.coding", [ndc]));
+  const other = convert(change(source, "code.coding", [ndc]), { facts });
   assert.equal(other.version["cascade:allergenCode"], undefined);
+  assert.deepEqual(other.notes["/code/coding/0/code"], { [CODE_OUTSIDE]: "0054-0156" });
 });
 
 test("AllergyIntolerance/code/coding/display is allergenName when there is no code/text: the first display", () => {
@@ -150,10 +155,11 @@ test("AllergyIntolerance/reaction/manifestation/coding/code is a reactionManifes
   ]);
 });
 
-test("AllergyIntolerance/reaction/manifestation/coding/system: only SNOMED CT codes are carried", () => {
+test("AllergyIntolerance/reaction/manifestation/coding/system: only SNOMED CT codes are carried; another is reported", () => {
   const icd = { system: "http://hl7.org/fhir/sid/icd-10", code: "R11.0" };
-  const other = convert(change(source, "reaction", [{ manifestation: [{ coding: [icd] }] }]));
+  const other = convert(change(source, "reaction", [{ manifestation: [{ coding: [icd] }] }]), { facts });
   assert.equal(other.version["cascade:reactionManifestationCode"], undefined);
+  assert.deepEqual(other.notes["/reaction/0/manifestation/0/coding/0/code"], { [CODE_OUTSIDE]: "R11.0" });
 });
 
 test("AllergyIntolerance/reaction/severity: the first given is allergySeverity; a later one is reported", () => {

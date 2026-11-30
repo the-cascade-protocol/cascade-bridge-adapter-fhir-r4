@@ -15,6 +15,9 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # of an allergy: the first category, and the severity of the first reaction
 # that states one, are carried; each other category is refused at the
 # category, and each other reaction's severity at the severity, holding it.
+# A code of a coding in a system no branch reads, of the allergy's code (RxNorm
+# and SNOMED CT are read), a manifestation (SNOMED CT) or a status (FHIR's own
+# system for it), or with no system, is refused at the code, holding it.
 
 CONSTRUCT {
   ?version ?p ?o .
@@ -160,6 +163,43 @@ WHERE {
     BIND (IF(?laterSeverity, fhirr4:allergyReactionSeverityRepeated, 1/0) AS ?gap)
     BIND (CONCAT("/reaction/", STR(xsd:integer(STRAFTER(STR(?reactionSlot), "#_")) - 1), "/severity") AS ?step)
     BIND (?severity AS ?refused)
+  }
+  UNION
+  {
+    {
+      ?resource xyz:code ?refusedConcept .
+      BIND ("/code" AS ?conceptStep)
+    }
+    UNION
+    {
+      ?resource xyz:reaction ?refusedReactions . ?refusedReactions ?refusedReactionSlot ?refusedReaction .
+      ?refusedReaction xyz:manifestation ?refusedManifestations . ?refusedManifestations ?refusedManifestationSlot ?refusedConcept .
+      FILTER (STRSTARTS(STR(?refusedReactionSlot), STR(rdf:_)) && STRSTARTS(STR(?refusedManifestationSlot), STR(rdf:_)))
+      BIND (CONCAT("/reaction/", STR(xsd:integer(STRAFTER(STR(?refusedReactionSlot), "#_")) - 1),
+                   "/manifestation/", STR(xsd:integer(STRAFTER(STR(?refusedManifestationSlot), "#_")) - 1)) AS ?conceptStep)
+    }
+    ?refusedConcept xyz:coding ?refusedCodings . ?refusedCodings ?refusedCodingSlot ?refusedCoding .
+    FILTER (STRSTARTS(STR(?refusedCodingSlot), STR(rdf:_)))
+    ?refusedCoding xyz:code ?refused .
+    OPTIONAL { ?refusedCoding xyz:system ?refusedSystem }
+    FILTER (!COALESCE(?refusedSystem = "http://snomed.info/sct"
+                      || (?conceptStep = "/code" && ?refusedSystem = "http://www.nlm.nih.gov/research/umls/rxnorm"), false))
+    BIND (fhirr4:allergenOrManifestationCodeOutsideSystemsRead AS ?gap)
+    BIND (CONCAT(?conceptStep, "/coding/", STR(xsd:integer(STRAFTER(STR(?refusedCodingSlot), "#_")) - 1), "/code") AS ?step)
+  }
+  UNION
+  {
+    VALUES (?statusMember ?statusSystem ?statusStep) {
+      (xyz:clinicalStatus "http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical" "/clinicalStatus")
+      (xyz:verificationStatus "http://terminology.hl7.org/CodeSystem/allergyintolerance-verification" "/verificationStatus")
+    }
+    ?resource ?statusMember ?statusConcept . ?statusConcept xyz:coding ?statusCodings . ?statusCodings ?statusSlot ?statusCoding .
+    FILTER (STRSTARTS(STR(?statusSlot), STR(rdf:_)))
+    ?statusCoding xyz:code ?refused .
+    OPTIONAL { ?statusCoding xyz:system ?statusWritten }
+    FILTER (!COALESCE(?statusWritten = ?statusSystem, false))
+    BIND (fhirr4:statusCodeOutsideItsSystem AS ?gap)
+    BIND (CONCAT(?statusStep, "/coding/", STR(xsd:integer(STRAFTER(STR(?statusSlot), "#_")) - 1), "/code") AS ?step)
   }
   UNION
   {

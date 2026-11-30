@@ -34,18 +34,22 @@ test("Condition/clinicalStatus/coding/code is clinicalStatus", () => {
   assert.deepEqual(version["cascade:clinicalStatus"], [source.clinicalStatus.coding[0].code]);
 });
 
-test("Condition/clinicalStatus/coding/system: a code of any other system is not carried", () => {
-  const other = convert(change(source, "clinicalStatus.coding[0].system", "http://example.org/statuses"));
+test("Condition/clinicalStatus/coding/system: a code of any other system is not carried, and is reported", () => {
+  const other = convert(change(source, "clinicalStatus.coding[0].system", "http://example.org/statuses"), { facts });
   assert.equal(other.version["cascade:clinicalStatus"], undefined);
+  const code = source.clinicalStatus.coding[0].code;
+  assert.deepEqual(other.notes["/clinicalStatus/coding/0/code"], { "fhirr4:statusCodeOutsideItsSystem": code });
 });
 
 test("Condition/verificationStatus/coding/code is verificationStatus", () => {
   assert.deepEqual(version["cascade:verificationStatus"], [source.verificationStatus.coding[0].code]);
 });
 
-test("Condition/verificationStatus/coding/system: a code of any other system is not carried", () => {
-  const other = convert(change(source, "verificationStatus.coding[0].system", "http://example.org/statuses"));
+test("Condition/verificationStatus/coding/system: a code of any other system is not carried, and is reported", () => {
+  const other = convert(change(source, "verificationStatus.coding[0].system", "http://example.org/statuses"), { facts });
   assert.equal(other.version["cascade:verificationStatus"], undefined);
+  const code = source.verificationStatus.coding[0].code;
+  assert.deepEqual(other.notes["/verificationStatus/coding/0/code"], { "fhirr4:statusCodeOutsideItsSystem": code });
 });
 
 test("Condition/category/coding/code: the first is conditionCategory; a later one is reported, not carried", () => {
@@ -55,9 +59,10 @@ test("Condition/category/coding/code: the first is conditionCategory; a later on
   assert.deepEqual(notes["/category/1"], repeated);
 });
 
-test("Condition/category/coding/system: a code of any other system is not carried", () => {
-  const other = convert(change(source, "category", [{ coding: [{ system: "http://example.org/c", code: "x1" }] }]));
+test("Condition/category/coding/system: a code of any other system is not carried; a lone category is reported", () => {
+  const other = convert(change(source, "category", [{ coding: [{ system: "http://example.org/c", code: "x1" }] }]), { facts });
   assert.equal(other.version["cascade:conditionCategory"], undefined);
+  assert.deepEqual(other.notes["/category/0"], { "fhirr4:conditionCategoryOutsideConditionCategorySystem": "x1" });
 });
 
 test("Condition/code/extension: a data-absent-reason says why there is no conditionCode", () => {
