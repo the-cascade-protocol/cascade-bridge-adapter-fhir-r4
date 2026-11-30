@@ -1,5 +1,4 @@
 PREFIX xsd:      <http://www.w3.org/2001/XMLSchema#>
-PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
 PREFIX sh:       <http://www.w3.org/ns/shacl#>
 PREFIX bridge:   <https://ns.cascadeprotocol.org/bridge/v1-draft#>
@@ -24,25 +23,8 @@ CONSTRUCT {
   ?refusal bridge:gap ?gap ; bridge:at ?at ; sh:value ?writtenContentType .
 }
 WHERE {
-  FILTER NOT EXISTS {
-    bridge:thisDocument cascade:sourceFormatVersion ?stated .
-    FILTER (!STRSTARTS(?stated, "4.0."))
-  }
-  bridge:thisRecord bridge:selector ?recordSelector .
-  ?root a fx:root .
-  { ?root xyz:resourceType ?topType . BIND (?root AS ?top) BIND ("" AS ?topStep) }
-  UNION
-  { ?root xyz:resource ?top . ?top xyz:resourceType ?topType . BIND ("/resource" AS ?topStep) }
-  { BIND ("" AS ?containedStep) }
-  UNION
-  {
-    ?top xyz:contained ?containedList .
-    ?containedList ?containedSlot ?contained .
-    ?contained xyz:resourceType ?containedType .
-    BIND (CONCAT("/contained/", STR(xsd:integer(STRAFTER(STR(?containedSlot), "#_")) - 1)) AS ?containedStep)
-  }
-  BIND (COALESCE(?contained, ?top) AS ?resource)
-  BIND (CONCAT(?recordSelector, ?topStep, ?containedStep) AS ?resourcePointer)
+  ?resource fhirr4:resourceTypeRead ?resourceType ; fhirr4:resourceAtInRecord ?resourceStep ;
+    fhirr4:resourceAtInDocument ?resourcePointer ; fhirr4:resourceVersion ?version .
   {
     ?resource xyz:resourceType "DiagnosticReport" ;
       xyz:presentedForm ?forms .
@@ -58,7 +40,6 @@ WHERE {
     BIND ("/content/" AS ?list) BIND ("/attachment" AS ?within)
   }
   FILTER (?resourceType != "DocumentReference" || EXISTS { ?note fhirr4:noteOrDocumentAt ?resourcePointer })
-  ?resource xyz:resourceType ?resourceType .
   OPTIONAL {
     SELECT ?resource (MIN(?position) AS ?first) WHERE {
       { ?resource xyz:presentedForm ?firstForms . ?firstForms ?firstSlot ?readable }
@@ -72,7 +53,6 @@ WHERE {
       BIND (xsd:integer(STRAFTER(STR(?firstSlot), "#_")) AS ?position)
     } GROUP BY ?resource
   }
-  BIND (IRI(CONCAT("urn:cascade:version-at:", SHA256(?resourcePointer))) AS ?version)
   BIND (IRI(CONCAT(STR(?version), "#attachment-", STRAFTER(STR(?slot), "#_"))) AS ?node)
   OPTIONAL { ?attachment xyz:contentType ?writtenContentType }
   OPTIONAL { ?attachment xyz:title ?writtenTitle . FILTER (isLiteral(?writtenTitle) && STR(?writtenTitle) != "") }
@@ -91,7 +71,7 @@ WHERE {
               && REGEX(IF(?html, REPLACE(STR(?decodedText), "<[^>]*>|&nbsp;|&#160;|&#[xX][aA]0;", ""), STR(?decodedText)), "\\S"),
               fhirr4:textAttachmentNotCarried, 1/0),
            IF(?given || EXISTS { ?attachment xyz:url ?anyUrl }, fhirr4:attachmentDataNotRead, 1/0)) AS ?gap)
-  BIND (CONCAT(?topStep, ?containedStep, ?list, STR(xsd:integer(STRAFTER(STR(?slot), "#_")) - 1), ?within,
+  BIND (CONCAT(?resourceStep, ?list, STR(xsd:integer(STRAFTER(STR(?slot), "#_")) - 1), ?within,
                IF(?given, "/data", "/url")) AS ?at)
   BIND (IF(BOUND(?gap), BNODE(), 1/0) AS ?refusal)
 }

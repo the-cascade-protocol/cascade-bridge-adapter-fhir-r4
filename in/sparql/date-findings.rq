@@ -1,9 +1,7 @@
 PREFIX rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-PREFIX xsd:     <http://www.w3.org/2001/XMLSchema#>
 PREFIX sh:      <http://www.w3.org/ns/shacl#>
 PREFIX oa:      <http://www.w3.org/ns/oa#>
 PREFIX dcterms: <http://purl.org/dc/terms/>
-PREFIX fx:      <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:     <http://sparql.xyz/facade-x/data/>
 PREFIX bridge:  <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX fhirr4:  <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
@@ -40,25 +38,9 @@ CONSTRUCT {
     sh:value ?value .
 }
 WHERE {
-  FILTER NOT EXISTS {
-    bridge:thisDocument cascade:sourceFormatVersion ?stated .
-    FILTER (!STRSTARTS(?stated, "4.0."))
-  }
   bridge:thisRecord bridge:selector ?recordSelector .
-  ?root a fx:root .
-  { ?root xyz:resourceType ?topType . BIND (?root AS ?top) BIND ("" AS ?topStep) }
-  UNION
-  { ?root xyz:resource ?top . ?top xyz:resourceType ?topType . BIND ("/resource" AS ?topStep) }
-  { BIND ("" AS ?containedStep) }
-  UNION
-  {
-    ?top xyz:contained ?containedList .
-    ?containedList ?containedSlot ?contained .
-    ?contained xyz:resourceType ?containedType .
-    BIND (CONCAT("/contained/", STR(xsd:integer(STRAFTER(STR(?containedSlot), "#_")) - 1)) AS ?containedStep)
-  }
-  BIND (COALESCE(?contained, ?top) AS ?resource)
-  ?resource xyz:resourceType ?type .
+  ?resource fhirr4:resourceTypeRead ?type ; fhirr4:resourceAtInRecord ?resourceStep ;
+    fhirr4:resourceAtInDocument ?resourcePointer .
   {
     VALUES (?type ?scope ?member ?step) {
       ("Patient"            "" xyz:deceasedDateTime   "/deceasedDateTime")
@@ -101,14 +83,12 @@ WHERE {
       ("Observation" "variant" xyz:effectiveDateTime "/effectiveDateTime")
       ("Observation" "variant" xyz:effectiveInstant  "/effectiveInstant")
     }
-    ?resource xyz:resourceType ?type .
     ?resource ?member ?value .
     BIND (fhirr4:variantTimeNotCarried AS ?fixedGap)
   }
   UNION
   {
     VALUES (?type ?scope) { ("Observation" "variant") }
-    ?resource xyz:resourceType ?type .
     ?resource xyz:effectivePeriod ?period . ?period xyz:start ?value .
     BIND ("/effectivePeriod/start" AS ?step)
     BIND (fhirr4:variantTimeNotCarried AS ?fixedGap)
@@ -116,7 +96,6 @@ WHERE {
   UNION
   {
     VALUES (?type ?scope) { ("Observation" "lab") ("Observation" "variant") }
-    ?resource xyz:resourceType ?type .
     ?resource xyz:issued ?value .
     BIND ("/issued" AS ?step)
     BIND (fhirr4:issuedNotCarried AS ?fixedGap)
@@ -142,7 +121,6 @@ WHERE {
     ?resource xyz:meta ?meta . ?meta xyz:lastUpdated ?value .
     BIND ("/meta/lastUpdated" AS ?step)
   }
-  BIND (COALESCE(CONCAT(?recordSelector, ?topStep, ?containedStep), "none") AS ?resourcePointer)
   FILTER (?scope = "" || EXISTS {
     VALUES (?scope ?table) {
       ("lab" fhirr4:labResultAt)
@@ -167,5 +145,5 @@ WHERE {
   FILTER (BOUND(?fixedGap)
           || (isLiteral(?value) && (NOT EXISTS { ?dateRow fhirr4:dateWritten ?value ; fhirr4:dateRead ?read }
                                     || (?step = "/meta/lastUpdated" && STRLEN(?written) <= 10))))
-  BIND (CONCAT(?topStep, ?containedStep, ?step) AS ?pointer)
+  BIND (CONCAT(?resourceStep, ?step) AS ?pointer)
 }

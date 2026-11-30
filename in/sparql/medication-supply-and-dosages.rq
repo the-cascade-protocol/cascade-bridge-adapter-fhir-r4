@@ -1,6 +1,5 @@
 PREFIX rdf:      <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX xsd:      <http://www.w3.org/2001/XMLSchema#>
-PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
 PREFIX sh:       <http://www.w3.org/ns/shacl#>
 PREFIX bridge:   <https://ns.cascadeprotocol.org/bridge/v1-draft#>
@@ -60,28 +59,8 @@ CONSTRUCT {
   ?comparatorRefusal bridge:gap fhirr4:expectedSupplyDurationNotCarried ; bridge:at ?at ; sh:value ?statedComparator .
 }
 WHERE {
-  FILTER NOT EXISTS {
-    bridge:thisDocument cascade:sourceFormatVersion ?stated .
-    FILTER (!STRSTARTS(?stated, "4.0."))
-  }
-  bridge:thisRecord bridge:selector ?recordSelector .
-  ?root a fx:root .
-  { ?root xyz:resourceType ?topType . BIND (?root AS ?top) BIND ("" AS ?topStep) }
-  UNION
-  { ?root xyz:resource ?top . ?top xyz:resourceType ?topType . BIND ("/resource" AS ?topStep) }
-  { BIND ("" AS ?containedStep) }
-  UNION
-  {
-    ?top xyz:contained ?containedList .
-    ?containedList ?containedSlot ?contained .
-    ?contained xyz:resourceType ?containedType .
-    BIND (CONCAT("/contained/", STR(xsd:integer(STRAFTER(STR(?containedSlot), "#_")) - 1)) AS ?containedStep)
-  }
-  BIND (COALESCE(?contained, ?top) AS ?resource)
-  ?resource xyz:resourceType ?type .
+  ?resource fhirr4:resourceTypeRead ?type ; fhirr4:resourceAtInRecord ?resourceStep ; fhirr4:resourceVersion ?version .
   FILTER (?type IN ("MedicationRequest", "MedicationStatement"))
-  BIND (CONCAT(?recordSelector, ?topStep, ?containedStep) AS ?resourcePointer)
-  BIND (IRI(CONCAT("urn:cascade:version-at:", SHA256(?resourcePointer))) AS ?version)
 
   {
     ?resource xyz:courseOfTherapyType ?course .
@@ -316,7 +295,7 @@ WHERE {
     BIND (IF(BOUND(?quantity), 1/0, ?canonical) AS ?value)
   }
   BIND (IF(BOUND(?gap), BNODE(), 1/0) AS ?refusal)
-  BIND (CONCAT(?topStep, ?containedStep, COALESCE(CONCAT("/", STRAFTER(STR(?dosageMember), "data/"), "/",
+  BIND (CONCAT(?resourceStep, COALESCE(CONCAT("/", STRAFTER(STR(?dosageMember), "data/"), "/",
                                                          STR(xsd:integer(STRAFTER(STR(?dosageSlot), "#_")) - 1)), ""), ?leaf) AS ?at)
   BIND (CONCAT(?at, "/comparator") AS ?boundAt)
   BIND (IRI(CONCAT(STR(?version), ?suffix)) AS ?subject)
