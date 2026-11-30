@@ -254,9 +254,6 @@
           "@id": "in/sparql/report-and-note-findings.rq"
         },
         {
-          "@id": "in/sparql/report-result-findings.rq"
-        },
-        {
           "@id": "in/sparql/narrative-findings.rq"
         },
         {
@@ -446,9 +443,6 @@
         },
         {
           "@id": "in/sparql/report-and-note-findings.rq"
-        },
-        {
-          "@id": "in/sparql/report-result-findings.rq"
         },
         {
           "@id": "in/sparql/narrative-findings.rq"
@@ -896,11 +890,6 @@
     },
     {
       "@id": "in/sparql/report-and-note-findings.rq",
-      "@type": "File",
-      "encodingFormat": "application/sparql-query"
-    },
-    {
-      "@id": "in/sparql/report-result-findings.rq",
       "@type": "File",
       "encodingFormat": "application/sparql-query"
     },

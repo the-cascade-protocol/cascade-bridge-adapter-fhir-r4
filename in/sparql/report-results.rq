@@ -2,6 +2,7 @@ PREFIX xsd:      <http://www.w3.org/2001/XMLSchema#>
 PREFIX obo:      <http://purl.obolibrary.org/obo/>
 PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
+PREFIX sh:       <http://www.w3.org/ns/shacl#>
 PREFIX bridge:   <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX cascade:  <https://ns.cascadeprotocol.org/cascade#>
 PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
@@ -20,11 +21,12 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # none. A result "#" and an id names the record of the Observation its record
 # contains under that id, whether the report is that record or contained in it
 # beside the Observation, as record.rq names a contained record, where it is
-# one. Any other result, one on another server among them, names none:
-# report-result-findings.rq reports it, resolving each as this does.
+# one. Any other result, one on another server among them, names none, and is
+# refused at its reference, holding it.
 
 CONSTRUCT {
   ?version obo:RO_0002351 ?member .
+  ?refusal bridge:gap fhirr4:reportResultNotNamed ; bridge:at ?at ; sh:value ?written .
 }
 WHERE {
   FILTER NOT EXISTS {
@@ -48,11 +50,9 @@ WHERE {
     BIND (CONCAT("/contained/", STR(xsd:integer(STRAFTER(STR(?containedSlot), "#_")) - 1)) AS ?containedStep)
   }
   BIND (COALESCE(?contained, ?top) AS ?resource)
-  ?resource xyz:resourceType "DiagnosticReport" ;
-    xyz:result ?results .
-  ?results ?resultSlot ?result .
-  ?result xyz:reference ?written .
+  ?resource xyz:resourceType "DiagnosticReport" .
   BIND (CONCAT(?recordSelector, ?topStep, ?containedStep) AS ?resourcePointer)
+  BIND (IRI(CONCAT("urn:cascade:version-at:", SHA256(?resourcePointer))) AS ?version)
   OPTIONAL { ?top xyz:id ?topId }
   OPTIONAL { ?top xyz:meta ?topMeta . ?topMeta xyz:versionId ?topVersionId . FILTER (STR(?topVersionId) != "") }
   OPTIONAL { ?top xyz:meta ?topUpdatedMeta . ?topUpdatedMeta xyz:lastUpdated ?topUpdated }
@@ -76,6 +76,9 @@ WHERE {
         AS ?topVariant)
   BIND (CONCAT("urn:uuid:", SUBSTR(?topHash, 1, 8), "-", SUBSTR(?topHash, 9, 4), "-8", SUBSTR(?topHash, 14, 3), "-", ?topVariant,
                SUBSTR(?topHash, 18, 3), "-", SUBSTR(?topHash, 21, 12)) AS ?topName)
+  ?resource xyz:result ?results .
+  ?results ?resultSlot ?result .
+  ?result xyz:reference ?written .
   OPTIONAL {
     ?top xyz:contained ?targetList .
     ?targetList ?targetSlot ?targetResource .
@@ -137,10 +140,9 @@ WHERE {
                  FILTER (?samePointer = CONCAT(?sameAt, "/resource"))
                }
              })) AS ?namesRecord)
-  FILTER (?namesRecord)
-  BIND (IRI(CONCAT("urn:cascade:version-at:", SHA256(?resourcePointer))) AS ?version)
   BIND (SUBSTR(?target, 1, STRLEN(?target) - 9) AS ?targetSelector)
-  BIND (IF(BOUND(?containedTarget),
+  BIND (IF(?namesRecord,
+        IF(BOUND(?containedTarget),
            CONCAT("90c60849-c5ef-4ca6-bfb8-8662bd07d2b5|https://ns.cascadeprotocol.org/cascade#ContainedRecordNamingRule",
                   "|", REPLACE(REPLACE(?topName, "%", "%25"), "\\|", "%7C"),
                   "|", REPLACE(REPLACE(COALESCE(?topVersionId, ?topUpdated, ""), "%", "%25"), "\\|", "%7C"),
@@ -152,10 +154,13 @@ WHERE {
            CONCAT("90c60849-c5ef-4ca6-bfb8-8662bd07d2b5|https://ns.cascadeprotocol.org/cascade#RecordFromServerNamingRule",
                   "|", REPLACE(REPLACE(?server, "%", "%25"), "\\|", "%7C"),
                   "|", REPLACE(REPLACE("Observation", "%", "%25"), "\\|", "%7C"),
-                  "|", REPLACE(REPLACE(?resultId, "%", "%25"), "\\|", "%7C")))) AS ?named)
+                  "|", REPLACE(REPLACE(?resultId, "%", "%25"), "\\|", "%7C")))), 1/0) AS ?named)
   BIND (SHA256(?named) AS ?hash)
   BIND (REPLACE(REPLACE(REPLACE(REPLACE(SUBSTR(?hash, 17, 1), "[048c]", "8"), "[159d]", "9"), "[26ae]", "a"), "[37bf]", "b")
         AS ?variant)
   BIND (IRI(CONCAT("urn:uuid:", SUBSTR(?hash, 1, 8), "-", SUBSTR(?hash, 9, 4), "-8", SUBSTR(?hash, 14, 3), "-", ?variant,
                    SUBSTR(?hash, 18, 3), "-", SUBSTR(?hash, 21, 12))) AS ?member)
+  BIND (CONCAT(?topStep, ?containedStep, "/result/", STR(xsd:integer(STRAFTER(STR(?resultSlot), "#_")) - 1), "/reference")
+        AS ?at)
+  BIND (IF(?namesRecord, 1/0, BNODE()) AS ?refusal)
 }

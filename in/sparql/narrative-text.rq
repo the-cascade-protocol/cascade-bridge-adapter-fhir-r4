@@ -8,8 +8,8 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # A report's or a note's text is its first attachment of type text/plain or
 # text/html whose text the Bridge decodes (bridge:textDecodedFromBase64, inline
 # data) and holds more than white space, else its narrative's div. Text of
-# any other type, XML among it, is not text to read: report-and-note-findings.rq
-# reports it. HTML, the div and a text/html attachment, loses its markup: a tag
+# any other type, XML among it, is not text to read: attachments.rq refuses
+# it. HTML, the div and a text/html attachment, loses its markup: a tag
 # of a block, a line or a cell (p, div, br, li, tr, td, th, h1 to h6, table,
 # thead, tbody, tfoot, ul, ol, dl, dt, dd, pre, blockquote, caption) breaks the
 # line, any other tag goes, and the five entities of XML, &nbsp;, and the
