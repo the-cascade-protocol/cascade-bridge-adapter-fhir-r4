@@ -28,7 +28,8 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # values a lab result holds many of, its notes, its coded value's codes and its
 # later ranges' texts, are each a row of their own, so that a refusal is made
 # once. The time a result was issued is not when it was performed, and is not
-# carried. A value absent for a reason FHIR names is absent-reasons.rq's.
+# carried. Its effective period's end has no term, and is refused at the end,
+# holding it. A value absent for a reason FHIR names is absent-reasons.rq's.
 # A date is read as date-table.rq reads it; one it pads keeps a
 # cascade:PaddedDateTime node, <version>#padded- and its property's local name,
 # holding what was written.
@@ -49,6 +50,7 @@ CONSTRUCT {
   ?integerRefusal bridge:gap fhirr4:labResultNumberRefused ; bridge:at ?integerAt ; sh:value ?valueInteger .
   ?answerRefusal bridge:gap fhirr4:labResultValueCode ; bridge:at ?answerAt ; sh:value ?answer .
   ?rangeRefusal bridge:gap fhirr4:labResultRangeRepeated ; bridge:at ?rangeAt ; sh:value ?laterText .
+  ?endRefusal bridge:gap fhirr4:labResultEffectivePeriodEndNotCarried ; bridge:at ?endAt ; sh:value ?periodEnd .
 }
 WHERE {
   FILTER NOT EXISTS {
@@ -223,7 +225,13 @@ WHERE {
     BIND (BNODE() AS ?rangeRefusal)
     BIND (CONCAT("/referenceRange/", STR(xsd:integer(STRAFTER(STR(?laterSlot), "#_")) - 1), "/text") AS ?rangeStep)
   }
+  UNION
+  {
+    ?resource xyz:effectivePeriod ?endPeriod . ?endPeriod xyz:end ?periodEnd .
+  }
   BIND (IF(BOUND(?once) && BOUND(?valueInteger) && ?valueRefused, BNODE(), 1/0) AS ?integerRefusal)
+  BIND (IF(BOUND(?periodEnd), BNODE(), 1/0) AS ?endRefusal)
+  BIND (CONCAT(?topStep, ?containedStep, "/effectivePeriod/end") AS ?endAt)
   BIND (CONCAT(?topStep, ?containedStep, "/valueInteger") AS ?integerAt)
   BIND (CONCAT(?topStep, ?containedStep, ?answerStep) AS ?answerAt)
   BIND (CONCAT(?topStep, ?containedStep, ?rangeStep) AS ?rangeAt)

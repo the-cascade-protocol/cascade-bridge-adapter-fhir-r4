@@ -23,11 +23,12 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # holding what was written.
 # The vocabulary holds one category of a condition: the codings of FHIR's
 # condition-category system of the first category that has one are carried.
-# Each other category with a coding is refused at the category, holding the
-# code of its first coding: as repeated where a category has such a coding,
+# Each other category is refused at the category, holding the code of its
+# first coding, else its text: as repeated where a category has such a coding,
 # and as outside the system where none has.
 # A code of a status coding in a system other than FHIR's own for it, or in
-# none, is refused at the code, holding it.
+# none, is refused at the code, holding it. Each identifier, holding its value,
+# and the recorded date are not carried, and are refused where they stand.
 
 CONSTRUCT {
   ?version ?p ?o .
@@ -112,8 +113,9 @@ WHERE {
   {
     ?resource xyz:category ?categories . ?categories ?categorySlot ?category .
     FILTER (STRSTARTS(STR(?categorySlot), STR(rdf:_)))
-    ?category xyz:coding ?codings .
-    OPTIONAL { ?codings rdf:_1 ?firstCoding . ?firstCoding xyz:code ?refused }
+    OPTIONAL { ?category xyz:coding ?firstCodings . ?firstCodings rdf:_1 ?firstCoding . ?firstCoding xyz:code ?firstCode }
+    OPTIONAL { ?category xyz:text ?categoryText }
+    BIND (COALESCE(?firstCode, ?categoryText) AS ?refused)
     BIND (EXISTS {
       ?categories ?earlierCategorySlot ?earlierCategory .
       FILTER (STRSTARTS(STR(?earlierCategorySlot), STR(rdf:_))
@@ -123,7 +125,7 @@ WHERE {
         xyz:code ?earlierCode .
     } AS ?laterCategory)
     {
-      ?codings ?codingSlot ?coding .
+      ?category xyz:coding ?codings . ?codings ?codingSlot ?coding .
       ?coding xyz:system "http://terminology.hl7.org/CodeSystem/condition-category" ;
         xyz:code ?categoryCode .
     }
@@ -136,7 +138,7 @@ WHERE {
     BIND (BOUND(?wholeCategory)
           && (?laterCategory
               || NOT EXISTS {
-                ?codings ?ownCodingSlot ?ownCoding .
+                ?category xyz:coding ?ownCodings . ?ownCodings ?ownCodingSlot ?ownCoding .
                 ?ownCoding xyz:system "http://terminology.hl7.org/CodeSystem/condition-category" ;
                   xyz:code ?ownCode .
               }) AS ?categoryDropped)
@@ -174,6 +176,20 @@ WHERE {
     FILTER (!COALESCE(?statusWritten = ?statusSystem, false))
     BIND (fhirr4:statusCodeOutsideItsSystem AS ?gap)
     BIND (CONCAT(?statusStep, "/coding/", STR(xsd:integer(STRAFTER(STR(?statusSlot), "#_")) - 1), "/code") AS ?step)
+  }
+  UNION
+  {
+    ?resource xyz:identifier ?identifiers . ?identifiers ?identifierSlot ?identifier .
+    FILTER (STRSTARTS(STR(?identifierSlot), STR(rdf:_)))
+    OPTIONAL { ?identifier xyz:value ?refused }
+    BIND (fhirr4:businessIdentifierNotCarried AS ?gap)
+    BIND (CONCAT("/identifier/", STR(xsd:integer(STRAFTER(STR(?identifierSlot), "#_")) - 1)) AS ?step)
+  }
+  UNION
+  {
+    ?resource xyz:recordedDate ?refused .
+    BIND (fhirr4:conditionRecordedDateNotCarried AS ?gap)
+    BIND ("/recordedDate" AS ?step)
   }
   UNION
   {

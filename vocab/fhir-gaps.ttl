@@ -230,7 +230,7 @@ fhirr4:performerCarriedOnlyAsOneOrganizationRecord a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:businessIdentifierNotCarried a skos:Concept ;
-  skos:prefLabel "A variant's, a diagnostic implication's, a report's or a note's business identifiers are not carried: an Observation's are carried for a lab result alone, which the matcher compares within one organization, and of a note only its master identifier is."@en ;
+  skos:prefLabel "A condition's, a variant's, a diagnostic implication's, a report's or a note's business identifiers are not carried: an Observation's are carried for a lab result alone, which the matcher compares within one organization, and of a note only its master identifier is."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -266,7 +266,7 @@ fhirr4:userSelectedNotCarried a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:codingNotCarried a skos:Concept ;
-  skos:prefLabel "A coding of a lab result's test, a medication's drug or a dosage's route, a condition, a procedure, a report's code or category or a note's type states no system, a system that is no absolute URI or holds a character an IRI may not, or no code, or a code of blanks, so its code is not carried; nor is a code of a report's conclusion in a system with no stem for its IRIs."@en ;
+  skos:prefLabel "A coding of a lab result's test, a medication's drug or a dosage's route, a condition, a procedure, a report's code or category or a note's type states no system, a system that is no absolute URI or holds a character an IRI may not, or no code, or a code of blanks, so its code is not carried; nor is a code of a report's conclusion in a system with no stem for its IRIs, nor a coding of an allergy's code or a reaction's manifestation that states no code."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -377,6 +377,26 @@ fhirr4:reportEffectivePeriodStartBesideDateTime a skos:Concept ;
   skos:prefLabel "A report states an effective period's start beside an effectiveDateTime, which FHIR allows only one of: the effectiveDateTime is the report's effective time, the start is not carried, and no Cascade term carries it, whether or not it is a date FHIR allows."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
+
+fhirr4:procedurePerformedPeriodEndNotCarried a skos:Concept ;
+  skos:prefLabel "A procedure is dated by its performed date, else its performed period's start: the period's end is not carried, and no Cascade term carries it, whether or not it is a date FHIR allows."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss .
+
+fhirr4:labResultEffectivePeriodEndNotCarried a skos:Concept ;
+  skos:prefLabel "A lab result's clinically relevant time is one time, its effectiveDateTime, else its effective period's start, else its effectiveInstant: the period's end is not carried, and no Cascade term carries it, whether or not it is a date FHIR allows."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss .
+
+fhirr4:conditionRecordedDateNotCarried a skos:Concept ;
+  skos:prefLabel "A condition's recorded date, when it was first recorded, is not carried: no Cascade predicate of a condition carries it, whether or not it is a date FHIR allows."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:noPredicate .
+
+fhirr4:vaccinationRouteCodingNotCarried a skos:Concept ;
+  skos:prefLabel "An immunization's route coding is not carried as a code, its code and its system with it: no Cascade predicate holds a vaccination's route code, and only the route's text, else its first coding's display, is carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:noPredicate .
 
 fhirr4:noteCategoryContextAndCustodianNotCarried a skos:Concept ;
   skos:prefLabel "A note's categories, its custodian, and the context it was written in, its period of service, encounter, events, facility, practice setting, source patient and related documents, are not carried: no Cascade predicate of a note carries them."@en ;

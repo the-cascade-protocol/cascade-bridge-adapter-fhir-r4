@@ -17,7 +17,8 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # category, and each other reaction's severity at the severity, holding it.
 # A code of a coding in a system no branch reads, of the allergy's code (RxNorm
 # and SNOMED CT are read), a manifestation (SNOMED CT) or a status (FHIR's own
-# system for it), or with no system, is refused at the code, holding it.
+# system for it), or with no system, is refused at the code, holding it; a
+# coding of the allergy's code or a manifestation with no code, at its system.
 
 CONSTRUCT {
   ?version ?p ?o .
@@ -180,12 +181,16 @@ WHERE {
     }
     ?refusedConcept xyz:coding ?refusedCodings . ?refusedCodings ?refusedCodingSlot ?refusedCoding .
     FILTER (STRSTARTS(STR(?refusedCodingSlot), STR(rdf:_)))
-    ?refusedCoding xyz:code ?refused .
+    OPTIONAL { ?refusedCoding xyz:code ?refusedCode }
     OPTIONAL { ?refusedCoding xyz:system ?refusedSystem }
-    FILTER (!COALESCE(?refusedSystem = "http://snomed.info/sct"
-                      || (?conceptStep = "/code" && ?refusedSystem = "http://www.nlm.nih.gov/research/umls/rxnorm"), false))
-    BIND (fhirr4:allergenOrManifestationCodeOutsideSystemsRead AS ?gap)
-    BIND (CONCAT(?conceptStep, "/coding/", STR(xsd:integer(STRAFTER(STR(?refusedCodingSlot), "#_")) - 1), "/code") AS ?step)
+    FILTER (BOUND(?refusedCode) || BOUND(?refusedSystem))
+    FILTER (!BOUND(?refusedCode)
+            || !COALESCE(?refusedSystem = "http://snomed.info/sct"
+                         || (?conceptStep = "/code" && ?refusedSystem = "http://www.nlm.nih.gov/research/umls/rxnorm"), false))
+    BIND (COALESCE(?refusedCode, ?refusedSystem) AS ?refused)
+    BIND (IF(BOUND(?refusedCode), fhirr4:allergenOrManifestationCodeOutsideSystemsRead, fhirr4:codingNotCarried) AS ?gap)
+    BIND (CONCAT(?conceptStep, "/coding/", STR(xsd:integer(STRAFTER(STR(?refusedCodingSlot), "#_")) - 1),
+                 IF(BOUND(?refusedCode), "/code", "/system")) AS ?step)
   }
   UNION
   {

@@ -163,6 +163,15 @@ test("AllergyIntolerance/reaction/manifestation/coding/system: only SNOMED CT co
   assert.deepEqual(other.notes["/reaction/0/manifestation/0/coding/0/code"], { [CODE_OUTSIDE]: "R11.0" });
 });
 
+test("An AllergyIntolerance's code or manifestation coding with no code is not carried, and is reported at its system", () => {
+  const codeless = change(change(source, "code.coding", [{ system: RXNORM }]), "reaction", [{ manifestation: [{ coding: [{ system: SNOMED }] }] }]);
+  const reported = convert(codeless, { facts });
+  assert.equal(reported.version["cascade:allergenCode"], undefined);
+  assert.equal(reported.version["cascade:reactionManifestationCode"], undefined);
+  assert.deepEqual(reported.notes["/code/coding/0/system"], { "fhirr4:codingNotCarried": RXNORM });
+  assert.deepEqual(reported.notes["/reaction/0/manifestation/0/coding/0/system"], { "fhirr4:codingNotCarried": SNOMED });
+});
+
 test("AllergyIntolerance/reaction/severity: the first given is allergySeverity; a later one is reported", () => {
   assert.equal(source.reaction[0].severity, undefined);
   assert.deepEqual(version["cascade:allergySeverity"], [source.reaction[1].severity]);

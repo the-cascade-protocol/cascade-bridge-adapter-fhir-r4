@@ -153,9 +153,10 @@ test("A Procedure's performedDateTime that is not a FHIR date is not replaced by
   assert.deepEqual(beside.notes["/performedPeriod/start"], reported);
 });
 
-test("A Procedure's performedPeriod/end is not carried", () => {
+test("A Procedure's performedPeriod/end is not carried, and is reported holding it", () => {
   const ended = convert(performedOver({ start: "2026-02-17", end: "2026-02-18" }), { facts });
   assert.deepEqual(ended.version, convert(performedOver({ start: "2026-02-17" }), { facts }).version);
+  assert.deepEqual(ended.notes["/performedPeriod/end"], { "fhirr4:procedurePerformedPeriodEndNotCarried": "2026-02-18" });
 });
 
 test("A Procedure's performedPeriod with an end and no start has no procedureDate", () => {
