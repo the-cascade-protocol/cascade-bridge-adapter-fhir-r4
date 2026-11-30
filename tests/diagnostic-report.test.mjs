@@ -458,6 +458,11 @@ test("DiagnosticReport contained in another resource is read at its place, as on
   assert.deepEqual(contained.version["cascade:reportName"], version["cascade:reportName"]);
 });
 
+test("DiagnosticReport contained in the record has its text/div beside a text attachment reported, holding the contained path", () => {
+  const reported = convert(change(source, "contained", [source]), { facts }).notes["/contained/0/text/div"];
+  assert.deepEqual(reported, { "fhirr4:narrative": "/contained/text/div" });
+});
+
 const containingHeartRate = change(change(source, "contained", [HEART_RATE]), "result", [{ reference: "#hr-1" }]);
 
 test("DiagnosticReport/result/reference of '#' and an id of a vital sign names no record, and is reported", () => {
