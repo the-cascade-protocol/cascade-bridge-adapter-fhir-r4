@@ -319,8 +319,10 @@ test("DiagnosticReport/performer/reference to an Organization held under a urn:u
   assert.deepEqual(unnamed.notes["/resource/performer/0/reference"], { [ONLY_ONE_ORGANIZATION]: "Organization/lab-1" });
 });
 
-test("DiagnosticReport/performer/reference to an id that two Organizations hold attributes nothing", () => {
-  assert.equal(reportedIn(held(source), held(LAB), held(LAB)).version["prov:wasAttributedTo"], undefined);
+test("DiagnosticReport/performer/reference to an id that two Organizations hold attributes nothing, and is reported", () => {
+  const unnamed = reportedIn(held(source), held(LAB), held(LAB));
+  assert.equal(unnamed.version["prov:wasAttributedTo"], undefined);
+  assert.deepEqual(unnamed.notes["/resource/performer/0/reference"], { [ONLY_ONE_ORGANIZATION]: "Organization/lab-1" });
 });
 
 test("DiagnosticReport/conclusion is reportConclusion", () => {

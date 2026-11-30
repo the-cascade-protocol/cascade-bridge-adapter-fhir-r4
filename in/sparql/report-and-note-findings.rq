@@ -9,15 +9,10 @@ PREFIX bridge:  <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX cascade: <https://ns.cascadeprotocol.org/cascade#>
 PREFIX fhirr4:  <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 
-# What note-or-document.rq and attachments.rq leave behind: a DocumentReference
-# whose content is a C-CDA document, at the DocumentReference, since nothing in
-# it is carried, the format code note-or-document-table.rq reads it by as its value; and a report's
-# or a note's attachment whose content is not read, at its data or, given by
-# URL only, at its URL, its content type as its value: any but text/plain or
-# text/html data the Bridge decodes; a text attachment after the first
-# narrative-text.rq carries, at its data; and each performer's or author's
-# reference from which report-and-note-performer.rq attributes the version to
-# no organization, for any reason, as lab-result-performer.rq refuses a lab result's.
+# A DocumentReference whose content is a C-CDA document, at the
+# DocumentReference, the format code note-or-document-table.rq reads it by as
+# its value: no mapping reads it, so none refuses it. What the report and note
+# mappings do not carry they refuse themselves.
 
 CONSTRUCT {
   [] a oa:Annotation ;
@@ -29,7 +24,7 @@ CONSTRUCT {
         rdf:value ?pointer
       ]
     ] ;
-    oa:hasBody ?gap ;
+    oa:hasBody fhirr4:documentReferenceToCcdaDocument ;
     oa:motivatedBy oa:classifying ;
     sh:value ?value .
 }
@@ -52,118 +47,16 @@ WHERE {
     BIND (CONCAT("/contained/", STR(xsd:integer(STRAFTER(STR(?containedSlot), "#_")) - 1)) AS ?containedStep)
   }
   BIND (COALESCE(?contained, ?top) AS ?resource)
-  BIND (CONCAT(?topStep, ?containedStep) AS ?resourceStep)
-  BIND (CONCAT(?recordSelector, ?resourceStep) AS ?resourcePointer)
-  ?resource xyz:resourceType ?resourceType .
+  ?resource xyz:resourceType ?resourceType ;
+    xyz:content ?ccdaContents .
   FILTER (?resourceType IN ("DiagnosticReport", "DocumentReference"))
-  BIND (EXISTS { ?note fhirr4:noteOrDocumentAt ?resourcePointer } AS ?isNote)
-  {
-    ?resource xyz:content ?ccdaContents . ?ccdaContents ?slot ?ccdaContent .
-    ?ccdaContent xyz:format ?format .
-    ?format xyz:system ?formatSystem ;
-      xyz:code ?value .
-    FILTER (?formatSystem IN ("http://terminology.hl7.org/CodeSystem/v3-HL7DocumentFormatCodes",
-                              "http://ihe.net/fhir/ValueSet/IHE.FormatCode.codesystem",
-                              "http://ihe.net/fhir/ihe.formatcode.fhir/CodeSystem/formatcode")
-            && STRSTARTS(STR(?value), "urn:hl7-org:sdwg:ccda-structuredBody:"))
-    BIND ("/content/" AS ?list)
-    BIND ("/format/code" AS ?part)
-    BIND (fhirr4:documentReferenceToCcdaDocument AS ?gap)
-  }
-  UNION
-  {
-    { ?resource xyz:presentedForm ?forms . ?forms ?slot ?attachment . BIND ("/presentedForm/" AS ?list) BIND ("" AS ?within) }
-    UNION
-    { ?resource xyz:content ?contents . ?contents ?slot ?content . ?content xyz:attachment ?attachment .
-      BIND ("/content/" AS ?list) BIND ("/attachment" AS ?within) }
-    { ?attachment xyz:data ?given . BIND ("/data" AS ?member) }
-    UNION
-    { ?attachment xyz:url ?given . FILTER NOT EXISTS { ?attachment xyz:data ?inline } BIND ("/url" AS ?member) }
-    FILTER NOT EXISTS {
-      ?attachment bridge:textDecodedFromBase64 ?decoded ;
-        xyz:contentType ?readType .
-      FILTER (REGEX(STR(?readType), "^\\s*text/(plain|html)\\s*(;.*)?$", "i"))
-    }
-    OPTIONAL { ?attachment xyz:contentType ?contentType }
-    BIND (?contentType AS ?value)
-    BIND (CONCAT(?within, ?member) AS ?part)
-    BIND (fhirr4:attachmentDataNotRead AS ?gap)
-  }
-  UNION
-  {
-    {
-      SELECT ?resource (MIN(?position) AS ?first) WHERE {
-        { ?resource xyz:presentedForm ?firstForms . ?firstForms ?firstSlot ?readable }
-        UNION
-        { ?resource xyz:content ?firstContents . ?firstContents ?firstSlot ?firstContent . ?firstContent xyz:attachment ?readable }
-        ?readable bridge:textDecodedFromBase64 ?firstText ;
-          xyz:contentType ?firstType .
-        BIND (REGEX(STR(?firstType), "^\\s*text/html\\s*(;.*)?$", "i") AS ?firstHtml)
-        FILTER ((?firstHtml || REGEX(STR(?firstType), "^\\s*text/plain\\s*(;.*)?$", "i"))
-                && REGEX(IF(?firstHtml, REPLACE(STR(?firstText), "<[^>]*>|&nbsp;|&#160;|&#[xX][aA]0;", ""), STR(?firstText)), "\\S"))
-        BIND (xsd:integer(STRAFTER(STR(?firstSlot), "#_")) AS ?position)
-      } GROUP BY ?resource
-    }
-    { ?resource xyz:presentedForm ?laterForms . ?laterForms ?slot ?later . BIND ("/presentedForm/" AS ?list) BIND ("/data" AS ?part) }
-    UNION
-    { ?resource xyz:content ?laterContents . ?laterContents ?slot ?laterContent . ?laterContent xyz:attachment ?later .
-      BIND ("/content/" AS ?list) BIND ("/attachment/data" AS ?part) }
-    FILTER (xsd:integer(STRAFTER(STR(?slot), "#_")) > ?first)
-    ?later bridge:textDecodedFromBase64 ?laterText ;
-      xyz:contentType ?value .
-    BIND (REGEX(STR(?value), "^\\s*text/html\\s*(;.*)?$", "i") AS ?laterHtml)
-    FILTER ((?laterHtml || REGEX(STR(?value), "^\\s*text/plain\\s*(;.*)?$", "i"))
-            && REGEX(IF(?laterHtml, REPLACE(STR(?laterText), "<[^>]*>|&nbsp;|&#160;|&#[xX][aA]0;", ""), STR(?laterText)), "\\S"))
-    BIND (fhirr4:textAttachmentNotCarried AS ?gap)
-  }
-  UNION
-  {
-    ?root a fx:root .
-    { ?resource xyz:resourceType "DiagnosticReport" ; xyz:performer ?performers . BIND ("/performer/" AS ?list) }
-    UNION
-    { ?resource xyz:resourceType "DocumentReference" ; xyz:author ?performers . BIND ("/author/" AS ?list) }
-    ?performers ?slot ?performer .
-    ?performer xyz:reference ?value .
-    OPTIONAL { bridge:thisDocument cascade:serverBaseUrl ?server }
-    BIND (REPLACE(?value, "/_history/[A-Za-z0-9.-]{1,64}$", "") AS ?unversioned)
-    BIND (IF(BOUND(?server) && STRSTARTS(?unversioned, CONCAT(?server, "/")), STRAFTER(?unversioned, CONCAT(?server, "/")),
-             ?unversioned) AS ?relative)
-    BIND (IF(BOUND(?server) && REGEX(?relative, "^Organization/[A-Za-z0-9.-]{1,64}$"), STRAFTER(?relative, "Organization/"), 1/0)
-          AS ?performerId)
-    FILTER (!BOUND(?performerId) || NOT EXISTS {
-      FILTER NOT EXISTS { ?root xyz:fullUrl ?urnFullUrl . FILTER (STRSTARTS(?urnFullUrl, "urn:uuid:")) }
-      FILTER NOT EXISTS {
-        { ?resource xyz:resourceType "DiagnosticReport" ; xyz:performer ?otherPerformers }
-        UNION
-        { ?resource xyz:resourceType "DocumentReference" ; xyz:author ?otherPerformers }
-        ?otherPerformers ?otherSlot ?otherPerformer .
-        ?otherPerformer xyz:reference ?otherWritten .
-        BIND (REPLACE(?otherWritten, "/_history/[A-Za-z0-9.-]{1,64}$", "") AS ?otherUnversioned)
-        BIND (IF(STRSTARTS(?otherUnversioned, CONCAT(?server, "/")), STRAFTER(?otherUnversioned, CONCAT(?server, "/")),
-                 ?otherUnversioned) AS ?otherRelative)
-        FILTER (REGEX(?otherRelative, "^Organization/[A-Za-z0-9.-]{1,64}$")
-                && STRAFTER(?otherRelative, "Organization/") != ?performerId)
-      }
-      FILTER NOT EXISTS {
-        ?urnOrganization fhirr4:resourceType "Organization" ;
-          fhirr4:resourceId ?performerId ;
-          fhirr4:fullUrl ?urnOrganizationUrl .
-        FILTER (STRSTARTS(?urnOrganizationUrl, "urn:uuid:"))
-      }
-      FILTER NOT EXISTS {
-        ?heldOnce fhirr4:resourceType "Organization" ;
-          fhirr4:resourceId ?performerId ;
-          fhirr4:heldAt ?onceAt .
-        ?heldTwice fhirr4:resourceType "Organization" ;
-          fhirr4:resourceId ?performerId ;
-          fhirr4:heldAt ?twiceAt .
-        FILTER (?onceAt != ?twiceAt)
-      }
-    })
-    BIND ("/reference" AS ?part)
-    BIND (fhirr4:performerCarriedOnlyAsOneOrganizationRecord AS ?gap)
-  }
-  FILTER (?gap = fhirr4:documentReferenceToCcdaDocument || ?resourceType = "DiagnosticReport" || ?isNote)
-  BIND (IF(?gap = fhirr4:documentReferenceToCcdaDocument, ?resourceStep,
-           CONCAT(?resourceStep, ?list, STR(xsd:integer(STRAFTER(STR(?slot), "#_")) - 1), ?part)) AS ?pointer)
+  ?ccdaContents ?slot ?ccdaContent .
+  ?ccdaContent xyz:format ?format .
+  ?format xyz:system ?formatSystem ;
+    xyz:code ?value .
+  FILTER (?formatSystem IN ("http://terminology.hl7.org/CodeSystem/v3-HL7DocumentFormatCodes",
+                            "http://ihe.net/fhir/ValueSet/IHE.FormatCode.codesystem",
+                            "http://ihe.net/fhir/ihe.formatcode.fhir/CodeSystem/formatcode")
+          && STRSTARTS(STR(?value), "urn:hl7-org:sdwg:ccda-structuredBody:"))
+  BIND (CONCAT(?topStep, ?containedStep) AS ?pointer)
 }
