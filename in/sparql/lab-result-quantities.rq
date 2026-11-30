@@ -78,6 +78,7 @@ WHERE {
   {
     ?resource xyz:valueInteger ?written .
     OPTIONAL { ?numberRow fhirr4:numberWritten ?written ; fhirr4:numberRead ?decimal }
+    BIND (?written AS ?quantity)
     BIND ("value" AS ?role) BIND (cascade:resultQuantity AS ?link) BIND (false AS ?bound)
   }
   UNION

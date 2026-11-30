@@ -269,7 +269,10 @@ test("Quantity/unit is the unitText of the number", () => {
 test("Observation/valueInteger is a quantity of that number", () => {
   const integer = withValue("valueInteger", 12);
   assert.deepEqual(integer.version["cascade:resultValueKind"], ["cascade:QuantityResultValue"]);
-  assert.deepEqual(nodeOf(integer, "cascade:resultQuantity")["cascade:decimalValue"], ["12^^xsd:decimal"]);
+  const number = nodeOf(integer, "cascade:resultQuantity");
+  assert.deepEqual(number["cascade:decimalValue"], ["12^^xsd:decimal"]);
+  assert.equal(number["cascade:unitText"], undefined);
+  assert.equal(number["cascade:ucumUnit"], undefined);
   assert.equal(integer.notes["/valueInteger"], undefined);
 });
 

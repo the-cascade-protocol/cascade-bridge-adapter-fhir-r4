@@ -18,8 +18,8 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # holding a number lab-result-quantities.rq refuses is text instead, its numbers
 # as the source wrote them and a quantity's unit as its text, so that no number
 # is lost; lab-result-quantities.rq refuses the number, but for a valueInteger's,
-# refused here, since that query's row for a valueInteger repeats once for each
-# unit the record states. A reference range's text is written as
+# refused here, where the valueInteger has no place of its own to report at in
+# that query. A reference range's text is written as
 # cascade-cli writes one where the source gives no text for it, and a range
 # with one bound as that bound and its comparator, a FHIR range's bounds being
 # inclusive; its typed bounds are lab-result-quantities.rq's. A lab result
