@@ -1,6 +1,5 @@
 PREFIX rdf:      <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX xsd:      <http://www.w3.org/2001/XMLSchema#>
-PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
 PREFIX sh:       <http://www.w3.org/ns/shacl#>
 PREFIX bridge:  <https://ns.cascadeprotocol.org/bridge/v1-draft#>
@@ -32,26 +31,7 @@ CONSTRUCT {
   ?refusal bridge:gap ?gap ; bridge:at ?at ; sh:value ?refused .
 }
 WHERE {
-  FILTER NOT EXISTS {
-    bridge:thisDocument cascade:sourceFormatVersion ?stated .
-    FILTER (!STRSTARTS(?stated, "4.0."))
-  }
-  bridge:thisRecord bridge:selector ?recordSelector .
-  ?root a fx:root .
-  { ?root xyz:resourceType ?topType . BIND (?root AS ?top) BIND ("" AS ?topStep) }
-  UNION
-  { ?root xyz:resource ?top . ?top xyz:resourceType ?topType . BIND ("/resource" AS ?topStep) }
-  { BIND ("" AS ?containedStep) }
-  UNION
-  {
-    ?top xyz:contained ?containedList .
-    ?containedList ?containedSlot ?contained .
-    ?contained xyz:resourceType ?containedType .
-    BIND (CONCAT("/contained/", STR(xsd:integer(STRAFTER(STR(?containedSlot), "#_")) - 1)) AS ?containedStep)
-  }
-  BIND (COALESCE(?contained, ?top) AS ?resource)
-  ?resource xyz:resourceType "Patient" .
-  BIND (IRI(CONCAT("urn:cascade:version-at:", SHA256(CONCAT(?recordSelector, ?topStep, ?containedStep)))) AS ?version)
+  ?resource fhirr4:resourceTypeRead "Patient" ; fhirr4:resourceAtInRecord ?resourceStep ; fhirr4:versionAt ?version .
 
   {
     ?resource xyz:name ?names . ?names ?nameSlot ?name .
@@ -151,6 +131,6 @@ WHERE {
     BIND (true AS ?o)
   }
   BIND (IF(BOUND(?writtenTime), IRI(CONCAT(STR(?version), "#padded-", STRAFTER(STR(?p), "#"))), 1/0) AS ?paddedNode)
-  BIND (CONCAT(?topStep, ?containedStep, ?step) AS ?at)
+  BIND (CONCAT(?resourceStep, ?step) AS ?at)
   BIND (IF(BOUND(?gap), BNODE(), 1/0) AS ?refusal)
 }

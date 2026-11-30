@@ -8,12 +8,14 @@ PREFIX fhirr4:  <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # One row for each resource a mapping starts from: the record's resource, bare
 # or as a Bundle entry's, and each resource it contains. The row is the lift's
 # own node of the resource, with the resourceType written there, the JSON
-# Pointer to it inside the record, and the version the record's statements of it
-# are made on. A document stating a FHIR version other than 4.0 gives no row.
+# Pointer to it inside the record and inside the document, and the version the
+# record's statements of it are made on. A document stating a FHIR version
+# other than 4.0 gives no row.
 
 CONSTRUCT {
   ?resource fhirr4:resourceTypeRead ?type ;
-    fhirr4:resourceAt ?resourceStep ;
+    fhirr4:resourceAtInRecord ?resourceStep ;
+    fhirr4:resourceAtInDocument ?resourcePointer ;
     fhirr4:versionAt ?version .
 }
 WHERE {
@@ -37,5 +39,6 @@ WHERE {
   BIND (COALESCE(?contained, ?top) AS ?resource)
   ?resource xyz:resourceType ?type .
   BIND (CONCAT(?topStep, ?containedStep) AS ?resourceStep)
-  BIND (IRI(CONCAT("urn:cascade:version-at:", SHA256(CONCAT(?recordSelector, ?resourceStep)))) AS ?version)
+  BIND (CONCAT(?recordSelector, ?resourceStep) AS ?resourcePointer)
+  BIND (IRI(CONCAT("urn:cascade:version-at:", SHA256(?resourcePointer))) AS ?version)
 }

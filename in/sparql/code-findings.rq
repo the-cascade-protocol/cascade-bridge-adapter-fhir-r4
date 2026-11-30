@@ -30,9 +30,7 @@ CONSTRUCT {
     sh:value ?value .
 }
 WHERE {
-  ?resource fhirr4:resourceTypeRead ?type ; fhirr4:resourceAt ?resourceStep .
-  bridge:thisRecord bridge:selector ?recordSelector .
-  BIND (CONCAT(?recordSelector, ?resourceStep) AS ?resourcePointer)
+  ?resource fhirr4:resourceTypeRead ?type ; fhirr4:resourceAtInRecord ?resourceStep ; fhirr4:resourceAtInDocument ?resourcePointer .
   FILTER (?type != "DocumentReference" || EXISTS { ?note fhirr4:noteOrDocumentAt ?resourcePointer })
 
   {
