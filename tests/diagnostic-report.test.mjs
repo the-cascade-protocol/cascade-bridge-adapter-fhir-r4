@@ -339,6 +339,13 @@ test("DiagnosticReport/conclusionCode/coding/system: the code of a system with n
   assert.deepEqual(other.notes["/conclusionCode/0/coding/0/code"], { "fhirr4:codingNotCarried": "9" });
 });
 
+test("DiagnosticReport/conclusionCode/coding/system: the code of a listed system with no stem is reported", () => {
+  const hcpcs = { coding: [{ system: "http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets", code: "G0101" }] };
+  const listed = convert(change(source, "conclusionCode", [hcpcs]));
+  assert.equal(listed.version["cascade:reportConclusionCode"], undefined);
+  assert.deepEqual(listed.notes["/conclusionCode/0/coding/0/code"], { "fhirr4:codingNotCarried": "G0101" });
+});
+
 test("DiagnosticReport/presentedForm: each attachment is a node numbered from 1 by its place in the list", () => {
   assert.deepEqual(version["cascade:attachment"], [`${version.id}#attachment-1`, `${version.id}#attachment-2`]);
 });
