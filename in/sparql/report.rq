@@ -15,15 +15,16 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # a cascade:reportCodeInOtherSystem literal typed by the system read. Each coding
 # of each category is a cascade:reportCategory literal typed by the system read,
 # LOINC's too, since no table joins a category. Each coding of its conclusion
-# code in a system the code systems table gives a stem is a code IRI. Its
+# code in a system the code systems table gives a stem is a code IRI; one with a
+# code in a system it gives none is refused at its code, holding it. Its
 # effective time is the effectiveDateTime, else the effectivePeriod's start,
 # read as date-table.rq reads it and padded as lab-result.rq pads a lab
 # result's; the time it was issued, an instant, to the second, is its
 # cascade:reportIssuedTime, never its effective time, and one that is not is
 # refused at the issued time, holding it. Its results
 # are report-results.rq's, its performer report-and-note-performer.rq's, its
-# attachments and text attachments.rq's. A coding not carried is reported by
-# code-findings.rq.
+# attachments and text attachments.rq's. Any other coding not carried is
+# reported by code-findings.rq.
 
 CONSTRUCT {
   ?version ?p ?o .
@@ -31,6 +32,7 @@ CONSTRUCT {
   ?padded cascade:paddedDateTimeProperty cascade:reportEffectiveTime ;
     cascade:timeAsWritten ?written .
   ?issuedRefusal bridge:gap fhirr4:dateNotCarried ; bridge:at ?issuedAt ; sh:value ?issuedRefused .
+  ?conclusionRefusal bridge:gap fhirr4:codingNotCarried ; bridge:at ?conclusionAt ; sh:value ?conclusionRefused .
 }
 WHERE {
   FILTER NOT EXISTS {
@@ -143,16 +145,23 @@ WHERE {
       xyz:code ?conclusionCodeWritten .
     ?conclusionSystemRow fhirr4:systemWritten ?conclusionSystemWritten ;
       fhirr4:systemRead ?conclusionSystem .
-    ?conclusionListed skos:inScheme fhirr4:codeSystems ;
-      cascade:codingSystemUri ?conclusionListedSystem ;
-      void:uriSpace ?conclusionStem .
-    FILTER (STR(?conclusionListedSystem) = ?conclusionSystem)
     BIND (REPLACE(STR(?conclusionCodeWritten), "^\\s+|\\s+$", "") AS ?conclusionCode)
     FILTER (?conclusionCode != "")
+    BIND (STRDT(?conclusionSystem, xsd:anyURI) AS ?conclusionSystemUri)
+    OPTIONAL {
+      ?conclusionListed skos:inScheme fhirr4:codeSystems ;
+        cascade:codingSystemUri ?conclusionSystemUri ;
+        void:uriSpace ?conclusionStem .
+    }
     BIND (cascade:reportConclusionCode AS ?p)
     BIND (IRI(CONCAT(?conclusionStem, ENCODE_FOR_URI(?conclusionCode))) AS ?o)
+    BIND (IF(BOUND(?conclusionStem), 1/0, ?conclusionCodeWritten) AS ?conclusionRefused)
+    BIND (CONCAT("/conclusionCode/", STR(xsd:integer(STRAFTER(STR(?conclusionSlot), "#_")) - 1),
+                 "/coding/", STR(xsd:integer(STRAFTER(STR(?conclusionCodingSlot), "#_")) - 1), "/code") AS ?conclusionStep)
   }
   BIND (IF(BOUND(?written), IRI(CONCAT(STR(?version), "#padded-reportEffectiveTime")), 1/0) AS ?padded)
   BIND (IF(BOUND(?issuedRefused), BNODE(), 1/0) AS ?issuedRefusal)
   BIND (IF(BOUND(?issuedRefused), CONCAT(?topStep, ?containedStep, "/issued"), 1/0) AS ?issuedAt)
+  BIND (IF(BOUND(?conclusionRefused), BNODE(), 1/0) AS ?conclusionRefusal)
+  BIND (IF(BOUND(?conclusionRefused), CONCAT(?topStep, ?containedStep, ?conclusionStep), 1/0) AS ?conclusionAt)
 }
