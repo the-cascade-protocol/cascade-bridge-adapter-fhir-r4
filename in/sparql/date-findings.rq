@@ -83,14 +83,12 @@ WHERE {
       ("Observation" "variant" xyz:effectiveDateTime "/effectiveDateTime")
       ("Observation" "variant" xyz:effectiveInstant  "/effectiveInstant")
     }
-    ?resource xyz:resourceType ?type .
     ?resource ?member ?value .
     BIND (fhirr4:variantTimeNotCarried AS ?fixedGap)
   }
   UNION
   {
     VALUES (?type ?scope) { ("Observation" "variant") }
-    ?resource xyz:resourceType ?type .
     ?resource xyz:effectivePeriod ?period . ?period xyz:start ?value .
     BIND ("/effectivePeriod/start" AS ?step)
     BIND (fhirr4:variantTimeNotCarried AS ?fixedGap)
@@ -98,7 +96,6 @@ WHERE {
   UNION
   {
     VALUES (?type ?scope) { ("Observation" "lab") ("Observation" "variant") }
-    ?resource xyz:resourceType ?type .
     ?resource xyz:issued ?value .
     BIND ("/issued" AS ?step)
     BIND (fhirr4:issuedNotCarried AS ?fixedGap)

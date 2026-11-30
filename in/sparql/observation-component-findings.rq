@@ -38,12 +38,12 @@ CONSTRUCT {
     sh:value ?value .
 }
 WHERE {
-  ?resource fhirr4:resourceTypeRead "Observation" ; fhirr4:resourceAtInRecord ?resourcePointer ;
-    fhirr4:resourceAtInDocument ?recordPointer .
+  ?resource fhirr4:resourceTypeRead "Observation" ; fhirr4:resourceAtInRecord ?resourceStep ;
+    fhirr4:resourceAtInDocument ?resourcePointer .
   ?resource xyz:component ?components .
   ?components ?componentSlot ?component .
   FILTER (STRSTARTS(STR(?componentSlot), STR(rdf:_)))
-  BIND (CONCAT(?resourcePointer, "/component/", STR(xsd:integer(STRAFTER(STR(?componentSlot), "#_")) - 1)) AS ?componentPointer)
+  BIND (CONCAT(?resourceStep, "/component/", STR(xsd:integer(STRAFTER(STR(?componentSlot), "#_")) - 1)) AS ?componentPointer)
 
   {
     {
@@ -70,8 +70,8 @@ WHERE {
     BIND (CONCAT(?conceptStep, "/coding/", STR(xsd:integer(STRAFTER(STR(?codingSlot), "#_")) - 1), "/",
                  ?memberName) AS ?step)
   }
-  BIND (EXISTS { ?variant fhirr4:variantAt ?recordPointer } AS ?onVariant)
-  BIND (EXISTS { ?interpretation fhirr4:interpretationAt ?recordPointer } AS ?onInterpretation)
+  BIND (EXISTS { ?variant fhirr4:variantAt ?resourcePointer } AS ?onVariant)
+  BIND (EXISTS { ?interpretation fhirr4:interpretationAt ?resourcePointer } AS ?onInterpretation)
   BIND (?onVariant && EXISTS {
          ?component xyz:code ?readConcept . ?readConcept xyz:coding ?readCodings .
          ?readCodings ?readSlot ?readCoding .
