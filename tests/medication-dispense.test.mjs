@@ -322,6 +322,7 @@ test("MedicationDispense/authorizingPrescription/reference of a relative id name
 
 test("MedicationDispense/quantity with a comparator is reported at the quantity, holding the comparator", () => {
   const bounded = convert(change(source, "quantity.comparator", ">"), { facts });
+  assert.equal(bounded.version["cascade:dispenseQuantity"], undefined);
   assert.deepEqual(bounded.notes["/quantity"], { "fhirr4:medicationDispenseQuantityNotCarried": ">" });
 });
 
@@ -394,21 +395,25 @@ test("MedicationDispense/whenPrepared that is no date is reported, not carried",
 
 test("MedicationDispense/quantity/code in a system other than UCUM's is reported as outside UCUM", () => {
   const other = convert(change(source, "quantity.system", "http://example.org/units"), { facts });
+  assert.equal(quantityOf(change(source, "quantity.system", "http://example.org/units"))["cascade:ucumUnit"], undefined);
   assert.deepEqual(other.notes["/quantity/code"], { "fhirr4:doseUnitCodeOutsideUcum": "{tbl}" });
 });
 
 test("MedicationDispense/daysSupply with a comparator is reported at the days' supply, holding the comparator", () => {
   const bounded = convert(change(source, "daysSupply.comparator", "<"), { facts });
+  assert.equal(bounded.version["cascade:dispenseDaysSupply"], undefined);
   assert.deepEqual(bounded.notes["/daysSupply"], { "fhirr4:dispenseDaysSupplyNotCarried": "<" });
 });
 
 test("MedicationDispense/daysSupply in a code that is no unit of time is reported, holding the code", () => {
   const mass = convert(change(source, "daysSupply.code", "mg"), { facts });
+  assert.equal(mass.version["cascade:dispenseDaysSupply"], undefined);
   assert.deepEqual(mass.notes["/daysSupply"], { "fhirr4:dispenseDaysSupplyNotCarried": "mg" });
 });
 
 test("MedicationDispense/daysSupply in a system other than UCUM's is reported, holding the system", () => {
   const other = convert(change(source, "daysSupply.system", "http://example.org/units"), { facts });
+  assert.equal(other.version["cascade:dispenseDaysSupply"], undefined);
   assert.deepEqual(other.notes["/daysSupply"], { "fhirr4:dispenseDaysSupplyNotCarried": "http://example.org/units" });
 });
 

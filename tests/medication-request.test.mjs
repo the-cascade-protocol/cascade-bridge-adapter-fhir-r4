@@ -221,6 +221,7 @@ test("MedicationRequest/dispenseRequest/expectedSupplyDuration/unit is the durat
 test("MedicationRequest/dispenseRequest/expectedSupplyDuration/system other than UCUM's is reported, not carried", () => {
   const other = convert(change(source, `${DURATION}.system`, "http://example.org/units"), { facts });
   const note = other.notes["/dispenseRequest/expectedSupplyDuration"];
+  assert.equal(other.version["cascade:expectedSupplyDuration"], undefined);
   assert.deepEqual(note, { "fhirr4:expectedSupplyDurationNotCarried": "http://example.org/units" });
 });
 
@@ -368,6 +369,7 @@ test("Dosage/doseAndRate/doseQuantity after the first is reported, not carried",
 test("Dosage/doseAndRate/doseQuantity with a comparator is reported at the dose quantity, holding it", () => {
   const bounded = convert(change(source, `${DOSE}.comparator`, ">"), { facts });
   const note = bounded.notes["/dosageInstruction/0/doseAndRate/0/doseQuantity"];
+  assert.equal(dosageOf(change(source, `${DOSE}.comparator`, ">"))["cascade:dosageDoseQuantity"], undefined);
   assert.deepEqual(note, { "fhirr4:doseQuantityNotCarried": ">" });
 });
 
@@ -387,6 +389,7 @@ test("Dosage/doseAndRate/doseQuantity/value that is no number is reported at the
 test("Dosage/timing/repeat/frequency of 0 is reported, not carried", () => {
   const none = convert(change(source, `${DOSAGE}.timing.repeat.frequency`, 0), { facts });
   const note = none.notes["/dosageInstruction/0/timing/repeat/frequency"];
+  assert.equal(dosageOf(change(source, `${DOSAGE}.timing.repeat.frequency`, 0))["cascade:dosageRepeatFrequency"], undefined);
   assert.deepEqual(note, { "fhirr4:medicationNumberNotCarried": "0" });
 });
 
@@ -460,6 +463,7 @@ test("MedicationRequest/dispenseRequest/expectedSupplyDuration with a comparator
 test("MedicationRequest/dispenseRequest/expectedSupplyDuration in a code that is no unit of time is reported", () => {
   const mass = convert(change(source, `${DURATION}.code`, "mg"), { facts });
   const note = mass.notes["/dispenseRequest/expectedSupplyDuration"];
+  assert.equal(mass.version["cascade:expectedSupplyDuration"], undefined);
   assert.deepEqual(note, { "fhirr4:expectedSupplyDurationNotCarried": "mg" });
 });
 

@@ -172,10 +172,10 @@ WHERE {
         fhirr4:medicationCodeSystem ?codedSystemWritten ;
         fhirr4:medicationCodeValue ?codedWritten .
     }
+    BIND (COALESCE(?codedSystemWritten, <urn:cascade:no-system>) AS ?codedSystemKey)
     OPTIONAL {
-      ?codedSystemRow fhirr4:systemWritten ?rowSystem ;
+      ?codedSystemRow fhirr4:systemWritten ?codedSystemKey ;
         fhirr4:systemRead ?codedSystem .
-      FILTER (sameTerm(?rowSystem, ?codedSystemWritten))
     }
     BIND (COALESCE(REPLACE(STR(?codedWritten), "^\\s+|\\s+$", ""), "") AS ?codedValue)
     BIND (BOUND(?codedSystem) && ?codedValue != "" AS ?read)
@@ -220,8 +220,6 @@ WHERE {
           AS ?codingGap)
     BIND (IF(!BOUND(?codedSystemWritten) || (BOUND(?codedSystem) && BOUND(?codedWritten)), "/code", "/system") AS ?codingPart)
     BIND (IF(?codingPart = "/code", ?codedWritten, ?codedSystemWritten) AS ?codingValue)
-    BIND (IF(BOUND(?userSelected) && ?codeMember = xyz:medicationCodeableConcept && !BOUND(?selectedCode), BNODE(), 1/0)
-          AS ?selectedRefusal)
   }
   FILTER (!BOUND(?codeMember) || ?codeMember = IF(?type = "Medication", xyz:code, xyz:medicationCodeableConcept))
   BIND (CONCAT(?topStep, ?containedStep) AS ?at)
@@ -243,13 +241,15 @@ WHERE {
                FILTER (?namingRivalPointer != ?resourcePointer)
              }
            }), BNODE(), 1/0) AS ?codingRefusal)
+  BIND (IF(BOUND(?userSelected) && ?codeMember = xyz:medicationCodeableConcept && !BOUND(?selectedCode), BNODE(), 1/0)
+        AS ?selectedRefusal)
 
   OPTIONAL { ?resource xyz:status ?status }
 
   OPTIONAL { ?resource xyz:effectiveDateTime ?effective }
   OPTIONAL {
     ?resource xyz:effectivePeriod ?startPeriod . ?startPeriod xyz:start ?periodStart .
-    OPTIONAL { ?periodStartRow fhirr4:dateWritten ?periodStart }
+    OPTIONAL { ?periodStartRow fhirr4:dateWritten ?periodStart ; fhirr4:dateRead ?periodStartDate }
   }
   BIND (COALESCE(?effective, ?periodStart, "") AS ?started)
   OPTIONAL { ?startedRow fhirr4:dateWritten ?started ; fhirr4:dateRead ?startDate ; fhirr4:dateReadIsPadded ?startedIsPadded }
@@ -269,7 +269,7 @@ WHERE {
   BIND (CONCAT(?at, "/intent") AS ?intentAt)
   BIND (IF(?dated && isLiteral(?effective) && !BOUND(?startDate), BNODE(), 1/0) AS ?effectiveRefusal)
   BIND (CONCAT(?at, "/effectiveDateTime") AS ?effectiveAt)
-  BIND (IF(?dated && isLiteral(?periodStart) && !BOUND(?periodStartRow), BNODE(), 1/0) AS ?periodStartRefusal)
+  BIND (IF(?dated && isLiteral(?periodStart) && !BOUND(?periodStartDate), BNODE(), 1/0) AS ?periodStartRefusal)
   BIND (CONCAT(?at, "/effectivePeriod/start") AS ?periodStartAt)
   BIND (IF(?dated && isLiteral(?authored) && !BOUND(?writtenDate), BNODE(), 1/0) AS ?authoredRefusal)
   BIND (CONCAT(?at, "/authoredOn") AS ?authoredAt)
