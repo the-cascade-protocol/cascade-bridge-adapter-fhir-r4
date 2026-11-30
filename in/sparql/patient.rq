@@ -16,8 +16,9 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # holding its text, else its family; each later given name of the one carried
 # that is not blank, at the given name, holding it.
 # A date is read as date-table.rq reads it, a birth date only where it is a FHIR
-# date, and refused at the birth date, holding it, where it is not; one it pads keeps a cascade:PaddedDateTime node,
-# <version>#padded-dateOfDeath, holding what was written. A gender is
+# date, and refused at the birth date, holding it, where it is not; one it pads
+# keeps a cascade:PaddedDateTime node, <version>#padded-dateOfDeath, holding
+# what was written. A gender is
 # carried only as one of the four codes its required binding allows; any other
 # is refused at the gender, holding it. A death time says the person died, so it
 # states cascade:deceased true beside the date. A patient stating

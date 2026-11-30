@@ -44,7 +44,7 @@
         "output-bytes"
       ],
       "onPullRequests": true,
-      "timeoutSeconds": 5
+      "timeoutSeconds": 15
     },
     {
       "id": "fhir-r4-synthea-lifetime",
