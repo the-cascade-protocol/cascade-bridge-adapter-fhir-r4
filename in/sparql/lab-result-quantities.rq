@@ -1,6 +1,8 @@
+PREFIX rdf:      <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX xsd:      <http://www.w3.org/2001/XMLSchema#>
 PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
+PREFIX sh:       <http://www.w3.org/ns/shacl#>
 PREFIX bridge:   <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX cascade:  <https://ns.cascadeprotocol.org/cascade#>
 PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
@@ -18,7 +20,14 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # may not, is no node, and nor is any
 # other number of its value or its reference range: the value is text
 # (lab-result.rq), a range's text keeps both bounds, and half a range would
-# say it is one-sided. lab-result-findings.rq reports each refused number.
+# say it is one-sided.
+#
+# Of every quantity here, and of every bound of every reference range, a number
+# number-table.rq has no row for is refused at the number, a comparator at the
+# comparator, on a bound as a bound's and elsewhere where it is none of the four,
+# and a unit code in a system other than UCUM's at the code. A bound of a range
+# other than the typed one is refused at its number too, unless the range is the
+# first and has no text, its bounds then being its text (lab-result.rq).
 
 CONSTRUCT {
   ?version ?link ?node .
@@ -27,6 +36,10 @@ CONSTRUCT {
     cascade:quantityComparator ?comparator ;
     cascade:ucumUnit ?ucumUnit ;
     cascade:unitText ?unitText .
+  ?numberRefusal bridge:gap fhirr4:labResultNumberRefused ; bridge:at ?numberAt ; sh:value ?written .
+  ?rangeRefusal bridge:gap fhirr4:labResultRangeRepeated ; bridge:at ?numberAt ; sh:value ?written .
+  ?unitRefusal bridge:gap fhirr4:labResultUnitCodeOutsideUcum ; bridge:at ?unitAt ; sh:value ?unitCode .
+  ?comparatorRefusal bridge:gap ?comparatorGap ; bridge:at ?comparatorAt ; sh:value ?statedComparator .
 }
 WHERE {
   FILTER NOT EXISTS {
@@ -51,52 +64,68 @@ WHERE {
   BIND (CONCAT(?recordSelector, ?topStep, ?containedStep) AS ?resourcePointer)
   ?lab fhirr4:labResultAt ?resourcePointer .
   BIND (IRI(CONCAT("urn:cascade:version-at:", SHA256(?resourcePointer))) AS ?version)
+  OPTIONAL { ?lab fhirr4:typedReferenceRangeSlot ?typedSlot }
 
   {
-    ?resource xyz:valueQuantity ?quantity . ?quantity xyz:value ?written .
+    ?resource xyz:valueQuantity ?quantity .
+    OPTIONAL { ?quantity xyz:value ?written }
+    OPTIONAL { ?quantity xyz:value ?written . ?numberRow fhirr4:numberWritten ?written ; fhirr4:numberRead ?decimal }
     BIND ("value" AS ?role) BIND (cascade:resultQuantity AS ?link) BIND (false AS ?bound)
+    BIND ("/valueQuantity" AS ?place)
   }
   UNION
   {
     ?resource xyz:valueInteger ?written .
+    OPTIONAL { ?numberRow fhirr4:numberWritten ?written ; fhirr4:numberRead ?decimal }
     BIND ("value" AS ?role) BIND (cascade:resultQuantity AS ?link) BIND (false AS ?bound)
+    BIND (IF(BOUND(?decimal), 1/0, BNODE()) AS ?integerRefusal)
+    BIND ("/valueInteger" AS ?numberStep)
   }
   UNION
   {
-    ?resource xyz:valueRatio ?ratio . ?ratio ?part ?quantity . ?quantity xyz:value ?written .
-    VALUES (?part ?role ?link) {
-      (xyz:numerator "numerator" cascade:resultRatioNumerator)
-      (xyz:denominator "denominator" cascade:resultRatioDenominator)
+    ?resource xyz:valueRatio ?ratio . ?ratio ?part ?quantity .
+    VALUES (?part ?role ?link ?place) {
+      (xyz:numerator "numerator" cascade:resultRatioNumerator "/valueRatio/numerator")
+      (xyz:denominator "denominator" cascade:resultRatioDenominator "/valueRatio/denominator")
     }
+    OPTIONAL { ?quantity xyz:value ?written }
+    OPTIONAL { ?quantity xyz:value ?written . ?numberRow fhirr4:numberWritten ?written ; fhirr4:numberRead ?decimal }
     BIND (false AS ?bound)
   }
   UNION
   {
-    ?resource xyz:valueRange ?range . ?range ?part ?quantity . ?quantity xyz:value ?written .
-    VALUES (?part ?role ?link) {
-      (xyz:low "range-low" cascade:resultValueRangeLow)
-      (xyz:high "range-high" cascade:resultValueRangeHigh)
+    ?resource xyz:valueRange ?range . ?range ?part ?quantity .
+    VALUES (?part ?role ?link ?place) {
+      (xyz:low "range-low" cascade:resultValueRangeLow "/valueRange/low")
+      (xyz:high "range-high" cascade:resultValueRangeHigh "/valueRange/high")
     }
+    OPTIONAL { ?quantity xyz:value ?written }
+    OPTIONAL { ?quantity xyz:value ?written . ?numberRow fhirr4:numberWritten ?written ; fhirr4:numberRead ?decimal }
     BIND (true AS ?bound)
   }
   UNION
   {
     ?resource xyz:referenceRange ?ranges . ?ranges ?rangeSlot ?range .
-    ?lab fhirr4:typedReferenceRangeSlot ?rangeSlot .
-    ?range ?part ?quantity . ?quantity xyz:value ?written .
-    VALUES (?part ?role ?link) {
-      (xyz:low "reference-low" cascade:referenceRangeLow)
-      (xyz:high "reference-high" cascade:referenceRangeHigh)
+    FILTER (STRSTARTS(STR(?rangeSlot), STR(rdf:_)))
+    ?range ?part ?quantity .
+    VALUES (?part ?role ?link ?side) {
+      (xyz:low "reference-low" cascade:referenceRangeLow "/low")
+      (xyz:high "reference-high" cascade:referenceRangeHigh "/high")
     }
-    FILTER NOT EXISTS {
-      ?range ?siblingSide ?siblingQuantity . VALUES ?siblingSide { xyz:low xyz:high }
-      ?siblingQuantity xyz:value ?siblingWritten .
-      OPTIONAL { ?siblingQuantity xyz:comparator ?siblingComparator }
-      FILTER (NOT EXISTS { ?siblingRow fhirr4:numberWritten ?siblingWritten ; fhirr4:numberRead ?siblingDecimal } || BOUND(?siblingComparator))
-    }
+    OPTIONAL { ?quantity xyz:value ?written }
+    OPTIONAL { ?quantity xyz:value ?written . ?numberRow fhirr4:numberWritten ?written ; fhirr4:numberRead ?decimal }
+    BIND (CONCAT("/referenceRange/", STR(xsd:integer(STRAFTER(STR(?rangeSlot), "#_")) - 1), ?side) AS ?place)
     BIND (true AS ?bound)
   }
-  FILTER (STRSTARTS(?role, "reference-") || NOT EXISTS {
+  BIND (COALESCE(?typedSlot = ?rangeSlot, false) AS ?typed)
+  BIND (IF(BOUND(?written) && BOUND(?rangeSlot) && !?typed
+           && (?rangeSlot != rdf:_1 || EXISTS { ?range xyz:text ?rangeText }), BNODE(), 1/0) AS ?rangeRefusal)
+  BIND (IF(STRSTARTS(?role, "reference-"), IF(?typed, NOT EXISTS {
+    ?range ?siblingSide ?siblingQuantity . VALUES ?siblingSide { xyz:low xyz:high }
+    ?siblingQuantity xyz:value ?siblingWritten .
+    OPTIONAL { ?siblingQuantity xyz:comparator ?siblingComparator }
+    FILTER (NOT EXISTS { ?siblingRow fhirr4:numberWritten ?siblingWritten ; fhirr4:numberRead ?siblingDecimal } || BOUND(?siblingComparator))
+  }, false), NOT EXISTS {
     {
       ?resource xyz:valueQuantity ?refusedQuantity . ?refusedQuantity xyz:value ?refusedWritten .
       OPTIONAL { ?refusedQuantity xyz:comparator ?refusedComparator }
@@ -125,14 +154,25 @@ WHERE {
     }
     FILTER (NOT EXISTS { ?refusedRow fhirr4:numberWritten ?refusedWritten ; fhirr4:numberRead ?refusedDecimal }
             || (BOUND(?refusedComparator) && (?refusedBound || !(?refusedComparator IN ("<", "<=", ">=", ">")))))
-  })
+  }) AS ?valueRead)
 
   OPTIONAL { ?quantity xyz:comparator ?statedComparator }
   OPTIONAL { ?quantity xyz:unit ?unitText }
   OPTIONAL { ?quantity xyz:system "http://unitsofmeasure.org" ; xyz:code ?ucumUnit }
-  FILTER (!BOUND(?statedComparator) || (!?bound && ?statedComparator IN ("<", "<=", ">=", ">")))
+  BIND (?valueRead && BOUND(?decimal) && (!BOUND(?statedComparator) || (!?bound && ?statedComparator IN ("<", "<=", ">=", ">")))
+        AS ?carried)
   BIND (?statedComparator AS ?comparator)
+  BIND (IF(?carried, IRI(CONCAT(STR(?version), "#", ?role)), 1/0) AS ?node)
 
-  ?numberRow fhirr4:numberWritten ?written ; fhirr4:numberRead ?decimal .
-  BIND (IRI(CONCAT(STR(?version), "#", ?role)) AS ?node)
+  BIND (BOUND(?place) AS ?measured)
+  OPTIONAL { ?quantity xyz:code ?unitCode }
+  BIND (COALESCE(?integerRefusal, IF(?measured && BOUND(?written) && !BOUND(?decimal), BNODE(), 1/0)) AS ?numberRefusal)
+  BIND (IF(?measured && BOUND(?unitCode) && !BOUND(?ucumUnit), BNODE(), 1/0) AS ?unitRefusal)
+  BIND (IF(?measured && BOUND(?statedComparator),
+           IF(?bound, fhirr4:labResultBoundWithComparator,
+              IF(?statedComparator IN ("<", "<=", ">=", ">"), 1/0, fhirr4:labResultNumberRefused)), 1/0) AS ?comparatorGap)
+  BIND (IF(BOUND(?comparatorGap), BNODE(), 1/0) AS ?comparatorRefusal)
+  BIND (CONCAT(?topStep, ?containedStep, COALESCE(?numberStep, CONCAT(?place, "/value"))) AS ?numberAt)
+  BIND (CONCAT(?topStep, ?containedStep, ?place, "/code") AS ?unitAt)
+  BIND (CONCAT(?topStep, ?containedStep, ?place, "/comparator") AS ?comparatorAt)
 }
