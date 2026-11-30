@@ -1,0 +1,25 @@
+{
+  "env": {
+    "os": "Ubuntu 26.04.1 LTS",
+    "runner": "github-hosted",
+    "cpus": 4,
+    "node": "24.22.3",
+    "host": "node",
+    "profile": "wasm",
+    "cpu": "Intel(R) Xeon(R) 6975P-C"
+  },
+  "commit": {
+    "cascade-bridge-adapter-fhir-r4": "ccfe6df8fb615505b31f12957871906724d838a8",
+    "cascade-vocabulary": "dfed4a01a1248273afdf7419cc3fcffb68598c8b",
+    "cascade-bridge-rs": "c4bcb5662803368aa487768172454e393dc39f5b"
+  },
+  "results": [
+    {
+      "name": "fhir-r4-lab-pull-3000/timeout/convert again",
+      "unit": "s",
+      "value": 120,
+      "kind": "output",
+      "extra": "The input did not finish in its time limit, in the phase named; the value is the limit in seconds."
+    }
+  ]
+}
