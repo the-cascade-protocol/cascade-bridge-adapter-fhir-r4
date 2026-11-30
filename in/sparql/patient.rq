@@ -16,7 +16,7 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # holding its text, else its family; each later given name of the one carried
 # that is not blank, at the given name, holding it.
 # A date is read as date-table.rq reads it, a birth date only where it is a FHIR
-# date; one it pads keeps a cascade:PaddedDateTime node,
+# date, and refused at the birth date, holding it, where it is not; one it pads keeps a cascade:PaddedDateTime node,
 # <version>#padded-dateOfDeath, holding what was written. A gender is
 # carried only as one of the four codes its required binding allows; any other
 # is refused at the gender, holding it. A death time says the person died, so it
@@ -112,14 +112,19 @@ WHERE {
   }
   UNION
   {
-    ?resource ?dateMember ?when .
-    VALUES (?dateMember ?p) {
-      (xyz:birthDate cascade:dateOfBirth)
-      (xyz:deceasedDateTime cascade:dateOfDeath)
-    }
+    ?resource xyz:deceasedDateTime ?when .
     ?dateRow fhirr4:dateWritten ?when ; fhirr4:dateRead ?o ; fhirr4:dateReadIsPadded ?padded .
-    FILTER (?p = cascade:dateOfDeath || STRLEN(?when) <= 10)
+    BIND (cascade:dateOfDeath AS ?p)
     BIND (IF(?padded, ?when, 1/0) AS ?writtenTime)
+  }
+  UNION
+  {
+    ?resource xyz:birthDate ?refused .
+    OPTIONAL { ?bornRow fhirr4:dateWritten ?refused ; fhirr4:dateRead ?born }
+    BIND (cascade:dateOfBirth AS ?p)
+    BIND (IF(BOUND(?born) && STRLEN(?refused) <= 10, ?born, 1/0) AS ?o)
+    BIND (IF(BOUND(?o) || !isLiteral(?refused), 1/0, fhirr4:dateNotCarried) AS ?gap)
+    BIND ("/birthDate" AS ?step)
   }
   UNION
   {

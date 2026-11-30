@@ -1,6 +1,7 @@
 PREFIX xsd:      <http://www.w3.org/2001/XMLSchema#>
 PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
+PREFIX sh:       <http://www.w3.org/ns/shacl#>
 PREFIX skos:     <http://www.w3.org/2004/02/skos/core#>
 PREFIX void:     <http://rdfs.org/ns/void#>
 PREFIX bridge:   <https://ns.cascadeprotocol.org/bridge/v1-draft#>
@@ -19,7 +20,8 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # A procedure performed over a period is dated by the period's start, as the
 # vocabulary's procedure date takes the low of a C-CDA effectiveTime, unless it
 # also carries a performedDateTime, which FHIR allows only one of and which wins
-# as the date the source states outright; the end has no term.
+# as the date the source states outright, and the start beside it is refused
+# at the start, holding it; the end has no term.
 # A date is read as date-table.rq reads it; one it pads keeps a
 # cascade:PaddedDateTime node, <version>#padded- and its property's local name,
 # holding what was written.
@@ -29,6 +31,7 @@ CONSTRUCT {
   ?version cascade:paddedDateTime ?paddedNode .
   ?paddedNode cascade:paddedDateTimeProperty ?p ;
     cascade:timeAsWritten ?writtenTime .
+  ?refusal bridge:gap fhirr4:performedPeriodStartBesideDate ; bridge:at ?at ; sh:value ?besideStart .
 }
 WHERE {
   FILTER NOT EXISTS {
@@ -97,8 +100,15 @@ WHERE {
   }
   UNION
   {
+    ?resource xyz:performedPeriod ?besidePeriod . ?besidePeriod xyz:start ?besideStart .
+    ?resource xyz:performedDateTime ?performedDate .
+  }
+  UNION
+  {
     ?resource xyz:status ?o .
     BIND (cascade:workflowStatus AS ?p)
   }
   BIND (IF(BOUND(?writtenTime), IRI(CONCAT(STR(?version), "#padded-", STRAFTER(STR(?p), "#"))), 1/0) AS ?paddedNode)
+  BIND (IF(BOUND(?besideStart), BNODE(), 1/0) AS ?refusal)
+  BIND (IF(BOUND(?besideStart), CONCAT(?topStep, ?containedStep, "/performedPeriod/start"), 1/0) AS ?at)
 }

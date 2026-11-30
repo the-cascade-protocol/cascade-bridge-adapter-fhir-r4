@@ -1,7 +1,8 @@
 PREFIX xsd:      <http://www.w3.org/2001/XMLSchema#>
 PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
-PREFIX bridge:   <https://ns.cascadeprotocol.org/bridge/v1-draft#>
+PREFIX sh:       <http://www.w3.org/ns/shacl#>
+PREFIX bridge:  <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX cascade:  <https://ns.cascadeprotocol.org/cascade#>
 PREFIX skos:     <http://www.w3.org/2004/02/skos/core#>
 PREFIX void:     <http://rdfs.org/ns/void#>
@@ -18,7 +19,8 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # effective time is the effectiveDateTime, else the effectivePeriod's start,
 # read as date-table.rq reads it and padded as lab-result.rq pads a lab
 # result's; the time it was issued, an instant, to the second, is its
-# cascade:reportIssuedTime, never its effective time. Its results
+# cascade:reportIssuedTime, never its effective time, and one that is not is
+# refused at the issued time, holding it. Its results
 # are report-results.rq's, its performer report-and-note-performer.rq's, its
 # attachments and text attachments.rq's. A coding not carried is reported by
 # code-findings.rq.
@@ -28,6 +30,7 @@ CONSTRUCT {
   ?version cascade:paddedDateTime ?padded .
   ?padded cascade:paddedDateTimeProperty cascade:reportEffectiveTime ;
     cascade:timeAsWritten ?written .
+  ?issuedRefusal bridge:gap fhirr4:dateNotCarried ; bridge:at ?issuedAt ; sh:value ?issuedRefused .
 }
 WHERE {
   FILTER NOT EXISTS {
@@ -79,9 +82,10 @@ WHERE {
   UNION
   {
     ?resource xyz:issued ?issued .
-    ?issuedRow fhirr4:dateWritten ?issued ; fhirr4:dateRead ?o .
-    FILTER (SUBSTR(?issued, 17, 1) = ":")
+    OPTIONAL { ?issuedRow fhirr4:dateWritten ?issued ; fhirr4:dateRead ?issuedRead }
     BIND (cascade:reportIssuedTime AS ?p)
+    BIND (IF(BOUND(?issuedRead) && SUBSTR(?issued, 17, 1) = ":", ?issuedRead, 1/0) AS ?o)
+    BIND (IF(BOUND(?o) || !isLiteral(?issued), 1/0, ?issued) AS ?issuedRefused)
   }
   UNION
   {
@@ -149,4 +153,6 @@ WHERE {
     BIND (IRI(CONCAT(?conclusionStem, ENCODE_FOR_URI(?conclusionCode))) AS ?o)
   }
   BIND (IF(BOUND(?written), IRI(CONCAT(STR(?version), "#padded-reportEffectiveTime")), 1/0) AS ?padded)
+  BIND (IF(BOUND(?issuedRefused), BNODE(), 1/0) AS ?issuedRefusal)
+  BIND (IF(BOUND(?issuedRefused), CONCAT(?topStep, ?containedStep, "/issued"), 1/0) AS ?issuedAt)
 }
