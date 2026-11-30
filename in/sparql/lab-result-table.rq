@@ -1,3 +1,4 @@
+PREFIX rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX xsd:     <http://www.w3.org/2001/XMLSchema#>
 PREFIX skos:    <http://www.w3.org/2004/02/skos/core#>
 PREFIX fx:      <http://sparql.xyz/facade-x/ns/>
@@ -12,10 +13,14 @@ PREFIX fhirr4:  <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # sign's. An Observation with members is a panel, and no panel is a record. A
 # Variant and a Diagnostic Implication of the Genomics Reporting IG are never
 # lab results, whatever their category: variant-table.rq and
-# variant-interpretation-table.rq say what they are.
+# variant-interpretation-table.rq say what they are. The row names the slot of
+# its one typed reference range, where it has one: the range whose type is
+# normal in referencerange-meaning, in any coding, where no other range is, or
+# its only range.
 
 CONSTRUCT {
-  [] fhirr4:labResultAt ?pointer .
+  [] fhirr4:labResultAt ?pointer ;
+    fhirr4:typedReferenceRangeSlot ?typedSlot .
 }
 WHERE {
   bridge:thisRecord bridge:selector ?recordSelector .
@@ -63,5 +68,21 @@ WHERE {
                ?vitalSign skos:inScheme fhirr4:vitalSigns ;
                  skos:notation ?vitalCode .
              }))
+  OPTIONAL {
+    ?resource xyz:referenceRange ?ranges . ?ranges ?typedSlot ?range .
+    FILTER (STRSTARTS(STR(?typedSlot), STR(rdf:_)))
+    BIND (EXISTS {
+      ?range xyz:type ?type . ?type xyz:coding ?typeCodings . ?typeCodings ?typeSlot ?typeCoding .
+      ?typeCoding xyz:system "http://terminology.hl7.org/CodeSystem/referencerange-meaning" ; xyz:code "normal" .
+    } AS ?normal)
+    FILTER NOT EXISTS {
+      ?ranges ?otherSlot ?other .
+      FILTER (STRSTARTS(STR(?otherSlot), STR(rdf:_)) && ?otherSlot != ?typedSlot)
+      FILTER (!?normal || EXISTS {
+        ?other xyz:type ?otherType . ?otherType xyz:coding ?otherCodings . ?otherCodings ?otherCodingSlot ?otherCoding .
+        ?otherCoding xyz:system "http://terminology.hl7.org/CodeSystem/referencerange-meaning" ; xyz:code "normal" .
+      })
+    }
+  }
   BIND (CONCAT(?recordSelector, ?topStep, ?containedStep) AS ?pointer)
 }

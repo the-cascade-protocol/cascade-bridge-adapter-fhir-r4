@@ -11,9 +11,11 @@ PREFIX cascade: <https://ns.cascadeprotocol.org/cascade#>
 
 # What lab-result.rq and lab-result-codes.rq leave behind at a path
 # carried for another kind, or carried where it holds one value: a coding of its code with no
-# system, a system coding-system-table.rq gives no row, or no code, each value
-# of a reference range after the first, each flag of an interpretation in a
-# system other than HL7's v3 ObservationInterpretation or with no code, a
+# system, a system coding-system-table.rq gives no row, or no code, the text of
+# each reference range after the first, each bound of a range that is neither
+# the typed range lab-result-table.rq names nor in the first range's text, each
+# flag of an interpretation in a system other than HL7's v3
+# ObservationInterpretation or with no code, a
 # number's unit code in a system other than UCUM, a comparator on a bound, a number
 # lab-result-quantities.rq refuses for its form, its size or its comparator,
 # a coded value's code in a system other than SNOMED CT or LOINC, and each
@@ -80,10 +82,11 @@ WHERE {
   UNION
   {
     ?resource xyz:referenceRange ?ranges . ?ranges ?rangeSlot ?range .
-    FILTER (?rangeSlot != rdf:_1)
+    FILTER (STRSTARTS(STR(?rangeSlot), STR(rdf:_)))
     {
       ?range xyz:text ?value .
       BIND ("/text" AS ?rangeStep)
+      BIND (false AS ?isBound)
     }
     UNION
     {
@@ -92,7 +95,9 @@ WHERE {
         (xyz:low "/low/value")
         (xyz:high "/high/value")
       }
+      BIND (true AS ?isBound)
     }
+    FILTER (?rangeSlot != rdf:_1 || (?isBound && EXISTS { ?range xyz:text ?rangeText }))
     BIND (CONCAT("/referenceRange/", STR(xsd:integer(STRAFTER(STR(?rangeSlot), "#_")) - 1), ?rangeStep) AS ?step)
     BIND (fhirr4:labResultRangeRepeated AS ?gap)
   }
@@ -233,5 +238,6 @@ WHERE {
     BIND (CONCAT("/performer/", STR(xsd:integer(STRAFTER(STR(?performerSlot), "#_")) - 1), "/reference") AS ?step)
     BIND (fhirr4:performerCarriedOnlyAsOneOrganizationRecord AS ?gap)
   }
+  FILTER (!COALESCE(?isBound, false) || NOT EXISTS { ?lab fhirr4:typedReferenceRangeSlot ?rangeSlot })
   BIND (CONCAT(?topStep, ?containedStep, ?step) AS ?pointer)
 }

@@ -8,6 +8,8 @@ PREFIX xyz:     <http://sparql.xyz/facade-x/data/>
 PREFIX bridge:  <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX fhirr4:  <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 PREFIX cascade: <https://ns.cascadeprotocol.org/cascade#>
+PREFIX skos:    <http://www.w3.org/2004/02/skos/core#>
+PREFIX void:    <http://rdfs.org/ns/void#>
 
 # What condition.rq, procedure.rq and report.rq leave behind of a code, and
 # note-or-document.rq of a note's type: a coding with no
@@ -15,6 +17,9 @@ PREFIX cascade: <https://ns.cascadeprotocol.org/cascade#>
 # blanks, reported at its code where the code is the part that fails or the
 # system names nothing, else at its system, and, where that is a system no row
 # reads beside a code that is not blank, at that code too, which is dropped with it.
+# A report's category is read as its code is, and its conclusion code too, which
+# report.rq carries only in a system the code systems table lists with a stem:
+# one it does not list is reported at its code.
 
 CONSTRUCT {
   [] a oa:Annotation ;
@@ -50,31 +55,49 @@ WHERE {
   }
   BIND (COALESCE(?contained, ?top) AS ?resource)
   ?resource xyz:resourceType ?type .
-  VALUES (?type ?member ?memberStep) {
-    ("Condition"         xyz:code "/code")
-    ("Procedure"         xyz:code "/code")
-    ("DiagnosticReport"  xyz:code "/code")
-    ("DocumentReference" xyz:type "/type")
-  }
   BIND (CONCAT(?recordSelector, ?topStep, ?containedStep) AS ?resourcePointer)
   FILTER (?type != "DocumentReference" || EXISTS { ?note fhirr4:noteOrDocumentAt ?resourcePointer })
 
   {
-    ?resource ?member ?concept . ?concept xyz:coding ?codings . ?codings ?codingSlot ?coding .
-    FILTER (STRSTARTS(STR(?codingSlot), STR(rdf:_)))
-    OPTIONAL { ?coding xyz:code ?codeWritten }
-    OPTIONAL { ?coding xyz:system ?systemWritten }
-    FILTER (BOUND(?codeWritten) || BOUND(?systemWritten))
-    BIND (EXISTS { ?coding xyz:system ?readSystem . ?readRow fhirr4:systemWritten ?readSystem } AS ?systemRead)
-    BIND (COALESCE(REPLACE(STR(?codeWritten), "^\\s+|\\s+$", "") != "", false) AS ?codeRead)
-    FILTER (!?systemRead || !?codeRead)
-    BIND (IF(!BOUND(?systemWritten) || (?systemRead && BOUND(?codeWritten)), "/code", "/system") AS ?failing)
-    VALUES ?reported { "failing" "dropped" }
-    FILTER (?reported = "failing" || (?failing = "/system" && ?codeRead))
-    BIND (IF(?reported = "failing", ?failing, "/code") AS ?part)
-    BIND (IF(?part = "/code", ?codeWritten, ?systemWritten) AS ?value)
-    BIND (fhirr4:codingNotCarried AS ?gap)
+    VALUES (?type ?member ?memberStep) {
+      ("Condition"         xyz:code "/code")
+      ("Procedure"         xyz:code "/code")
+      ("DiagnosticReport"  xyz:code "/code")
+      ("DocumentReference" xyz:type "/type")
+    }
+    ?resource ?member ?concept .
+    BIND (?memberStep AS ?conceptStep)
+    BIND (false AS ?listedOnly)
   }
-  BIND (CONCAT(?topStep, ?containedStep, ?memberStep, "/coding/", STR(xsd:integer(STRAFTER(STR(?codingSlot), "#_")) - 1), ?part)
+  UNION
+  {
+    VALUES (?type ?member ?memberStep ?listedOnly) {
+      ("DiagnosticReport" xyz:category       "/category"       false)
+      ("DiagnosticReport" xyz:conclusionCode "/conclusionCode" true)
+    }
+    ?resource ?member ?concepts . ?concepts ?conceptSlot ?concept .
+    BIND (CONCAT(?memberStep, "/", STR(xsd:integer(STRAFTER(STR(?conceptSlot), "#_")) - 1)) AS ?conceptStep)
+  }
+  ?concept xyz:coding ?codings . ?codings ?codingSlot ?coding .
+  FILTER (STRSTARTS(STR(?codingSlot), STR(rdf:_)))
+  OPTIONAL { ?coding xyz:code ?codeWritten }
+  OPTIONAL { ?coding xyz:system ?systemWritten }
+  FILTER (BOUND(?codeWritten) || BOUND(?systemWritten))
+  BIND (EXISTS { ?coding xyz:system ?readSystem . ?readRow fhirr4:systemWritten ?readSystem } AS ?systemRead)
+  BIND (COALESCE(REPLACE(STR(?codeWritten), "^\\s+|\\s+$", "") != "", false) AS ?codeRead)
+  BIND (?systemRead && (!?listedOnly || EXISTS {
+    ?coding xyz:system ?listedWritten .
+    ?listedRow fhirr4:systemWritten ?listedWritten ; fhirr4:systemRead ?listedRead .
+    ?listed skos:inScheme fhirr4:codeSystems ; cascade:codingSystemUri ?listedSystem ; void:uriSpace ?stem .
+    FILTER (STR(?listedSystem) = ?listedRead)
+  }) AS ?systemUsable)
+  FILTER (!?systemUsable || !?codeRead)
+  BIND (IF(!BOUND(?systemWritten) || (?systemRead && BOUND(?codeWritten)), "/code", "/system") AS ?failing)
+  VALUES ?reported { "failing" "dropped" }
+  FILTER (?reported = "failing" || (?failing = "/system" && ?codeRead))
+  BIND (IF(?reported = "failing", ?failing, "/code") AS ?part)
+  BIND (IF(?part = "/code", ?codeWritten, ?systemWritten) AS ?value)
+  BIND (fhirr4:codingNotCarried AS ?gap)
+  BIND (CONCAT(?topStep, ?containedStep, ?conceptStep, "/coding/", STR(xsd:integer(STRAFTER(STR(?codingSlot), "#_")) - 1), ?part)
         AS ?pointer)
 }
