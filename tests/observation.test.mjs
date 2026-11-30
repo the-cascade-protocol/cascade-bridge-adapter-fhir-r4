@@ -476,6 +476,43 @@ test("Observation/referenceRange/type/coding/code: of several ranges, the one ty
   const ranged = changed("referenceRange", [critical, typed("normal", REFERENCE_RANGE_MEANING)]);
   assert.deepEqual(nodeOf(ranged, "cascade:referenceRangeLow")["cascade:decimalValue"], ["1^^xsd:decimal"]);
   assert.deepEqual(nodeOf(ranged, "cascade:referenceRangeHigh")["cascade:decimalValue"], ["2^^xsd:decimal"]);
+  assert.equal(ranged.notes["/referenceRange/1/low/value"], undefined);
+});
+
+test("Observation/referenceRange/low/code of a first range typed critical, beside a normal one, is reported", () => {
+  const ranged = changed("referenceRange", [critical, typed("normal")]);
+  assert.deepEqual(ranged.notes["/referenceRange/0/low/value"], { [RANGE_REPEATED]: "3.9" });
+});
+
+test("Observation/referenceRange/high/code of a first range typed critical, beside a normal one, is reported", () => {
+  const ranged = changed("referenceRange", [critical, typed("normal")]);
+  assert.deepEqual(ranged.notes["/referenceRange/0/high/value"], { [RANGE_REPEATED]: "5.5" });
+});
+
+test("Observation/referenceRange/low/code of a first range with no text is its text, and is not reported", () => {
+  const ranged = changed("referenceRange", [{ ...critical, text: undefined }, typed("normal")]);
+  assert.deepEqual(ranged.version["cascade:referenceRangeText"], ["3.9-5.5 mmol/L"]);
+  assert.equal(ranged.notes["/referenceRange/0/low/value"], undefined);
+});
+
+test("Observation/referenceRange/low/code of a lone range typed critical is carried, and not reported", () => {
+  const lone = changed("referenceRange", [critical]);
+  assert.deepEqual(nodeOf(lone, "cascade:referenceRangeLow")["cascade:decimalValue"], ["3.9^^xsd:decimal"]);
+  assert.equal(lone.notes["/referenceRange/0/low/value"], undefined);
+});
+
+test("Observation/referenceRange/low/code of two ranges typed normal: neither is carried, both are reported", () => {
+  const ranged = changed("referenceRange", [source.referenceRange[0], typed("normal")]);
+  assert.equal(ranged.version["cascade:referenceRangeLow"], undefined);
+  assert.deepEqual(ranged.notes["/referenceRange/0/low/value"], { [RANGE_REPEATED]: "3.9" });
+  assert.deepEqual(ranged.notes["/referenceRange/1/low/value"], { [RANGE_REPEATED]: "1" });
+});
+
+test("Observation/referenceRange/low/code of the normal range, its high bound refused, is reported", () => {
+  const compared = { ...typed("normal"), high: { value: 2, comparator: ">" } };
+  const ranged = changed("referenceRange", [critical, compared]);
+  assert.equal(ranged.version["cascade:referenceRangeLow"], undefined);
+  assert.deepEqual(ranged.notes["/referenceRange/1/low/value"], { [RANGE_REPEATED]: "1" });
 });
 
 // Beyond the list: what the mapping decides that the list does not say.
@@ -614,11 +651,11 @@ test("An Observation's identifier system that is the NPI's OID is the NPI's URI"
   assert.deepEqual(identifiedBy("urn:oid:2.16.840.1.113883.4.6"), ["GLU-2026-0414^^http://hl7.org/fhir/sid/us-npi"]);
 });
 
-// A suspected defect: nothing is said of the reason; fixing it changes this test.
-test("An Observation's dataAbsentReason beside a value is neither carried nor reported", () => {
+test("An Observation's dataAbsentReason beside a value is not carried, and is reported at its coding", () => {
   const both = changed("dataAbsentReason", { coding: [{ system: DAR, code: "unknown" }] });
   assert.deepEqual(both.absent, {});
   assert.deepEqual(both.version["cascade:resultValueKind"], ["cascade:QuantityResultValue"]);
+  assert.deepEqual(both.notes["/dataAbsentReason/coding/0"], { "fhirr4:absentReasonNotCarried": "unknown" });
 });
 
 test("An Observation's valueRange with a comparator on a bound is text of both bounds, and is reported", () => {
