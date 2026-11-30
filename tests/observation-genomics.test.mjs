@@ -178,12 +178,10 @@ test("Observation/derivedFrom/reference to the urn:uuid of a variant's entry nam
   assert.deepEqual(entryAt(bundle, 1).version[SUBJECT_VARIANT], [entryAt(bundle, 0).record.id]);
 });
 
-test("Observation/derivedFrom/reference to Observation/<id> of a variant held under a urn:uuid links nothing", () => {
-  assert.equal(entryAt(heldWith(VARIANT_ID), 1).version[SUBJECT_VARIANT], undefined);
-});
-
-test("Observation/derivedFrom/reference to Observation/<id> of a variant held under a urn:uuid is reported", () => {
-  assert.deepEqual(entryAt(heldWith(VARIANT_ID), 1).notes[AT_DERIVED], { [LINK]: VARIANT_ID });
+test("Observation/derivedFrom/reference to Observation/<id> of a variant held under a urn:uuid links nothing, and is reported", () => {
+  const unlinked = entryAt(heldWith(VARIANT_ID), 1);
+  assert.equal(unlinked.version[SUBJECT_VARIANT], undefined);
+  assert.deepEqual(unlinked.notes[AT_DERIVED], { [LINK]: VARIANT_ID });
 });
 
 test("Observation/derivedFrom/reference to Observation/<id> from an entry on the server links no variant", () => {
@@ -231,12 +229,9 @@ test("Observation/performer/reference to a urn:uuid that no entry holds is passe
   assert.deepEqual(entryAt(bundle, 0).version[ATTRIBUTED], [entryAt(bundle, 1).record.id]);
 });
 
-test("Observation/performer/reference to the urn:uuids of two Organizations' entries attributes it to none", () => {
-  assert.equal(entryAt(performedBy(URN(5), URN(6)), 0).version[ATTRIBUTED], undefined);
-});
-
-test("Observation/performer/reference to the urn:uuids of two Organizations' entries is reported, each", () => {
+test("Observation/performer/reference to the urn:uuids of two Organizations' entries attributes it to none, and is reported, each", () => {
   const two = entryAt(performedBy(URN(5), URN(6)), 0);
+  assert.equal(two.version[ATTRIBUTED], undefined);
   assert.deepEqual(two.notes["/resource/performer/0/reference"], { [ONLY_ONE_ORGANIZATION]: URN(5) });
   assert.deepEqual(two.notes["/resource/performer/1/reference"], { [ONLY_ONE_ORGANIZATION]: URN(6) });
 });
@@ -292,13 +287,14 @@ test("An Observation coded 69548-6 whose value is not Present is no variant and 
 
 test("A variant that states two different HGVS expressions carries none, and reports both", () => {
   const other = { ...variantSource.component[0] };
-  other.valueCodeableConcept = { coding: [{ system: "http://varnomen.hgvs.org", code: "NM_000059.3:c.1del" }] };
+  other.valueCodeableConcept = { coding: [{ system: "http://varnomen.hgvs.org", code: "NM_000059.3(BRCA2):c.1del" }] };
   const twice = variantWith("component[3]", other);
   const repeated = "fhirr4:variantHgvsRepeated";
+  const stripped = "fhirr4:variantHgvsGeneOrProtein";
   assert.equal(twice.version["cascade:hgvsCodingDnaExpression"], undefined);
   assert.deepEqual(twice.notes[`${COMPONENT_0}/code`], { [repeated]: "NM_000059.3:c.5946del" });
   const second = twice.notes["/component/3/valueCodeableConcept/coding/0/code"];
-  assert.deepEqual(second, { [repeated]: "NM_000059.3:c.1del" });
+  assert.deepEqual(second, { [repeated]: "NM_000059.3(BRCA2):c.1del", [stripped]: "NM_000059.3(BRCA2):c.1del" });
 });
 
 test("A variant that states the same HGVS expression twice carries it", () => {
@@ -411,7 +407,8 @@ test("A variant's component code in another system, beside the LOINC code it is 
 });
 
 const REGISTRY = { system: OTHER, code: "REG-7", display: "Registry seven" };
-const registered = variantWith("component[1].valueCodeableConcept.coding[1]", REGISTRY).notes;
+const registeredVariant = variantWith("component[1].valueCodeableConcept.coding[1]", REGISTRY);
+const registered = registeredVariant.notes;
 const REGISTERED_AT = "/component/1/valueCodeableConcept/coding/1";
 
 test("A variant's answer in another system, beside the one it is read by, is reported at its display", () => {
@@ -420,6 +417,7 @@ test("A variant's answer in another system, beside the one it is read by, is rep
 
 test("A variant's answer in another system, beside the one it is read by, is reported at its code", () => {
   assert.deepEqual(registered[`${REGISTERED_AT}/code`], { "fhirr4:variantDiscreteVariantCode": "REG-7" });
+  assert.deepEqual(registeredVariant.version["cascade:clinvarVariationId"], ["90011"]);
 });
 
 test("A diagnostic implication's classification in another system, beside LOINC's, is reported", () => {
@@ -446,11 +444,8 @@ const CLINVAR_TWICE = {
 };
 const clinvarTwice = variantWith("component[3]", CLINVAR_TWICE);
 
-test("A variant that states two ClinVar IDs carries none", () => {
+test("A variant that states two ClinVar IDs carries none, and reports the second", () => {
   assert.equal(clinvarTwice.version["cascade:clinvarVariationId"], undefined);
-});
-
-test("A variant that states two ClinVar IDs reports the second", () => {
   const note = clinvarTwice.notes["/component/3/valueCodeableConcept/coding/0/code"];
   assert.deepEqual(note, { "fhirr4:variantClinvarRepeated": "90012" });
 });
