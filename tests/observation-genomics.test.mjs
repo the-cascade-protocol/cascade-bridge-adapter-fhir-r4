@@ -287,13 +287,14 @@ test("An Observation coded 69548-6 whose value is not Present is no variant and 
 
 test("A variant that states two different HGVS expressions carries none, and reports both", () => {
   const other = { ...variantSource.component[0] };
-  other.valueCodeableConcept = { coding: [{ system: "http://varnomen.hgvs.org", code: "NM_000059.3:c.1del" }] };
+  other.valueCodeableConcept = { coding: [{ system: "http://varnomen.hgvs.org", code: "NM_000059.3(BRCA2):c.1del" }] };
   const twice = variantWith("component[3]", other);
   const repeated = "fhirr4:variantHgvsRepeated";
+  const stripped = "fhirr4:variantHgvsGeneOrProtein";
   assert.equal(twice.version["cascade:hgvsCodingDnaExpression"], undefined);
   assert.deepEqual(twice.notes[`${COMPONENT_0}/code`], { [repeated]: "NM_000059.3:c.5946del" });
   const second = twice.notes["/component/3/valueCodeableConcept/coding/0/code"];
-  assert.deepEqual(second, { [repeated]: "NM_000059.3:c.1del" });
+  assert.deepEqual(second, { [repeated]: "NM_000059.3(BRCA2):c.1del", [stripped]: "NM_000059.3(BRCA2):c.1del" });
 });
 
 test("A variant that states the same HGVS expression twice carries it", () => {

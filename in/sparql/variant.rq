@@ -25,7 +25,9 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # another system on the ClinVar component. A gene symbol is the display of
 # a gene studied coding under either system URI HGNC is written with; a gene
 # coding with no display is refused at the coding, holding its code. Each
-# refusal is at the code, or the display of a repeated gene, holding it.
+# refusal is at the code, or the display of a repeated gene, holding it. One
+# coding may be refused for up to three reasons at once: repeated, stripped of
+# its gene or protein change, and not a coding expression.
 
 CONSTRUCT {
   ?version cascade:hgvsCodingDnaExpression ?hgvsCDot ;
