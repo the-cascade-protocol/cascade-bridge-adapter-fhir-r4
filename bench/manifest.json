@@ -40,10 +40,11 @@
         "records",
         "triples",
         "findings",
+        "fallbacks",
         "output-bytes"
       ],
-      "onPullRequests": false,
-      "timeoutSeconds": 600
+      "onPullRequests": true,
+      "timeoutSeconds": 5
     },
     {
       "id": "fhir-r4-synthea-lifetime",
