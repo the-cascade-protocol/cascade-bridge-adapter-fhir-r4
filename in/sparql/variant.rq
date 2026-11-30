@@ -1,31 +1,40 @@
 PREFIX xsd:      <http://www.w3.org/2001/XMLSchema#>
 PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
+PREFIX sh:       <http://www.w3.org/ns/shacl#>
 PREFIX bridge:   <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX cascade:  <https://ns.cascadeprotocol.org/cascade#>
 PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 
 # Which Observation is a variant is variant-table.rq's to say. A value is
 # carried only where the variant states it once: two different values of a
-# field state none, because neither is the variant's. variant-findings.rq
-# reports what is left behind.
+# field state none, because neither is the variant's, and each is refused as
+# repeated.
 #
 # An HGVS expression is read only from the c.HGVS component, never composed
 # from the transcript component beside a bare change, and is carried in the
 # normal form of the vocabulary's shape: the reference sequence with its
 # version, a colon and c., then the change. The gene in parentheses and the
-# protein change after the change are left out; an expression that is not in
-# that form after leaving them out is not carried. A ClinVar ID is the digits
+# protein change after the change are left out, and the expression is refused
+# for what was left out; an expression that is not in that form after leaving
+# them out is not carried, and is refused as naming no reference sequence with
+# a version, or as no coding expression. A ClinVar ID is the digits
 # of a code under ClinVar's system URI, without leading zeros, so that
 # VCV000090011 and 90011 state one ID; a code that is not a variation's, such
-# as an RCV or SCV accession, is not carried. A gene symbol is the display of
-# a gene studied coding under either system URI HGNC is written with.
+# as an RCV or SCV accession, is not carried, and is refused, as is a code of
+# another system on the ClinVar component. A gene symbol is the display of
+# a gene studied coding under either system URI HGNC is written with; a gene
+# coding with no display is refused at the coding, holding its code. Each
+# refusal is at the code, or the display of a repeated gene, holding it.
 
 CONSTRUCT {
   ?version cascade:hgvsCodingDnaExpression ?hgvsCDot ;
     cascade:clinvarVariationId ?clinvarVariationId ;
     cascade:geneSymbol ?geneSymbol ;
     cascade:workflowStatus ?status .
+  ?refusal bridge:gap ?gap ; bridge:at ?at ; sh:value ?written .
+  ?strippedRefusal bridge:gap fhirr4:variantHgvsGeneOrProtein ; bridge:at ?at ; sh:value ?written .
+  ?repeatedRefusal bridge:gap fhirr4:variantHgvsRepeated ; bridge:at ?at ; sh:value ?written .
 }
 WHERE {
   FILTER NOT EXISTS {
@@ -51,81 +60,135 @@ WHERE {
   ?variant fhirr4:variantAt ?resourcePointer .
   BIND (IRI(CONCAT("urn:cascade:version-at:", SHA256(?resourcePointer))) AS ?version)
 
-  OPTIONAL {
-    {
-      SELECT ?resource (COUNT(DISTINCT ?hgvsNormal) AS ?hgvsDistinct) (MIN(?hgvsNormal) AS ?hgvsSole)
-      WHERE {
-        ?resource xyz:component ?hgvsComponents .
-        ?hgvsComponents ?hgvsComponentSlot ?hgvsComponent .
-        ?hgvsComponent xyz:code ?hgvsConcept . ?hgvsConcept xyz:coding ?hgvsCodings .
-        ?hgvsCodings ?hgvsCodingSlot ?hgvsCoding .
-        ?hgvsCoding xyz:system "http://loinc.org" ;
-          xyz:code "48004-6" .
-        ?hgvsComponent xyz:valueCodeableConcept ?hgvsValue . ?hgvsValue xyz:coding ?hgvsValueCodings .
-        ?hgvsValueCodings ?hgvsValueSlot ?hgvsValueCoding .
-        ?hgvsValueCoding xyz:system "http://varnomen.hgvs.org" ;
-          xyz:code ?hgvsWritten .
-        BIND (REPLACE(REPLACE(REPLACE(STR(?hgvsWritten), "^\\s+|\\s+$", ""),
-                              "\\s*\\(p\\..*\\)$", ""),
-                      "^([^:()\\s]+)\\([^()]*\\):", "$1:") AS ?hgvsNormal)
-      }
-      GROUP BY ?resource
-    }
-    FILTER (?hgvsDistinct = 1
-            && REGEX(?hgvsSole, "^((NM|NG|XM|NC)_[0-9]+\\.[0-9]+|LRG_[0-9]+(t[0-9]+)?):c\\.\\S+$"))
-    BIND (?hgvsSole AS ?hgvsCDot)
+  {
+    ?resource xyz:status ?status .
   }
-
-  OPTIONAL {
-    {
-      SELECT ?resource (COUNT(DISTINCT ?clinvarId) AS ?clinvarDistinct) (MIN(?clinvarId) AS ?clinvarSole)
-      WHERE {
-        ?resource xyz:component ?clinvarComponents .
-        ?clinvarComponents ?clinvarComponentSlot ?clinvarComponent .
-        ?clinvarComponent xyz:code ?clinvarConcept . ?clinvarConcept xyz:coding ?clinvarCodings .
-        ?clinvarCodings ?clinvarCodingSlot ?clinvarCoding .
-        ?clinvarCoding xyz:system "http://loinc.org" ;
-          xyz:code "81252-9" .
-        ?clinvarComponent xyz:valueCodeableConcept ?clinvarValue . ?clinvarValue xyz:coding ?clinvarValueCodings .
-        ?clinvarValueCodings ?clinvarValueSlot ?clinvarValueCoding .
-        ?clinvarValueCoding xyz:system "http://www.ncbi.nlm.nih.gov/clinvar" ;
-          xyz:code ?clinvarWritten .
-        BIND (REPLACE(REPLACE(REPLACE(STR(?clinvarWritten), "^\\s+|\\s+$", ""),
-                              "^(VCV[0-9]+)\\.[0-9]+$", "$1"),
-                      "^(VCV)?0*", "") AS ?clinvarDigits)
-        FILTER (REGEX(?clinvarDigits, "^[1-9][0-9]*$"))
-        BIND (?clinvarDigits AS ?clinvarId)
-      }
-      GROUP BY ?resource
+  UNION
+  {
+    ?resource xyz:component ?hgvsComponents .
+    ?hgvsComponents ?hgvsComponentSlot ?hgvsComponent .
+    ?hgvsComponent xyz:code ?hgvsConcept .
+    FILTER EXISTS {
+      ?hgvsConcept xyz:coding ?hgvsCodings . ?hgvsCodings ?hgvsCodingSlot ?hgvsCoding .
+      ?hgvsCoding xyz:system "http://loinc.org" ;
+        xyz:code "48004-6" .
     }
-    FILTER (?clinvarDistinct = 1)
-    BIND (?clinvarSole AS ?clinvarVariationId)
+    ?hgvsComponent xyz:valueCodeableConcept ?hgvsValue . ?hgvsValue xyz:coding ?hgvsValueCodings .
+    ?hgvsValueCodings ?hgvsValueSlot ?hgvsValueCoding .
+    ?hgvsValueCoding xyz:system "http://varnomen.hgvs.org" ;
+      xyz:code ?written .
+    BIND (REPLACE(STR(?written), "^\\s+|\\s+$", "") AS ?hgvsTrimmed)
+    BIND (REPLACE(REPLACE(?hgvsTrimmed, "\\s*\\(p\\..*\\)$", ""), "^([^:()\\s]+)\\([^()]*\\):", "$1:") AS ?hgvsNormal)
+    BIND (REGEX(?hgvsNormal, "^((NM|NG|XM|NC)_[0-9]+\\.[0-9]+|LRG_[0-9]+(t[0-9]+)?):c\\.\\S+$") AS ?hgvsValid)
+    BIND (EXISTS {
+            ?resource xyz:component ?otherComponents .
+            ?otherComponents ?otherComponentSlot ?otherComponent .
+            ?otherComponent xyz:code ?otherConcept . ?otherConcept xyz:coding ?otherCodings .
+            ?otherCodings ?otherCodingSlot ?otherCoding .
+            ?otherCoding xyz:system "http://loinc.org" ;
+              xyz:code "48004-6" .
+            ?otherComponent xyz:valueCodeableConcept ?otherValue . ?otherValue xyz:coding ?otherValueCodings .
+            ?otherValueCodings ?otherValueSlot ?otherValueCoding .
+            ?otherValueCoding xyz:system "http://varnomen.hgvs.org" ;
+              xyz:code ?otherWritten .
+            FILTER (REPLACE(REPLACE(REPLACE(STR(?otherWritten), "^\\s+|\\s+$", ""), "\\s*\\(p\\..*\\)$", ""),
+                            "^([^:()\\s]+)\\([^()]*\\):", "$1:") != ?hgvsNormal)
+          } AS ?hgvsRepeated)
+    BIND (IF(?hgvsValid && !?hgvsRepeated, ?hgvsNormal, 1/0) AS ?hgvsCDot)
+    BIND (IF(?hgvsValid, 1/0,
+             IF(REGEX(?hgvsNormal, "(^|:)[gmnopr]\\."), fhirr4:variantHgvsNotCoding, fhirr4:variantHgvsNoReferenceSequence))
+          AS ?gap)
+    BIND (?hgvsNormal != ?hgvsTrimmed AS ?hgvsStripped)
+    BIND (CONCAT("/component/", STR(xsd:integer(STRAFTER(STR(?hgvsComponentSlot), "#_")) - 1),
+                 "/valueCodeableConcept/coding/", STR(xsd:integer(STRAFTER(STR(?hgvsValueSlot), "#_")) - 1), "/code") AS ?step)
   }
-
-  OPTIONAL {
-    {
-      SELECT ?resource (COUNT(DISTINCT ?symbol) AS ?geneDistinct) (MIN(?symbol) AS ?geneSole)
-      WHERE {
-        ?resource xyz:component ?geneComponents .
-        ?geneComponents ?geneComponentSlot ?geneComponent .
-        ?geneComponent xyz:code ?geneConcept . ?geneConcept xyz:coding ?geneCodings .
-        ?geneCodings ?geneCodingSlot ?geneCoding .
-        ?geneCoding xyz:system "http://loinc.org" ;
-          xyz:code "48018-6" .
-        ?geneComponent xyz:valueCodeableConcept ?geneValue . ?geneValue xyz:coding ?geneValueCodings .
-        ?geneValueCodings ?geneValueSlot ?geneValueCoding .
-        ?geneValueCoding xyz:system ?geneSystem ;
-          xyz:display ?geneDisplay .
-        FILTER (?geneSystem IN ("http://www.genenames.org/geneId", "http://www.genenames.org"))
-        BIND (REPLACE(STR(?geneDisplay), "^\\s+|\\s+$", "") AS ?geneTrimmed)
-        FILTER (STRLEN(?geneTrimmed) > 0)
-        BIND (?geneTrimmed AS ?symbol)
-      }
-      GROUP BY ?resource
+  UNION
+  {
+    ?resource xyz:component ?clinvarComponents .
+    ?clinvarComponents ?clinvarComponentSlot ?clinvarComponent .
+    ?clinvarComponent xyz:code ?clinvarConcept .
+    FILTER EXISTS {
+      ?clinvarConcept xyz:coding ?clinvarCodings . ?clinvarCodings ?clinvarCodingSlot ?clinvarCoding .
+      ?clinvarCoding xyz:system "http://loinc.org" ;
+        xyz:code "81252-9" .
     }
-    FILTER (?geneDistinct = 1)
-    BIND (?geneSole AS ?geneSymbol)
+    ?clinvarComponent xyz:valueCodeableConcept ?clinvarValue . ?clinvarValue xyz:coding ?clinvarValueCodings .
+    ?clinvarValueCodings ?clinvarValueSlot ?clinvarValueCoding .
+    ?clinvarValueCoding xyz:system ?clinvarSystem ;
+      xyz:code ?written .
+    BIND (?clinvarSystem = "http://www.ncbi.nlm.nih.gov/clinvar" AS ?inClinvar)
+    BIND (IF(?inClinvar,
+             REPLACE(REPLACE(REPLACE(STR(?written), "^\\s+|\\s+$", ""), "^(VCV[0-9]+)\\.[0-9]+$", "$1"), "^(VCV)?0*", ""), 1/0)
+          AS ?clinvarDigits)
+    BIND (COALESCE(REGEX(?clinvarDigits, "^[1-9][0-9]*$"), false) AS ?clinvarValid)
+    BIND (IF(?clinvarValid,
+             EXISTS {
+               ?resource xyz:component ?otherClinvarComponents .
+               ?otherClinvarComponents ?otherClinvarComponentSlot ?otherClinvarComponent .
+               ?otherClinvarComponent xyz:code ?otherClinvarConcept . ?otherClinvarConcept xyz:coding ?otherClinvarCodings .
+               ?otherClinvarCodings ?otherClinvarCodingSlot ?otherClinvarCoding .
+               ?otherClinvarCoding xyz:system "http://loinc.org" ;
+                 xyz:code "81252-9" .
+               ?otherClinvarComponent xyz:valueCodeableConcept ?otherClinvarValue .
+               ?otherClinvarValue xyz:coding ?otherClinvarValueCodings .
+               ?otherClinvarValueCodings ?otherClinvarValueSlot ?otherClinvarValueCoding .
+               ?otherClinvarValueCoding xyz:system "http://www.ncbi.nlm.nih.gov/clinvar" ;
+                 xyz:code ?otherClinvarWritten .
+               BIND (REPLACE(REPLACE(REPLACE(STR(?otherClinvarWritten), "^\\s+|\\s+$", ""), "^(VCV[0-9]+)\\.[0-9]+$", "$1"),
+                             "^(VCV)?0*", "") AS ?otherClinvarDigits)
+               FILTER (?otherClinvarDigits != ?clinvarDigits && REGEX(?otherClinvarDigits, "^[1-9][0-9]*$"))
+             }, false) AS ?clinvarRepeated)
+    BIND (IF(?clinvarValid && !?clinvarRepeated, ?clinvarDigits, 1/0) AS ?clinvarVariationId)
+    BIND (IF(!?inClinvar, fhirr4:variantDiscreteVariantCode,
+             IF(!?clinvarValid, fhirr4:variantClinvarNotVariation,
+                IF(?clinvarRepeated, fhirr4:variantClinvarRepeated, 1/0))) AS ?gap)
+    BIND (CONCAT("/component/", STR(xsd:integer(STRAFTER(STR(?clinvarComponentSlot), "#_")) - 1),
+                 "/valueCodeableConcept/coding/", STR(xsd:integer(STRAFTER(STR(?clinvarValueSlot), "#_")) - 1), "/code") AS ?step)
   }
-
-  OPTIONAL { ?resource xyz:status ?status }
+  UNION
+  {
+    ?resource xyz:component ?geneComponents .
+    ?geneComponents ?geneComponentSlot ?geneComponent .
+    ?geneComponent xyz:code ?geneConcept .
+    FILTER EXISTS {
+      ?geneConcept xyz:coding ?geneCodings . ?geneCodings ?geneCodingSlot ?geneCoding .
+      ?geneCoding xyz:system "http://loinc.org" ;
+        xyz:code "48018-6" .
+    }
+    ?geneComponent xyz:valueCodeableConcept ?geneValue . ?geneValue xyz:coding ?geneValueCodings .
+    ?geneValueCodings ?geneValueSlot ?geneValueCoding .
+    ?geneValueCoding xyz:system ?geneSystem .
+    FILTER (?geneSystem IN ("http://www.genenames.org/geneId", "http://www.genenames.org"))
+    OPTIONAL { ?geneValueCoding xyz:display ?geneDisplay }
+    OPTIONAL { ?geneValueCoding xyz:code ?geneCode }
+    BIND (REPLACE(STR(?geneDisplay), "^\\s+|\\s+$", "") AS ?geneTrimmed)
+    BIND (COALESCE(STRLEN(?geneTrimmed) > 0, false) AS ?geneNamed)
+    BIND (IF(?geneNamed,
+             EXISTS {
+               ?resource xyz:component ?otherGeneComponents .
+               ?otherGeneComponents ?otherGeneComponentSlot ?otherGeneComponent .
+               ?otherGeneComponent xyz:code ?otherGeneConcept . ?otherGeneConcept xyz:coding ?otherGeneCodings .
+               ?otherGeneCodings ?otherGeneCodingSlot ?otherGeneCoding .
+               ?otherGeneCoding xyz:system "http://loinc.org" ;
+                 xyz:code "48018-6" .
+               ?otherGeneComponent xyz:valueCodeableConcept ?otherGeneValue .
+               ?otherGeneValue xyz:coding ?otherGeneValueCodings .
+               ?otherGeneValueCodings ?otherGeneValueSlot ?otherGeneValueCoding .
+               ?otherGeneValueCoding xyz:system ?otherGeneSystem ;
+                 xyz:display ?otherGeneDisplay .
+               BIND (REPLACE(STR(?otherGeneDisplay), "^\\s+|\\s+$", "") AS ?otherGeneTrimmed)
+               FILTER (?otherGeneSystem IN ("http://www.genenames.org/geneId", "http://www.genenames.org")
+                       && STRLEN(?otherGeneTrimmed) > 0 && ?otherGeneTrimmed != ?geneTrimmed)
+             }, false) AS ?geneRepeated)
+    BIND (IF(?geneNamed && !?geneRepeated, ?geneTrimmed, 1/0) AS ?geneSymbol)
+    BIND (IF(?geneNamed, IF(?geneRepeated, fhirr4:variantGeneRepeated, 1/0), fhirr4:variantGeneWithoutSymbol) AS ?gap)
+    BIND (IF(BOUND(?gap), COALESCE(?geneDisplay, ?geneCode, ""), 1/0) AS ?written)
+    BIND (CONCAT("/component/", STR(xsd:integer(STRAFTER(STR(?geneComponentSlot), "#_")) - 1),
+                 "/valueCodeableConcept/coding/", STR(xsd:integer(STRAFTER(STR(?geneValueSlot), "#_")) - 1),
+                 IF(?geneNamed, "/display", "")) AS ?step)
+  }
+  BIND (CONCAT(?topStep, ?containedStep, ?step) AS ?at)
+  BIND (IF(BOUND(?gap), BNODE(), 1/0) AS ?refusal)
+  BIND (IF(COALESCE(?hgvsStripped, false), BNODE(), 1/0) AS ?strippedRefusal)
+  BIND (IF(COALESCE(?hgvsRepeated, false), BNODE(), 1/0) AS ?repeatedRefusal)
 }

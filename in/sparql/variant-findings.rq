@@ -9,15 +9,10 @@ PREFIX bridge:  <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX fhirr4:  <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 PREFIX cascade: <https://ns.cascadeprotocol.org/cascade#>
 
-# What variant.rq leaves behind: a Variant whose value is not Present, which is
-# no record; an HGVS expression with the gene or the protein change left out,
-# and one it does not carry because it names no reference sequence with a
-# version, is not a coding expression, or is one of several different
-# expressions; a ClinVar code that is no variation's ID, one of several
-# different IDs, and a code of another system beside it; a gene coding with no
-# display, and one of several different gene symbols. A variant carries none of
-# its performer, interpretation, data absent reason, derivedFrom or the data
-# absent reason of its effective time: each is reported where it stands.
+# What of a Variant no mapping reads: a Variant whose value is not Present, which is
+# no record; and its performer, interpretation, data absent reason, derivedFrom
+# and the data absent reason of its effective time, each reported where it
+# stands. What variant.rq does not carry it refuses itself.
 
 CONSTRUCT {
   [] a oa:Annotation ;
@@ -69,124 +64,6 @@ WHERE {
   UNION
   {
     ?variant fhirr4:variantAt ?resourcePointer .
-    ?resource xyz:component ?hgvsComponents .
-    ?hgvsComponents ?hgvsComponentSlot ?hgvsComponent .
-    ?hgvsComponent xyz:code ?hgvsConcept . ?hgvsConcept xyz:coding ?hgvsCodings .
-    ?hgvsCodings ?hgvsCodingSlot ?hgvsCoding .
-    ?hgvsCoding xyz:system "http://loinc.org" ;
-      xyz:code "48004-6" .
-    ?hgvsComponent xyz:valueCodeableConcept ?hgvsValue . ?hgvsValue xyz:coding ?hgvsValueCodings .
-    ?hgvsValueCodings ?hgvsValueSlot ?hgvsValueCoding .
-    ?hgvsValueCoding xyz:system "http://varnomen.hgvs.org" ;
-      xyz:code ?value .
-    BIND (REPLACE(STR(?value), "^\\s+|\\s+$", "") AS ?trimmed)
-    BIND (REPLACE(REPLACE(?trimmed, "\\s*\\(p\\..*\\)$", ""), "^([^:()\\s]+)\\([^()]*\\):", "$1:") AS ?normal)
-    VALUES ?hgvsKind { "stripped" "invalid" "repeated" }
-    BIND (IF(?hgvsKind = "stripped",
-             IF(?normal != ?trimmed, fhirr4:variantHgvsGeneOrProtein, 1/0),
-          IF(?hgvsKind = "invalid",
-             IF(REGEX(?normal, "^((NM|NG|XM|NC)_[0-9]+\\.[0-9]+|LRG_[0-9]+(t[0-9]+)?):c\\.\\S+$"), 1/0,
-                IF(REGEX(?normal, "(^|:)[gmnopr]\\."), fhirr4:variantHgvsNotCoding, fhirr4:variantHgvsNoReferenceSequence)),
-             IF(EXISTS {
-                  ?resource xyz:component ?otherComponents .
-                  ?otherComponents ?otherComponentSlot ?otherComponent .
-                  ?otherComponent xyz:code ?otherConcept . ?otherConcept xyz:coding ?otherCodings .
-                  ?otherCodings ?otherCodingSlot ?otherCoding .
-                  ?otherCoding xyz:system "http://loinc.org" ;
-                    xyz:code "48004-6" .
-                  ?otherComponent xyz:valueCodeableConcept ?otherValue . ?otherValue xyz:coding ?otherValueCodings .
-                  ?otherValueCodings ?otherValueSlot ?otherValueCoding .
-                  ?otherValueCoding xyz:system "http://varnomen.hgvs.org" ;
-                    xyz:code ?otherWritten .
-                  FILTER (REPLACE(REPLACE(REPLACE(STR(?otherWritten),"^\\s+|\\s+$", ""), "\\s*\\(p\\..*\\)$", ""),
-                                  "^([^:()\\s]+)\\([^()]*\\):", "$1:") != ?normal)
-                }, fhirr4:variantHgvsRepeated, 1/0))) AS ?gap)
-    BIND (CONCAT("/component/", STR(xsd:integer(STRAFTER(STR(?hgvsComponentSlot), "#_")) - 1),
-                 "/valueCodeableConcept/coding/", STR(xsd:integer(STRAFTER(STR(?hgvsValueSlot), "#_")) - 1), "/code") AS ?step)
-  }
-  UNION
-  {
-    ?variant fhirr4:variantAt ?resourcePointer .
-    ?resource xyz:component ?clinvarComponents .
-    ?clinvarComponents ?clinvarComponentSlot ?clinvarComponent .
-    ?clinvarComponent xyz:code ?clinvarConcept . ?clinvarConcept xyz:coding ?clinvarCodings .
-    ?clinvarCodings ?clinvarCodingSlot ?clinvarCoding .
-    ?clinvarCoding xyz:system "http://loinc.org" ;
-      xyz:code "81252-9" .
-    ?clinvarComponent xyz:valueCodeableConcept ?clinvarValue . ?clinvarValue xyz:coding ?clinvarValueCodings .
-    ?clinvarValueCodings ?clinvarValueSlot ?clinvarValueCoding .
-    ?clinvarValueCoding xyz:system ?clinvarSystem ;
-      xyz:code ?value .
-    BIND (REPLACE(REPLACE(REPLACE(STR(?value), "^\\s+|\\s+$", ""), "^(VCV[0-9]+)\\.[0-9]+$", "$1"), "^(VCV)?0*", "") AS ?digits)
-    VALUES ?clinvarKind { "system" "invalid" "repeated" }
-    BIND (IF(?clinvarKind = "system",
-             IF(?clinvarSystem = "http://www.ncbi.nlm.nih.gov/clinvar", 1/0, fhirr4:variantDiscreteVariantCode),
-          IF(?clinvarSystem != "http://www.ncbi.nlm.nih.gov/clinvar", 1/0,
-          IF(?clinvarKind = "invalid",
-             IF(REGEX(?digits, "^[1-9][0-9]*$"), 1/0, fhirr4:variantClinvarNotVariation),
-             IF(REGEX(?digits, "^[1-9][0-9]*$") && EXISTS {
-                  ?resource xyz:component ?otherClinvarComponents .
-                  ?otherClinvarComponents ?otherClinvarComponentSlot ?otherClinvarComponent .
-                  ?otherClinvarComponent xyz:code ?otherClinvarConcept . ?otherClinvarConcept xyz:coding ?otherClinvarCodings .
-                  ?otherClinvarCodings ?otherClinvarCodingSlot ?otherClinvarCoding .
-                  ?otherClinvarCoding xyz:system "http://loinc.org" ;
-                    xyz:code "81252-9" .
-                  ?otherClinvarComponent xyz:valueCodeableConcept ?otherClinvarValue .
-                  ?otherClinvarValue xyz:coding ?otherClinvarValueCodings .
-                  ?otherClinvarValueCodings ?otherClinvarValueSlot ?otherClinvarValueCoding .
-                  ?otherClinvarValueCoding xyz:system "http://www.ncbi.nlm.nih.gov/clinvar" ;
-                    xyz:code ?otherClinvarWritten .
-                  FILTER (REPLACE(REPLACE(REPLACE(STR(?otherClinvarWritten), "^\\s+|\\s+$", ""), "^(VCV[0-9]+)\\.[0-9]+$", "$1"), "^(VCV)?0*", "")
-                          != ?digits
-                          && REGEX(REPLACE(REPLACE(REPLACE(STR(?otherClinvarWritten), "^\\s+|\\s+$", ""), "^(VCV[0-9]+)\\.[0-9]+$", "$1"),
-                                           "^(VCV)?0*", ""), "^[1-9][0-9]*$"))
-                }, fhirr4:variantClinvarRepeated, 1/0)))) AS ?gap)
-    BIND (CONCAT("/component/", STR(xsd:integer(STRAFTER(STR(?clinvarComponentSlot), "#_")) - 1),
-                 "/valueCodeableConcept/coding/", STR(xsd:integer(STRAFTER(STR(?clinvarValueSlot), "#_")) - 1), "/code") AS ?step)
-  }
-  UNION
-  {
-    ?variant fhirr4:variantAt ?resourcePointer .
-    ?resource xyz:component ?geneComponents .
-    ?geneComponents ?geneComponentSlot ?geneComponent .
-    ?geneComponent xyz:code ?geneConcept . ?geneConcept xyz:coding ?geneCodings .
-    ?geneCodings ?geneCodingSlot ?geneCoding .
-    ?geneCoding xyz:system "http://loinc.org" ;
-      xyz:code "48018-6" .
-    ?geneComponent xyz:valueCodeableConcept ?geneValue . ?geneValue xyz:coding ?geneValueCodings .
-    ?geneValueCodings ?geneValueSlot ?geneValueCoding .
-    ?geneValueCoding xyz:system ?geneSystem .
-    FILTER (?geneSystem IN ("http://www.genenames.org/geneId", "http://www.genenames.org"))
-    OPTIONAL { ?geneValueCoding xyz:display ?geneDisplay }
-    OPTIONAL { ?geneValueCoding xyz:code ?geneCode }
-    BIND (REPLACE(STR(?geneDisplay), "^\\s+|\\s+$", "") AS ?symbol)
-    BIND (COALESCE(?geneDisplay, ?geneCode, "") AS ?value)
-    VALUES ?geneKind { "unnamed" "repeated" }
-    BIND (IF(?geneKind = "unnamed",
-             IF(BOUND(?symbol) && STRLEN(?symbol) > 0, 1/0, fhirr4:variantGeneWithoutSymbol),
-             IF(BOUND(?symbol) && STRLEN(?symbol) > 0 && EXISTS {
-                  ?resource xyz:component ?otherGeneComponents .
-                  ?otherGeneComponents ?otherGeneComponentSlot ?otherGeneComponent .
-                  ?otherGeneComponent xyz:code ?otherGeneConcept . ?otherGeneConcept xyz:coding ?otherGeneCodings .
-                  ?otherGeneCodings ?otherGeneCodingSlot ?otherGeneCoding .
-                  ?otherGeneCoding xyz:system "http://loinc.org" ;
-                    xyz:code "48018-6" .
-                  ?otherGeneComponent xyz:valueCodeableConcept ?otherGeneValue .
-                  ?otherGeneValue xyz:coding ?otherGeneValueCodings .
-                  ?otherGeneValueCodings ?otherGeneValueSlot ?otherGeneValueCoding .
-                  ?otherGeneValueCoding xyz:system ?otherGeneSystem ;
-                    xyz:display ?otherGeneDisplay .
-                  FILTER (?otherGeneSystem IN ("http://www.genenames.org/geneId", "http://www.genenames.org")
-                          && STRLEN(REPLACE(STR(?otherGeneDisplay), "^\\s+|\\s+$", "")) > 0
-                          && REPLACE(STR(?otherGeneDisplay), "^\\s+|\\s+$", "") != ?symbol)
-                }, fhirr4:variantGeneRepeated, 1/0)) AS ?gap)
-    BIND (CONCAT("/component/", STR(xsd:integer(STRAFTER(STR(?geneComponentSlot), "#_")) - 1),
-                 "/valueCodeableConcept/coding/", STR(xsd:integer(STRAFTER(STR(?geneValueSlot), "#_")) - 1),
-                 IF(?geneKind = "unnamed", "", "/display")) AS ?step)
-  }
-  UNION
-  {
-    ?variant fhirr4:variantAt ?resourcePointer .
     {
       ?resource xyz:performer ?items . ?items ?slot ?item .
       OPTIONAL { ?item xyz:reference ?value }
@@ -227,6 +104,5 @@ WHERE {
       BIND (fhirr4:variantTimeNotCarried AS ?gap)
     }
   }
-  FILTER (BOUND(?gap))
   BIND (CONCAT(?topStep, ?containedStep, ?step) AS ?pointer)
 }

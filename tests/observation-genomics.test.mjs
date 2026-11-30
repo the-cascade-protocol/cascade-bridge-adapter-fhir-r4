@@ -411,7 +411,8 @@ test("A variant's component code in another system, beside the LOINC code it is 
 });
 
 const REGISTRY = { system: OTHER, code: "REG-7", display: "Registry seven" };
-const registered = variantWith("component[1].valueCodeableConcept.coding[1]", REGISTRY).notes;
+const registeredVariant = variantWith("component[1].valueCodeableConcept.coding[1]", REGISTRY);
+const registered = registeredVariant.notes;
 const REGISTERED_AT = "/component/1/valueCodeableConcept/coding/1";
 
 test("A variant's answer in another system, beside the one it is read by, is reported at its display", () => {
@@ -420,6 +421,7 @@ test("A variant's answer in another system, beside the one it is read by, is rep
 
 test("A variant's answer in another system, beside the one it is read by, is reported at its code", () => {
   assert.deepEqual(registered[`${REGISTERED_AT}/code`], { "fhirr4:variantDiscreteVariantCode": "REG-7" });
+  assert.deepEqual(registeredVariant.version["cascade:clinvarVariationId"], ["90011"]);
 });
 
 test("A diagnostic implication's classification in another system, beside LOINC's, is reported", () => {
@@ -446,11 +448,8 @@ const CLINVAR_TWICE = {
 };
 const clinvarTwice = variantWith("component[3]", CLINVAR_TWICE);
 
-test("A variant that states two ClinVar IDs carries none", () => {
+test("A variant that states two ClinVar IDs carries none, and reports the second", () => {
   assert.equal(clinvarTwice.version["cascade:clinvarVariationId"], undefined);
-});
-
-test("A variant that states two ClinVar IDs reports the second", () => {
   const note = clinvarTwice.notes["/component/3/valueCodeableConcept/coding/0/code"];
   assert.deepEqual(note, { "fhirr4:variantClinvarRepeated": "90012" });
 });
