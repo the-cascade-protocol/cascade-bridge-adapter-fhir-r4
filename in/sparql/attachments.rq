@@ -87,8 +87,9 @@ WHERE {
         AS ?read)
   BIND (EXISTS { ?attachment xyz:data ?data } AS ?given)
   BIND (IF(?read,
-           IF(REGEX(IF(?html, REPLACE(STR(?decodedText), "<[^>]*>|&nbsp;|&#160;|&#[xX][aA]0;", ""), STR(?decodedText)), "\\S")
-              && xsd:integer(STRAFTER(STR(?slot), "#_")) > ?first, fhirr4:textAttachmentNotCarried, 1/0),
+           IF(xsd:integer(STRAFTER(STR(?slot), "#_")) > ?first
+              && REGEX(IF(?html, REPLACE(STR(?decodedText), "<[^>]*>|&nbsp;|&#160;|&#[xX][aA]0;", ""), STR(?decodedText)), "\\S"),
+              fhirr4:textAttachmentNotCarried, 1/0),
            IF(?given || EXISTS { ?attachment xyz:url ?anyUrl }, fhirr4:attachmentDataNotRead, 1/0)) AS ?gap)
   BIND (CONCAT(?topStep, ?containedStep, ?list, STR(xsd:integer(STRAFTER(STR(?slot), "#_")) - 1), ?within,
                IF(?given, "/data", "/url")) AS ?at)

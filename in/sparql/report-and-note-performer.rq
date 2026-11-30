@@ -93,17 +93,16 @@ WHERE {
   BIND (IF(?attributed,
            IRI(CONCAT("urn:uuid:", SUBSTR(?hash, 1, 8), "-", SUBSTR(?hash, 9, 4), "-8", SUBSTR(?hash, 14, 3), "-", ?variant,
                       SUBSTR(?hash, 18, 3), "-", SUBSTR(?hash, 21, 12))), 1/0) AS ?organization)
-  { ?resource xyz:performer ?namingPerformers . BIND ("/performer/" AS ?namingList) }
+  { ?resource xyz:resourceType "DiagnosticReport" ; xyz:performer ?namingPerformers . BIND ("/performer/" AS ?namingList) }
   UNION
-  { ?resource xyz:author ?namingPerformers . BIND ("/author/" AS ?namingList) }
+  { ?resource xyz:resourceType "DocumentReference" ; xyz:author ?namingPerformers . BIND ("/author/" AS ?namingList) }
   ?namingPerformers ?namingSlot ?namingPerformer .
   ?namingPerformer xyz:reference ?written .
   BIND (REPLACE(?written, "/_history/[A-Za-z0-9.-]{1,64}$", "") AS ?namingUnversioned)
   BIND (IF(BOUND(?input1) && STRSTARTS(?namingUnversioned, CONCAT(?input1, "/")),
            STRAFTER(?namingUnversioned, CONCAT(?input1, "/")), ?namingUnversioned) AS ?namingRelative)
   BIND (?attributed && ?namingRelative = CONCAT("Organization/", ?input3) AS ?names)
-  BIND (?namingList = IF(?resourceType = "DiagnosticReport", "/performer/", "/author/") AS ?naming)
-  BIND (IF(?naming && !?names, BNODE(), 1/0) AS ?refusal)
+  BIND (IF(!?names, BNODE(), 1/0) AS ?refusal)
   BIND (CONCAT(?topStep, ?containedStep, ?namingList, STR(xsd:integer(STRAFTER(STR(?namingSlot), "#_")) - 1), "/reference")
         AS ?at)
 }
