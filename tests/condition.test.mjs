@@ -255,11 +255,13 @@ test("A Condition's code in v3 NullFlavor says why there is no conditionCode, as
   assert.deepEqual(absent.absent, { "cascade:conditionCode": "https://ns.cascadeprotocol.org/codes/nullflavor/UNK" });
 });
 
-test("A Condition's absent-reason code is no reason beside a real code: the real one is carried", () => {
+test("A Condition's absent-reason code is no reason beside a real code: the real one is carried, the reason reported", () => {
   const unknown = { system: "http://terminology.hl7.org/CodeSystem/data-absent-reason", code: "unknown" };
-  const beside = convert(change(source, "code.coding", [unknown, { system: SNOMED, code: "38341003" }]));
+  const beside = convert(change(source, "code.coding", [unknown, { system: SNOMED, code: "38341003" }]), { facts });
   assert.deepEqual(beside.version["cascade:conditionCode"], ["http://snomed.info/id/38341003"]);
   assert.deepEqual(beside.absent, {});
+  assert.deepEqual(beside.notes["/code/coding/0/code"], { "fhirr4:absentReasonNotCarried": "unknown" });
+  assert.deepEqual(beside.notes["/code/coding/0/system"], { "fhirr4:absentReasonNotCarried": unknown.system });
 });
 
 test("A Condition's data-absent-reason code that the system does not define is reported, not carried", () => {

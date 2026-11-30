@@ -97,13 +97,13 @@ WHERE {
       BIND ("http://terminology.hl7.org/CodeSystem/data-absent-reason" AS ?system)
       BIND (CONCAT("/code/extension/", STR(xsd:integer(STRAFTER(STR(?extensionSlot), "#_")) - 1), "/valueCode") AS ?tail)
     }
-    FILTER NOT EXISTS {
+    BIND (EXISTS {
       ?resource xyz:code ?otherConcept . ?otherConcept xyz:coding ?otherCodings . ?otherCodings ?otherSlot ?otherCoding .
       ?otherCoding xyz:system ?otherSystemWritten ; xyz:code ?otherCodeWritten .
       ?otherRow fhirr4:systemWritten ?otherSystemWritten ; fhirr4:systemRead ?otherSystem .
       FILTER (?otherSystem NOT IN ("http://terminology.hl7.org/CodeSystem/data-absent-reason", "http://terminology.hl7.org/CodeSystem/v3-NullFlavor"))
       FILTER (REPLACE(STR(?otherCodeWritten), "^\\s+|\\s+$", "") != "")
-    }
+    } AS ?withValue)
   }
   BIND (STRDT(COALESCE(?system, ""), xsd:anyURI) AS ?systemUri)
   OPTIONAL { ?codeSystem skos:inScheme fhirr4:codeSystems ; cascade:codingSystemUri ?systemUri ; void:uriSpace ?stem }
