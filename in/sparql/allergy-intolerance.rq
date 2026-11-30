@@ -2,7 +2,8 @@ PREFIX rdf:      <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX xsd:      <http://www.w3.org/2001/XMLSchema#>
 PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
-PREFIX bridge:   <https://ns.cascadeprotocol.org/bridge/v1-draft#>
+PREFIX sh:       <http://www.w3.org/ns/shacl#>
+PREFIX bridge:  <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX cascade:  <https://ns.cascadeprotocol.org/cascade#>
 PREFIX skos:     <http://www.w3.org/2004/02/skos/core#>
 PREFIX void:     <http://rdfs.org/ns/void#>
@@ -10,13 +11,17 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 
 # A date is read as date-table.rq reads it; one it pads keeps a
 # cascade:PaddedDateTime node, <version>#padded- and its property's local name,
-# holding what was written.
+# holding what was written. The vocabulary holds one category and one severity
+# of an allergy: the first category, and the severity of the first reaction
+# that states one, are carried; each other category is refused at the
+# category, and each other reaction's severity at the severity, holding it.
 
 CONSTRUCT {
   ?version ?p ?o .
   ?version cascade:paddedDateTime ?paddedNode .
   ?paddedNode cascade:paddedDateTimeProperty ?p ;
     cascade:timeAsWritten ?writtenTime .
+  ?refusal bridge:gap ?gap ; bridge:at ?at ; sh:value ?refused .
 }
 WHERE {
   FILTER NOT EXISTS {
@@ -105,8 +110,14 @@ WHERE {
   }
   UNION
   {
-    ?resource xyz:category ?categories . ?categories rdf:_1 ?o .
+    ?resource xyz:category ?categories . ?categories ?categorySlot ?category .
+    FILTER (STRSTARTS(STR(?categorySlot), STR(rdf:_)))
+    BIND (?categorySlot = rdf:_1 AS ?firstCategory)
     BIND (cascade:allergyCategory AS ?p)
+    BIND (IF(?firstCategory, ?category, 1/0) AS ?o)
+    BIND (IF(?firstCategory, 1/0, fhirr4:conditionOrAllergyCategoryRepeated) AS ?gap)
+    BIND (CONCAT("/category/", STR(xsd:integer(STRAFTER(STR(?categorySlot), "#_")) - 1)) AS ?step)
+    BIND (?category AS ?refused)
   }
   UNION
   {
@@ -137,14 +148,18 @@ WHERE {
   }
   UNION
   {
-    ?resource xyz:reaction ?reactions . ?reactions ?reactionSlot ?reaction . ?reaction xyz:severity ?o .
+    ?resource xyz:reaction ?reactions . ?reactions ?reactionSlot ?reaction . ?reaction xyz:severity ?severity .
     FILTER (STRSTARTS(STR(?reactionSlot), STR(rdf:_)))
-    FILTER NOT EXISTS {
+    BIND (EXISTS {
       ?reactions ?earlierReactionSlot ?earlierReaction . ?earlierReaction xyz:severity ?earlierSeverity .
       FILTER (STRSTARTS(STR(?earlierReactionSlot), STR(rdf:_))
               && xsd:integer(STRAFTER(STR(?earlierReactionSlot), "#_")) < xsd:integer(STRAFTER(STR(?reactionSlot), "#_")))
-    }
+    } AS ?laterSeverity)
     BIND (cascade:allergySeverity AS ?p)
+    BIND (IF(?laterSeverity, 1/0, ?severity) AS ?o)
+    BIND (IF(?laterSeverity, fhirr4:allergyReactionSeverityRepeated, 1/0) AS ?gap)
+    BIND (CONCAT("/reaction/", STR(xsd:integer(STRAFTER(STR(?reactionSlot), "#_")) - 1), "/severity") AS ?step)
+    BIND (?severity AS ?refused)
   }
   UNION
   {
@@ -159,4 +174,6 @@ WHERE {
     BIND (cascade:addedNoteText AS ?p)
   }
   BIND (IF(BOUND(?writtenTime), IRI(CONCAT(STR(?version), "#padded-", STRAFTER(STR(?p), "#"))), 1/0) AS ?paddedNode)
+  BIND (IF(BOUND(?gap), CONCAT(?topStep, ?containedStep, ?step), 1/0) AS ?at)
+  BIND (IF(BOUND(?gap), BNODE(), 1/0) AS ?refusal)
 }

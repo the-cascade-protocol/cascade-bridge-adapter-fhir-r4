@@ -224,9 +224,6 @@
           "@id": "in/sparql/date-findings.rq"
         },
         {
-          "@id": "in/sparql/allergy-and-condition-findings.rq"
-        },
-        {
           "@id": "in/sparql/observation-component-findings.rq"
         },
         {
@@ -407,9 +404,6 @@
         },
         {
           "@id": "in/sparql/date-findings.rq"
-        },
-        {
-          "@id": "in/sparql/allergy-and-condition-findings.rq"
         },
         {
           "@id": "in/sparql/observation-component-findings.rq"
@@ -823,11 +817,6 @@
     },
     {
       "@id": "in/sparql/date-findings.rq",
-      "@type": "File",
-      "encodingFormat": "application/sparql-query"
-    },
-    {
-      "@id": "in/sparql/allergy-and-condition-findings.rq",
       "@type": "File",
       "encodingFormat": "application/sparql-query"
     },
