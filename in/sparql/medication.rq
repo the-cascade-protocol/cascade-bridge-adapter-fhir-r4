@@ -2,6 +2,7 @@ PREFIX rdf:      <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX xsd:      <http://www.w3.org/2001/XMLSchema#>
 PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
+PREFIX sh:       <http://www.w3.org/ns/shacl#>
 PREFIX bridge:   <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX cascade:  <https://ns.cascadeprotocol.org/cascade#>
 PREFIX skos:    <http://www.w3.org/2004/02/skos/core#>
@@ -14,34 +15,37 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # rather than ordered: reportedBoolean true, or any reportedReference. Any other
 # request is prescribed. Every request, reported or prescribed, states its
 # intent, one of R4's eight codes as FHIR writes it; a code outside them states
-# none.
+# none and is refused.
 #
 # A drug named by reference is read from the Medication the reference resolves
 # to in the document, as medication-table.rq says. One that resolves to no one
-# Medication leaves the reference's display as the name.
+# Medication leaves the reference's display as the name, and the reference is
+# refused.
 #
-# A medication states every RxNorm code and every NDC its codings give, every
+# A medication states every RxNorm code and every NDC its codings give, and every
 # code in any other system as a cascade:medicationCodeInOtherSystem literal
-# typed by the system, SNOMED CT's among them, and one dosage, the first
-# dosage's text; its supply and its dosages' structure are
-# medication-supply-and-dosages.rq's. A coding's system is read as
+# typed by the system, SNOMED CT's among them; its dosages, supply and their
+# structure are medication-supply-and-dosages.rq's. A coding's system is read as
 # coding-system-table.rq reads it, and its code trimmed of leading and trailing
-# whitespace. An NDC is Cascade's 11-digit code: FHIR's is
+# whitespace; a coding with no system read or no code is refused. An NDC is
+# Cascade's 11-digit code: FHIR's is
 # the 10-digit label code with its hyphens, in one of three segmentings, which
 # the missing digit tells apart; ten digits with no hyphens, or any other
-# value, are no code, and medication-findings.rq reports them. The coding the
+# value, are no code, and are refused. The coding the
 # source marked userSelected is the selected code, the first such RxNorm or NDC
-# IRI: a code in another system marks nothing, and medication-findings.rq
-# reports each userSelected that marks none.
+# IRI: a code in another system marks nothing, and each userSelected that marks
+# none is refused. A Medication is no record and states nothing, but where a
+# reference resolves to it, each coding of its code that would be refused is.
 # Every other value is single, so each is bound beside the others rather than
-# in a branch of its own, and a medication stating nothing still states whether
+# in a branch of its own, and refused only on the row ?once marks, not once for
+# each coding; a medication stating nothing still states whether
 # it was prescribed or reported. A MedicationDispense is a record of its own
 # kind, never a medication: its drug, codes and status are read here as a
 # request's are, and it states neither whether it was prescribed or reported,
-# nor an intent, a dosage or a date of use; medication-dispense.rq reads the
+# nor an intent or a date of use; medication-dispense.rq reads the
 # rest. A date is read as date-table.rq reads it; one it pads keeps a
 # cascade:PaddedDateTime node, <version>#padded- and its property's local name,
-# holding what was written.
+# holding what was written, and one it reads as no date is refused.
 
 CONSTRUCT {
   ?version cascade:prescribedOrReported ?prescribedOrReported ;
@@ -52,8 +56,15 @@ CONSTRUCT {
     cascade:medicationRequestIntent ?requestIntent ;
     cascade:medicationUseStartDate ?startDate ;
     cascade:prescriptionWrittenDate ?writtenDate ;
-    cascade:medicationUseEndDate ?endDate ;
-    cascade:dosageInstructionText ?dosage .
+    cascade:medicationUseEndDate ?endDate .
+  ?referenceRefusal bridge:gap fhirr4:medicationReferenceUnresolved ; bridge:at ?referenceAt ; sh:value ?referenceWritten .
+  ?intentRefusal bridge:gap fhirr4:medicationRequestIntentNotMapped ; bridge:at ?intentAt ; sh:value ?statedIntent .
+  ?effectiveRefusal bridge:gap fhirr4:dateNotCarried ; bridge:at ?effectiveAt ; sh:value ?effective .
+  ?periodStartRefusal bridge:gap fhirr4:dateNotCarried ; bridge:at ?periodStartAt ; sh:value ?periodStart .
+  ?authoredRefusal bridge:gap fhirr4:dateNotCarried ; bridge:at ?authoredAt ; sh:value ?authored .
+  ?endedRefusal bridge:gap fhirr4:dateNotCarried ; bridge:at ?endedAt ; sh:value ?ended .
+  ?codingRefusal bridge:gap ?codingGap ; bridge:at ?codeAt ; sh:value ?codingValue .
+  ?selectedRefusal bridge:gap fhirr4:userSelectedNotCarried ; bridge:at ?selectedAt ; sh:value ?userSelected .
   ?version cascade:paddedDateTime ?startDatePadded .
   ?startDatePadded cascade:paddedDateTimeProperty cascade:medicationUseStartDate ;
     cascade:timeAsWritten ?startDateWritten .
@@ -84,18 +95,18 @@ WHERE {
   }
   BIND (COALESCE(?contained, ?top) AS ?resource)
   ?resource xyz:resourceType ?type .
-  FILTER (?type IN ("MedicationRequest", "MedicationStatement", "MedicationDispense"))
+  FILTER (?type IN ("MedicationRequest", "MedicationStatement", "MedicationDispense", "Medication"))
   BIND (CONCAT(?recordSelector, ?topStep, ?containedStep) AS ?resourcePointer)
-  BIND (IRI(CONCAT("urn:cascade:version-at:", SHA256(?resourcePointer))) AS ?version)
+  BIND (IF(?type = "Medication", 1/0, IRI(CONCAT("urn:cascade:version-at:", SHA256(?resourcePointer)))) AS ?version)
   OPTIONAL { ?resource xyz:reportedBoolean ?reportedBoolean }
   OPTIONAL { ?resource xyz:reportedReference ?reportedReference }
   BIND (IF(?type = "MedicationDispense", 1/0,
            IF(?type = "MedicationRequest" && COALESCE(?reportedBoolean, "") != "true" && !BOUND(?reportedReference),
               "prescribed", "reportedUse")) AS ?prescribedOrReported)
   OPTIONAL { ?resource xyz:intent ?statedIntent }
-  BIND (IF(?type = "MedicationRequest" && ?statedIntent IN ("proposal", "plan", "order", "original-order", "reflex-order",
-                                                              "filler-order", "instance-order", "option"),
-           ?statedIntent, 1/0) AS ?requestIntent)
+  BIND (?statedIntent IN ("proposal", "plan", "order", "original-order", "reflex-order", "filler-order", "instance-order",
+                          "option") AS ?intentKnown)
+  BIND (IF(?type = "MedicationRequest" && ?intentKnown, ?statedIntent, 1/0) AS ?requestIntent)
 
   OPTIONAL {
     ?reference fhirr4:medicationReferenceFrom ?resourcePointer ;
@@ -137,15 +148,22 @@ WHERE {
     ?resource xyz:medicationReference ?displayedReference .
     ?displayedReference xyz:display ?referenceDisplay .
   }
+  OPTIONAL { ?resource xyz:medicationReference ?namingReference . ?namingReference xyz:reference ?referenceWritten }
   BIND (COALESCE(?conceptText, ?conceptDisplay, ?heldName, ?referenceDisplay) AS ?drugName)
 
-  OPTIONAL {
+  {
+    BIND (true AS ?once)
+  }
+  UNION
+  {
     {
-      ?resource xyz:medicationCodeableConcept ?codedConcept .
+      ?resource ?codeMember ?codedConcept .
+      VALUES ?codeMember { xyz:medicationCodeableConcept xyz:code }
       ?codedConcept xyz:coding ?codedCodings .
       ?codedCodings ?codedSlot ?codedCoding .
-      ?codedCoding xyz:system ?codedSystemWritten ;
-        xyz:code ?codedWritten .
+      FILTER (STRSTARTS(STR(?codedSlot), STR(rdf:_)))
+      OPTIONAL { ?codedCoding xyz:system ?codedSystemWritten }
+      OPTIONAL { ?codedCoding xyz:code ?codedWritten }
       OPTIONAL { ?codedCoding xyz:userSelected ?userSelected }
     }
     UNION
@@ -154,10 +172,13 @@ WHERE {
         fhirr4:medicationCodeSystem ?codedSystemWritten ;
         fhirr4:medicationCodeValue ?codedWritten .
     }
-    ?codedSystemRow fhirr4:systemWritten ?codedSystemWritten ;
-      fhirr4:systemRead ?codedSystem .
-    BIND (REPLACE(STR(?codedWritten), "^\\s+|\\s+$", "") AS ?codedValue)
-    FILTER (?codedValue != "")
+    BIND (COALESCE(?codedSystemWritten, <urn:cascade:no-system>) AS ?codedSystemKey)
+    OPTIONAL {
+      ?codedSystemRow fhirr4:systemWritten ?codedSystemKey ;
+        fhirr4:systemRead ?codedSystem .
+    }
+    BIND (COALESCE(REPLACE(STR(?codedWritten), "^\\s+|\\s+$", ""), "") AS ?codedValue)
+    BIND (BOUND(?codedSystem) && ?codedValue != "" AS ?read)
     OPTIONAL {
       VALUES (?codedSystem ?listedProperty) {
         ("http://www.nlm.nih.gov/research/umls/rxnorm" cascade:rxNormCode)
@@ -166,9 +187,9 @@ WHERE {
       ?codeSystem skos:inScheme fhirr4:codeSystems ;
         cascade:codingSystemUri ?codedSystemUri ;
         void:uriSpace ?stem .
-      FILTER (STR(?codedSystemUri) = ?codedSystem)
+      FILTER (?read && STR(?codedSystemUri) = ?codedSystem)
     }
-    BIND (COALESCE(?listedProperty, cascade:medicationCodeInOtherSystem) AS ?codeProperty)
+    BIND (IF(?read, COALESCE(?listedProperty, cascade:medicationCodeInOtherSystem), 1/0) AS ?codeProperty)
     BIND (IF(?codeProperty = cascade:rxNormCode, ?codedValue,
              IF(REGEX(?codedValue, "^[0-9]{11}$"), ?codedValue,
                IF(REGEX(?codedValue, "^[0-9]{5}-[0-9]{4}-[0-9]{2}$"), REPLACE(?codedValue, "-", ""),
@@ -178,8 +199,8 @@ WHERE {
                      IF(REGEX(?codedValue, "^[0-9]{5}-[0-9]{4}-[0-9]$"),
                         CONCAT(SUBSTR(?codedValue, 1, 5), SUBSTR(?codedValue, 7, 4), "0", SUBSTR(?codedValue, 12, 1)),
                        1/0)))))) AS ?codeDigits)
-    BIND (IF(BOUND(?listedProperty), IRI(CONCAT(?stem, ENCODE_FOR_URI(?codeDigits))),
-             STRDT(?codedValue, IRI(?codedSystem))) AS ?codeIri)
+    BIND (IF(?read, IF(BOUND(?listedProperty), IRI(CONCAT(?stem, ENCODE_FOR_URI(?codeDigits))),
+                       STRDT(?codedValue, IRI(?codedSystem))), 1/0) AS ?codeIri)
     BIND (IF(STR(?userSelected) = "true" && BOUND(?listedProperty) && BOUND(?codeIri) && NOT EXISTS {
              ?codedCodings ?earlierSlot ?earlier .
              ?earlier xyz:userSelected ?earlierSelected ;
@@ -194,29 +215,67 @@ WHERE {
                    || (?earlierSystem = "http://hl7.org/fhir/sid/ndc"
                        && REGEX(?earlierValue, "^([0-9]{11}|[0-9]{5}-[0-9]{4}-[0-9]{2}|[0-9]{4}-[0-9]{4}-[0-9]{2}|[0-9]{5}-[0-9]{3}-[0-9]{2}|[0-9]{5}-[0-9]{4}-[0-9])$"))))
            }, ?codeIri, 1/0) AS ?selectedCode)
+    BIND (IF(BOUND(?codedCoding) && !?read && (BOUND(?codedWritten) || BOUND(?codedSystemWritten)), fhirr4:codingNotCarried,
+             IF(BOUND(?codedCoding) && ?codeProperty = cascade:ndcCode && !BOUND(?codeDigits), fhirr4:ndcNotNormalised, 1/0))
+          AS ?codingGap)
+    BIND (IF(!BOUND(?codedSystemWritten) || (BOUND(?codedSystem) && BOUND(?codedWritten)), "/code", "/system") AS ?codingPart)
+    BIND (IF(?codingPart = "/code", ?codedWritten, ?codedSystemWritten) AS ?codingValue)
   }
+  FILTER (!BOUND(?codeMember) || ?codeMember = IF(?type = "Medication", xyz:code, xyz:medicationCodeableConcept))
+  BIND (CONCAT(?topStep, ?containedStep) AS ?at)
+  BIND (CONCAT(?at, "/", STRAFTER(STR(?codeMember), "data/"), "/coding/", STR(xsd:integer(STRAFTER(STR(?codedSlot), "#_")) - 1))
+        AS ?codingAt)
+  BIND (CONCAT(?codingAt, ?codingPart) AS ?codeAt)
+  BIND (CONCAT(?codingAt, "/userSelected") AS ?selectedAt)
+  BIND (IF(BOUND(?codingGap) && (?type != "Medication" || EXISTS {
+             ?naming fhirr4:medicationReferenceFrom ?namingFrom ;
+               fhirr4:medicationReferenceTo ?namingKey ;
+               fhirr4:medicationScope ?namingScope .
+             ?named fhirr4:medicationAt ?resourcePointer ;
+               fhirr4:medicationKey ?namingKey ;
+               fhirr4:medicationScope ?namingScope .
+             FILTER NOT EXISTS {
+               ?namingRival fhirr4:medicationAt ?namingRivalPointer ;
+                 fhirr4:medicationKey ?namingKey ;
+                 fhirr4:medicationScope ?namingScope .
+               FILTER (?namingRivalPointer != ?resourcePointer)
+             }
+           }), BNODE(), 1/0) AS ?codingRefusal)
+  BIND (IF(BOUND(?userSelected) && ?codeMember = xyz:medicationCodeableConcept && !BOUND(?selectedCode), BNODE(), 1/0)
+        AS ?selectedRefusal)
 
   OPTIONAL { ?resource xyz:status ?status }
 
   OPTIONAL { ?resource xyz:effectiveDateTime ?effective }
-  OPTIONAL { ?resource xyz:effectivePeriod ?startPeriod . ?startPeriod xyz:start ?periodStart }
+  OPTIONAL {
+    ?resource xyz:effectivePeriod ?startPeriod . ?startPeriod xyz:start ?periodStart .
+    OPTIONAL { ?periodStartRow fhirr4:dateWritten ?periodStart ; fhirr4:dateRead ?periodStartDate }
+  }
   BIND (COALESCE(?effective, ?periodStart, "") AS ?started)
   OPTIONAL { ?startedRow fhirr4:dateWritten ?started ; fhirr4:dateRead ?startDate ; fhirr4:dateReadIsPadded ?startedIsPadded }
   OPTIONAL {
     ?resource xyz:authoredOn ?authored .
-    ?authoredRow fhirr4:dateWritten ?authored ; fhirr4:dateRead ?writtenDate ; fhirr4:dateReadIsPadded ?authoredIsPadded .
+    OPTIONAL { ?authoredRow fhirr4:dateWritten ?authored ; fhirr4:dateRead ?writtenDate ; fhirr4:dateReadIsPadded ?authoredIsPadded }
   }
   OPTIONAL {
     ?resource xyz:effectivePeriod ?endPeriod . ?endPeriod xyz:end ?ended .
-    ?endedRow fhirr4:dateWritten ?ended ; fhirr4:dateRead ?endDate ; fhirr4:dateReadIsPadded ?endedIsPadded .
+    OPTIONAL { ?endedRow fhirr4:dateWritten ?ended ; fhirr4:dateRead ?endDate ; fhirr4:dateReadIsPadded ?endedIsPadded }
   }
+  BIND (BOUND(?once) && BOUND(?version) AS ?single)
+  BIND (?single && ?type != "MedicationDispense" AS ?dated)
+  BIND (IF(?single && BOUND(?referenceWritten) && !BOUND(?medicationPointer), BNODE(), 1/0) AS ?referenceRefusal)
+  BIND (CONCAT(?at, "/medicationReference/reference") AS ?referenceAt)
+  BIND (IF(?single && ?type = "MedicationRequest" && !?intentKnown, BNODE(), 1/0) AS ?intentRefusal)
+  BIND (CONCAT(?at, "/intent") AS ?intentAt)
+  BIND (IF(?dated && isLiteral(?effective) && !BOUND(?startDate), BNODE(), 1/0) AS ?effectiveRefusal)
+  BIND (CONCAT(?at, "/effectiveDateTime") AS ?effectiveAt)
+  BIND (IF(?dated && isLiteral(?periodStart) && !BOUND(?periodStartDate), BNODE(), 1/0) AS ?periodStartRefusal)
+  BIND (CONCAT(?at, "/effectivePeriod/start") AS ?periodStartAt)
+  BIND (IF(?dated && isLiteral(?authored) && !BOUND(?writtenDate), BNODE(), 1/0) AS ?authoredRefusal)
+  BIND (CONCAT(?at, "/authoredOn") AS ?authoredAt)
+  BIND (IF(?dated && isLiteral(?ended) && !BOUND(?endDate), BNODE(), 1/0) AS ?endedRefusal)
+  BIND (CONCAT(?at, "/effectivePeriod/end") AS ?endedAt)
 
-  OPTIONAL {
-    ?resource ?dosageMember ?dosages .
-    FILTER (?dosageMember IN (xyz:dosage, xyz:dosageInstruction) && ?type != "MedicationDispense")
-    ?dosages rdf:_1 ?firstDosage .
-    ?firstDosage xyz:text ?dosage .
-  }
   BIND (IF(?startedIsPadded, ?started, 1/0) AS ?startDateWritten)
   BIND (IF(BOUND(?startDateWritten), IRI(CONCAT(STR(?version), "#padded-medicationUseStartDate")), 1/0) AS ?startDatePadded)
   BIND (IF(?authoredIsPadded, ?authored, 1/0) AS ?authoredDateWritten)

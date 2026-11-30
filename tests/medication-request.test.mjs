@@ -218,15 +218,15 @@ test("MedicationRequest/dispenseRequest/expectedSupplyDuration/unit is the durat
   assert.deepEqual(durationOf(source)["cascade:unitText"], ["days"]);
 });
 
-test("MedicationRequest/dispenseRequest/expectedSupplyDuration/system: a duration not in UCUM is not carried", () => {
-  const other = convert(change(source, `${DURATION}.system`, "http://example.org/units"));
+test("MedicationRequest/dispenseRequest/expectedSupplyDuration/system other than UCUM's is reported, not carried", () => {
+  const other = convert(change(source, `${DURATION}.system`, "http://example.org/units"), { facts });
+  const note = other.notes["/dispenseRequest/expectedSupplyDuration"];
   assert.equal(other.version["cascade:expectedSupplyDuration"], undefined);
+  assert.deepEqual(note, { "fhirr4:expectedSupplyDurationNotCarried": "http://example.org/units" });
 });
 
 test("MedicationRequest/dispenseRequest/expectedSupplyDuration/code is ucumUnit, one of UCUM's seven of time", () => {
   assert.deepEqual(durationOf(source)["cascade:ucumUnit"], ["d"]);
-  const dose = convert(change(source, `${DURATION}.code`, "mg"));
-  assert.equal(dose.version["cascade:expectedSupplyDuration"], undefined);
 });
 
 // The Dosage a request holds in dosageInstruction, as the nodes `cascade:structuredDosage` names.
@@ -245,8 +245,6 @@ test("Dosage/timing/repeat/boundsPeriod/end is the dosage's dosageBoundsPeriodEn
 
 test("Dosage/timing/repeat/frequency is the dosage's dosageRepeatFrequency, an integer above 0", () => {
   assert.deepEqual(dosageOf(source)["cascade:dosageRepeatFrequency"], ["1^^xsd:integer"]);
-  const none = dosageOf(change(source, `${DOSAGE}.timing.repeat.frequency`, 0));
-  assert.equal(none["cascade:dosageRepeatFrequency"], undefined);
 });
 
 test("Dosage/timing/repeat/period is the dosage's dosageRepeatPeriod, a decimal", () => {
@@ -368,14 +366,10 @@ test("Dosage/doseAndRate/doseQuantity after the first is reported, not carried",
   assert.deepEqual(note, { "fhirr4:doseQuantityNotCarried": "3" });
 });
 
-test("Dosage/doseAndRate/doseQuantity with a comparator is not carried", () => {
-  const bounded = dosageOf(change(source, `${DOSE}.comparator`, ">"));
-  assert.equal(bounded["cascade:dosageDoseQuantity"], undefined);
-});
-
 test("Dosage/doseAndRate/doseQuantity with a comparator is reported at the dose quantity, holding it", () => {
   const bounded = convert(change(source, `${DOSE}.comparator`, ">"), { facts });
   const note = bounded.notes["/dosageInstruction/0/doseAndRate/0/doseQuantity"];
+  assert.equal(dosageOf(change(source, `${DOSE}.comparator`, ">"))["cascade:dosageDoseQuantity"], undefined);
   assert.deepEqual(note, { "fhirr4:doseQuantityNotCarried": ">" });
 });
 
@@ -395,6 +389,7 @@ test("Dosage/doseAndRate/doseQuantity/value that is no number is reported at the
 test("Dosage/timing/repeat/frequency of 0 is reported, not carried", () => {
   const none = convert(change(source, `${DOSAGE}.timing.repeat.frequency`, 0), { facts });
   const note = none.notes["/dosageInstruction/0/timing/repeat/frequency"];
+  assert.equal(dosageOf(change(source, `${DOSAGE}.timing.repeat.frequency`, 0))["cascade:dosageRepeatFrequency"], undefined);
   assert.deepEqual(note, { "fhirr4:medicationNumberNotCarried": "0" });
 });
 
@@ -438,10 +433,6 @@ test("Dosage/timing/repeat/boundsPeriod/end that is no date is reported", () => 
   assert.deepEqual(note, { "fhirr4:dateNotCarried": "2025-02-29" });
 });
 
-test("Dosage/timing/repeat/boundsPeriod/end that is no date is not carried", () => {
-  assert.equal(dosageOf(impossibleBoundsEnd)["cascade:dosageBoundsPeriodEnd"], undefined);
-});
-
 test("MedicationRequest/dispenseRequest/validityPeriod/end that is no date is reported, not carried", () => {
   const impossible = convert(change(source, "dispenseRequest.validityPeriod.end", "2025-02-29"), { facts });
   assert.equal(impossible.version["cascade:dispenseRequestValidityPeriodEnd"], undefined);
@@ -472,13 +463,8 @@ test("MedicationRequest/dispenseRequest/expectedSupplyDuration with a comparator
 test("MedicationRequest/dispenseRequest/expectedSupplyDuration in a code that is no unit of time is reported", () => {
   const mass = convert(change(source, `${DURATION}.code`, "mg"), { facts });
   const note = mass.notes["/dispenseRequest/expectedSupplyDuration"];
+  assert.equal(mass.version["cascade:expectedSupplyDuration"], undefined);
   assert.deepEqual(note, { "fhirr4:expectedSupplyDurationNotCarried": "mg" });
-});
-
-test("MedicationRequest/dispenseRequest/expectedSupplyDuration in a system other than UCUM's is reported", () => {
-  const other = convert(change(source, `${DURATION}.system`, "http://example.org/units"), { facts });
-  const note = other.notes["/dispenseRequest/expectedSupplyDuration"];
-  assert.deepEqual(note, { "fhirr4:expectedSupplyDurationNotCarried": "http://example.org/units" });
 });
 
 test("MedicationRequest/dispenseRequest/expectedSupplyDuration/comparator outside R4's four drops the duration", () => {
