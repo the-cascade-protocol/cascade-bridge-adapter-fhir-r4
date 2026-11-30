@@ -82,6 +82,7 @@ WHERE {
   UNION
   {
     ?resource xyz:referenceRange ?ranges . ?ranges ?rangeSlot ?range .
+    FILTER (STRSTARTS(STR(?rangeSlot), STR(rdf:_)))
     {
       ?range xyz:text ?value .
       BIND ("/text" AS ?rangeStep)
