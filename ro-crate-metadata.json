@@ -218,9 +218,6 @@
           "@id": "in/sparql/reference-without-server-findings.rq"
         },
         {
-          "@id": "in/sparql/patient-reference-findings.rq"
-        },
-        {
           "@id": "in/sparql/date-findings.rq"
         },
         {
@@ -425,9 +422,6 @@
         },
         {
           "@id": "in/sparql/reference-without-server-findings.rq"
-        },
-        {
-          "@id": "in/sparql/patient-reference-findings.rq"
         },
         {
           "@id": "vocab/fhir-gaps.ttl"
@@ -850,11 +844,6 @@
     },
     {
       "@id": "in/sparql/reference-without-server-findings.rq",
-      "@type": "File",
-      "encodingFormat": "application/sparql-query"
-    },
-    {
-      "@id": "in/sparql/patient-reference-findings.rq",
       "@type": "File",
       "encodingFormat": "application/sparql-query"
     },

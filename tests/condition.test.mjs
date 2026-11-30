@@ -134,11 +134,8 @@ test("Condition/subject/reference as an absolute URL on the server's own address
   assert.deepEqual(withPort.version["cascade:patient"], version["cascade:patient"]);
 });
 
-test("Condition/subject/reference as an absolute URL with user information names no patient", () => {
+test("Condition/subject/reference as an absolute URL with user information names no patient, reported at the reference", () => {
   assert.equal(withUserinfo.version["cascade:patient"], undefined);
-});
-
-test("Condition/subject/reference as an absolute URL with user information is reported at the reference", () => {
   assert.deepEqual(withUserinfo.notes["/subject/reference"], { "fhirr4:referenceBaseRefused": userinfoUrl });
 });
 
