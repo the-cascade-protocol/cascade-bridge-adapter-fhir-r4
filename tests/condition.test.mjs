@@ -52,6 +52,16 @@ test("Condition/verificationStatus/coding/system: a code of any other system is 
   assert.deepEqual(other.notes["/verificationStatus/coding/0/code"], { "fhirr4:statusCodeOutsideItsSystem": code });
 });
 
+test("Condition contained under a key, not in a list, is carried at /contained/ and the key, a refusal in it named there", () => {
+  const keyed = change(source, "contained", {
+    k: change(source, "clinicalStatus.coding[0].system", "http://example.org/statuses"),
+  });
+  const status = convert(keyed, { at: "/contained/k", facts }).version["cascade:verificationStatus"];
+  assert.deepEqual(status, version["cascade:verificationStatus"]);
+  const refused = { "fhirr4:statusCodeOutsideItsSystem": source.clinicalStatus.coding[0].code };
+  assert.deepEqual(convert(keyed, { facts }).notes["/contained/k/clinicalStatus/coding/0/code"], refused);
+});
+
 test("Condition/category/coding/code: the first is conditionCategory; a later one is reported, not carried", () => {
   assert.equal(source.category.length, 2);
   assert.deepEqual(version["cascade:conditionCategory"], [source.category[0].coding[0].code]);

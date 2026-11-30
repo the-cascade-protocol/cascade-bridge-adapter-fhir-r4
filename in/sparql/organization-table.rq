@@ -73,7 +73,8 @@ WHERE {
     ?top xyz:contained ?containedList .
     ?containedList ?containedSlot ?contained .
     ?contained xyz:resourceType ?containedType .
-    BIND (CONCAT("/contained/", STR(xsd:integer(STRAFTER(STR(?containedSlot), "#_")) - 1)) AS ?containedStep)
+    BIND (CONCAT("/contained/", IF(STRSTARTS(STR(?containedSlot), STR(xyz:)), STRAFTER(STR(?containedSlot), STR(xyz:)),
+                                   STR(xsd:integer(STRAFTER(STR(?containedSlot), "#_")) - 1))) AS ?containedStep)
   }
   BIND (COALESCE(?contained, ?top) AS ?resource)
   BIND (CONCAT(?recordSelector, ?topStep, ?containedStep) AS ?pointer)
