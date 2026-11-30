@@ -239,9 +239,6 @@
           "@id": "in/sparql/variant-findings.rq"
         },
         {
-          "@id": "in/sparql/variant-interpretation-findings.rq"
-        },
-        {
           "@id": "in/sparql/report-and-note-findings.rq"
         },
         {
@@ -419,9 +416,6 @@
         },
         {
           "@id": "in/sparql/variant-findings.rq"
-        },
-        {
-          "@id": "in/sparql/variant-interpretation-findings.rq"
         },
         {
           "@id": "in/sparql/report-and-note-findings.rq"
@@ -842,11 +836,6 @@
     },
     {
       "@id": "in/sparql/variant-findings.rq",
-      "@type": "File",
-      "encodingFormat": "application/sparql-query"
-    },
-    {
-      "@id": "in/sparql/variant-interpretation-findings.rq",
       "@type": "File",
       "encodingFormat": "application/sparql-query"
     },

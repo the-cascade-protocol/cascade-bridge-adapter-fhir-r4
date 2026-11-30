@@ -178,12 +178,10 @@ test("Observation/derivedFrom/reference to the urn:uuid of a variant's entry nam
   assert.deepEqual(entryAt(bundle, 1).version[SUBJECT_VARIANT], [entryAt(bundle, 0).record.id]);
 });
 
-test("Observation/derivedFrom/reference to Observation/<id> of a variant held under a urn:uuid links nothing", () => {
-  assert.equal(entryAt(heldWith(VARIANT_ID), 1).version[SUBJECT_VARIANT], undefined);
-});
-
-test("Observation/derivedFrom/reference to Observation/<id> of a variant held under a urn:uuid is reported", () => {
-  assert.deepEqual(entryAt(heldWith(VARIANT_ID), 1).notes[AT_DERIVED], { [LINK]: VARIANT_ID });
+test("Observation/derivedFrom/reference to Observation/<id> of a variant held under a urn:uuid links nothing, and is reported", () => {
+  const unlinked = entryAt(heldWith(VARIANT_ID), 1);
+  assert.equal(unlinked.version[SUBJECT_VARIANT], undefined);
+  assert.deepEqual(unlinked.notes[AT_DERIVED], { [LINK]: VARIANT_ID });
 });
 
 test("Observation/derivedFrom/reference to Observation/<id> from an entry on the server links no variant", () => {
@@ -231,12 +229,9 @@ test("Observation/performer/reference to a urn:uuid that no entry holds is passe
   assert.deepEqual(entryAt(bundle, 0).version[ATTRIBUTED], [entryAt(bundle, 1).record.id]);
 });
 
-test("Observation/performer/reference to the urn:uuids of two Organizations' entries attributes it to none", () => {
-  assert.equal(entryAt(performedBy(URN(5), URN(6)), 0).version[ATTRIBUTED], undefined);
-});
-
-test("Observation/performer/reference to the urn:uuids of two Organizations' entries is reported, each", () => {
+test("Observation/performer/reference to the urn:uuids of two Organizations' entries attributes it to none, and is reported, each", () => {
   const two = entryAt(performedBy(URN(5), URN(6)), 0);
+  assert.equal(two.version[ATTRIBUTED], undefined);
   assert.deepEqual(two.notes["/resource/performer/0/reference"], { [ONLY_ONE_ORGANIZATION]: URN(5) });
   assert.deepEqual(two.notes["/resource/performer/1/reference"], { [ONLY_ONE_ORGANIZATION]: URN(6) });
 });

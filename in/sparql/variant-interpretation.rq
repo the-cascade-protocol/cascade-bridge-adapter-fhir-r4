@@ -1,8 +1,10 @@
+PREFIX rdf:      <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX xsd:      <http://www.w3.org/2001/XMLSchema#>
 PREFIX skos:     <http://www.w3.org/2004/02/skos/core#>
 PREFIX prov:     <http://www.w3.org/ns/prov#>
 PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
+PREFIX sh:       <http://www.w3.org/ns/shacl#>
 PREFIX bridge:   <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX cascade:  <https://ns.cascadeprotocol.org/cascade#>
 PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
@@ -12,7 +14,10 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 #
 # The classification is the LOINC answer of the classification component, mapped
 # by vocab/fhir-acmg-classifications.ttl, and is carried only where the
-# interpretation states one classification. The day is that of the source's own
+# interpretation states one classification. A classification component with
+# none of the five answers, and each where the interpretation states several
+# different ones, is refused at its value, holding the code of its first coding,
+# else its text. The day is that of the source's own
 # clock, as written: issued, else the effective time; where it states no day,
 # its year or its month, typed by its precision as every date is.
 #
@@ -23,18 +28,19 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # an entry whose fullUrl is a urn:uuid or to an entry held under one, which
 # FHIR gives no meaning, name none. A
 # reference to a record of this document must be to a variant; the
-# interpretation is a record without a link, and variant-interpretation-
-# findings.rq reports it, where derivedFrom names no variant, more than one, or
-# anything else beside one. A reference that is not to an Observation, and a
-# reference to a contained resource, are not read.
+# interpretation is a record without a link where derivedFrom names no variant,
+# more than one, or anything else beside one, and then each reference of
+# derivedFrom is refused at the reference, holding it, or, where derivedFrom
+# has none, each code of the IG's own system at the code. A reference that is
+# not to an Observation, and a reference to a contained resource, are not read.
 #
 # The lab is the organization record of the one Organization its performer
 # names, as organization-table.rq resolves the reference and organization.rq,
 # or organization-from-server.rq for an Organization from a server, names the
 # record; a performer that is no Organization of the document, or one with no
 # identifier to name it by and not from a server, is not read, and where performers name no
-# record, or more than one, the interpretation is attributed to none, which
-# variant-interpretation-findings.rq reports.
+# record, or more than one, the interpretation is attributed to none, and each
+# performer's reference is refused at the reference, holding it.
 
 CONSTRUCT {
   ?version cascade:acmgClassification ?classification ;
@@ -42,6 +48,7 @@ CONSTRUCT {
     cascade:variantInterpretationDate ?interpretedDate ;
     cascade:workflowStatus ?status ;
     prov:wasAttributedTo ?lab .
+  ?refusal bridge:gap ?gap ; bridge:at ?at ; sh:value ?written .
 }
 WHERE {
   FILTER NOT EXISTS {
@@ -88,9 +95,8 @@ WHERE {
       }
       GROUP BY ?resource
     }
-    FILTER (?classDistinct = 1)
-    BIND (?classSole AS ?classification)
   }
+  BIND (IF(?classDistinct = 1, ?classSole, 1/0) AS ?classification)
 
   OPTIONAL { ?resource xyz:issued ?issued }
   OPTIONAL { ?resource xyz:effectiveDateTime ?effective }
@@ -196,13 +202,13 @@ WHERE {
       }
       GROUP BY ?resource
     }
-    FILTER (?variantTargets = 1 && ?otherTargets = 0)
-    BIND (SHA256(?soleInput) AS ?variantHash)
-    BIND (REPLACE(REPLACE(REPLACE(REPLACE(SUBSTR(?variantHash, 17, 1), "[048c]", "8"), "[159d]", "9"), "[26ae]", "a"), "[37bf]", "b")
-          AS ?variantVariant)
-    BIND (IRI(CONCAT("urn:uuid:", SUBSTR(?variantHash, 1, 8), "-", SUBSTR(?variantHash, 9, 4), "-8", SUBSTR(?variantHash, 14, 3), "-",
-                     ?variantVariant, SUBSTR(?variantHash, 18, 3), "-", SUBSTR(?variantHash, 21, 12))) AS ?variantRecord)
   }
+  BIND (COALESCE(?variantTargets = 1 && ?otherTargets = 0, false) AS ?linked)
+  BIND (IF(?linked, SHA256(?soleInput), 1/0) AS ?variantHash)
+  BIND (REPLACE(REPLACE(REPLACE(REPLACE(SUBSTR(?variantHash, 17, 1), "[048c]", "8"), "[159d]", "9"), "[26ae]", "a"), "[37bf]", "b")
+        AS ?variantVariant)
+  BIND (IRI(CONCAT("urn:uuid:", SUBSTR(?variantHash, 1, 8), "-", SUBSTR(?variantHash, 9, 4), "-8", SUBSTR(?variantHash, 14, 3), "-",
+                   ?variantVariant, SUBSTR(?variantHash, 18, 3), "-", SUBSTR(?variantHash, 21, 12))) AS ?variantRecord)
 
   OPTIONAL {
     {
@@ -239,13 +245,76 @@ WHERE {
       }
       GROUP BY ?resourcePointer
     }
-    FILTER (?labs = 1)
-    BIND (SHA256(?soleLab) AS ?labHash)
-    BIND (REPLACE(REPLACE(REPLACE(REPLACE(SUBSTR(?labHash, 17, 1), "[048c]", "8"), "[159d]", "9"), "[26ae]", "a"), "[37bf]", "b")
-          AS ?labVariant)
-    BIND (IRI(CONCAT("urn:uuid:", SUBSTR(?labHash, 1, 8), "-", SUBSTR(?labHash, 9, 4), "-8", SUBSTR(?labHash, 14, 3), "-",
-                     ?labVariant, SUBSTR(?labHash, 18, 3), "-", SUBSTR(?labHash, 21, 12))) AS ?lab)
   }
+  BIND (COALESCE(?labs = 1, false) AS ?attributed)
+  BIND (IF(?attributed, SHA256(?soleLab), 1/0) AS ?labHash)
+  BIND (REPLACE(REPLACE(REPLACE(REPLACE(SUBSTR(?labHash, 17, 1), "[048c]", "8"), "[159d]", "9"), "[26ae]", "a"), "[37bf]", "b")
+        AS ?labVariant)
+  BIND (IRI(CONCAT("urn:uuid:", SUBSTR(?labHash, 1, 8), "-", SUBSTR(?labHash, 9, 4), "-8", SUBSTR(?labHash, 14, 3), "-",
+                   ?labVariant, SUBSTR(?labHash, 18, 3), "-", SUBSTR(?labHash, 21, 12))) AS ?lab)
 
   OPTIONAL { ?resource xyz:status ?status }
+
+  {
+    BIND (true AS ?once)
+  }
+  UNION
+  {
+    ?resource xyz:component ?refusedComponents .
+    ?refusedComponents ?refusedComponentSlot ?refusedComponent .
+    ?refusedComponent xyz:code ?refusedConcept .
+    FILTER EXISTS {
+      ?refusedConcept xyz:coding ?refusedCodings . ?refusedCodings ?refusedCodingSlot ?refusedCoding .
+      ?refusedCoding xyz:system "http://loinc.org" ;
+        xyz:code "53037-8" .
+    }
+    ?refusedComponent xyz:valueCodeableConcept ?refusedValue .
+    BIND (EXISTS {
+            ?refusedValue xyz:coding ?answerCodings . ?answerCodings ?answerSlot ?answerCoding .
+            ?answerCoding xyz:system "http://loinc.org" ;
+              xyz:code ?answerCode .
+            BIND (LCASE(REPLACE(STR(?answerCode), "^\\s+|\\s+$", "")) AS ?answerKey)
+            ?answer skos:inScheme fhirr4:acmgClassifications ;
+              skos:notation ?answerKey .
+          } AS ?answered)
+    OPTIONAL { ?refusedValue xyz:coding ?firstCodings . ?firstCodings rdf:_1 ?firstCoding . ?firstCoding xyz:code ?firstCode }
+    OPTIONAL { ?refusedValue xyz:text ?refusedText }
+    BIND (COALESCE(?firstCode, ?refusedText, "") AS ?written)
+    BIND (CONCAT("/component/", STR(xsd:integer(STRAFTER(STR(?refusedComponentSlot), "#_")) - 1), "/valueCodeableConcept") AS ?step)
+    BIND (fhirr4:interpretationClassification AS ?candidate)
+  }
+  UNION
+  {
+    ?resource xyz:derivedFrom ?linkDerivedFrom .
+    ?linkDerivedFrom ?linkSlot ?linkItem .
+    ?linkItem xyz:reference ?written .
+    BIND (CONCAT("/derivedFrom/", STR(xsd:integer(STRAFTER(STR(?linkSlot), "#_")) - 1), "/reference") AS ?step)
+    BIND (fhirr4:interpretationVariantLink AS ?candidate)
+  }
+  UNION
+  {
+    FILTER NOT EXISTS {
+      ?resource xyz:derivedFrom ?anyDerivedFrom .
+      ?anyDerivedFrom ?anySlot ?anyItem .
+      ?anyItem xyz:reference ?anyReference
+    }
+    ?resource xyz:code ?codeConcept . ?codeConcept xyz:coding ?codeCodings . ?codeCodings ?codeSlot ?codeCoding .
+    ?codeCoding xyz:system "http://hl7.org/fhir/uv/genomics-reporting/CodeSystem/tbd-codes-cs" ;
+      xyz:code ?written .
+    BIND (CONCAT("/code/coding/", STR(xsd:integer(STRAFTER(STR(?codeSlot), "#_")) - 1), "/code") AS ?step)
+    BIND (fhirr4:interpretationVariantLink AS ?candidate)
+  }
+  UNION
+  {
+    ?resource xyz:performer ?refusedPerformers .
+    ?refusedPerformers ?refusedPerformerSlot ?refusedPerformer .
+    ?refusedPerformer xyz:reference ?written .
+    BIND (CONCAT("/performer/", STR(xsd:integer(STRAFTER(STR(?refusedPerformerSlot), "#_")) - 1), "/reference") AS ?step)
+    BIND (fhirr4:performerCarriedOnlyAsOneOrganizationRecord AS ?candidate)
+  }
+  BIND (IF(?candidate = fhirr4:interpretationClassification, !?answered || COALESCE(?classDistinct > 1, false),
+           IF(?candidate = fhirr4:interpretationVariantLink, !?linked, !?attributed)) AS ?refused)
+  BIND (IF(?refused, ?candidate, 1/0) AS ?gap)
+  BIND (IF(BOUND(?gap), CONCAT(?topStep, ?containedStep, ?step), 1/0) AS ?at)
+  BIND (IF(BOUND(?gap), BNODE(), 1/0) AS ?refusal)
 }

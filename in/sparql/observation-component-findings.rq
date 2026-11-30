@@ -12,8 +12,7 @@ PREFIX skos:    <http://www.w3.org/2004/02/skos/core#>
 
 # What an Observation's components give that no mapping reads. Every coding's code,
 # and a coded answer's display, is reported but for the members that
-# variant.rq and variant-interpretation.rq read or refuse or
-# variant-interpretation-findings.rq reports, and the display beside a code that
+# variant.rq and variant-interpretation.rq read or refuse, and the display beside a code that
 # is read, which is that code's label: on a variant whose value is Present, the
 # code of the LOINC coding of the code of an HGVS, ClinVar or gene component;
 # the code of an HGVS component's answer in HGVS's system, and of a ClinVar
