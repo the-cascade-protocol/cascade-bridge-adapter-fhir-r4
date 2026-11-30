@@ -76,7 +76,6 @@ WHERE {
       ("DiagnosticReport" xyz:conclusionCode "/conclusionCode" true)
     }
     ?resource ?member ?concepts . ?concepts ?conceptSlot ?concept .
-    FILTER (STRSTARTS(STR(?conceptSlot), STR(rdf:_)))
     BIND (CONCAT(?memberStep, "/", STR(xsd:integer(STRAFTER(STR(?conceptSlot), "#_")) - 1)) AS ?conceptStep)
   }
   ?concept xyz:coding ?codings . ?codings ?codingSlot ?coding .

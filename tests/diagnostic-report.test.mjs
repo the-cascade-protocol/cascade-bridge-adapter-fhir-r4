@@ -177,6 +177,14 @@ test("DiagnosticReport/_effectiveDateTime/extension beside a written effectiveDa
   assert.deepEqual(written.absent, {});
 });
 
+test("DiagnosticReport/_effectiveDateTime/extension beside an effectivePeriod is reported, not carried", () => {
+  const period = change(change(source, "effectiveDateTime", undefined), "effectivePeriod", { start: "2026-08-14" });
+  const written = convert(change(period, "_effectiveDateTime", { extension: [ABSENT_REASON] }));
+  const reported = { "fhirr4:absentReasonNotCarried": "unknown" };
+  assert.deepEqual(written.absent, {});
+  assert.deepEqual(written.notes["/_effectiveDateTime/extension/0/valueCode"], reported);
+});
+
 test("DiagnosticReport/effectivePeriod/start is reportEffectiveTime when there is no effectiveDateTime", () => {
   const withoutTime = change(source, "effectiveDateTime", undefined);
   const period = convert(change(withoutTime, "effectivePeriod", { start: "2026-08-14T09:30:00Z" }));
