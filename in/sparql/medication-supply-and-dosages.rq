@@ -2,6 +2,7 @@ PREFIX rdf:      <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX xsd:      <http://www.w3.org/2001/XMLSchema#>
 PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
+PREFIX sh:       <http://www.w3.org/ns/shacl#>
 PREFIX bridge:   <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX cascade:  <https://ns.cascadeprotocol.org/cascade#>
 PREFIX skos:     <http://www.w3.org/2004/02/skos/core#>
@@ -18,7 +19,8 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # one of R4's four; and its dispensing window's start and end. Every dosage,
 # a request's dosageInstruction or a statement's dosage, is a node
 # <version>#dosage-n, n its place, whatever it holds, so that a version's
-# dosages can be counted; the node states its first dose quantity, a node
+# dosages can be counted; the first dosage's text is the version's
+# dosageInstructionText. The node states its first dose quantity, a node
 # <version>#dosage-n-dose-quantity, its timing's repeat frequency, period and
 # period unit, its bounds period's start and end, and every route code, SNOMED
 # CT's as IRIs and any other system's as literals typed by the system as
@@ -28,7 +30,16 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # date-table.rq reads it, one it pads with a cascade:PaddedDateTime node,
 # <holder>#padded- and its property's local name, or <holder>-padded- where the
 # holder is a dosage node.
-# medication-findings.rq reports what is not carried.
+# Each value a branch reads and does not carry is refused at its place, holding
+# it: a later dosage's text, a later dose quantity, a course coding, and a number,
+# unit or date in no form its predicate takes. A quantity that is none is refused
+# at the quantity, holding the value that stopped it (the unit's system where its
+# code is a unit of time and the system is not UCUM's, nothing where it states no
+# unit), so that one refusal speaks for its unit, code and number too; a carried
+# dose quantity's unit code outside UCUM is refused at the code. A supply
+# duration's comparator is also refused at the comparator, since the exposure
+# derivation reads no end from a bound, and refused at the duration where it is
+# none of R4's four.
 
 CONSTRUCT {
   ?subject ?p ?o .
@@ -40,6 +51,9 @@ CONSTRUCT {
     cascade:quantityComparator ?comparator ;
     cascade:ucumUnit ?ucumUnit ;
     cascade:unitText ?unitText .
+  ?refusal bridge:gap ?gap ; bridge:at ?at ; sh:value ?refused .
+  ?boundRefusal bridge:gap fhirr4:expectedSupplyDurationBound ; bridge:at ?boundAt ; sh:value ?statedComparator .
+  ?comparatorRefusal bridge:gap fhirr4:expectedSupplyDurationNotCarried ; bridge:at ?at ; sh:value ?statedComparator .
 }
 WHERE {
   FILTER NOT EXISTS {
@@ -68,27 +82,33 @@ WHERE {
   {
     ?resource xyz:courseOfTherapyType ?course .
     ?course xyz:coding ?courseCodings . ?courseCodings ?courseSlot ?courseCoding .
-    ?courseCoding xyz:system "http://terminology.hl7.org/CodeSystem/medicationrequest-course-of-therapy" ;
-      xyz:code ?value .
-    FILTER (?value IN ("continuous", "acute", "seasonal"))
-    FILTER NOT EXISTS {
+    FILTER (STRSTARTS(STR(?courseSlot), STR(rdf:_)))
+    ?courseCoding xyz:code ?refused .
+    BIND (COALESCE(?refused IN ("continuous", "acute", "seasonal"), false) && EXISTS {
+      ?courseCoding xyz:system "http://terminology.hl7.org/CodeSystem/medicationrequest-course-of-therapy" .
+    } && NOT EXISTS {
       ?courseCodings ?earlierCourseSlot ?earlierCourse .
       ?earlierCourse xyz:system "http://terminology.hl7.org/CodeSystem/medicationrequest-course-of-therapy" ;
         xyz:code ?earlierCourseCode .
       FILTER (?earlierCourseCode IN ("continuous", "acute", "seasonal")
         && xsd:integer(STRAFTER(STR(?earlierCourseSlot), "#_")) < xsd:integer(STRAFTER(STR(?courseSlot), "#_")))
-    }
+    } AS ?carried)
     BIND ("" AS ?suffix)
     BIND (cascade:courseOfTherapyType AS ?p)
+    BIND (IF(?carried, ?refused, 1/0) AS ?value)
+    BIND (IF(?carried, 1/0, fhirr4:courseOfTherapyTypeNotMapped) AS ?gap)
+    BIND (CONCAT("/courseOfTherapyType/coding/", STR(xsd:integer(STRAFTER(STR(?courseSlot), "#_")) - 1), "/code") AS ?leaf)
   }
   UNION
   {
     ?resource xyz:dispenseRequest ?repeatsRequest .
-    ?repeatsRequest xyz:numberOfRepeatsAllowed ?repeats .
-    FILTER (REGEX(STR(?repeats), "^[0-9]+$"))
+    ?repeatsRequest xyz:numberOfRepeatsAllowed ?refused .
+    BIND (REGEX(STR(?refused), "^[0-9]+$") AS ?carried)
     BIND ("" AS ?suffix)
     BIND (cascade:numberOfRepeatsAllowed AS ?p)
-    BIND (xsd:integer(STR(?repeats)) AS ?value)
+    BIND (IF(?carried, xsd:integer(STR(?refused)), 1/0) AS ?value)
+    BIND (IF(?carried, 1/0, fhirr4:medicationNumberNotCarried) AS ?gap)
+    BIND ("/dispenseRequest/numberOfRepeatsAllowed" AS ?leaf)
   }
   UNION
   {
@@ -105,12 +125,26 @@ WHERE {
     ?resource ?dosageMember ?dosages .
     VALUES ?dosageMember { xyz:dosage xyz:dosageInstruction }
     ?dosages ?dosageSlot ?dosage .
+    ?dosage xyz:text ?refused .
+    BIND ("" AS ?suffix)
+    BIND (cascade:dosageInstructionText AS ?p)
+    BIND (IF(?dosageSlot = rdf:_1, ?refused, 1/0) AS ?value)
+    BIND (IF(BOUND(?value), 1/0, fhirr4:medicationDosageRepeated) AS ?gap)
+    BIND ("/text" AS ?leaf)
+  }
+  UNION
+  {
+    ?resource ?dosageMember ?dosages .
+    VALUES ?dosageMember { xyz:dosage xyz:dosageInstruction }
+    ?dosages ?dosageSlot ?dosage .
     ?dosage xyz:timing ?frequencyTiming . ?frequencyTiming xyz:repeat ?frequencyRepeat .
-    ?frequencyRepeat xyz:frequency ?frequency .
-    FILTER (REGEX(STR(?frequency), "^[0-9]+$") && xsd:integer(STR(?frequency)) > 0)
+    ?frequencyRepeat xyz:frequency ?refused .
+    BIND (REGEX(STR(?refused), "^[0-9]+$") && xsd:integer(STR(?refused)) > 0 AS ?carried)
     BIND (CONCAT("#dosage-", STRAFTER(STR(?dosageSlot), "#_")) AS ?suffix)
     BIND (cascade:dosageRepeatFrequency AS ?p)
-    BIND (xsd:integer(STR(?frequency)) AS ?value)
+    BIND (IF(?carried, xsd:integer(STR(?refused)), 1/0) AS ?value)
+    BIND (IF(?carried, 1/0, fhirr4:medicationNumberNotCarried) AS ?gap)
+    BIND ("/timing/repeat/frequency" AS ?leaf)
   }
   UNION
   {
@@ -118,10 +152,13 @@ WHERE {
     VALUES ?dosageMember { xyz:dosage xyz:dosageInstruction }
     ?dosages ?dosageSlot ?dosage .
     ?dosage xyz:timing ?unitTiming . ?unitTiming xyz:repeat ?unitRepeat .
-    ?unitRepeat xyz:periodUnit ?value .
-    FILTER (?value IN ("s", "min", "h", "d", "wk", "mo", "a"))
+    ?unitRepeat xyz:periodUnit ?refused .
+    BIND (?refused IN ("s", "min", "h", "d", "wk", "mo", "a") AS ?carried)
     BIND (CONCAT("#dosage-", STRAFTER(STR(?dosageSlot), "#_")) AS ?suffix)
     BIND (cascade:dosageRepeatPeriodUnit AS ?p)
+    BIND (IF(?carried, ?refused, 1/0) AS ?value)
+    BIND (IF(?carried, 1/0, fhirr4:dosageRepeatPeriodUnitNotCarried) AS ?gap)
+    BIND ("/timing/repeat/periodUnit" AS ?leaf)
   }
   UNION
   {
@@ -173,24 +210,43 @@ WHERE {
       }
       BIND (CONCAT("#dosage-", STRAFTER(STR(?dosageSlot), "#_")) AS ?suffix)
     }
-    ?dateRow fhirr4:dateWritten ?when ; fhirr4:dateRead ?value ; fhirr4:dateReadIsPadded ?padded .
+    OPTIONAL { ?dateRow fhirr4:dateWritten ?when ; fhirr4:dateRead ?value ; fhirr4:dateReadIsPadded ?padded }
     BIND (IF(?padded, ?when, 1/0) AS ?writtenTime)
+    BIND (IF(isLiteral(?when) && !BOUND(?value), fhirr4:dateNotCarried, 1/0) AS ?gap)
+    BIND (?when AS ?refused)
+    BIND (CONCAT(IF(BOUND(?dosage), "/timing/repeat/boundsPeriod/", "/dispenseRequest/validityPeriod/"),
+                 STRAFTER(STR(?dateSide), "data/")) AS ?leaf)
   }
   UNION
   {
     {
       ?resource xyz:dispenseRequest ?durationRequest .
       ?durationRequest xyz:expectedSupplyDuration ?quantity .
-      ?quantity xyz:system "http://unitsofmeasure.org" ;
-        xyz:code ?quantityUcum .
-      FILTER (?quantityUcum IN ("s", "min", "h", "d", "wk", "mo", "a"))
+      OPTIONAL {
+        ?quantity xyz:system "http://unitsofmeasure.org" ;
+          xyz:code ?quantityUcum .
+        FILTER (?quantityUcum IN ("s", "min", "h", "d", "wk", "mo", "a"))
+      }
       OPTIONAL { ?quantity xyz:comparator ?statedComparator }
-      ?quantity xyz:value ?numberWritten .
+      OPTIONAL { ?quantity xyz:value ?numberWritten }
+      OPTIONAL { ?quantity xyz:value ?numberWritten . ?numberRow fhirr4:numberWritten ?numberWritten ; fhirr4:numberRead ?canonical }
       OPTIONAL { ?quantity xyz:unit ?quantityUnit }
-      FILTER (!BOUND(?statedComparator) || ?statedComparator IN ("<", "<=", ">=", ">"))
+      OPTIONAL { ?quantity xyz:code ?durationCode }
+      OPTIONAL { ?quantity xyz:system ?durationSystem }
+      BIND (!BOUND(?statedComparator) || ?statedComparator IN ("<", "<=", ">=", ">") AS ?comparatorRead)
+      BIND (BOUND(?quantityUcum) && ?comparatorRead && BOUND(?canonical) AS ?carried)
       BIND ("" AS ?suffix)
       BIND (cascade:expectedSupplyDuration AS ?p)
-      BIND ("#expected-supply-duration" AS ?objectSuffix)
+      BIND (IF(?carried, "#expected-supply-duration", 1/0) AS ?objectSuffix)
+      BIND (IF(IF(BOUND(?quantityUcum), IF(BOUND(?numberWritten), !BOUND(?canonical), ?comparatorRead),
+                  BOUND(?durationCode) || BOUND(?quantityUnit) || BOUND(?numberWritten) || BOUND(?durationSystem)),
+               fhirr4:expectedSupplyDurationNotCarried, 1/0) AS ?gap)
+      BIND (IF(BOUND(?quantityUcum), COALESCE(?numberWritten, ?quantityUcum),
+               IF(COALESCE(?durationCode IN ("s", "min", "h", "d", "wk", "mo", "a"), false), ?durationSystem,
+                  COALESCE(?durationCode, ?quantityUnit, ?durationSystem))) AS ?refused)
+      BIND ("/dispenseRequest/expectedSupplyDuration" AS ?leaf)
+      BIND (IF(BOUND(?statedComparator), BNODE(), 1/0) AS ?boundRefusal)
+      BIND (IF(?comparatorRead, 1/0, BNODE()) AS ?comparatorRefusal)
     }
     UNION
     {
@@ -199,17 +255,27 @@ WHERE {
       ?dosages ?dosageSlot ?dosage .
       ?dosage xyz:doseAndRate ?doseRates . ?doseRates ?doseSlot ?doseRate .
       ?doseRate xyz:doseQuantity ?quantity .
-      ?quantity xyz:value ?numberWritten .
+      OPTIONAL { ?quantity xyz:value ?numberWritten }
+      OPTIONAL { ?quantity xyz:value ?numberWritten . ?numberRow fhirr4:numberWritten ?numberWritten ; fhirr4:numberRead ?canonical }
       OPTIONAL { ?quantity xyz:unit ?quantityUnit }
       OPTIONAL { ?quantity xyz:system "http://unitsofmeasure.org" ; xyz:code ?quantityUcum }
-      FILTER NOT EXISTS { ?quantity xyz:comparator ?doseComparator }
-      FILTER NOT EXISTS {
+      OPTIONAL { ?quantity xyz:code ?doseCode }
+      OPTIONAL { ?quantity xyz:system ?doseSystem }
+      OPTIONAL { ?quantity xyz:comparator ?doseComparator }
+      BIND (NOT EXISTS {
         ?doseRates ?earlierDoseSlot ?earlierDoseRate . ?earlierDoseRate xyz:doseQuantity ?earlierDose .
         FILTER (xsd:integer(STRAFTER(STR(?earlierDoseSlot), "#_")) < xsd:integer(STRAFTER(STR(?doseSlot), "#_")))
-      }
+      } AS ?first)
+      BIND (?first && !BOUND(?doseComparator) && BOUND(?canonical) AS ?carried)
       BIND (CONCAT("#dosage-", STRAFTER(STR(?dosageSlot), "#_")) AS ?suffix)
       BIND (cascade:dosageDoseQuantity AS ?p)
-      BIND (CONCAT("#dosage-", STRAFTER(STR(?dosageSlot), "#_"), "-dose-quantity") AS ?objectSuffix)
+      BIND (IF(?carried, CONCAT("#dosage-", STRAFTER(STR(?dosageSlot), "#_"), "-dose-quantity"), 1/0) AS ?objectSuffix)
+      BIND (IF(?carried, ?doseCode, IF(?first, COALESCE(?doseComparator, ?numberWritten, ?doseCode, ?quantityUnit, ?doseSystem),
+                                        COALESCE(?numberWritten, ?doseCode, ?quantityUnit))) AS ?refused)
+      BIND (IF(?carried, IF(BOUND(?doseCode) && !BOUND(?quantityUcum), fhirr4:doseUnitCodeOutsideUcum, 1/0),
+               IF(BOUND(?refused), fhirr4:doseQuantityNotCarried, 1/0)) AS ?gap)
+      BIND (CONCAT("/doseAndRate/", STR(xsd:integer(STRAFTER(STR(?doseSlot), "#_")) - 1), "/doseQuantity", IF(?carried, "/code", ""))
+            AS ?leaf)
     }
     UNION
     {
@@ -218,12 +284,19 @@ WHERE {
       ?dosages ?dosageSlot ?dosage .
       ?dosage xyz:timing ?periodTiming . ?periodTiming xyz:repeat ?periodRepeat .
       ?periodRepeat xyz:period ?numberWritten .
+      OPTIONAL { ?numberRow fhirr4:numberWritten ?numberWritten ; fhirr4:numberRead ?canonical }
       BIND (CONCAT("#dosage-", STRAFTER(STR(?dosageSlot), "#_")) AS ?suffix)
       BIND (cascade:dosageRepeatPeriod AS ?p)
+      BIND (IF(BOUND(?canonical), 1/0, fhirr4:medicationNumberNotCarried) AS ?gap)
+      BIND (?numberWritten AS ?refused)
+      BIND ("/timing/repeat/period" AS ?leaf)
     }
-    ?numberRow fhirr4:numberWritten ?numberWritten ; fhirr4:numberRead ?canonical .
     BIND (IF(BOUND(?quantity), 1/0, ?canonical) AS ?value)
   }
+  BIND (IF(BOUND(?gap), BNODE(), 1/0) AS ?refusal)
+  BIND (CONCAT(?topStep, ?containedStep, COALESCE(CONCAT("/", STRAFTER(STR(?dosageMember), "data/"), "/",
+                                                         STR(xsd:integer(STRAFTER(STR(?dosageSlot), "#_")) - 1)), ""), ?leaf) AS ?at)
+  BIND (CONCAT(?at, "/comparator") AS ?boundAt)
   BIND (IRI(CONCAT(STR(?version), ?suffix)) AS ?subject)
   BIND (COALESCE(?value, IRI(CONCAT(STR(?version), ?objectSuffix))) AS ?o)
   BIND (IF(BOUND(?quantity), ?o, 1/0) AS ?quantityNode)
