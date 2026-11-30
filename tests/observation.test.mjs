@@ -467,9 +467,17 @@ test("Observation/referenceRange/high/code is the high bound's ucumUnit, and its
 });
 
 test("Observation/referenceRange/type/coding/system: a type of another system names no normal range", () => {
-  const ranged = changed("referenceRange", [typed("normal", "http://example.org/meanings"), typed("critical")]);
+  const ranged = changed("referenceRange", [critical, typed("normal", "http://example.org/meanings")]);
   assert.equal(ranged.version["cascade:referenceRangeLow"], undefined);
   assert.equal(ranged.version["cascade:referenceRangeHigh"], undefined);
+  assert.deepEqual(ranged.notes["/referenceRange/1/low/value"], { [RANGE_REPEATED]: "1" });
+});
+
+test("Observation/referenceRange/type/coding/code: any coding of the type may name the range normal", () => {
+  const coding = [{ system: "http://example.org/meanings", code: "n" }, meaning("normal").coding[0]];
+  const ranged = changed("referenceRange", [critical, { ...BOUNDS, type: { coding } }]);
+  assert.deepEqual(nodeOf(ranged, "cascade:referenceRangeLow")["cascade:decimalValue"], ["1^^xsd:decimal"]);
+  assert.equal(ranged.notes["/referenceRange/1/low/value"], undefined);
 });
 
 test("Observation/referenceRange/type/coding/code: of several ranges, the one typed normal gives the bounds", () => {

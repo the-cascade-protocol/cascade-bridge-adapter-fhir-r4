@@ -12,8 +12,8 @@ PREFIX cascade: <https://ns.cascadeprotocol.org/cascade#>
 # What lab-result.rq and lab-result-codes.rq leave behind at a path
 # carried for another kind, or carried where it holds one value: a coding of its code with no
 # system, a system coding-system-table.rq gives no row, or no code, the text of
-# each reference range after the first, each bound of a range that is neither a
-# typed bound of lab-result-quantities.rq nor in the first range's text, each
+# each reference range after the first, each bound of a range that is neither
+# the typed range lab-result-table.rq names nor in the first range's text, each
 # flag of an interpretation in a system other than HL7's v3
 # ObservationInterpretation or with no code, a
 # number's unit code in a system other than UCUM, a comparator on a bound, a number
@@ -97,21 +97,7 @@ WHERE {
       }
       BIND (true AS ?isBound)
     }
-    BIND (EXISTS {
-      ?range xyz:type ?rangeType . ?rangeType xyz:coding ?rangeTypeCodings . ?rangeTypeCodings ?rangeTypeSlot ?rangeTypeCoding .
-      ?rangeTypeCoding xyz:system "http://terminology.hl7.org/CodeSystem/referencerange-meaning" ; xyz:code "normal" .
-    } AS ?normal)
-    BIND (EXISTS {
-      ?ranges ?otherRangeSlot ?otherRange .
-      FILTER (?otherRangeSlot != ?rangeSlot)
-      FILTER (!?normal || EXISTS {
-        ?otherRange xyz:type ?otherType . ?otherType xyz:coding ?otherTypeCodings . ?otherTypeCodings ?otherTypeSlot ?otherTypeCoding .
-        ?otherTypeCoding xyz:system "http://terminology.hl7.org/CodeSystem/referencerange-meaning" ; xyz:code "normal" .
-      })
-    } AS ?boundsNotTyped)
-    FILTER (IF(?isBound,
-               ?boundsNotTyped && (?rangeSlot != rdf:_1 || EXISTS { ?range xyz:text ?rangeText }),
-               ?rangeSlot != rdf:_1))
+    FILTER (?rangeSlot != rdf:_1 || (?isBound && EXISTS { ?range xyz:text ?rangeText }))
     BIND (CONCAT("/referenceRange/", STR(xsd:integer(STRAFTER(STR(?rangeSlot), "#_")) - 1), ?rangeStep) AS ?step)
     BIND (fhirr4:labResultRangeRepeated AS ?gap)
   }
@@ -252,5 +238,6 @@ WHERE {
     BIND (CONCAT("/performer/", STR(xsd:integer(STRAFTER(STR(?performerSlot), "#_")) - 1), "/reference") AS ?step)
     BIND (fhirr4:performerCarriedOnlyAsOneOrganizationRecord AS ?gap)
   }
+  FILTER (!COALESCE(?isBound, false) || NOT EXISTS { ?lab fhirr4:typedReferenceRangeSlot ?rangeSlot })
   BIND (CONCAT(?topStep, ?containedStep, ?step) AS ?pointer)
 }
