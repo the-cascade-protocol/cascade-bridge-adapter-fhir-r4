@@ -115,16 +115,17 @@ WHERE {
     OPTIONAL { ?quantity xyz:value ?written . ?numberRow fhirr4:numberWritten ?written ; fhirr4:numberRead ?decimal }
     BIND (CONCAT("/referenceRange/", STR(xsd:integer(STRAFTER(STR(?rangeSlot), "#_")) - 1), ?side) AS ?place)
     BIND (true AS ?bound)
+    BIND (?rangeSlot = rdf:_1 && NOT EXISTS { ?range xyz:text ?rangeText } AS ?boundsAreText)
+    BIND (NOT EXISTS {
+      ?range ?siblingSide ?siblingQuantity . VALUES ?siblingSide { xyz:low xyz:high }
+      ?siblingQuantity xyz:value ?siblingWritten .
+      OPTIONAL { ?siblingQuantity xyz:comparator ?siblingComparator }
+      FILTER (NOT EXISTS { ?siblingRow fhirr4:numberWritten ?siblingWritten ; fhirr4:numberRead ?siblingDecimal } || BOUND(?siblingComparator))
+    } AS ?boundsRead)
   }
   BIND (COALESCE(?typedSlot = ?rangeSlot, false) AS ?typed)
-  BIND (IF(BOUND(?written) && BOUND(?rangeSlot) && !?typed,
-           IF(?rangeSlot != rdf:_1, BNODE(), IF(EXISTS { ?range xyz:text ?rangeText }, BNODE(), 1/0)), 1/0) AS ?rangeRefusal)
-  BIND (IF(STRSTARTS(?role, "reference-"), IF(?typed, NOT EXISTS {
-    ?range ?siblingSide ?siblingQuantity . VALUES ?siblingSide { xyz:low xyz:high }
-    ?siblingQuantity xyz:value ?siblingWritten .
-    OPTIONAL { ?siblingQuantity xyz:comparator ?siblingComparator }
-    FILTER (NOT EXISTS { ?siblingRow fhirr4:numberWritten ?siblingWritten ; fhirr4:numberRead ?siblingDecimal } || BOUND(?siblingComparator))
-  }, false), NOT EXISTS {
+  BIND (IF(BOUND(?written) && BOUND(?rangeSlot) && !?typed && !?boundsAreText, BNODE(), 1/0) AS ?rangeRefusal)
+  BIND (IF(STRSTARTS(?role, "reference-"), ?typed && ?boundsRead, NOT EXISTS {
     {
       ?resource xyz:valueQuantity ?refusedQuantity . ?refusedQuantity xyz:value ?refusedWritten .
       OPTIONAL { ?refusedQuantity xyz:comparator ?refusedComparator }
