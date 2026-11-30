@@ -109,11 +109,13 @@ test("A Patient's name with nothing in it is no name: it never shadows one that 
 
 test("A Patient's names after the carried one are reported at the name, by its text", () => {
   assert.deepEqual(notes["/name/0"], { "fhirr4:patientNameRepeated": source.name[0].text });
+  assert.deepEqual(version["foaf:name"], [source.name[1].text]);
 });
 
 test("A Patient's name with no text is reported by its family", () => {
   const untexted = convert(change(source, "name[0].text", undefined), { facts });
   assert.deepEqual(untexted.notes["/name/0"], { "fhirr4:patientNameRepeated": source.name[0].family });
+  assert.deepEqual(untexted.version["foaf:familyName"], [source.name[1].family]);
 });
 
 test("A Patient that states neither deceased element states nothing about death", () => {
