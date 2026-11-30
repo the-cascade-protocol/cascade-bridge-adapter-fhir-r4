@@ -44,6 +44,7 @@ CONSTRUCT {
     dcterms:conformsTo <https://www.rfc-editor.org/rfc/rfc6901> ;
     rdf:value ?containedSelector .
   ?referenceRefusal bridge:gap ?referenceGap ; bridge:at ?referenceAt ; sh:value ?reference .
+  ?serverlessRefusal bridge:gap fhirr4:referenceWithoutServer ; bridge:at ?referenceAt ; sh:value ?reference .
 }
 WHERE {
   bridge:thisRecord bridge:selector ?recordSelector .
@@ -157,7 +158,8 @@ WHERE {
   # and neither does an absolute URL whose base is not a plain scheme, host,
   # port and path. Each of those is refused at the reference, holding it, as is
   # one that names no Patient at all: another type, a contained one, or a
-  # urn:uuid that no Patient entry, or more than one, is held under.
+  # urn:uuid that no Patient entry, or more than one, is held under. A reference
+  # to any type relative to a server, where no server is known, is refused too.
   OPTIONAL {
     ?resource ?patientMember ?patientReference .
     FILTER (?patientMember IN (xyz:patient, xyz:subject))
@@ -225,6 +227,8 @@ WHERE {
               IF(BOUND(?patientBase), IF(COALESCE(?patientBaseAccepted, false), 1/0, fhirr4:referenceBaseRefused),
                  IF(?patientRelative, 1/0, fhirr4:referenceNotToAPatient)))) AS ?referenceGap)
   BIND (IF(BOUND(?referenceGap), BNODE(), 1/0) AS ?referenceRefusal)
+  BIND (IF(!BOUND(?server) && REGEX(?reference, "^[A-Z][A-Za-z]+/[A-Za-z0-9.-]{1,64}(/_history/[A-Za-z0-9.-]{1,64})?$"), BNODE(), 1/0)
+        AS ?serverlessRefusal)
   BIND (IF(BOUND(?reference), CONCAT(?topStep, ?containedStep, "/", STRAFTER(STR(?patientMember), STR(xyz:)), "/reference"), 1/0)
         AS ?referenceAt)
 }

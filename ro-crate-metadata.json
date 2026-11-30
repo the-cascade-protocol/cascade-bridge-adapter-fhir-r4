@@ -215,9 +215,6 @@
           "@id": "in/sparql/repeated-id-findings.rq"
         },
         {
-          "@id": "in/sparql/reference-without-server-findings.rq"
-        },
-        {
           "@id": "in/sparql/date-findings.rq"
         },
         {
@@ -419,9 +416,6 @@
         },
         {
           "@id": "vocab/fhir-carried.txt"
-        },
-        {
-          "@id": "in/sparql/reference-without-server-findings.rq"
         },
         {
           "@id": "vocab/fhir-gaps.ttl"
@@ -839,11 +833,6 @@
     },
     {
       "@id": "in/sparql/identifier-and-address-findings.rq",
-      "@type": "File",
-      "encodingFormat": "application/sparql-query"
-    },
-    {
-      "@id": "in/sparql/reference-without-server-findings.rq",
       "@type": "File",
       "encodingFormat": "application/sparql-query"
     },
