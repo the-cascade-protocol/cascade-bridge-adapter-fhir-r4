@@ -18,7 +18,7 @@ PREFIX cascade: <https://ns.cascadeprotocol.org/cascade#>
 # a leap second, or a time with no zone: no row of date-table.rq, which the
 # mappings read too. A birth date may hold no time, and a last update, an
 # instant, must. medication-findings.rq and
-# medication-dispense-findings.rq make it for a medication. A procedure's period start
+# medication-dispense.rq make it for a medication. A procedure's period start
 # is read only where the procedure has no performedDateTime, as procedure.rq does; beside
 # one it is no date of the procedure's, readable or not, and is reported as
 # fhirr4:performedPeriodStartBesideDate. A report's issued is an instant, which

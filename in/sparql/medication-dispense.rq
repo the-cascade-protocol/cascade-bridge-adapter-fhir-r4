@@ -1,6 +1,7 @@
 PREFIX xsd:      <http://www.w3.org/2001/XMLSchema#>
 PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
+PREFIX sh:       <http://www.w3.org/ns/shacl#>
 PREFIX bridge:   <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX cascade:  <https://ns.cascadeprotocol.org/cascade#>
 PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
@@ -15,11 +16,16 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # as the canonical xsd:decimal number-table.rq reads it, its
 # unit text, and its unit only where its system is UCUM's. A quantity with a
 # comparator is none, since FHIR's SimpleQuantity forbids one. Its prescriptions
-# are medication-dispense-prescription.rq's. medication-dispense-findings.rq
-# reports what is not carried.
+# are medication-dispense-prescription.rq's. A time that matches no form of FHIR's
+# date and dateTime is refused at its member, holding it; a quantity that is none
+# at the quantity, holding the value that stopped it (the unit's system where its
+# code is a unit of time and the system is not UCUM's, nothing where it states no
+# unit), so that one refusal speaks for its unit, code and number too; and a
+# dispensed quantity's unit code outside UCUM at the code.
 
 CONSTRUCT {
   ?version ?p ?o .
+  ?refusal bridge:gap ?gap ; bridge:at ?at ; sh:value ?refused .
   ?version cascade:paddedDateTime ?padded .
   ?padded cascade:paddedDateTimeProperty ?p ;
     cascade:timeAsWritten ?writtenTime .
@@ -53,29 +59,46 @@ WHERE {
 
   {
     ?resource ?whenMember ?when .
-    VALUES (?whenMember ?p) {
-      (xyz:whenPrepared cascade:dispensePreparedTime)
-      (xyz:whenHandedOver cascade:dispenseHandedOverTime)
+    VALUES (?whenMember ?p ?step) {
+      (xyz:whenPrepared cascade:dispensePreparedTime "/whenPrepared")
+      (xyz:whenHandedOver cascade:dispenseHandedOverTime "/whenHandedOver")
     }
-    ?dateRow fhirr4:dateWritten ?when ; fhirr4:dateRead ?timeValue ; fhirr4:dateReadIsPadded ?isPadded .
+    OPTIONAL { ?dateRow fhirr4:dateWritten ?when ; fhirr4:dateRead ?timeValue ; fhirr4:dateReadIsPadded ?isPadded }
     BIND (IF(?isPadded, ?when, 1/0) AS ?writtenTime)
+    BIND (IF(isLiteral(?when) && !BOUND(?timeValue), fhirr4:dateNotCarried, 1/0) AS ?gap)
+    BIND (?when AS ?refused)
   }
   UNION
   {
     ?resource ?quantityMember ?quantity .
-    VALUES (?quantityMember ?p ?objectSuffix) {
-      (xyz:quantity cascade:dispenseQuantity "#dispense-quantity")
-      (xyz:daysSupply cascade:dispenseDaysSupply "#dispense-days-supply")
+    VALUES (?quantityMember ?p ?objectSuffix ?quantityStep ?quantityGap) {
+      (xyz:quantity cascade:dispenseQuantity "#dispense-quantity" "/quantity" fhirr4:medicationDispenseQuantityNotCarried)
+      (xyz:daysSupply cascade:dispenseDaysSupply "#dispense-days-supply" "/daysSupply" fhirr4:dispenseDaysSupplyNotCarried)
     }
-    ?quantity xyz:value ?quantityWritten .
+    OPTIONAL { ?quantity xyz:value ?quantityWritten }
+    OPTIONAL { ?quantity xyz:value ?quantityWritten . ?numberRow fhirr4:numberWritten ?quantityWritten ; fhirr4:numberRead ?canonical }
     OPTIONAL { ?quantity xyz:unit ?quantityUnit }
-    OPTIONAL { ?quantity xyz:system "http://unitsofmeasure.org" ; xyz:code ?quantityUcum }
-    FILTER NOT EXISTS { ?quantity xyz:comparator ?quantityComparator }
-    FILTER (?quantityMember = xyz:quantity || ?quantityUcum IN ("s", "min", "h", "d", "wk", "mo", "a"))
+    OPTIONAL { ?quantity xyz:code ?quantityCode }
+    OPTIONAL { ?quantity xyz:system ?quantitySystem }
+    OPTIONAL { ?quantity xyz:comparator ?comparator }
+    BIND (IF(sameTerm(?quantitySystem, "http://unitsofmeasure.org"), ?quantityCode, 1/0) AS ?quantityUcum)
+    BIND (COALESCE(?quantityCode IN ("s", "min", "h", "d", "wk", "mo", "a"), false) AS ?timeCode)
+    BIND (?quantityMember = xyz:quantity || (BOUND(?quantityUcum) && ?timeCode) AS ?unitRead)
+    BIND (!BOUND(?comparator) && ?unitRead && BOUND(?canonical) AS ?carried)
     BIND (STR(?quantityWritten) AS ?number)
-    ?numberRow fhirr4:numberWritten ?quantityWritten ; fhirr4:numberRead ?canonical .
+    BIND (IF(?carried,
+             IF(?quantityMember = xyz:quantity && BOUND(?quantityCode) && !BOUND(?quantityUcum), fhirr4:doseUnitCodeOutsideUcum, 1/0),
+             IF(BOUND(?comparator) || BOUND(?quantityWritten) || BOUND(?quantityCode) || BOUND(?quantityUnit)
+                || BOUND(?quantitySystem), ?quantityGap, 1/0)) AS ?gap)
+    BIND (IF(?carried, CONCAT(?quantityStep, "/code"), ?quantityStep) AS ?step)
+    BIND (IF(?carried, ?quantityCode,
+             COALESCE(?comparator, IF(?unitRead, COALESCE(?quantityWritten, ?quantityCode, ?quantityUnit, ?quantitySystem),
+                                      IF(?timeCode, ?quantitySystem, COALESCE(?quantityCode, ?quantityUnit, ?quantitySystem)))))
+          AS ?refused)
   }
-  BIND (IF(BOUND(?objectSuffix), IRI(CONCAT(STR(?version), ?objectSuffix)), 1/0) AS ?quantityNode)
+  BIND (IF(?carried, IRI(CONCAT(STR(?version), ?objectSuffix)), 1/0) AS ?quantityNode)
   BIND (COALESCE(?quantityNode, ?timeValue) AS ?o)
   BIND (IF(BOUND(?writtenTime), IRI(CONCAT(STR(?version), "#padded-", STRAFTER(STR(?p), "#"))), 1/0) AS ?padded)
+  BIND (IF(BOUND(?gap), BNODE(), 1/0) AS ?refusal)
+  BIND (CONCAT(?topStep, ?containedStep, ?step) AS ?at)
 }

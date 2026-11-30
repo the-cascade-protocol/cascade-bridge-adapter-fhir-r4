@@ -36,7 +36,7 @@ PREFIX cascade: <https://ns.cascadeprotocol.org/cascade#>
 # reported only where a reference resolves to it: resource-type-findings.rq
 # reports one nothing resolves to. A MedicationDispense states a Medication
 # reference, a note and codings as a request does, and nothing else of these;
-# medication-dispense-findings.rq reports the rest of a dispense.
+# medication-dispense.rq refuses the rest of a dispense.
 
 CONSTRUCT {
   [] a oa:Annotation ;

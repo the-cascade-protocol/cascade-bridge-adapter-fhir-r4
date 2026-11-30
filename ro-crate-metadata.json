@@ -239,9 +239,6 @@
           "@id": "in/sparql/medication-findings.rq"
         },
         {
-          "@id": "in/sparql/medication-dispense-findings.rq"
-        },
-        {
           "@id": "in/sparql/code-findings.rq"
         },
         {
@@ -440,9 +437,6 @@
         },
         {
           "@id": "in/sparql/medication-findings.rq"
-        },
-        {
-          "@id": "in/sparql/medication-dispense-findings.rq"
         },
         {
           "@id": "in/sparql/code-findings.rq"
@@ -884,11 +878,6 @@
     },
     {
       "@id": "in/sparql/medication-findings.rq",
-      "@type": "File",
-      "encodingFormat": "application/sparql-query"
-    },
-    {
-      "@id": "in/sparql/medication-dispense-findings.rq",
       "@type": "File",
       "encodingFormat": "application/sparql-query"
     },
