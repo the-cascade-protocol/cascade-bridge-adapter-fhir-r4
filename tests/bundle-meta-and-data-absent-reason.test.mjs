@@ -133,6 +133,7 @@ test("Two entries with one urn:uuid fullUrl are each reported at the fullUrl", (
 test("DataAbsentReason/valueCode is the reason a value is absent: its IRI in FHIR's data absent reasons", () => {
   const unknown = genderSaying(ABSENT_REASON);
   assert.deepEqual(unknown.absent, { "cascade:administrativeGender": `${REASONS}/unknown` });
+  assert.equal(unknown.notes["/resource/_gender/extension/0/valueCode"], undefined);
   const declined = genderSaying({ ...ABSENT_REASON, valueCode: "asked-declined" });
   assert.deepEqual(declined.absent, { "cascade:administrativeGender": `${REASONS}/asked-declined` });
 });
@@ -144,7 +145,6 @@ test("DataAbsentReason/valueCode that the code system does not define is not car
   assert.deepEqual(undefinedReason.notes["/resource/_gender/extension/0/valueCode"], reported);
 });
 
-// This test holds a suspected defect: a data-absent-reason beside a value is dropped, and nothing reports it.
 test("DataAbsentReason/valueCode that the code system does not define is not carried on a birth date either", () => {
   const extension = { ...ABSENT_REASON, valueCode: "never-said" };
   const saying = change(source, "entry[0].resource._birthDate", { extension: [extension] });
@@ -154,10 +154,21 @@ test("DataAbsentReason/valueCode that the code system does not define is not car
   assert.deepEqual(undefinedReason.notes["/resource/_birthDate/extension/0/valueCode"], reported);
 });
 
-test("A data-absent-reason is no reason where the value is there: the value is carried alone", () => {
+test("A data-absent-reason beside a gender is not carried, and is reported: the value is carried alone", () => {
   const beside = genderSaying(ABSENT_REASON, source);
   assert.deepEqual(beside.version["cascade:administrativeGender"], ["female"]);
   assert.deepEqual(beside.absent, {});
+  const reported = { "fhirr4:absentReasonNotCarried": "unknown" };
+  assert.deepEqual(beside.notes["/resource/_gender/extension/0/valueCode"], reported);
+});
+
+test("A data-absent-reason beside a birth date is not carried, and is reported at the extension's code", () => {
+  const dated = change(source, "entry[0].resource.birthDate", "1970-01-01");
+  const beside = convert(change(dated, "entry[0].resource._birthDate", { extension: [ABSENT_REASON] }), AT_PATIENT);
+  assert.deepEqual(beside.version["cascade:dateOfBirth"], ["1970-01-01^^xsd:date"]);
+  const reported = { "fhirr4:absentReasonNotCarried": "unknown" };
+  assert.deepEqual(beside.absent, {});
+  assert.deepEqual(beside.notes["/resource/_birthDate/extension/0/valueCode"], reported);
 });
 
 test("An extension of another url is no data-absent-reason", () => {

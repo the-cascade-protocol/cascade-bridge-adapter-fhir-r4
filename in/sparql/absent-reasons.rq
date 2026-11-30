@@ -13,7 +13,7 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # value, of whatever kind, so it names cascade:resultValueKind; obs-6 lets it
 # stand only where the result has no value. The data-absent-reason extension
 # on a mapped date's or a gender's _element stands for that value, where the value
-# itself is absent. A condition's or a procedure's code in FHIR's data-absent-reason
+# itself is absent. vocab/fhir-absent-values.ttl lists both kinds of value's keys. A condition's or a procedure's code in FHIR's data-absent-reason
 # or v3 NullFlavor, or carrying the data-absent-reason extension, is why the code is
 # absent: a cascade:conditionCode or cascade:procedureCode value is absent where
 # the code has no other coding. Each reason is the code's IRI in FHIR's data absent reasons or in v3
@@ -53,40 +53,18 @@ WHERE {
     ?lab fhirr4:labResultAt ?resourcePointer .
     ?resource xyz:dataAbsentReason ?concept . ?concept xyz:coding ?codings . ?codings ?codingSlot ?coding .
     ?coding xyz:system ?system ; xyz:code ?code .
-    FILTER NOT EXISTS {
-      ?resource ?valueKey ?value .
-      FILTER (?valueKey IN (xyz:valueQuantity, xyz:valueRatio, xyz:valueRange, xyz:valueCodeableConcept, xyz:valueString,
-                            xyz:valueInteger, xyz:valueBoolean, xyz:valueTime, xyz:valueDateTime, xyz:valuePeriod,
-                            xyz:valueSampledData))
-    }
+    FILTER NOT EXISTS { fhirr4:labResultDataAbsentReason fhirr4:absenceValueKey ?valueKey . ?resource ?valueKey ?value }
     BIND (cascade:resultValueKind AS ?property)
   }
   UNION
   {
-    VALUES (?type ?absentKey ?property ?valueKey ?otherKey) {
-      ("Patient"             xyz:_birthDate          cascade:dateOfBirth                  xyz:birthDate          UNDEF)
-      ("Patient"             xyz:_gender             cascade:administrativeGender         xyz:gender             UNDEF)
-      ("AllergyIntolerance"  xyz:_onsetDateTime      cascade:onsetDate                    xyz:onsetDateTime      UNDEF)
-      ("Condition"           xyz:_onsetDateTime      cascade:onsetDate                    xyz:onsetDateTime      UNDEF)
-      ("Condition"           xyz:_abatementDateTime  cascade:abatementDate                xyz:abatementDateTime  UNDEF)
-      ("Immunization"        xyz:_occurrenceDateTime cascade:vaccinationOccurrenceTime    xyz:occurrenceDateTime UNDEF)
-      ("Procedure"           xyz:_performedDateTime  cascade:procedureDate                xyz:performedDateTime  UNDEF)
-      ("Observation"         xyz:_effectiveDateTime  cascade:resultClinicallyRelevantTime xyz:effectiveDateTime  xyz:effectivePeriod)
-      ("MedicationStatement" xyz:_effectiveDateTime  cascade:medicationUseStartDate       xyz:effectiveDateTime  xyz:effectivePeriod)
-      ("MedicationRequest"   xyz:_authoredOn         cascade:prescriptionWrittenDate      xyz:authoredOn         UNDEF)
-      ("DiagnosticReport"    xyz:_effectiveDateTime  cascade:reportEffectiveTime          xyz:effectiveDateTime  xyz:effectivePeriod)
-      ("DiagnosticReport"    xyz:_issued             cascade:reportIssuedTime             xyz:issued             UNDEF)
-      ("DocumentReference"   xyz:_date               cascade:noteOrDocumentDate           xyz:date               UNDEF)
-      ("MedicationDispense"  xyz:_whenPrepared       cascade:dispensePreparedTime         xyz:whenPrepared       UNDEF)
-      ("MedicationDispense"  xyz:_whenHandedOver     cascade:dispenseHandedOverTime       xyz:whenHandedOver     UNDEF)
-    }
+    ?absence fhirr4:absenceResourceType ?type ; fhirr4:absenceElementKey ?absentKey ; fhirr4:absentValueProperty ?property .
     ?resource ?absentKey ?element .
     ?element xyz:extension ?extensions . ?extensions ?extensionSlot ?extension .
     ?extension xyz:url "http://hl7.org/fhir/StructureDefinition/data-absent-reason" ; xyz:valueCode ?code .
     FILTER (?type != "Observation" || EXISTS { ?lab fhirr4:labResultAt ?resourcePointer })
     FILTER (?type != "DocumentReference" || EXISTS { ?note fhirr4:noteOrDocumentAt ?resourcePointer })
-    FILTER NOT EXISTS { ?resource ?valueKey ?value }
-    FILTER (!BOUND(?otherKey) || NOT EXISTS { ?resource ?otherKey ?other })
+    FILTER NOT EXISTS { ?absence fhirr4:absenceValueKey ?valueKey . ?resource ?valueKey ?value }
     BIND ("http://terminology.hl7.org/CodeSystem/data-absent-reason" AS ?system)
   }
   UNION
