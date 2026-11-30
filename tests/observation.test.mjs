@@ -495,6 +495,19 @@ test("Observation/referenceRange/low/code of a first range with no text is its t
   assert.equal(ranged.notes["/referenceRange/0/low/value"], undefined);
 });
 
+test("Observation/referenceRange/text of a later range typed normal is reported, its bounds being carried", () => {
+  const ranged = changed("referenceRange", [critical, { ...typed("normal"), text: "Second" }]);
+  assert.deepEqual(ranged.notes["/referenceRange/1/text"], { [RANGE_REPEATED]: "Second" });
+  assert.equal(ranged.notes["/referenceRange/1/low/value"], undefined);
+});
+
+test("Observation/referenceRange/low/code of two ranges typed critical: neither is carried, both are reported", () => {
+  const ranged = changed("referenceRange", [critical, typed("critical")]);
+  assert.equal(ranged.version["cascade:referenceRangeLow"], undefined);
+  assert.deepEqual(ranged.notes["/referenceRange/0/low/value"], { [RANGE_REPEATED]: "3.9" });
+  assert.deepEqual(ranged.notes["/referenceRange/1/low/value"], { [RANGE_REPEATED]: "1" });
+});
+
 test("Observation/referenceRange/low/code of a lone range typed critical is carried, and not reported", () => {
   const lone = changed("referenceRange", [critical]);
   assert.deepEqual(nodeOf(lone, "cascade:referenceRangeLow")["cascade:decimalValue"], ["3.9^^xsd:decimal"]);
