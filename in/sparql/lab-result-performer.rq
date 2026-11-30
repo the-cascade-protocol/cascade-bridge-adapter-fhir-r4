@@ -28,30 +28,12 @@ CONSTRUCT {
   ?refusal bridge:gap fhirr4:performerCarriedOnlyAsOneOrganizationRecord ; bridge:at ?at ; sh:value ?written .
 }
 WHERE {
-  FILTER NOT EXISTS {
-    bridge:thisDocument cascade:sourceFormatVersion ?stated .
-    FILTER (!STRSTARTS(?stated, "4.0."))
-  }
-  bridge:thisRecord bridge:selector ?recordSelector .
   OPTIONAL { bridge:thisDocument cascade:serverBaseUrl ?input1 }
   ?root a fx:root .
   BIND (NOT EXISTS { ?root xyz:fullUrl ?urnFullUrl . FILTER (STRSTARTS(?urnFullUrl, "urn:uuid:")) } AS ?fromServerEntry)
-  { ?root xyz:resourceType ?topType . BIND (?root AS ?top) BIND ("" AS ?topStep) }
-  UNION
-  { ?root xyz:resource ?top . ?top xyz:resourceType ?topType . BIND ("/resource" AS ?topStep) }
-  { BIND ("" AS ?containedStep) }
-  UNION
-  {
-    ?top xyz:contained ?containedList .
-    ?containedList ?containedSlot ?contained .
-    ?contained xyz:resourceType ?containedType .
-    BIND (CONCAT("/contained/", STR(xsd:integer(STRAFTER(STR(?containedSlot), "#_")) - 1)) AS ?containedStep)
-  }
-  BIND (COALESCE(?contained, ?top) AS ?resource)
-  ?resource xyz:resourceType "Observation" .
-  BIND (CONCAT(?recordSelector, ?topStep, ?containedStep) AS ?resourcePointer)
+  ?resource fhirr4:resourceTypeRead "Observation" ; fhirr4:resourceAtInRecord ?resourceStep ;
+    fhirr4:resourceAtInDocument ?resourcePointer ; fhirr4:versionAt ?version .
   ?lab fhirr4:labResultAt ?resourcePointer .
-  BIND (IRI(CONCAT("urn:cascade:version-at:", SHA256(?resourcePointer))) AS ?version)
   OPTIONAL {
     SELECT ?resource (COUNT(DISTINCT ?performerId) AS ?organizations) (MIN(?performerId) AS ?input3) WHERE {
       bridge:thisDocument cascade:serverBaseUrl ?performerServer .
@@ -100,6 +82,6 @@ WHERE {
            STRAFTER(?namingUnversioned, CONCAT(?input1, "/")), ?namingUnversioned) AS ?namingRelative)
   BIND (?attributed && ?namingRelative = CONCAT("Organization/", ?input3) AS ?names)
   BIND (IF(?names, 1/0, BNODE()) AS ?refusal)
-  BIND (CONCAT(?topStep, ?containedStep, "/performer/", STR(xsd:integer(STRAFTER(STR(?namingSlot), "#_")) - 1), "/reference")
+  BIND (CONCAT(?resourceStep, "/performer/", STR(xsd:integer(STRAFTER(STR(?namingSlot), "#_")) - 1), "/reference")
         AS ?at)
 }

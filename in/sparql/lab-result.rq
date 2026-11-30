@@ -1,6 +1,5 @@
 PREFIX rdf:      <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX xsd:      <http://www.w3.org/2001/XMLSchema#>
-PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
 PREFIX sh:       <http://www.w3.org/ns/shacl#>
 PREFIX bridge:  <https://ns.cascadeprotocol.org/bridge/v1-draft#>
@@ -53,28 +52,9 @@ CONSTRUCT {
   ?endRefusal bridge:gap fhirr4:labResultEffectivePeriodEndNotCarried ; bridge:at ?endAt ; sh:value ?periodEnd .
 }
 WHERE {
-  FILTER NOT EXISTS {
-    bridge:thisDocument cascade:sourceFormatVersion ?stated .
-    FILTER (!STRSTARTS(?stated, "4.0."))
-  }
-  bridge:thisRecord bridge:selector ?recordSelector .
-  ?root a fx:root .
-  { ?root xyz:resourceType ?topType . BIND (?root AS ?top) BIND ("" AS ?topStep) }
-  UNION
-  { ?root xyz:resource ?top . ?top xyz:resourceType ?topType . BIND ("/resource" AS ?topStep) }
-  { BIND ("" AS ?containedStep) }
-  UNION
-  {
-    ?top xyz:contained ?containedList .
-    ?containedList ?containedSlot ?contained .
-    ?contained xyz:resourceType ?containedType .
-    BIND (CONCAT("/contained/", STR(xsd:integer(STRAFTER(STR(?containedSlot), "#_")) - 1)) AS ?containedStep)
-  }
-  BIND (COALESCE(?contained, ?top) AS ?resource)
-  ?resource xyz:resourceType "Observation" .
-  BIND (CONCAT(?recordSelector, ?topStep, ?containedStep) AS ?resourcePointer)
+  ?resource fhirr4:resourceTypeRead "Observation" ; fhirr4:resourceAtInRecord ?resourceStep ;
+    fhirr4:resourceAtInDocument ?resourcePointer ; fhirr4:versionAt ?version .
   ?lab fhirr4:labResultAt ?resourcePointer .
-  BIND (IRI(CONCAT("urn:cascade:version-at:", SHA256(?resourcePointer))) AS ?version)
 
   OPTIONAL { ?resource xyz:code ?textConcept . ?textConcept xyz:text ?conceptText }
   OPTIONAL {
@@ -231,8 +211,8 @@ WHERE {
   }
   BIND (IF(BOUND(?once) && BOUND(?valueInteger) && ?valueRefused, BNODE(), 1/0) AS ?integerRefusal)
   BIND (IF(BOUND(?periodEnd), BNODE(), 1/0) AS ?endRefusal)
-  BIND (CONCAT(?topStep, ?containedStep, "/effectivePeriod/end") AS ?endAt)
-  BIND (CONCAT(?topStep, ?containedStep, "/valueInteger") AS ?integerAt)
-  BIND (CONCAT(?topStep, ?containedStep, ?answerStep) AS ?answerAt)
-  BIND (CONCAT(?topStep, ?containedStep, ?rangeStep) AS ?rangeAt)
+  BIND (CONCAT(?resourceStep, "/effectivePeriod/end") AS ?endAt)
+  BIND (CONCAT(?resourceStep, "/valueInteger") AS ?integerAt)
+  BIND (CONCAT(?resourceStep, ?answerStep) AS ?answerAt)
+  BIND (CONCAT(?resourceStep, ?rangeStep) AS ?rangeAt)
 }
