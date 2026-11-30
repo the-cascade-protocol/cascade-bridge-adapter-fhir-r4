@@ -87,7 +87,7 @@ fhirr4:medicationDosageRepeated a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
-fhirr4:variantDerivedFromNotCarried a skos:Concept ;
+fhirr4:derivedFromNotCarried a skos:Concept ;
   skos:prefLabel "A variant references the resources it is derived from, or a diagnostic implication, beside its variant, a resource that is no Observation, a contained one or one named by identifier alone, and no Cascade predicate carries the link; a diagnostic implication's link to a variant is carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:noPredicate .
@@ -229,7 +229,7 @@ fhirr4:performerCarriedOnlyAsOneOrganizationRecord a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
-fhirr4:identifierCarriedForLabResultsAndOrganizationsOnly a skos:Concept ;
+fhirr4:businessIdentifierNotCarried a skos:Concept ;
   skos:prefLabel "A variant's, a diagnostic implication's, a report's or a note's business identifiers are not carried: an Observation's are carried for a lab result alone, which the matcher compares within one organization, and of a note only its master identifier is."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
@@ -368,8 +368,13 @@ fhirr4:performedPeriodStartBesideDate a skos:Concept ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
-fhirr4:reportEffectivePeriodNotCarried a skos:Concept ;
-  skos:prefLabel "A report's effective time is one time, its effectiveDateTime, else its effective period's start: the period's end, and a start beside an effectiveDateTime, which FHIR allows only one of, are not carried, whether or not they are dates FHIR allows."@en ;
+fhirr4:reportEffectivePeriodEndNotCarried a skos:Concept ;
+  skos:prefLabel "A report's effective time is one time, its effectiveDateTime, else its effective period's start: the period's end is not carried, and no Cascade term carries it, whether or not it is a date FHIR allows."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss .
+
+fhirr4:reportEffectivePeriodStartBesideDateTime a skos:Concept ;
+  skos:prefLabel "A report states an effective period's start beside an effectiveDateTime, which FHIR allows only one of: the effectiveDateTime is the report's effective time, the start is not carried, and no Cascade term carries it, whether or not it is a date FHIR allows."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 

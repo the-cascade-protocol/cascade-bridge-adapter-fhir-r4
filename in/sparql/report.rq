@@ -168,7 +168,7 @@ WHERE {
     ?resource xyz:effectivePeriod ?refusedPeriod . ?refusedPeriod ?refusedSide ?refused .
     VALUES ?refusedSide { xyz:start xyz:end }
     FILTER (?refusedSide = xyz:end || EXISTS { ?resource xyz:effectiveDateTime ?besideTime })
-    BIND (fhirr4:reportEffectivePeriodNotCarried AS ?gap)
+    BIND (IF(?refusedSide = xyz:end, fhirr4:reportEffectivePeriodEndNotCarried, fhirr4:reportEffectivePeriodStartBesideDateTime) AS ?gap)
     BIND (CONCAT("/effectivePeriod/", STRAFTER(STR(?refusedSide), "data/")) AS ?step)
   }
   UNION
@@ -176,7 +176,7 @@ WHERE {
     ?resource xyz:identifier ?identifiers . ?identifiers ?identifierSlot ?identifier .
     FILTER (STRSTARTS(STR(?identifierSlot), STR(rdf:_)))
     OPTIONAL { ?identifier xyz:value ?refused }
-    BIND (fhirr4:identifierCarriedForLabResultsAndOrganizationsOnly AS ?gap)
+    BIND (fhirr4:businessIdentifierNotCarried AS ?gap)
     BIND (CONCAT("/identifier/", STR(xsd:integer(STRAFTER(STR(?identifierSlot), "#_")) - 1)) AS ?step)
   }
   BIND (IF(BOUND(?gap), BNODE(), 1/0) AS ?refusal)

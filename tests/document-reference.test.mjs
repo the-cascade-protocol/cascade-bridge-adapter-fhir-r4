@@ -323,7 +323,7 @@ test("DocumentReference/category is not carried, and is reported holding its fir
 test("DocumentReference/identifier is not carried, and is reported holding its value", () => {
   const identified = convert(change(source, "identifier", [{ system: "urn:example", value: "d-1" }]), { facts });
   assert.deepEqual(identified.version, convert(change(source, "identifier", undefined), { facts }).version);
-  assert.deepEqual(identified.notes["/identifier/0"], { "fhirr4:identifierCarriedForLabResultsAndOrganizationsOnly": "d-1" });
+  assert.deepEqual(identified.notes["/identifier/0"], { "fhirr4:businessIdentifierNotCarried": "d-1" });
 });
 
 // This test holds a suspected defect: an empty type/text should not hide a coding's display.

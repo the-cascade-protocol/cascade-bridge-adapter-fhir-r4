@@ -21,7 +21,7 @@ const LINK = "fhirr4:interpretationVariantLink";
 const ONLY_ONE_ORGANIZATION = "fhirr4:performerCarriedOnlyAsOneOrganizationRecord";
 const CLASSIFICATION = "fhirr4:interpretationClassification";
 const COMPONENT_0 = "/component/0/valueCodeableConcept/coding/0";
-const IDENTIFIER_NOT_CARRIED = "fhirr4:identifierCarriedForLabResultsAndOrganizationsOnly";
+const IDENTIFIER_NOT_CARRIED = "fhirr4:businessIdentifierNotCarried";
 const ABSENT_REASON_URL = "http://hl7.org/fhir/StructureDefinition/data-absent-reason";
 const OTHER = "http://example.org/other-system";
 const HGVS = "http://varnomen.hgvs.org";
@@ -205,7 +205,7 @@ test("Observation/derivedFrom/reference to a variant beside items it does not re
   const unread = [{ reference: "MolecularSequence/seq-1" }, { reference: "#seq" }, { identifier: { value: "s-1" } }];
   const beside = convert(change(implicationSource, "derivedFrom", [...implicationSource.derivedFrom, ...unread]), { facts });
   assert.deepEqual(beside.version, implication.version);
-  const reported = (value) => ({ "fhirr4:variantDerivedFromNotCarried": value });
+  const reported = (value) => ({ "fhirr4:derivedFromNotCarried": value });
   assert.deepEqual(beside.notes["/derivedFrom/1/reference"], reported("MolecularSequence/seq-1"));
   assert.deepEqual(beside.notes["/derivedFrom/2/reference"], reported("#seq"));
   assert.deepEqual(beside.notes["/derivedFrom/3"], reported("s-1"));
@@ -381,7 +381,7 @@ test("A variant's dataAbsentReason is reported, not carried", () => {
 
 test("A variant's derivedFrom is reported, not carried", () => {
   const derived = variantWith("derivedFrom", [{ reference: "Observation/run-1" }]);
-  assert.deepEqual(derived.notes["/derivedFrom/0"], { "fhirr4:variantDerivedFromNotCarried": "Observation/run-1" });
+  assert.deepEqual(derived.notes["/derivedFrom/0"], { "fhirr4:derivedFromNotCarried": "Observation/run-1" });
 });
 
 // What each component is read by, and what is reported of a component or a coding no mapping reads.

@@ -75,7 +75,7 @@ WHERE {
       ?resource xyz:derivedFrom ?items . ?items ?slot ?item .
       OPTIONAL { ?item xyz:reference ?value }
       BIND ("/derivedFrom/" AS ?list)
-      BIND (fhirr4:variantDerivedFromNotCarried AS ?gap)
+      BIND (fhirr4:derivedFromNotCarried AS ?gap)
     }
     UNION
     {

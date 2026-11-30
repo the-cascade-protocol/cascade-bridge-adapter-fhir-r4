@@ -148,7 +148,7 @@ WHERE {
     ?resource xyz:identifier ?identifiers . ?identifiers ?identifierSlot ?identifier .
     FILTER (STRSTARTS(STR(?identifierSlot), STR(rdf:_)))
     OPTIONAL { ?identifier xyz:value ?refused }
-    BIND (fhirr4:identifierCarriedForLabResultsAndOrganizationsOnly AS ?gap)
+    BIND (fhirr4:businessIdentifierNotCarried AS ?gap)
     BIND (CONCAT("/identifier/", STR(xsd:integer(STRAFTER(STR(?identifierSlot), "#_")) - 1)) AS ?step)
   }
   UNION

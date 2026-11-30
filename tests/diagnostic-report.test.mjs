@@ -196,19 +196,19 @@ test("DiagnosticReport/effectivePeriod/end is not carried, and is reported holdi
   const period = { start: "2026-08-14T09:30:00Z", end: "2026-08-15" };
   const ended = convert(change(withoutTime, "effectivePeriod", period), { facts });
   assert.deepEqual(ended.version["cascade:reportEffectiveTime"], ["2026-08-14T09:30:00Z^^xsd:dateTime"]);
-  assert.deepEqual(ended.notes["/effectivePeriod/end"], { "fhirr4:reportEffectivePeriodNotCarried": "2026-08-15" });
+  assert.deepEqual(ended.notes["/effectivePeriod/end"], { "fhirr4:reportEffectivePeriodEndNotCarried": "2026-08-15" });
 });
 
 test("DiagnosticReport/effectivePeriod/start beside an effectiveDateTime is not carried, and is reported holding it", () => {
   const both = convert(change(source, "effectivePeriod", { start: "2026-08-01" }), { facts });
   assert.deepEqual(both.version, version);
-  assert.deepEqual(both.notes["/effectivePeriod/start"], { "fhirr4:reportEffectivePeriodNotCarried": "2026-08-01" });
+  assert.deepEqual(both.notes["/effectivePeriod/start"], { "fhirr4:reportEffectivePeriodStartBesideDateTime": "2026-08-01" });
 });
 
 test("DiagnosticReport/identifier is not carried, and is reported holding its value", () => {
   const identified = convert(change(source, "identifier", [{ system: "urn:example", value: "r-1" }]), { facts });
   assert.deepEqual(identified.version, version);
-  assert.deepEqual(identified.notes["/identifier/0"], { "fhirr4:identifierCarriedForLabResultsAndOrganizationsOnly": "r-1" });
+  assert.deepEqual(identified.notes["/identifier/0"], { "fhirr4:businessIdentifierNotCarried": "r-1" });
 });
 
 test("DiagnosticReport/issued is reportIssuedTime, an instant", () => {

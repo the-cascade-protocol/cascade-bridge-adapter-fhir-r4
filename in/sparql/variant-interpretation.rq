@@ -301,7 +301,7 @@ WHERE {
     BIND (COALESCE(?linkReference, ?linkIdentifierValue, ?linkDisplay) AS ?written)
     BIND (CONCAT("/derivedFrom/", STR(xsd:integer(STRAFTER(STR(?linkSlot), "#_")) - 1), IF(BOUND(?linkReference), "/reference", ""))
           AS ?step)
-    BIND (IF(BOUND(?linkReference), fhirr4:interpretationVariantLink, fhirr4:variantDerivedFromNotCarried) AS ?candidate)
+    BIND (IF(BOUND(?linkReference), fhirr4:interpretationVariantLink, fhirr4:derivedFromNotCarried) AS ?candidate)
     BIND (BOUND(?linkReference) && !?linkRead AS ?linkUnread)
   }
   UNION
@@ -326,10 +326,10 @@ WHERE {
     BIND (CONCAT("/performer/", STR(xsd:integer(STRAFTER(STR(?refusedPerformerSlot), "#_")) - 1), "/reference") AS ?step)
     BIND (fhirr4:performerCarriedOnlyAsOneOrganizationRecord AS ?candidate)
   }
-  BIND (IF(COALESCE(?linkUnread, false) && ?linked, fhirr4:variantDerivedFromNotCarried, ?candidate) AS ?refusedAs)
+  BIND (IF(COALESCE(?linkUnread, false) && ?linked, fhirr4:derivedFromNotCarried, ?candidate) AS ?refusedAs)
   BIND (IF(?refusedAs = fhirr4:interpretationClassification, !?answered || COALESCE(?classDistinct > 1, false),
         IF(?refusedAs = fhirr4:interpretationVariantLink, !?linked,
-        IF(?refusedAs = fhirr4:variantDerivedFromNotCarried, true,
+        IF(?refusedAs = fhirr4:derivedFromNotCarried, true,
         IF(?attributed,
            NOT EXISTS {
              ?namingRow fhirr4:organizationReferenceFrom ?resourcePointer ;
