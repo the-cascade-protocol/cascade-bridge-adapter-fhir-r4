@@ -1,6 +1,7 @@
 PREFIX xsd:      <http://www.w3.org/2001/XMLSchema#>
 PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
+PREFIX sh:       <http://www.w3.org/ns/shacl#>
 PREFIX bridge:   <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX cascade:  <https://ns.cascadeprotocol.org/cascade#>
 PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
@@ -15,11 +16,12 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # line, any other tag goes, and the five entities of XML, &nbsp;, and the
 # numeric references of those characters, the no-break space and the en and em
 # dashes are read; each line's runs of white space become one space, and
-# empty lines go. A text/plain attachment is kept as written, trimmed.
-# narrative-findings.rq reports a div that is not the text carried.
+# empty lines go. A text/plain attachment is kept as written, trimmed. A div
+# beside the attachment read is refused at the div, holding its path.
 
 CONSTRUCT {
   ?version cascade:narrativeText ?text .
+  ?refusal bridge:gap fhirr4:narrative ; bridge:at ?at ; sh:value ?path .
 }
 WHERE {
   FILTER NOT EXISTS {
@@ -81,4 +83,7 @@ WHERE {
   BIND (REPLACE(REPLACE(REPLACE(?unmarked, "[ \\t\\r ]+", " "), " ?\\n ?", "\n"), "\\n+", "\n") AS ?lines)
   BIND (IF(?plain, REPLACE(?raw, "^\\s+|\\s+$", ""), REPLACE(?lines, "^\\n|\\n$|^ | $", "")) AS ?trimmed)
   BIND (IF(BOUND(?raw) && ?trimmed != "", ?trimmed, 1/0) AS ?text)
+  BIND (IF(BOUND(?decodedText) && BOUND(?div), BNODE(), 1/0) AS ?refusal)
+  BIND (IF(BOUND(?refusal), CONCAT(?topStep, ?containedStep, "/text/div"), 1/0) AS ?at)
+  BIND (IF(BOUND(?refusal), CONCAT(?topStep, IF(BOUND(?contained), "/contained", ""), "/text/div"), 1/0) AS ?path)
 }

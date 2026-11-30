@@ -70,6 +70,16 @@ test("Bundle/entry/fullUrl: a Patient/id reference from a urn:uuid entry to a se
   assert.deepEqual(fromUrn.notes["/resource/patient/reference"], note);
 });
 
+test("Bundle/entry/fullUrl: a Patient/id reference to an id nobody holds, with no server known, is reported twice at the reference", () => {
+  const lost = change(source, "entry[1].resource.patient.reference", "Patient/nobody");
+  const unplaced = convert(lost, { at: "/entry/1" });
+  assert.equal(unplaced.version["cascade:patient"], undefined);
+  assert.deepEqual(unplaced.notes["/resource/patient/reference"], {
+    "fhirr4:referenceRelativeUndefined": "Patient/nobody",
+    "fhirr4:referenceWithoutServer": "Patient/nobody",
+  });
+});
+
 test("Bundle/entry/fullUrl: a Patient entry held under a server address is the one Patient/id names", () => {
   const held = change(source, "entry[0].fullUrl", `${SERVER}/Patient/pat-1`);
   const named = convert(held, { facts, at: "/entry/2" });

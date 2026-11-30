@@ -261,15 +261,14 @@ test("Observation/performer/reference: the Organization a Bundle holds that it n
   assert.equal(implication.version["prov:wasAttributedTo"], undefined);
 });
 
-test("Observation/subject/reference to a Group links a variant and a diagnostic implication to no patient", () => {
-  assert.equal(variantWith("subject.reference", "Group/g1").version["cascade:patient"], undefined);
-  assert.equal(implicationWith("subject.reference", "Group/g1").version["cascade:patient"], undefined);
-});
-
-test("Observation/subject/reference to a Group is reported at the reference of a variant and an implication", () => {
+test("Observation/subject/reference to a Group links a variant and an implication to no patient, reported at the reference", () => {
   const reported = { "fhirr4:referenceNotToAPatient": "Group/g1" };
-  assert.deepEqual(variantWith("subject.reference", "Group/g1").notes["/subject/reference"], reported);
-  assert.deepEqual(implicationWith("subject.reference", "Group/g1").notes["/subject/reference"], reported);
+  const variant = variantWith("subject.reference", "Group/g1");
+  const implication = implicationWith("subject.reference", "Group/g1");
+  assert.equal(variant.version["cascade:patient"], undefined);
+  assert.equal(implication.version["cascade:patient"], undefined);
+  assert.deepEqual(variant.notes["/subject/reference"], reported);
+  assert.deepEqual(implication.notes["/subject/reference"], reported);
 });
 
 // Beyond the list: which Observation is a variant, and what two states of one say.

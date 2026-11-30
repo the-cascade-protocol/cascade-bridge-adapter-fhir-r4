@@ -215,12 +215,6 @@
           "@id": "in/sparql/repeated-id-findings.rq"
         },
         {
-          "@id": "in/sparql/reference-without-server-findings.rq"
-        },
-        {
-          "@id": "in/sparql/patient-reference-findings.rq"
-        },
-        {
           "@id": "in/sparql/date-findings.rq"
         },
         {
@@ -231,9 +225,6 @@
         },
         {
           "@id": "in/sparql/code-findings.rq"
-        },
-        {
-          "@id": "in/sparql/absent-reason-findings.rq"
         },
         {
           "@id": "in/sparql/variant-findings.rq"
@@ -412,9 +403,6 @@
           "@id": "in/sparql/code-findings.rq"
         },
         {
-          "@id": "in/sparql/absent-reason-findings.rq"
-        },
-        {
           "@id": "in/sparql/variant-findings.rq"
         },
         {
@@ -428,12 +416,6 @@
         },
         {
           "@id": "vocab/fhir-carried.txt"
-        },
-        {
-          "@id": "in/sparql/reference-without-server-findings.rq"
-        },
-        {
-          "@id": "in/sparql/patient-reference-findings.rq"
         },
         {
           "@id": "vocab/fhir-gaps.ttl"
@@ -830,11 +812,6 @@
       "encodingFormat": "application/sparql-query"
     },
     {
-      "@id": "in/sparql/absent-reason-findings.rq",
-      "@type": "File",
-      "encodingFormat": "application/sparql-query"
-    },
-    {
       "@id": "in/sparql/variant-findings.rq",
       "@type": "File",
       "encodingFormat": "application/sparql-query"
@@ -856,16 +833,6 @@
     },
     {
       "@id": "in/sparql/identifier-and-address-findings.rq",
-      "@type": "File",
-      "encodingFormat": "application/sparql-query"
-    },
-    {
-      "@id": "in/sparql/reference-without-server-findings.rq",
-      "@type": "File",
-      "encodingFormat": "application/sparql-query"
-    },
-    {
-      "@id": "in/sparql/patient-reference-findings.rq",
       "@type": "File",
       "encodingFormat": "application/sparql-query"
     },

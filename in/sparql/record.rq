@@ -4,6 +4,7 @@ PREFIX dcterms:  <http://purl.org/dc/terms/>
 PREFIX prov:     <http://www.w3.org/ns/prov#>
 PREFIX pav:      <http://purl.org/pav/>
 PREFIX oa:       <http://www.w3.org/ns/oa#>
+PREFIX sh:       <http://www.w3.org/ns/shacl#>
 PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
 PREFIX bridge:   <https://ns.cascadeprotocol.org/bridge/v1-draft#>
@@ -42,6 +43,8 @@ CONSTRUCT {
   ?containedSelectorNode a oa:FragmentSelector ;
     dcterms:conformsTo <https://www.rfc-editor.org/rfc/rfc6901> ;
     rdf:value ?containedSelector .
+  ?referenceRefusal bridge:gap ?referenceGap ; bridge:at ?referenceAt ; sh:value ?reference .
+  ?serverlessRefusal bridge:gap fhirr4:referenceWithoutServer ; bridge:at ?referenceAt ; sh:value ?reference .
 }
 WHERE {
   bridge:thisRecord bridge:selector ?recordSelector .
@@ -153,7 +156,10 @@ WHERE {
   # urn:uuid or to an entry held under one, which FHIR gives no meaning; a
   # urn:uuid this document does not hold names nothing,
   # and neither does an absolute URL whose base is not a plain scheme, host,
-  # port and path: patient-reference-findings.rq reports those.
+  # port and path. Each of those is refused at the reference, holding it, as is
+  # one that names no Patient at all: another type, a contained one, or a
+  # urn:uuid that no Patient entry, or more than one, is held under. A reference
+  # to any type relative to a server, where no server is known, is refused too.
   OPTIONAL {
     ?resource ?patientMember ?patientReference .
     FILTER (?patientMember IN (xyz:patient, xyz:subject))
@@ -214,4 +220,15 @@ WHERE {
         AS ?patientVariant)
   BIND (IRI(CONCAT("urn:uuid:", SUBSTR(?patientHash, 1, 8), "-", SUBSTR(?patientHash, 9, 4), "-8", SUBSTR(?patientHash, 14, 3), "-",
                    ?patientVariant, SUBSTR(?patientHash, 18, 3), "-", SUBSTR(?patientHash, 21, 12))) AS ?patient)
+  BIND (IF(STRSTARTS(?reference, "urn:uuid:"),
+           IF(COALESCE(?heldAtKey = 1, false), 1/0,
+              IF(EXISTS { ?anyHeld fhirr4:fullUrl ?reference }, fhirr4:referenceNotToAPatient, fhirr4:referenceNotHeld)),
+           IF(?patientRelativeUndefined, fhirr4:referenceRelativeUndefined,
+              IF(BOUND(?patientBase), IF(COALESCE(?patientBaseAccepted, false), 1/0, fhirr4:referenceBaseRefused),
+                 IF(?patientRelative, 1/0, fhirr4:referenceNotToAPatient)))) AS ?referenceGap)
+  BIND (IF(BOUND(?referenceGap), BNODE(), 1/0) AS ?referenceRefusal)
+  BIND (IF(!BOUND(?server) && REGEX(?reference, "^[A-Z][A-Za-z]+/[A-Za-z0-9.-]{1,64}(/_history/[A-Za-z0-9.-]{1,64})?$"), BNODE(), 1/0)
+        AS ?serverlessRefusal)
+  BIND (IF(BOUND(?reference), CONCAT(?topStep, ?containedStep, "/", STRAFTER(STR(?patientMember), STR(xyz:)), "/reference"), 1/0)
+        AS ?referenceAt)
 }
