@@ -1,6 +1,7 @@
 PREFIX xsd:      <http://www.w3.org/2001/XMLSchema#>
 PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
+PREFIX sh:       <http://www.w3.org/ns/shacl#>
 PREFIX bridge:   <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX cascade:  <https://ns.cascadeprotocol.org/cascade#>
 PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
@@ -16,11 +17,12 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # or an id two entries hold a MedicationRequest under, names none; "#" and an id
 # names the record of the MedicationRequest the dispense's resource contains under
 # that id, as record.rq names a contained record. Any other reference, one on
-# another server and one to another kind of resource among them, names none:
-# medication-dispense-prescription-findings.rq reports it, resolving each as this does.
+# another server and one to another kind of resource among them, names none and is
+# refused at its reference, the reference as its value.
 
 CONSTRUCT {
   ?version cascade:authorizingPrescription ?prescription .
+  ?refusal bridge:gap ?gap ; bridge:at ?at ; sh:value ?written .
 }
 WHERE {
   FILTER NOT EXISTS {
@@ -114,7 +116,10 @@ WHERE {
                  fhirr4:heldAt ?twiceAt .
                FILTER (?onceId = ?requestId && ?onceAt != ?twiceAt)
              })) AS ?namesRecord)
-  FILTER (?namesRecord)
+  BIND (IF(?namesRecord, 1/0, fhirr4:authorizingPrescriptionNotNamed) AS ?gap)
+  BIND (IF(BOUND(?gap), BNODE(), 1/0) AS ?refusal)
+  BIND (CONCAT(?topStep, ?containedStep, "/authorizingPrescription/", STR(xsd:integer(STRAFTER(STR(?prescriptionSlot), "#_")) - 1), "/reference")
+        AS ?at)
   BIND (IRI(CONCAT("urn:cascade:version-at:", SHA256(?resourcePointer))) AS ?version)
   BIND (IF(?namesContained,
            CONCAT("90c60849-c5ef-4ca6-bfb8-8662bd07d2b5|https://ns.cascadeprotocol.org/cascade#ContainedRecordNamingRule",
@@ -132,6 +137,7 @@ WHERE {
   BIND (SHA256(?named) AS ?hash)
   BIND (REPLACE(REPLACE(REPLACE(REPLACE(SUBSTR(?hash, 17, 1), "[048c]", "8"), "[159d]", "9"), "[26ae]", "a"), "[37bf]", "b")
         AS ?variant)
-  BIND (IRI(CONCAT("urn:uuid:", SUBSTR(?hash, 1, 8), "-", SUBSTR(?hash, 9, 4), "-8", SUBSTR(?hash, 14, 3), "-", ?variant,
-                   SUBSTR(?hash, 18, 3), "-", SUBSTR(?hash, 21, 12))) AS ?prescription)
+  BIND (IF(BOUND(?gap), 1/0,
+           IRI(CONCAT("urn:uuid:", SUBSTR(?hash, 1, 8), "-", SUBSTR(?hash, 9, 4), "-8", SUBSTR(?hash, 14, 3), "-", ?variant,
+                      SUBSTR(?hash, 18, 3), "-", SUBSTR(?hash, 21, 12)))) AS ?prescription)
 }
