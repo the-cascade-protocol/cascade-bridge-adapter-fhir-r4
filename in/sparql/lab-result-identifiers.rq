@@ -19,7 +19,7 @@ CONSTRUCT {
   ?version dct:identifier ?identifier .
 }
 WHERE {
-  ?resource fhirr4:resourceTypeRead "Observation" ; fhirr4:resourceAtInDocument ?resourcePointer ; fhirr4:versionAt ?version .
+  ?resource fhirr4:resourceTypeRead "Observation" ; fhirr4:resourceAtInDocument ?resourcePointer ; fhirr4:resourceVersion ?version .
   ?lab fhirr4:labResultAt ?resourcePointer .
 
   ?resource xyz:identifier ?identifierList .

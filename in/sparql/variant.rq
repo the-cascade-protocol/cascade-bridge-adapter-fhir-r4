@@ -39,7 +39,7 @@ CONSTRUCT {
 }
 WHERE {
   ?resource fhirr4:resourceTypeRead "Observation" ; fhirr4:resourceAtInRecord ?resourceStep ;
-    fhirr4:resourceAtInDocument ?resourcePointer ; fhirr4:versionAt ?version .
+    fhirr4:resourceAtInDocument ?resourcePointer ; fhirr4:resourceVersion ?version .
   ?variant fhirr4:variantAt ?resourcePointer .
 
   {

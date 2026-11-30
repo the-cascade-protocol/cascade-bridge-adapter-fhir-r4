@@ -31,7 +31,7 @@ CONSTRUCT {
   ?refusal bridge:gap ?gap ; bridge:at ?at ; sh:value ?refused .
 }
 WHERE {
-  ?resource fhirr4:resourceTypeRead "Patient" ; fhirr4:resourceAtInRecord ?resourceStep ; fhirr4:versionAt ?version .
+  ?resource fhirr4:resourceTypeRead "Patient" ; fhirr4:resourceAtInRecord ?resourceStep ; fhirr4:resourceVersion ?version .
 
   {
     ?resource xyz:name ?names . ?names ?nameSlot ?name .

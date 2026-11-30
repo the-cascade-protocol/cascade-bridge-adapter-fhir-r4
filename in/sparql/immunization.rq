@@ -21,7 +21,7 @@ CONSTRUCT {
   ?refusal bridge:gap fhirr4:vaccinationRouteCodingNotCarried ; bridge:at ?at ; sh:value ?refused .
 }
 WHERE {
-  ?resource fhirr4:resourceTypeRead "Immunization" ; fhirr4:resourceAtInRecord ?resourceStep ; fhirr4:versionAt ?version .
+  ?resource fhirr4:resourceTypeRead "Immunization" ; fhirr4:resourceAtInRecord ?resourceStep ; fhirr4:resourceVersion ?version .
 
   {
     ?resource xyz:vaccineCode ?concept . ?concept xyz:text ?o .

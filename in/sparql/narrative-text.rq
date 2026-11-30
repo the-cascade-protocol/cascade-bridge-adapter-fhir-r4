@@ -24,7 +24,7 @@ CONSTRUCT {
 }
 WHERE {
   ?resource fhirr4:resourceTypeRead ?resourceType ; fhirr4:resourceAtInRecord ?resourceStep ;
-    fhirr4:resourceAtInDocument ?resourcePointer ; fhirr4:versionAt ?version .
+    fhirr4:resourceAtInDocument ?resourcePointer ; fhirr4:resourceVersion ?version .
   FILTER (?resourceType = "DiagnosticReport"
           || (?resourceType = "DocumentReference" && EXISTS { ?note fhirr4:noteOrDocumentAt ?resourcePointer }))
 

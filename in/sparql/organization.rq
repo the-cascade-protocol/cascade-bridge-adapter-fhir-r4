@@ -57,7 +57,7 @@ WHERE {
   bridge:thisDocument bridge:sha256 ?sha256 .
   BIND (IRI(?sha256) AS ?document)
   ?resource fhirr4:resourceTypeRead "Organization" ; fhirr4:resourceAtInRecord ?resourceStep ;
-    fhirr4:resourceAtInDocument ?pointer ; fhirr4:versionAt ?resourceVersion .
+    fhirr4:resourceAtInDocument ?pointer ; fhirr4:resourceVersion ?resourceVersion .
   ?named fhirr4:organizationAt ?pointer ;
     fhirr4:organizationIdentifierSystem ?input1 ;
     fhirr4:organizationIdentifierValue ?input2 .

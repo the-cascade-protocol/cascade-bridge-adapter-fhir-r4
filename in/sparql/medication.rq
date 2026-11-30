@@ -76,7 +76,7 @@ CONSTRUCT {
 }
 WHERE {
   ?resource fhirr4:resourceTypeRead ?type ; fhirr4:resourceAtInRecord ?resourceStep ;
-    fhirr4:resourceAtInDocument ?resourcePointer ; fhirr4:versionAt ?resourceVersion .
+    fhirr4:resourceAtInDocument ?resourcePointer ; fhirr4:resourceVersion ?resourceVersion .
   FILTER (?type IN ("MedicationRequest", "MedicationStatement", "MedicationDispense", "Medication"))
   BIND (IF(?type = "Medication", 1/0, ?resourceVersion) AS ?version)
   OPTIONAL { ?resource xyz:reportedBoolean ?reportedBoolean }

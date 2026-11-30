@@ -35,7 +35,7 @@ CONSTRUCT {
   ?endRefusal bridge:gap fhirr4:procedurePerformedPeriodEndNotCarried ; bridge:at ?endAt ; sh:value ?periodEnd .
 }
 WHERE {
-  ?resource fhirr4:resourceTypeRead "Procedure" ; fhirr4:resourceAtInRecord ?resourceStep ; fhirr4:versionAt ?version .
+  ?resource fhirr4:resourceTypeRead "Procedure" ; fhirr4:resourceAtInRecord ?resourceStep ; fhirr4:resourceVersion ?version .
 
   {
     ?resource xyz:code ?concept . ?concept xyz:text ?o .

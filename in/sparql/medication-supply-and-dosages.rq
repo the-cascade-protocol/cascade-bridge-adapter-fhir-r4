@@ -59,7 +59,7 @@ CONSTRUCT {
   ?comparatorRefusal bridge:gap fhirr4:expectedSupplyDurationNotCarried ; bridge:at ?at ; sh:value ?statedComparator .
 }
 WHERE {
-  ?resource fhirr4:resourceTypeRead ?type ; fhirr4:resourceAtInRecord ?resourceStep ; fhirr4:versionAt ?version .
+  ?resource fhirr4:resourceTypeRead ?type ; fhirr4:resourceAtInRecord ?resourceStep ; fhirr4:resourceVersion ?version .
   FILTER (?type IN ("MedicationRequest", "MedicationStatement"))
 
   {

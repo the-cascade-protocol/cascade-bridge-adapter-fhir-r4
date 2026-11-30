@@ -24,7 +24,7 @@ CONSTRUCT {
 }
 WHERE {
   ?resource fhirr4:resourceTypeRead ?resourceType ; fhirr4:resourceAtInRecord ?resourceStep ;
-    fhirr4:resourceAtInDocument ?resourcePointer ; fhirr4:versionAt ?version .
+    fhirr4:resourceAtInDocument ?resourcePointer ; fhirr4:resourceVersion ?version .
   {
     ?resource xyz:resourceType "DiagnosticReport" ;
       xyz:presentedForm ?forms .

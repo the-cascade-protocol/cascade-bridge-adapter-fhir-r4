@@ -53,7 +53,7 @@ CONSTRUCT {
 }
 WHERE {
   ?resource fhirr4:resourceTypeRead "Observation" ; fhirr4:resourceAtInRecord ?resourceStep ;
-    fhirr4:resourceAtInDocument ?resourcePointer ; fhirr4:versionAt ?version .
+    fhirr4:resourceAtInDocument ?resourcePointer ; fhirr4:resourceVersion ?version .
   ?lab fhirr4:labResultAt ?resourcePointer .
 
   OPTIONAL { ?resource xyz:code ?textConcept . ?textConcept xyz:text ?conceptText }

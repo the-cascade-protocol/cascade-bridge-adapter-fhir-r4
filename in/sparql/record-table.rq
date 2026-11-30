@@ -16,7 +16,7 @@ CONSTRUCT {
   ?resource fhirr4:resourceTypeRead ?type ;
     fhirr4:resourceAtInRecord ?resourceStep ;
     fhirr4:resourceAtInDocument ?resourcePointer ;
-    fhirr4:versionAt ?version .
+    fhirr4:resourceVersion ?version .
 }
 WHERE {
   FILTER NOT EXISTS {

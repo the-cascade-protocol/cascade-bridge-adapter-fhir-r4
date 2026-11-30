@@ -32,7 +32,7 @@ WHERE {
   ?root a fx:root .
   BIND (NOT EXISTS { ?root xyz:fullUrl ?urnFullUrl . FILTER (STRSTARTS(?urnFullUrl, "urn:uuid:")) } AS ?fromServerEntry)
   ?resource fhirr4:resourceTypeRead "Observation" ; fhirr4:resourceAtInRecord ?resourceStep ;
-    fhirr4:resourceAtInDocument ?resourcePointer ; fhirr4:versionAt ?version .
+    fhirr4:resourceAtInDocument ?resourcePointer ; fhirr4:resourceVersion ?version .
   ?lab fhirr4:labResultAt ?resourcePointer .
   OPTIONAL {
     SELECT ?resource (COUNT(DISTINCT ?performerId) AS ?organizations) (MIN(?performerId) AS ?input3) WHERE {

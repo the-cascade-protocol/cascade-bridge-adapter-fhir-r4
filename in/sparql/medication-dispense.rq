@@ -34,7 +34,7 @@ CONSTRUCT {
     cascade:unitText ?quantityUnit .
 }
 WHERE {
-  ?resource fhirr4:resourceTypeRead "MedicationDispense" ; fhirr4:resourceAtInRecord ?resourceStep ; fhirr4:versionAt ?version .
+  ?resource fhirr4:resourceTypeRead "MedicationDispense" ; fhirr4:resourceAtInRecord ?resourceStep ; fhirr4:resourceVersion ?version .
 
   {
     ?resource ?whenMember ?when .
