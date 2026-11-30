@@ -284,6 +284,9 @@
         },
         {
           "@id": "vocab/fhir-acmg-classifications.ttl"
+        },
+        {
+          "@id": "vocab/fhir-absent-values.ttl"
         }
       ],
       "bridge:gapScheme": {
@@ -497,6 +500,9 @@
         },
         {
           "@id": "vocab/fhir-acmg-classifications.ttl"
+        },
+        {
+          "@id": "vocab/fhir-absent-values.ttl"
         },
         {
           "@id": "fixtures/in/allergy-with-id.json"
@@ -1015,6 +1021,14 @@
       "encodingFormat": "text/turtle",
       "isBasedOn": {
         "@id": "https://github.com/the-cascade-protocol/cascade-vocabulary/blob/c0da7d2c4eda3249bfac9730a6e0ddaf1193f0d5/ontologies/cascade.ttl"
+      }
+    },
+    {
+      "@id": "vocab/fhir-absent-values.ttl",
+      "@type": "File",
+      "encodingFormat": "text/turtle",
+      "isBasedOn": {
+        "@id": "https://hl7.org/fhir/R4/extension-data-absent-reason.html"
       }
     },
     {
