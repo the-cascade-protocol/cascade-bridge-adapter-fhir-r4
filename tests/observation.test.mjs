@@ -269,7 +269,10 @@ test("Quantity/unit is the unitText of the number", () => {
 test("Observation/valueInteger is a quantity of that number", () => {
   const integer = withValue("valueInteger", 12);
   assert.deepEqual(integer.version["cascade:resultValueKind"], ["cascade:QuantityResultValue"]);
-  assert.deepEqual(nodeOf(integer, "cascade:resultQuantity")["cascade:decimalValue"], ["12^^xsd:decimal"]);
+  const number = nodeOf(integer, "cascade:resultQuantity");
+  assert.deepEqual(number["cascade:decimalValue"], ["12^^xsd:decimal"]);
+  assert.equal(number["cascade:unitText"], undefined);
+  assert.equal(number["cascade:ucumUnit"], undefined);
   assert.equal(integer.notes["/valueInteger"], undefined);
 });
 
@@ -591,11 +594,8 @@ test("An Observation's performer that is no Organization leaves the Organization
   assert.deepEqual(beside.version["prov:wasAttributedTo"], version["prov:wasAttributedTo"]);
 });
 
-test("An Observation's performers that name two Organizations attribute it to none", () => {
+test("An Observation's performers that name two Organizations attribute it to none, and are each reported", () => {
   assert.equal(two.version["prov:wasAttributedTo"], undefined);
-});
-
-test("An Observation's performers that name two Organizations are each reported", () => {
   assert.deepEqual(two.notes["/performer/0/reference"], { [ONLY_ONE_ORGANIZATION]: "Organization/org-lab-1" });
   assert.deepEqual(two.notes["/performer/1/reference"], { [ONLY_ONE_ORGANIZATION]: "Organization/org-lab-2" });
 });
@@ -606,12 +606,9 @@ test("An Observation's performer on a server of its own names no Organization, a
   assert.deepEqual(named.notes["/performer/0/reference"], { [ONLY_ONE_ORGANIZATION]: ELSEWHERE });
 });
 
-test("An Observation's performer with no server known names no Organization", () => {
-  assert.equal(convert(source).version["prov:wasAttributedTo"], undefined);
-});
-
-test("An Observation's performer with no server known is reported", () => {
+test("An Observation's performer with no server known names no Organization, and is reported", () => {
   const reported = { [ONLY_ONE_ORGANIZATION]: "Organization/org-lab-1" };
+  assert.equal(convert(source).version["prov:wasAttributedTo"], undefined);
   assert.deepEqual(convert(source).notes["/performer/0/reference"], reported);
 });
 
@@ -626,12 +623,9 @@ const URN = "urn:uuid:3c7e9a41-5b2d-4f86-9e1a-7d4c2b8f6a05";
 const LAB_URL = `${SERVER}/Organization/org-lab-1`;
 const labsTwice = [labNamed(LAB_URL, "A"), labNamed(LAB_URL, "B")];
 
-test("An Observation's performer that names an Organization held under a urn:uuid names no Organization", () => {
-  assert.equal(performedIn(labNamed(URN, "Lab")).version["prov:wasAttributedTo"], undefined);
-});
-
-test("An Observation's performer that names an Organization held under a urn:uuid is reported", () => {
+test("An Observation's performer that names an Organization held under a urn:uuid names none, and is reported", () => {
   const reported = { [ONLY_ONE_ORGANIZATION]: "Organization/org-lab-1" };
+  assert.equal(performedIn(labNamed(URN, "Lab")).version["prov:wasAttributedTo"], undefined);
   assert.deepEqual(performedIn(labNamed(URN, "Lab")).notes["/resource/performer/0/reference"], reported);
 });
 
@@ -640,12 +634,9 @@ test("An Organization held under a urn:uuid that nothing names by it is no recor
   assert.deepEqual(reported, { "/resource": { "fhirr4:resourceTypeNotMapped": "Organization" } });
 });
 
-test("An Observation's performer that names an id two Organizations of its Bundle hold names no Organization", () => {
-  assert.equal(performedIn(...labsTwice).version["prov:wasAttributedTo"], undefined);
-});
-
-test("An Observation's performer that names an id two Organizations of its Bundle hold is reported", () => {
+test("An Observation's performer that names an id two Organizations of its Bundle hold names none, and is reported", () => {
   const reported = { [ONLY_ONE_ORGANIZATION]: "Organization/org-lab-1" };
+  assert.equal(performedIn(...labsTwice).version["prov:wasAttributedTo"], undefined);
   assert.deepEqual(performedIn(...labsTwice).notes["/resource/performer/0/reference"], reported);
 });
 
@@ -712,14 +703,10 @@ test("An Observation's referenceRange with no text and a high bound alone is wri
   assert.deepEqual(highOnly.version["cascade:referenceRangeText"], ["<=5.5 mmol/L"]);
 });
 
-test("An Observation's referenceRange bound with a comparator carries neither bound's number", () => {
+test("An Observation's referenceRange bound with a comparator carries neither bound's number, and is reported", () => {
   const compared = changed("referenceRange[0].low.comparator", ">");
   assert.equal(compared.version["cascade:referenceRangeLow"], undefined);
   assert.equal(compared.version["cascade:referenceRangeHigh"], undefined);
-});
-
-test("An Observation's referenceRange bound with a comparator is reported", () => {
-  const compared = changed("referenceRange[0].low.comparator", ">");
   assert.equal(compared.notes["/referenceRange/0/low/comparator"][BOUND_COMPARATOR], ">");
 });
 

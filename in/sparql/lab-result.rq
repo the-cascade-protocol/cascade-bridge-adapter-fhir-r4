@@ -2,7 +2,8 @@ PREFIX rdf:      <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX xsd:      <http://www.w3.org/2001/XMLSchema#>
 PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
-PREFIX bridge:   <https://ns.cascadeprotocol.org/bridge/v1-draft#>
+PREFIX sh:       <http://www.w3.org/ns/shacl#>
+PREFIX bridge:  <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX cascade:  <https://ns.cascadeprotocol.org/cascade#>
 PREFIX void:     <http://rdfs.org/ns/void#>
 PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
@@ -13,15 +14,20 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # quantity, a valueRatio a ratio, a valueRange a range, each number a node
 # lab-result-quantities.rq writes; a valueCodeableConcept is coded, its codes
 # in SNOMED CT and LOINC as IRIs and its text or first display as the value's
-# text; a valueString is text. A value holding a number lab-result-quantities.rq
-# refuses is text instead, its numbers as the source wrote them and a
-# quantity's unit as its text, so that no number is lost; lab-result-findings.rq
-# reports the refused number. A reference range's text is written as
+# text, a code in any other system refused; a valueString is text. A value
+# holding a number lab-result-quantities.rq refuses is text instead, its numbers
+# as the source wrote them and a quantity's unit as its text, so that no number
+# is lost; lab-result-quantities.rq refuses the number, but for a valueInteger's,
+# refused here, where the valueInteger has no place of its own to report at in
+# that query. A reference range's text is written as
 # cascade-cli writes one where the source gives no text for it, and a range
 # with one bound as that bound and its comparator, a FHIR range's bounds being
 # inclusive; its typed bounds are lab-result-quantities.rq's. A lab result
-# states one reference range text, the first; its test codes and its
-# interpretations are lab-result-codes.rq's. The time a result was issued is not when it was performed, and is not
+# states one reference range text, the first, and refuses each later range's
+# text; its test codes and its interpretations are lab-result-codes.rq's. The
+# values a lab result holds many of, its notes, its coded value's codes and its
+# later ranges' texts, are each a row of their own, so that a refusal is made
+# once. The time a result was issued is not when it was performed, and is not
 # carried. A value absent for a reason FHIR names is absent-reasons.rq's.
 # A date is read as date-table.rq reads it; one it pads keeps a
 # cascade:PaddedDateTime node, <version>#padded- and its property's local name,
@@ -40,6 +46,9 @@ CONSTRUCT {
   ?version cascade:paddedDateTime ?performedDatePadded .
   ?performedDatePadded cascade:paddedDateTimeProperty cascade:resultClinicallyRelevantTime ;
     cascade:timeAsWritten ?performedDateWritten .
+  ?integerRefusal bridge:gap fhirr4:labResultNumberRefused ; bridge:at ?integerAt ; sh:value ?valueInteger .
+  ?answerRefusal bridge:gap fhirr4:labResultValueCode ; bridge:at ?answerAt ; sh:value ?answer .
+  ?rangeRefusal bridge:gap fhirr4:labResultRangeRepeated ; bridge:at ?rangeAt ; sh:value ?laterText .
 }
 WHERE {
   FILTER NOT EXISTS {
@@ -95,18 +104,6 @@ WHERE {
       FILTER (xsd:integer(STRAFTER(STR(?earlierValueSlot), "#_")) < xsd:integer(STRAFTER(STR(?valueSlot), "#_")))
     }
   }
-  OPTIONAL {
-    ?resource xyz:valueCodeableConcept ?answerConcept .
-    ?answerConcept xyz:coding ?answerCodings .
-    ?answerCodings ?answerSlot ?answerCoding .
-    ?answerCoding xyz:system ?answerSystem ;
-      xyz:code ?answer .
-    VALUES ?answerScheme { fhirr4:codeSystemSnomedCt fhirr4:codeSystemLoinc }
-    ?answerScheme cascade:codingSystemUri ?answerSystemUri ;
-      void:uriSpace ?answerStem .
-    FILTER (?answerSystem = STR(?answerSystemUri))
-  }
-  BIND (IRI(CONCAT(?answerStem, ENCODE_FOR_URI(?answer))) AS ?resultCode)
   BIND (EXISTS {
     {
       ?resource xyz:valueQuantity ?refusedQuantity . ?refusedQuantity xyz:value ?refusedWritten .
@@ -189,9 +186,45 @@ WHERE {
   BIND (COALESCE(?effective, ?periodStart, ?instant, "") AS ?performed)
   OPTIONAL { ?performedRow fhirr4:dateWritten ?performed ; fhirr4:dateRead ?performedDate ; fhirr4:dateReadIsPadded ?performedIsPadded }
 
-  OPTIONAL { ?resource xyz:note ?notes . ?notes ?noteSlot ?noteItem . ?noteItem xyz:text ?note }
-
   OPTIONAL { ?resource xyz:status ?status }
   BIND (IF(?performedIsPadded, ?performed, 1/0) AS ?performedDateWritten)
   BIND (IF(BOUND(?performedDateWritten), IRI(CONCAT(STR(?version), "#padded-resultClinicallyRelevantTime")), 1/0) AS ?performedDatePadded)
+
+  {
+    BIND (true AS ?once)
+  }
+  UNION
+  {
+    ?resource xyz:note ?notes . ?notes ?noteSlot ?noteItem . ?noteItem xyz:text ?note .
+  }
+  UNION
+  {
+    ?resource xyz:valueCodeableConcept ?answerConcept .
+    ?answerConcept xyz:coding ?answerCodings .
+    ?answerCodings ?answerSlot ?answerCoding .
+    ?answerCoding xyz:code ?answer .
+    OPTIONAL {
+      ?answerCoding xyz:system ?answerSystem .
+      VALUES ?answerScheme { fhirr4:codeSystemSnomedCt fhirr4:codeSystemLoinc }
+      ?answerScheme cascade:codingSystemUri ?answerSystemUri ;
+        void:uriSpace ?answerStem .
+      FILTER (?answerSystem = STR(?answerSystemUri))
+    }
+    BIND (IRI(CONCAT(?answerStem, ENCODE_FOR_URI(?answer))) AS ?resultCode)
+    BIND (IF(BOUND(?answerStem), 1/0, BNODE()) AS ?answerRefusal)
+    BIND (CONCAT("/valueCodeableConcept/coding/", STR(xsd:integer(STRAFTER(STR(?answerSlot), "#_")) - 1), "/code")
+          AS ?answerStep)
+  }
+  UNION
+  {
+    ?resource xyz:referenceRange ?laterRanges . ?laterRanges ?laterSlot ?laterRange .
+    FILTER (STRSTARTS(STR(?laterSlot), STR(rdf:_)) && ?laterSlot != rdf:_1)
+    ?laterRange xyz:text ?laterText .
+    BIND (BNODE() AS ?rangeRefusal)
+    BIND (CONCAT("/referenceRange/", STR(xsd:integer(STRAFTER(STR(?laterSlot), "#_")) - 1), "/text") AS ?rangeStep)
+  }
+  BIND (IF(BOUND(?once) && BOUND(?valueInteger) && ?valueRefused, BNODE(), 1/0) AS ?integerRefusal)
+  BIND (CONCAT(?topStep, ?containedStep, "/valueInteger") AS ?integerAt)
+  BIND (CONCAT(?topStep, ?containedStep, ?answerStep) AS ?answerAt)
+  BIND (CONCAT(?topStep, ?containedStep, ?rangeStep) AS ?rangeAt)
 }

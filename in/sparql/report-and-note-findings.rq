@@ -17,7 +17,7 @@ PREFIX fhirr4:  <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # text/html data the Bridge decodes; a text attachment after the first
 # narrative-text.rq carries, at its data; and each performer's or author's
 # reference from which report-and-note-performer.rq attributes the version to
-# no organization, for any reason, as lab-result-findings.rq reports a lab result's.
+# no organization, for any reason, as lab-result-performer.rq refuses a lab result's.
 
 CONSTRUCT {
   [] a oa:Annotation ;
