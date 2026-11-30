@@ -245,9 +245,6 @@
           "@id": "in/sparql/variant-interpretation-findings.rq"
         },
         {
-          "@id": "in/sparql/organization-findings.rq"
-        },
-        {
           "@id": "in/sparql/report-and-note-findings.rq"
         },
         {
@@ -431,9 +428,6 @@
         },
         {
           "@id": "in/sparql/variant-interpretation-findings.rq"
-        },
-        {
-          "@id": "in/sparql/organization-findings.rq"
         },
         {
           "@id": "in/sparql/report-and-note-findings.rq"
@@ -871,11 +865,6 @@
       "@id": "vocab/fhir-carried.txt",
       "@type": "File",
       "encodingFormat": "text/plain"
-    },
-    {
-      "@id": "in/sparql/organization-findings.rq",
-      "@type": "File",
-      "encodingFormat": "application/sparql-query"
     },
     {
       "@id": "in/sparql/report-and-note-findings.rq",

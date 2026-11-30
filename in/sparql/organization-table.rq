@@ -39,7 +39,7 @@ PREFIX fhirr4:  <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 #
 # What each Organization's version would carry is a row an item at a time,
 # "name", "identifier" or "address", a space, and what organization.rq writes:
-# an identifier as its type, a space and its value, so organization-findings.rq
+# an identifier as its type, a space and its value, so organization.rq
 # can tell whether an Organization whose record another gives the version of
 # holds anything that version lacks.
 
