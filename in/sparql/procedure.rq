@@ -21,7 +21,8 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # vocabulary's procedure date takes the low of a C-CDA effectiveTime, unless it
 # also carries a performedDateTime, which FHIR allows only one of and which wins
 # as the date the source states outright, and the start beside it is refused
-# at the start, holding it; the end has no term.
+# at the start, holding it; the end has no term, and is refused at the end,
+# holding it.
 # A date is read as date-table.rq reads it; one it pads keeps a
 # cascade:PaddedDateTime node, <version>#padded- and its property's local name,
 # holding what was written.
@@ -32,6 +33,7 @@ CONSTRUCT {
   ?paddedNode cascade:paddedDateTimeProperty ?p ;
     cascade:timeAsWritten ?writtenTime .
   ?refusal bridge:gap fhirr4:performedPeriodStartBesideDate ; bridge:at ?at ; sh:value ?besideStart .
+  ?endRefusal bridge:gap fhirr4:procedurePerformedPeriodEndNotCarried ; bridge:at ?endAt ; sh:value ?periodEnd .
 }
 WHERE {
   FILTER NOT EXISTS {
@@ -105,10 +107,16 @@ WHERE {
   }
   UNION
   {
+    ?resource xyz:performedPeriod ?endPeriod . ?endPeriod xyz:end ?periodEnd .
+  }
+  UNION
+  {
     ?resource xyz:status ?o .
     BIND (cascade:workflowStatus AS ?p)
   }
   BIND (IF(BOUND(?writtenTime), IRI(CONCAT(STR(?version), "#padded-", STRAFTER(STR(?p), "#"))), 1/0) AS ?paddedNode)
   BIND (IF(BOUND(?besideStart), BNODE(), 1/0) AS ?refusal)
   BIND (IF(BOUND(?besideStart), CONCAT(?topStep, ?containedStep, "/performedPeriod/start"), 1/0) AS ?at)
+  BIND (IF(BOUND(?periodEnd), BNODE(), 1/0) AS ?endRefusal)
+  BIND (IF(BOUND(?periodEnd), CONCAT(?topStep, ?containedStep, "/performedPeriod/end"), 1/0) AS ?endAt)
 }

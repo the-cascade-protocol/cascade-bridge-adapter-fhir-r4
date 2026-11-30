@@ -31,16 +31,19 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # interpretation is a record without a link where derivedFrom names no variant,
 # more than one, or anything else beside one, and then each reference of
 # derivedFrom is refused at the reference, holding it, or, where derivedFrom
-# has none, each code of the IG's own system at the code. A reference that is
-# not to an Observation, and a reference to a contained resource, are not read.
+# is missing or empty, each code of the IG's own system at the code. A reference that is
+# not to an Observation, and a reference to a contained resource, are not read:
+# beside a link they are refused at the reference, holding it, and an item with
+# no reference always at the item, holding its identifier's value, else its display.
 #
 # The lab is the organization record of the one Organization its performer
 # names, as organization-table.rq resolves the reference and organization.rq,
 # or organization-from-server.rq for an Organization from a server, names the
 # record; a performer that is no Organization of the document, or one with no
 # identifier to name it by and not from a server, is not read, and where performers name no
-# record, or more than one, the interpretation is attributed to none, and each
-# performer's reference is refused at the reference, holding it.
+# record, or more than one, the interpretation is attributed to none. Each
+# performer's reference that does not name the one record it is attributed to,
+# every one where it is attributed to none, is refused at the reference, holding it.
 
 CONSTRUCT {
   ?version cascade:acmgClassification ?classification ;
@@ -287,16 +290,26 @@ WHERE {
   {
     ?resource xyz:derivedFrom ?linkDerivedFrom .
     ?linkDerivedFrom ?linkSlot ?linkItem .
-    ?linkItem xyz:reference ?written .
-    BIND (CONCAT("/derivedFrom/", STR(xsd:integer(STRAFTER(STR(?linkSlot), "#_")) - 1), "/reference") AS ?step)
-    BIND (fhirr4:interpretationVariantLink AS ?candidate)
+    FILTER (STRSTARTS(STR(?linkSlot), STR(rdf:_)))
+    OPTIONAL { ?linkItem xyz:reference ?linkReference }
+    OPTIONAL { ?linkItem xyz:identifier ?linkIdentifier . ?linkIdentifier xyz:value ?linkIdentifierValue }
+    OPTIONAL { ?linkItem xyz:display ?linkDisplay }
+    BIND (REPLACE(?linkReference, "/_history/[A-Za-z0-9.-]{1,64}$", "") AS ?linkBare)
+    BIND (COALESCE(STRSTARTS(?linkReference, "urn:uuid:") || REGEX(?linkBare, "^Observation/[A-Za-z0-9.-]{1,64}$")
+                   || REGEX(?linkBare, "^[A-Za-z][A-Za-z0-9+.-]*://[^/]+(/.*)?/Observation/[A-Za-z0-9.-]{1,64}$"), false)
+          AS ?linkRead)
+    BIND (COALESCE(?linkReference, ?linkIdentifierValue, ?linkDisplay) AS ?written)
+    BIND (CONCAT("/derivedFrom/", STR(xsd:integer(STRAFTER(STR(?linkSlot), "#_")) - 1), IF(BOUND(?linkReference), "/reference", ""))
+          AS ?step)
+    BIND (IF(BOUND(?linkReference), fhirr4:interpretationVariantLink, fhirr4:derivedFromNotCarried) AS ?candidate)
+    BIND (BOUND(?linkReference) && !?linkRead AS ?linkUnread)
   }
   UNION
   {
     FILTER NOT EXISTS {
       ?resource xyz:derivedFrom ?anyDerivedFrom .
       ?anyDerivedFrom ?anySlot ?anyItem .
-      ?anyItem xyz:reference ?anyReference
+      FILTER (STRSTARTS(STR(?anySlot), STR(rdf:_)))
     }
     ?resource xyz:code ?codeConcept . ?codeConcept xyz:coding ?codeCodings . ?codeCodings ?codeSlot ?codeCoding .
     ?codeCoding xyz:system "http://hl7.org/fhir/uv/genomics-reporting/CodeSystem/tbd-codes-cs" ;
@@ -309,12 +322,35 @@ WHERE {
     ?resource xyz:performer ?refusedPerformers .
     ?refusedPerformers ?refusedPerformerSlot ?refusedPerformer .
     ?refusedPerformer xyz:reference ?written .
+    BIND (REPLACE(?written, "/_history/[A-Za-z0-9.-]{1,64}$", "") AS ?performerTarget)
     BIND (CONCAT("/performer/", STR(xsd:integer(STRAFTER(STR(?refusedPerformerSlot), "#_")) - 1), "/reference") AS ?step)
     BIND (fhirr4:performerCarriedOnlyAsOneOrganizationRecord AS ?candidate)
   }
-  BIND (IF(?candidate = fhirr4:interpretationClassification, !?answered || COALESCE(?classDistinct > 1, false),
-           IF(?candidate = fhirr4:interpretationVariantLink, !?linked, !?attributed)) AS ?refused)
-  BIND (IF(?refused, ?candidate, 1/0) AS ?gap)
+  BIND (IF(COALESCE(?linkUnread, false) && ?linked, fhirr4:derivedFromNotCarried, ?candidate) AS ?refusedAs)
+  BIND (IF(?refusedAs = fhirr4:interpretationClassification, !?answered || COALESCE(?classDistinct > 1, false),
+        IF(?refusedAs = fhirr4:interpretationVariantLink, !?linked,
+        IF(?refusedAs = fhirr4:derivedFromNotCarried, true,
+        IF(?attributed,
+           NOT EXISTS {
+             ?namingRow fhirr4:organizationReferenceFrom ?resourcePointer ;
+               fhirr4:organizationReferenceTo ?performerTarget ;
+               fhirr4:organizationScope ?namingScope .
+             ?namedHeld fhirr4:organizationAt ?namedPointer ;
+               fhirr4:organizationKey ?performerTarget ;
+               fhirr4:organizationScope ?namingScope .
+             FILTER NOT EXISTS {
+               ?namedRival fhirr4:organizationAt ?namedRivalPointer ;
+                 fhirr4:organizationKey ?performerTarget ;
+                 fhirr4:organizationScope ?namingScope .
+               FILTER (?namedRivalPointer != ?namedPointer)
+             }
+             { ?namedRow fhirr4:organizationAt ?namedPointer ; fhirr4:organizationIdentifierSystem ?namedSystem }
+             UNION
+             { ?namedFromServer fhirr4:organizationAt ?namedPointer ; fhirr4:organizationIdOnServer ?namedId .
+               bridge:thisDocument cascade:serverBaseUrl ?namedServer }
+           },
+           true)))) AS ?refused)
+  BIND (IF(?refused, ?refusedAs, 1/0) AS ?gap)
   BIND (IF(BOUND(?gap), CONCAT(?topStep, ?containedStep, ?step), 1/0) AS ?at)
   BIND (IF(BOUND(?gap), BNODE(), 1/0) AS ?refusal)
 }

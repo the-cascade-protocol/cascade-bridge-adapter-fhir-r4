@@ -57,6 +57,6 @@ WHERE {
   FILTER (STRSTARTS(STR(?slot), STR(rdf:_)))
   OPTIONAL { ?item xyz:value ?value }
   BIND ("/identifier/" AS ?list)
-  BIND (fhirr4:identifierCarriedForLabResultsAndOrganizationsOnly AS ?gap)
+  BIND (fhirr4:businessIdentifierNotCarried AS ?gap)
   BIND (CONCAT(?resourceStep, ?list, STR(xsd:integer(STRAFTER(STR(?slot), "#_")) - 1)) AS ?pointer)
 }

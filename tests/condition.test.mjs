@@ -34,18 +34,22 @@ test("Condition/clinicalStatus/coding/code is clinicalStatus", () => {
   assert.deepEqual(version["cascade:clinicalStatus"], [source.clinicalStatus.coding[0].code]);
 });
 
-test("Condition/clinicalStatus/coding/system: a code of any other system is not carried", () => {
-  const other = convert(change(source, "clinicalStatus.coding[0].system", "http://example.org/statuses"));
+test("Condition/clinicalStatus/coding/system: a code of any other system is not carried, and is reported", () => {
+  const other = convert(change(source, "clinicalStatus.coding[0].system", "http://example.org/statuses"), { facts });
   assert.equal(other.version["cascade:clinicalStatus"], undefined);
+  const code = source.clinicalStatus.coding[0].code;
+  assert.deepEqual(other.notes["/clinicalStatus/coding/0/code"], { "fhirr4:statusCodeOutsideItsSystem": code });
 });
 
 test("Condition/verificationStatus/coding/code is verificationStatus", () => {
   assert.deepEqual(version["cascade:verificationStatus"], [source.verificationStatus.coding[0].code]);
 });
 
-test("Condition/verificationStatus/coding/system: a code of any other system is not carried", () => {
-  const other = convert(change(source, "verificationStatus.coding[0].system", "http://example.org/statuses"));
+test("Condition/verificationStatus/coding/system: a code of any other system is not carried, and is reported", () => {
+  const other = convert(change(source, "verificationStatus.coding[0].system", "http://example.org/statuses"), { facts });
   assert.equal(other.version["cascade:verificationStatus"], undefined);
+  const code = source.verificationStatus.coding[0].code;
+  assert.deepEqual(other.notes["/verificationStatus/coding/0/code"], { "fhirr4:statusCodeOutsideItsSystem": code });
 });
 
 test("Condition/category/coding/code: the first is conditionCategory; a later one is reported, not carried", () => {
@@ -55,9 +59,12 @@ test("Condition/category/coding/code: the first is conditionCategory; a later on
   assert.deepEqual(notes["/category/1"], repeated);
 });
 
-test("Condition/category/coding/system: a code of any other system is not carried", () => {
-  const other = convert(change(source, "category", [{ coding: [{ system: "http://example.org/c", code: "x1" }] }]));
+test("Condition/category/coding/system: a code of any other system is not carried; each such category is reported", () => {
+  const others = [{ coding: [{ system: "http://example.org/c", code: "x1" }] }, { coding: [{ system: "http://example.org/c", code: "x2" }] }];
+  const other = convert(change(source, "category", others), { facts });
   assert.equal(other.version["cascade:conditionCategory"], undefined);
+  assert.deepEqual(other.notes["/category/0"], { "fhirr4:conditionCategoryOutsideConditionCategorySystem": "x1" });
+  assert.deepEqual(other.notes["/category/1"], { "fhirr4:conditionCategoryOutsideConditionCategorySystem": "x2" });
 });
 
 test("Condition/code/extension: a data-absent-reason says why there is no conditionCode", () => {
@@ -250,11 +257,15 @@ test("A Condition's code in v3 NullFlavor says why there is no conditionCode, as
   assert.deepEqual(absent.absent, { "cascade:conditionCode": "https://ns.cascadeprotocol.org/codes/nullflavor/UNK" });
 });
 
-test("A Condition's absent-reason code is no reason beside a real code: the real one is carried", () => {
+test("A Condition's absent-reason code is no reason beside a real code: the real one is carried, the reason reported", () => {
   const unknown = { system: "http://terminology.hl7.org/CodeSystem/data-absent-reason", code: "unknown" };
-  const beside = convert(change(source, "code.coding", [unknown, { system: SNOMED, code: "38341003" }]));
+  const beside = convert(change(source, "code.coding", [unknown, { system: SNOMED, code: "38341003" }]), { facts });
   assert.deepEqual(beside.version["cascade:conditionCode"], ["http://snomed.info/id/38341003"]);
   assert.deepEqual(beside.absent, {});
+  assert.deepEqual(beside.notes["/code/coding/0/code"], { "fhirr4:absentReasonNotCarried": "unknown" });
+  assert.deepEqual(beside.notes["/code/coding/0/system"], { "fhirr4:absentReasonNotCarried": unknown.system });
+  const extended = convert(change(source, "code", { extension: [ABSENT_REASON], coding: [{ system: SNOMED, code: "38341003" }] }), { facts });
+  assert.deepEqual(extended.notes["/code/extension/0/valueCode"], { "fhirr4:absentReasonNotCarried": "unknown" });
 });
 
 test("A Condition's data-absent-reason code that the system does not define is reported, not carried", () => {
@@ -308,9 +319,10 @@ test("A Condition's category after the first, with a coding of another system, i
   assert.deepEqual(later.notes["/category/1"], { "fhirr4:conditionOrAllergyCategoryRepeated": "439401001" });
 });
 
-test("A Condition's category given as text alone is not carried", () => {
+test("A Condition's category given as text alone is not carried, and is reported holding its text", () => {
   const texted = convert(change(source, "category", [{ text: "Problem" }]), { facts });
   assert.equal(texted.version["cascade:conditionCategory"], undefined);
+  assert.deepEqual(texted.notes["/category/0"], { "fhirr4:conditionCategoryOutsideConditionCategorySystem": "Problem" });
 });
 
 test("A Condition's category text beside a coding is that coding's label, and is not reported", () => {
@@ -319,14 +331,16 @@ test("A Condition's category text beside a coding is that coding's label, and is
   assert.equal(labelled.notes["/category/0/text"], undefined);
 });
 
-test("A Condition's identifier is not carried", () => {
+test("A Condition's identifier is not carried, and is reported holding its value", () => {
   const identified = convert(change(source, "identifier", [{ system: "urn:oid:1.2.3.4", value: "ID-77" }]), { facts });
   assert.deepEqual(identified.version, version);
+  assert.deepEqual(identified.notes["/identifier/0"], { "fhirr4:businessIdentifierNotCarried": "ID-77" });
 });
 
-test("A Condition's recordedDate is not carried", () => {
+test("A Condition's recordedDate is not carried, and is reported holding it", () => {
   const recorded = convert(change(source, "recordedDate", "2022-01-01"), { facts });
   assert.deepEqual(recorded.version, version);
+  assert.deepEqual(recorded.notes["/recordedDate"], { "fhirr4:conditionRecordedDateNotCarried": "2022-01-01" });
 });
 
 test("A Condition with no id is named by what it holds: same content, same record; other, another", () => {

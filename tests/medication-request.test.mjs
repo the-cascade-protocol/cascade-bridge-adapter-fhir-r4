@@ -274,6 +274,19 @@ test("Dosage/route/coding/code is the route code, trimmed of whitespace; every c
   assert.deepEqual(routes["cascade:dosageRouteCode"], ids);
 });
 
+test("A route coding with no system, a system no row reads, or no code or a blank one is reported, not carried", () => {
+  const codings = [{ code: "26643006" }, { system: SNOMED }, { system: "meridian-routes", code: "PO" }, { system: SNOMED, code: " " }];
+  const made = convert(change(source, `${DOSAGE}.route.coding`, codings), { facts });
+  assert.deepEqual(made.notes["/dosageInstruction/0/route/coding/0/code"], { "fhirr4:codingNotCarried": "26643006" });
+  assert.deepEqual(made.notes["/dosageInstruction/0/route/coding/1/system"], { "fhirr4:codingNotCarried": SNOMED });
+  assert.deepEqual(made.notes["/dosageInstruction/0/route/coding/2/system"], { "fhirr4:codingNotCarried": "meridian-routes" });
+  assert.deepEqual(made.notes["/dosageInstruction/0/route/coding/2/code"], { "fhirr4:codingNotCarried": "PO" });
+  assert.deepEqual(made.notes["/dosageInstruction/0/route/coding/3/code"], { "fhirr4:codingNotCarried": " " });
+  const dosage = made.node(made.version["cascade:structuredDosage"]);
+  assert.equal(dosage["cascade:dosageRouteCode"], undefined);
+  assert.equal(dosage["cascade:dosageRouteCodeInOtherSystem"], undefined);
+});
+
 test("Dosage/doseAndRate/doseQuantity/system: a unit code is a ucumUnit only where the system is UCUM's", () => {
   assert.deepEqual(doseOf(source)["cascade:ucumUnit"], ["{tbl}"]);
   assert.equal(doseOf(change(source, `${DOSE}.system`, "http://example.org/units"))["cascade:ucumUnit"], undefined);
@@ -366,6 +379,16 @@ test("Dosage/doseAndRate/doseQuantity after the first is reported, not carried",
   assert.deepEqual(note, { "fhirr4:doseQuantityNotCarried": "3" });
 });
 
+test("A dose quantity after the first holding only a system or only a comparator is reported, not carried", () => {
+  const doses = [source.dosageInstruction[0].doseAndRate[0], { doseQuantity: { system: UCUM } }, { doseQuantity: { comparator: "<" } }];
+  const later = convert(change(source, `${DOSAGE}.doseAndRate`, doses), { facts });
+  assert.deepEqual(later.notes["/dosageInstruction/0/doseAndRate/1/doseQuantity"], { "fhirr4:doseQuantityNotCarried": UCUM });
+  assert.deepEqual(later.notes["/dosageInstruction/0/doseAndRate/2/doseQuantity"], { "fhirr4:doseQuantityNotCarried": "<" });
+  const dosage = later.node(later.version["cascade:structuredDosage"]);
+  assert.equal(dosage["cascade:dosageDoseQuantity"].length, 1);
+  assert.deepEqual(later.node(dosage["cascade:dosageDoseQuantity"])["cascade:decimalValue"], ["1^^xsd:decimal"]);
+});
+
 test("Dosage/doseAndRate/doseQuantity with a comparator is reported at the dose quantity, holding it", () => {
   const bounded = convert(change(source, `${DOSE}.comparator`, ">"), { facts });
   const note = bounded.notes["/dosageInstruction/0/doseAndRate/0/doseQuantity"];
@@ -445,6 +468,12 @@ test("MedicationRequest/courseOfTherapyType/coding/code outside the three, or af
   const [second, third] = ["1", "2"].map((n) => later.notes[`/courseOfTherapyType/coding/${n}/code`]);
   assert.deepEqual(second, { "fhirr4:courseOfTherapyTypeNotMapped": "seasonal" });
   assert.deepEqual(third, { "fhirr4:courseOfTherapyTypeNotMapped": "short" });
+});
+
+test("A course-of-therapy coding with no code is reported at its system, not carried", () => {
+  const uncoded = convert(change(source, "courseOfTherapyType.coding", [{ system: COURSE }]), { facts });
+  assert.deepEqual(uncoded.notes["/courseOfTherapyType/coding/0/system"], { "fhirr4:courseOfTherapyTypeNotMapped": COURSE });
+  assert.equal(uncoded.version["cascade:courseOfTherapyType"], undefined);
 });
 
 test("MedicationRequest/dispenseRequest/numberOfRepeatsAllowed that is no whole number is reported", () => {

@@ -13,6 +13,7 @@ const { version, record, arrival, notes, node } = convert(source, { facts });
 const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
 const LOINC = "http://loinc.org";
 const ONLY_ONE_ORGANIZATION = "fhirr4:performerCarriedOnlyAsOneOrganizationRecord";
+const NOTE_PART_NOT_CARRIED = "fhirr4:noteCategoryContextAndCustodianNotCarried";
 const ABSENT_REASON = { url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: "unknown" };
 const UNKNOWN = "https://ns.cascadeprotocol.org/codes/data-absent-reason/unknown";
 const IHE_FORMATS = "http://ihe.net/fhir/ValueSet/IHE.FormatCode.codesystem";
@@ -289,9 +290,10 @@ test("DocumentReference/type/coding/code that is missing is not carried, and is 
   assert.deepEqual(codeless.notes["/type/coding/0/system"], { "fhirr4:codingNotCarried": LOINC });
 });
 
-test("DocumentReference/custodian is not carried", () => {
+test("DocumentReference/custodian is not carried, and is reported at the custodian", () => {
   const kept = convert(change(source, "custodian", { reference: "Organization/keeper" }), { facts });
-  assert.deepEqual(kept.version["prov:wasAttributedTo"], version["prov:wasAttributedTo"]);
+  assert.deepEqual(kept.version, version);
+  assert.deepEqual(kept.notes["/custodian"], { [NOTE_PART_NOT_CARRIED]: "Organization/keeper" });
 });
 
 test("DocumentReference/custodian naming a contained Organization makes no record of it, and reports it", () => {
@@ -300,19 +302,30 @@ test("DocumentReference/custodian naming a contained Organization makes no recor
   assert.deepEqual(convert(kept, { facts }).notes["/contained/0"], { "fhirr4:resourceTypeNotMapped": "Organization" });
 });
 
-test("DocumentReference/context/encounter is not carried", () => {
-  const visited = convert(change(source, "context", { encounter: [{ reference: "Encounter/e1" }] }), { facts });
+test("DocumentReference/context/encounter and practiceSetting are not carried, and are reported holding a reference or code", () => {
+  const setting = { coding: [{ system: "http://snomed.info/sct", code: "394802001" }] };
+  const visited = convert(change(source, "context", { encounter: [{ reference: "Encounter/e1" }], practiceSetting: setting }), { facts });
   assert.deepEqual(visited.version, version);
+  assert.deepEqual(visited.notes["/context/encounter"], { [NOTE_PART_NOT_CARRIED]: "Encounter/e1" });
+  assert.deepEqual(visited.notes["/context/practiceSetting"], { [NOTE_PART_NOT_CARRIED]: "394802001" });
 });
 
-test("DocumentReference/context/period is not carried", () => {
+test("DocumentReference/context/period, the date of service, is not carried, and is reported at its start", () => {
   const during = convert(change(source, "context", { period: { start: "2026-08-20T13:30:00Z" } }), { facts });
   assert.deepEqual(during.version, version);
+  assert.deepEqual(during.notes["/context/period/start"], { [NOTE_PART_NOT_CARRIED]: "2026-08-20T13:30:00Z" });
 });
 
-test("DocumentReference/identifier is not carried", () => {
+test("DocumentReference/category is not carried, and is reported holding its first code", () => {
+  const sorted = convert(change(source, "category", [{ coding: [{ system: "http://loinc.org", code: "47039-3" }] }]), { facts });
+  assert.deepEqual(sorted.version, version);
+  assert.deepEqual(sorted.notes["/category/0"], { [NOTE_PART_NOT_CARRIED]: "47039-3" });
+});
+
+test("DocumentReference/identifier is not carried, and is reported holding its value", () => {
   const identified = convert(change(source, "identifier", [{ system: "urn:example", value: "d-1" }]), { facts });
   assert.deepEqual(identified.version, convert(change(source, "identifier", undefined), { facts }).version);
+  assert.deepEqual(identified.notes["/identifier/0"], { "fhirr4:businessIdentifierNotCarried": "d-1" });
 });
 
 // This test holds a suspected defect: an empty type/text should not hide a coding's display.

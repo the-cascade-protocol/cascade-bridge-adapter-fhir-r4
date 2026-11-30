@@ -194,9 +194,11 @@ test("Observation/effectivePeriod/start is the time where there is no effectiveD
   assert.deepEqual(spanned.version[TIME], ["2026-04-14T08:00:00Z^^xsd:dateTime"]);
 });
 
-test("Observation/effectivePeriod/start: its end is not carried", () => {
-  const spanned = convert(change(undated, "effectivePeriod", { end: "2026-04-14T09:00:00Z" }));
+test("Observation/effectivePeriod/start: its end is not carried, and is reported holding it", () => {
+  const spanned = convert(change(undated, "effectivePeriod", { end: "2026-04-14T09:00:00Z" }), { facts });
   assert.equal(JSON.stringify(spanned.version).includes("2026-04-14T09:00:00Z"), false);
+  const reported = { "fhirr4:labResultEffectivePeriodEndNotCarried": "2026-04-14T09:00:00Z" };
+  assert.deepEqual(spanned.notes["/effectivePeriod/end"], reported);
 });
 
 test("Observation/effectiveInstant is resultClinicallyRelevantTime where there is no effectiveDateTime", () => {

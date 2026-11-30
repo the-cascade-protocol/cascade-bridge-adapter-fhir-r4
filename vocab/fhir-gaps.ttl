@@ -87,8 +87,8 @@ fhirr4:medicationDosageRepeated a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
-fhirr4:variantDerivedFromNotCarried a skos:Concept ;
-  skos:prefLabel "A variant references the resources it is derived from, and no Cascade predicate carries the link; a diagnostic implication's link to a variant is carried."@en ;
+fhirr4:derivedFromNotCarried a skos:Concept ;
+  skos:prefLabel "A variant references the resources it is derived from, or a diagnostic implication, beside its variant, a resource that is no Observation, a contained one or one named by identifier alone, and no Cascade predicate carries the link; a diagnostic implication's link to a variant is carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:noPredicate .
 
@@ -103,6 +103,21 @@ fhirr4:conditionOrAllergyCategoryRepeated a skos:Concept ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
+
+fhirr4:conditionCategoryOutsideConditionCategorySystem a skos:Concept ;
+  skos:prefLabel "No category of a condition has a coding of FHIR's condition-category system, and only such a coding is carried as a condition's category, so none of its categories is carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:valueNotMapped .
+
+fhirr4:allergenOrManifestationCodeOutsideSystemsRead a skos:Concept ;
+  skos:prefLabel "A coding of an allergy's code in a system other than RxNorm or SNOMED CT, or of a reaction's manifestation in one other than SNOMED CT, or in none, is not carried as a code; a text is, and of an allergy's code with no text the first display."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss .
+
+fhirr4:statusCodeOutsideItsSystem a skos:Concept ;
+  skos:prefLabel "A coding of an allergy's or a condition's clinical or verification status is in a system other than FHIR's own for that status, or in none, so it is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:valueNotMapped .
 
 fhirr4:allergyReactionSeverityRepeated a skos:Concept ;
   skos:prefLabel "An allergy states a severity for more than one reaction, and an allergy has one severity: only the first severity its reactions state is carried."@en ;
@@ -214,8 +229,8 @@ fhirr4:performerCarriedOnlyAsOneOrganizationRecord a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
-fhirr4:identifierCarriedForLabResultsAndOrganizationsOnly a skos:Concept ;
-  skos:prefLabel "A variant's or a diagnostic implication's business identifiers are not carried: an Observation's are carried for a lab result alone, which the matcher compares within one organization."@en ;
+fhirr4:businessIdentifierNotCarried a skos:Concept ;
+  skos:prefLabel "A condition's, a variant's, a diagnostic implication's, a report's or a note's business identifiers are not carried: an Observation's are carried for a lab result alone, which the matcher compares within one organization, and of a note only its master identifier is."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -251,7 +266,7 @@ fhirr4:userSelectedNotCarried a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:codingNotCarried a skos:Concept ;
-  skos:prefLabel "A coding of a lab result's test, a medication's drug, a condition, a procedure, a report's code or category or a note's type states no system, a system that is no absolute URI or holds a character an IRI may not, or no code, or a code of blanks, so its code is not carried; nor is a code of a report's conclusion in a system with no stem for its IRIs."@en ;
+  skos:prefLabel "A coding of a lab result's test, a medication's drug or a dosage's route, a condition, a procedure, a report's code or category or a note's type states no system, a system that is no absolute URI or holds a character an IRI may not, or no code, or a code of blanks, so its code is not carried; nor is a code of a report's conclusion in a system with no stem for its IRIs, nor a coding of an allergy's code or a reaction's manifestation that states no code."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -273,7 +288,7 @@ fhirr4:expectedSupplyDurationBound a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:courseOfTherapyTypeNotMapped a skos:Concept ;
-  skos:prefLabel "A prescription's course of therapy is a coding in a system other than FHIR's medicationrequest-course-of-therapy, a code that system does not define, or a second coding in that system (a course holds one, the first), so it is not carried."@en ;
+  skos:prefLabel "A prescription's course of therapy is a coding in a system other than FHIR's medicationrequest-course-of-therapy, a coding with no code, a code that system does not define, or a second coding in that system (a course holds one, the first), so it is not carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:valueNotMapped ;
   sh:resultSeverity sh:Warning .
@@ -352,6 +367,41 @@ fhirr4:performedPeriodStartBesideDate a skos:Concept ;
   skos:prefLabel "A procedure states a period's start beside a performed date, which FHIR allows only one of: the performed date is the procedure's date, the start is not carried, and no Cascade term carries it, whether or not it is a date FHIR allows."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
+
+fhirr4:reportEffectivePeriodEndNotCarried a skos:Concept ;
+  skos:prefLabel "A report's effective time is one time, its effectiveDateTime, else its effective period's start: the period's end is not carried, and no Cascade term carries it, whether or not it is a date FHIR allows."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss .
+
+fhirr4:reportEffectivePeriodStartBesideDateTime a skos:Concept ;
+  skos:prefLabel "A report states an effective period's start beside an effectiveDateTime, which FHIR allows only one of: the effectiveDateTime is the report's effective time, the start is not carried, and no Cascade term carries it, whether or not it is a date FHIR allows."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss .
+
+fhirr4:procedurePerformedPeriodEndNotCarried a skos:Concept ;
+  skos:prefLabel "A procedure is dated by its performed date, else its performed period's start: the period's end is not carried, and no Cascade term carries it, whether or not it is a date FHIR allows."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss .
+
+fhirr4:labResultEffectivePeriodEndNotCarried a skos:Concept ;
+  skos:prefLabel "A lab result's clinically relevant time is one time, its effectiveDateTime, else its effective period's start, else its effectiveInstant: the period's end is not carried, and no Cascade term carries it, whether or not it is a date FHIR allows."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss .
+
+fhirr4:conditionRecordedDateNotCarried a skos:Concept ;
+  skos:prefLabel "A condition's recorded date, when it was first recorded, is not carried: no Cascade predicate of a condition carries it, whether or not it is a date FHIR allows."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:noPredicate .
+
+fhirr4:vaccinationRouteCodingNotCarried a skos:Concept ;
+  skos:prefLabel "An immunization's route coding is not carried as a code, its code and its system with it: no Cascade predicate holds a vaccination's route code, and only the route's text, else its first coding's display, is carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:noPredicate .
+
+fhirr4:noteCategoryContextAndCustodianNotCarried a skos:Concept ;
+  skos:prefLabel "A note's categories, its custodian, and the context it was written in, its period of service, encounter, events, facility, practice setting, source patient and related documents, are not carried: no Cascade predicate of a note carries them."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:noPredicate .
 
 fhirr4:observationComponentDataNotCarried a skos:Concept ;
   skos:prefLabel "An Observation's component carries a coding whose code or display no Cascade predicate carries."@en ;

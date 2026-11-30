@@ -1,5 +1,6 @@
+PREFIX rdf:      <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX xsd:      <http://www.w3.org/2001/XMLSchema#>
-PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
+PREFIX fx:      <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
 PREFIX sh:       <http://www.w3.org/ns/shacl#>
 PREFIX bridge:   <https://ns.cascadeprotocol.org/bridge/v1-draft#>
@@ -21,7 +22,9 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # read as date-table.rq reads it and padded as lab-result.rq pads a lab
 # result's; the time it was issued, an instant, to the second, is its
 # cascade:reportIssuedTime, never its effective time, and one that is not is
-# refused at the issued time, holding it. Its results
+# refused at the issued time, holding it. The effective period's end, its
+# start beside an effectiveDateTime, and each identifier are not carried, and
+# are refused where they stand, holding the date or the identifier's value. Its results
 # are report-results.rq's, its performer report-and-note-performer.rq's, its
 # attachments and text attachments.rq's. Any other coding not carried is
 # reported by code-findings.rq.
@@ -33,6 +36,7 @@ CONSTRUCT {
     cascade:timeAsWritten ?written .
   ?issuedRefusal bridge:gap fhirr4:dateNotCarried ; bridge:at ?issuedAt ; sh:value ?issuedRefused .
   ?conclusionRefusal bridge:gap fhirr4:codingNotCarried ; bridge:at ?conclusionAt ; sh:value ?conclusionRefused .
+  ?refusal bridge:gap ?gap ; bridge:at ?at ; sh:value ?refused .
 }
 WHERE {
   FILTER NOT EXISTS {
@@ -159,6 +163,24 @@ WHERE {
     BIND (CONCAT("/conclusionCode/", STR(xsd:integer(STRAFTER(STR(?conclusionSlot), "#_")) - 1),
                  "/coding/", STR(xsd:integer(STRAFTER(STR(?conclusionCodingSlot), "#_")) - 1), "/code") AS ?conclusionStep)
   }
+  UNION
+  {
+    ?resource xyz:effectivePeriod ?refusedPeriod . ?refusedPeriod ?refusedSide ?refused .
+    VALUES ?refusedSide { xyz:start xyz:end }
+    FILTER (?refusedSide = xyz:end || EXISTS { ?resource xyz:effectiveDateTime ?besideTime })
+    BIND (IF(?refusedSide = xyz:end, fhirr4:reportEffectivePeriodEndNotCarried, fhirr4:reportEffectivePeriodStartBesideDateTime) AS ?gap)
+    BIND (CONCAT("/effectivePeriod/", STRAFTER(STR(?refusedSide), "data/")) AS ?step)
+  }
+  UNION
+  {
+    ?resource xyz:identifier ?identifiers . ?identifiers ?identifierSlot ?identifier .
+    FILTER (STRSTARTS(STR(?identifierSlot), STR(rdf:_)))
+    OPTIONAL { ?identifier xyz:value ?refused }
+    BIND (fhirr4:businessIdentifierNotCarried AS ?gap)
+    BIND (CONCAT("/identifier/", STR(xsd:integer(STRAFTER(STR(?identifierSlot), "#_")) - 1)) AS ?step)
+  }
+  BIND (IF(BOUND(?gap), BNODE(), 1/0) AS ?refusal)
+  BIND (IF(BOUND(?gap), CONCAT(?topStep, ?containedStep, ?step), 1/0) AS ?at)
   BIND (IF(BOUND(?written), IRI(CONCAT(STR(?version), "#padded-reportEffectiveTime")), 1/0) AS ?padded)
   BIND (IF(BOUND(?issuedRefused), BNODE(), 1/0) AS ?issuedRefusal)
   BIND (IF(BOUND(?issuedRefused), CONCAT(?topStep, ?containedStep, "/issued"), 1/0) AS ?issuedAt)
