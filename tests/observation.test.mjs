@@ -508,11 +508,12 @@ test("Observation/referenceRange/low/code of two ranges typed normal: neither is
   assert.deepEqual(ranged.notes["/referenceRange/1/low/value"], { [RANGE_REPEATED]: "1" });
 });
 
-test("Observation/referenceRange/low/code of the normal range, its high bound refused, is reported", () => {
+test("Observation/referenceRange/low/code of the normal range, its high bound refused, is left to that refusal", () => {
   const compared = { ...typed("normal"), high: { value: 2, comparator: ">" } };
   const ranged = changed("referenceRange", [critical, compared]);
   assert.equal(ranged.version["cascade:referenceRangeLow"], undefined);
-  assert.deepEqual(ranged.notes["/referenceRange/1/low/value"], { [RANGE_REPEATED]: "1" });
+  assert.equal(ranged.notes["/referenceRange/1/low/value"], undefined);
+  assert.equal(ranged.notes["/referenceRange/1/high/comparator"][BOUND_COMPARATOR], ">");
 });
 
 // Beyond the list: what the mapping decides that the list does not say.
