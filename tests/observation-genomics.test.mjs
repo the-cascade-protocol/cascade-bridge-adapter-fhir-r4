@@ -201,9 +201,15 @@ test("Observation/derivedFrom/reference to an Observation that is no variant lin
   assert.deepEqual(toLab.notes[AT_DERIVED], { [LINK]: URN(3) });
 });
 
-test("Observation/derivedFrom/reference to a variant beside one to another kind of resource names the variant", () => {
-  const beside = change(implicationSource, "derivedFrom[1]", { reference: "MolecularSequence/seq-1" });
-  assert.deepEqual(convert(beside, { facts }).version[SUBJECT_VARIANT], [variant.record.id]);
+test("Observation/derivedFrom/reference to a variant beside items it does not read names the variant; they are reported", () => {
+  const unread = [{ reference: "MolecularSequence/seq-1" }, { reference: "#seq" }, { identifier: { value: "s-1" } }];
+  const beside = convert(change(implicationSource, "derivedFrom", [...implicationSource.derivedFrom, ...unread]), { facts });
+  assert.deepEqual(beside.version, implication.version);
+  const reported = (value) => ({ "fhirr4:variantDerivedFromNotCarried": value });
+  assert.deepEqual(beside.notes["/derivedFrom/1/reference"], reported("MolecularSequence/seq-1"));
+  assert.deepEqual(beside.notes["/derivedFrom/2/reference"], reported("#seq"));
+  assert.deepEqual(beside.notes["/derivedFrom/3"], reported("s-1"));
+  assert.equal(beside.notes["/derivedFrom/0/reference"], undefined);
 });
 
 test("Observation/derivedFrom with an identifier and no reference names no variant, and is reported", () => {
@@ -224,9 +230,13 @@ test("Observation/performer/reference to an Organization the document names as c
   assert.deepEqual(entryAt(document, 0).version[ATTRIBUTED], [entryAt(document, 1).record.id]);
 });
 
-test("Observation/performer/reference to a urn:uuid that no entry holds is passed over beside one that is held", () => {
-  const bundle = performedBy(URN(9), URN(5));
-  assert.deepEqual(entryAt(bundle, 0).version[ATTRIBUTED], [entryAt(bundle, 1).record.id]);
+test("Observation/performer/reference to a urn:uuid no entry holds, or a Practitioner, is passed over beside one that is held, and reported", () => {
+  const bundle = performedBy(URN(9), URN(5), "Practitioner/p1");
+  const attributed = entryAt(bundle, 0);
+  assert.deepEqual(attributed.version[ATTRIBUTED], [entryAt(bundle, 1).record.id]);
+  assert.deepEqual(attributed.notes["/resource/performer/0/reference"], { [ONLY_ONE_ORGANIZATION]: URN(9) });
+  assert.equal(attributed.notes["/resource/performer/1/reference"], undefined);
+  assert.deepEqual(attributed.notes["/resource/performer/2/reference"], { [ONLY_ONE_ORGANIZATION]: "Practitioner/p1" });
 });
 
 test("Observation/performer/reference to the urn:uuids of two Organizations' entries attributes it to none, and is reported, each", () => {

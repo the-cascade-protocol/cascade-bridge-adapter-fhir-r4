@@ -88,7 +88,7 @@ fhirr4:medicationDosageRepeated a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:variantDerivedFromNotCarried a skos:Concept ;
-  skos:prefLabel "A variant references the resources it is derived from, and no Cascade predicate carries the link; a diagnostic implication's link to a variant is carried."@en ;
+  skos:prefLabel "A variant references the resources it is derived from, or a diagnostic implication, beside its variant, a resource that is no Observation, a contained one or one named by identifier alone, and no Cascade predicate carries the link; a diagnostic implication's link to a variant is carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:noPredicate .
 
