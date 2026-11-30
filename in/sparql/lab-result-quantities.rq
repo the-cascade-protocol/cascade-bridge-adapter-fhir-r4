@@ -23,7 +23,8 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # say it is one-sided.
 #
 # Of every quantity here, and of every bound of every reference range, a number
-# number-table.rq has no row for is refused at the number, a comparator at the
+# number-table.rq has no row for is refused at the number (a valueInteger's in
+# lab-result.rq, which reads it once), a comparator at the
 # comparator, on a bound as a bound's and elsewhere where it is none of the four,
 # and a unit code in a system other than UCUM's at the code. A bound of a range
 # other than the typed one is refused at its number too, unless the range is the
@@ -78,8 +79,6 @@ WHERE {
     ?resource xyz:valueInteger ?written .
     OPTIONAL { ?numberRow fhirr4:numberWritten ?written ; fhirr4:numberRead ?decimal }
     BIND ("value" AS ?role) BIND (cascade:resultQuantity AS ?link) BIND (false AS ?bound)
-    BIND (IF(BOUND(?decimal), 1/0, BNODE()) AS ?integerRefusal)
-    BIND ("/valueInteger" AS ?numberStep)
   }
   UNION
   {
@@ -118,8 +117,8 @@ WHERE {
     BIND (true AS ?bound)
   }
   BIND (COALESCE(?typedSlot = ?rangeSlot, false) AS ?typed)
-  BIND (IF(BOUND(?written) && BOUND(?rangeSlot) && !?typed
-           && (?rangeSlot != rdf:_1 || EXISTS { ?range xyz:text ?rangeText }), BNODE(), 1/0) AS ?rangeRefusal)
+  BIND (IF(BOUND(?written) && BOUND(?rangeSlot) && !?typed,
+           IF(?rangeSlot != rdf:_1, BNODE(), IF(EXISTS { ?range xyz:text ?rangeText }, BNODE(), 1/0)), 1/0) AS ?rangeRefusal)
   BIND (IF(STRSTARTS(?role, "reference-"), IF(?typed, NOT EXISTS {
     ?range ?siblingSide ?siblingQuantity . VALUES ?siblingSide { xyz:low xyz:high }
     ?siblingQuantity xyz:value ?siblingWritten .
@@ -166,13 +165,13 @@ WHERE {
 
   BIND (BOUND(?place) AS ?measured)
   OPTIONAL { ?quantity xyz:code ?unitCode }
-  BIND (COALESCE(?integerRefusal, IF(?measured && BOUND(?written) && !BOUND(?decimal), BNODE(), 1/0)) AS ?numberRefusal)
+  BIND (IF(?measured && BOUND(?written) && !BOUND(?decimal), BNODE(), 1/0) AS ?numberRefusal)
   BIND (IF(?measured && BOUND(?unitCode) && !BOUND(?ucumUnit), BNODE(), 1/0) AS ?unitRefusal)
   BIND (IF(?measured && BOUND(?statedComparator),
            IF(?bound, fhirr4:labResultBoundWithComparator,
               IF(?statedComparator IN ("<", "<=", ">=", ">"), 1/0, fhirr4:labResultNumberRefused)), 1/0) AS ?comparatorGap)
   BIND (IF(BOUND(?comparatorGap), BNODE(), 1/0) AS ?comparatorRefusal)
-  BIND (CONCAT(?topStep, ?containedStep, COALESCE(?numberStep, CONCAT(?place, "/value"))) AS ?numberAt)
+  BIND (CONCAT(?topStep, ?containedStep, ?place, "/value") AS ?numberAt)
   BIND (CONCAT(?topStep, ?containedStep, ?place, "/code") AS ?unitAt)
   BIND (CONCAT(?topStep, ?containedStep, ?place, "/comparator") AS ?comparatorAt)
 }
