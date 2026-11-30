@@ -215,7 +215,7 @@ fhirr4:performerCarriedOnlyAsOneOrganizationRecord a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:identifierCarriedForLabResultsAndOrganizationsOnly a skos:Concept ;
-  skos:prefLabel "A variant's or a diagnostic implication's business identifiers are not carried: an Observation's are carried for a lab result alone, which the matcher compares within one organization."@en ;
+  skos:prefLabel "A variant's, a diagnostic implication's, a report's or a note's business identifiers are not carried: an Observation's are carried for a lab result alone, which the matcher compares within one organization, and of a note only its master identifier is."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -352,6 +352,16 @@ fhirr4:performedPeriodStartBesideDate a skos:Concept ;
   skos:prefLabel "A procedure states a period's start beside a performed date, which FHIR allows only one of: the performed date is the procedure's date, the start is not carried, and no Cascade term carries it, whether or not it is a date FHIR allows."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
+
+fhirr4:reportEffectivePeriodNotCarried a skos:Concept ;
+  skos:prefLabel "A report's effective time is one time, its effectiveDateTime, else its effective period's start: the period's end, and a start beside an effectiveDateTime, which FHIR allows only one of, are not carried, whether or not they are dates FHIR allows."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss .
+
+fhirr4:noteCategoryContextAndCustodianNotCarried a skos:Concept ;
+  skos:prefLabel "A note's categories, its custodian, and the context it was written in, its period of service, encounter, events, facility, practice setting, source patient and related documents, are not carried: no Cascade predicate of a note carries them."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:noPredicate .
 
 fhirr4:observationComponentDataNotCarried a skos:Concept ;
   skos:prefLabel "An Observation's component carries a coding whose code or display no Cascade predicate carries."@en ;

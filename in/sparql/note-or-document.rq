@@ -1,7 +1,9 @@
+PREFIX rdf:      <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX xsd:      <http://www.w3.org/2001/XMLSchema#>
 PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
-PREFIX bridge:   <https://ns.cascadeprotocol.org/bridge/v1-draft#>
+PREFIX sh:       <http://www.w3.org/ns/shacl#>
+PREFIX bridge:  <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX cascade:  <https://ns.cascadeprotocol.org/cascade#>
 PREFIX skos:     <http://www.w3.org/2004/02/skos/core#>
 PREFIX void:     <http://rdfs.org/ns/void#>
@@ -21,7 +23,11 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # where it states none or one that is no absolute URI, so that the C-CDA
 # adapter's note of the same ClinicalDocument/id is one identifier; and its date,
 # read as date-table.rq reads it and padded as lab-result.rq pads a lab result's time. Its
-# category and the context it was written in are not carried.
+# identifiers, its categories, its custodian and the context it was written in
+# are not carried, and are refused where they stand: an identifier holding its
+# value, a category the code of its first coding, else its text, the custodian
+# its reference, else its display, the context's period each date of service at
+# its start or end, and each other part of the context at the part.
 # Its author is report-and-note-performer.rq's, its attachments and text
 # attachments.rq's. A coding not carried is reported by code-findings.rq.
 
@@ -30,6 +36,7 @@ CONSTRUCT {
   ?version cascade:paddedDateTime ?padded .
   ?padded cascade:paddedDateTimeProperty cascade:noteOrDocumentDate ;
     cascade:timeAsWritten ?written .
+  ?refusal bridge:gap ?gap ; bridge:at ?at ; sh:value ?refused .
 }
 WHERE {
   FILTER NOT EXISTS {
@@ -136,5 +143,48 @@ WHERE {
     BIND (IF(BOUND(?stem), cascade:noteOrDocumentTypeCode, cascade:noteOrDocumentTypeCodeInOtherSystem) AS ?p)
     BIND (IF(BOUND(?stem), IRI(CONCAT(?stem, ENCODE_FOR_URI(?code))), STRDT(?code, IRI(?system))) AS ?o)
   }
+  UNION
+  {
+    ?resource xyz:identifier ?identifiers . ?identifiers ?identifierSlot ?identifier .
+    FILTER (STRSTARTS(STR(?identifierSlot), STR(rdf:_)))
+    OPTIONAL { ?identifier xyz:value ?refused }
+    BIND (fhirr4:identifierCarriedForLabResultsAndOrganizationsOnly AS ?gap)
+    BIND (CONCAT("/identifier/", STR(xsd:integer(STRAFTER(STR(?identifierSlot), "#_")) - 1)) AS ?step)
+  }
+  UNION
+  {
+    ?resource xyz:category ?categories . ?categories ?categorySlot ?category .
+    FILTER (STRSTARTS(STR(?categorySlot), STR(rdf:_)))
+    OPTIONAL { ?category xyz:coding ?categoryCodings . ?categoryCodings rdf:_1 ?categoryCoding . ?categoryCoding xyz:code ?categoryCode }
+    OPTIONAL { ?category xyz:text ?categoryText }
+    BIND (COALESCE(?categoryCode, ?categoryText) AS ?refused)
+    BIND (fhirr4:noteCategoryContextAndCustodianNotCarried AS ?gap)
+    BIND (CONCAT("/category/", STR(xsd:integer(STRAFTER(STR(?categorySlot), "#_")) - 1)) AS ?step)
+  }
+  UNION
+  {
+    ?resource xyz:custodian ?custodian .
+    OPTIONAL { ?custodian xyz:reference ?custodianReference }
+    OPTIONAL { ?custodian xyz:display ?custodianDisplay }
+    BIND (COALESCE(?custodianReference, ?custodianDisplay) AS ?refused)
+    BIND (fhirr4:noteCategoryContextAndCustodianNotCarried AS ?gap)
+    BIND ("/custodian" AS ?step)
+  }
+  UNION
+  {
+    ?resource xyz:context ?context . ?context ?contextMember ?contextPart .
+    FILTER (STRSTARTS(STR(?contextMember), STR(xyz:)) && ?contextMember != xyz:period)
+    BIND (fhirr4:noteCategoryContextAndCustodianNotCarried AS ?gap)
+    BIND (CONCAT("/context/", STRAFTER(STR(?contextMember), STR(xyz:))) AS ?step)
+  }
+  UNION
+  {
+    ?resource xyz:context ?serviceContext . ?serviceContext xyz:period ?servicePeriod . ?servicePeriod ?serviceSide ?refused .
+    VALUES ?serviceSide { xyz:start xyz:end }
+    BIND (fhirr4:noteCategoryContextAndCustodianNotCarried AS ?gap)
+    BIND (CONCAT("/context/period/", STRAFTER(STR(?serviceSide), STR(xyz:))) AS ?step)
+  }
+  BIND (IF(BOUND(?gap), BNODE(), 1/0) AS ?refusal)
+  BIND (IF(BOUND(?gap), CONCAT(?topStep, ?containedStep, ?step), 1/0) AS ?at)
   BIND (IF(BOUND(?written), IRI(CONCAT(STR(?version), "#padded-noteOrDocumentDate")), 1/0) AS ?padded)
 }
