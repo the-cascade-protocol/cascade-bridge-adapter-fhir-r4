@@ -33,7 +33,9 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # Each value a branch reads and does not carry is refused at its place, holding
 # it: a later dosage's text, a later dose quantity, a course coding, a route
 # coding with no system, a system no row reads, or no code or one of blanks
-# (at its code where the code fails or there is no system, else at its system),
+# (at its code where the code fails or there is no system, else at its system,
+# and at its code too where a system no row reads stands beside a code that is
+# not blank, which is dropped with it),
 # and a number, unit or date in no form its predicate takes. A quantity that is none is refused
 # at the quantity, holding the value that stopped it (the unit's system where its
 # code is a unit of time and the system is not UCUM's, nothing where it states no
@@ -196,9 +198,13 @@ WHERE {
                           STRDT(?routeCode, IRI(?routeSystem))), 1/0) AS ?value)
     BIND (IF(?carried, 1/0, fhirr4:codingNotCarried) AS ?gap)
     BIND (!BOUND(?routeSystemWritten) || (BOUND(?routeSystemRead) && BOUND(?routeWritten)) AS ?routeCodeFails)
-    BIND (IF(?routeCodeFails, ?routeWritten, ?routeSystemWritten) AS ?refused)
+    BIND (BOUND(?routeSystemWritten) && !BOUND(?routeSystemRead) && COALESCE(?routeCode != "", false) AS ?routeCodeDropped)
+    VALUES ?routeReported { "failing" "dropped" }
+    FILTER (?routeReported = "failing" || ?routeCodeDropped)
+    BIND (?routeCodeFails || ?routeReported = "dropped" AS ?routeAtCode)
+    BIND (IF(?routeAtCode, ?routeWritten, ?routeSystemWritten) AS ?refused)
     BIND (CONCAT("/route/coding/", STR(xsd:integer(STRAFTER(STR(?routeSlot), "#_")) - 1),
-                 IF(?routeCodeFails, "/code", "/system")) AS ?leaf)
+                 IF(?routeAtCode, "/code", "/system")) AS ?leaf)
   }
   UNION
   {

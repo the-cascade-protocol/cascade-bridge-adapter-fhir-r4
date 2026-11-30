@@ -274,10 +274,14 @@ test("Dosage/route/coding/code is the route code, trimmed of whitespace; every c
   assert.deepEqual(routes["cascade:dosageRouteCode"], ids);
 });
 
-test("A route coding with no system or no code is reported, not carried", () => {
-  const made = convert(change(source, `${DOSAGE}.route.coding`, [{ code: "26643006" }, { system: SNOMED }]), { facts });
+test("A route coding with no system, a system no row reads, or no code or a blank one is reported, not carried", () => {
+  const codings = [{ code: "26643006" }, { system: SNOMED }, { system: "meridian-routes", code: "PO" }, { system: SNOMED, code: " " }];
+  const made = convert(change(source, `${DOSAGE}.route.coding`, codings), { facts });
   assert.deepEqual(made.notes["/dosageInstruction/0/route/coding/0/code"], { "fhirr4:codingNotCarried": "26643006" });
   assert.deepEqual(made.notes["/dosageInstruction/0/route/coding/1/system"], { "fhirr4:codingNotCarried": SNOMED });
+  assert.deepEqual(made.notes["/dosageInstruction/0/route/coding/2/system"], { "fhirr4:codingNotCarried": "meridian-routes" });
+  assert.deepEqual(made.notes["/dosageInstruction/0/route/coding/2/code"], { "fhirr4:codingNotCarried": "PO" });
+  assert.deepEqual(made.notes["/dosageInstruction/0/route/coding/3/code"], { "fhirr4:codingNotCarried": " " });
   const dosage = made.node(made.version["cascade:structuredDosage"]);
   assert.equal(dosage["cascade:dosageRouteCode"], undefined);
   assert.equal(dosage["cascade:dosageRouteCodeInOtherSystem"], undefined);

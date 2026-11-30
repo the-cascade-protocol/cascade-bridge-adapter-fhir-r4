@@ -24,8 +24,8 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # The vocabulary holds one category of a condition: the codings of FHIR's
 # condition-category system of the first category that has one are carried.
 # Each other category with a coding is refused at the category, holding the
-# code of its first coding; the first category with none is refused as
-# repeated where a later one has one, and as outside the system where none has.
+# code of its first coding: as repeated where a category has such a coding,
+# and as outside the system where none has.
 # A code of a status coding in a system other than FHIR's own for it, or in
 # none, is refused at the code, holding it.
 
@@ -141,8 +141,7 @@ WHERE {
                   xyz:code ?ownCode .
               }) AS ?categoryDropped)
     BIND (IF(?categoryDropped,
-             IF(?categorySlot != rdf:_1
-                || EXISTS {
+             IF(EXISTS {
                   ?categories ?otherCategorySlot ?otherCategory .
                   ?otherCategory xyz:coding ?otherCodings . ?otherCodings ?otherCodingSlot ?otherCoding .
                   ?otherCoding xyz:system "http://terminology.hl7.org/CodeSystem/condition-category" ;

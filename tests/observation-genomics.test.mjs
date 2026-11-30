@@ -215,7 +215,8 @@ test("Observation/derivedFrom/reference to a variant beside items it does not re
 test("Observation/derivedFrom with an identifier and no reference names no variant, and is reported", () => {
   const unnamed = implicationWith("derivedFrom[0]", { identifier: { system: "urn:lab", value: "v-1" } });
   assert.equal(unnamed.version[SUBJECT_VARIANT], undefined);
-  assert.deepEqual(unnamed.notes["/code/coding/0/code"], { [LINK]: "diagnostic-implication" });
+  assert.deepEqual(unnamed.notes["/derivedFrom/0"], { "fhirr4:derivedFromNotCarried": "v-1" });
+  assert.equal(unnamed.notes["/code/coding/0/code"], undefined);
 });
 
 test("Observation/performer/reference to the urn:uuid of an Organization's entry is the lab", () => {

@@ -31,7 +31,7 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # interpretation is a record without a link where derivedFrom names no variant,
 # more than one, or anything else beside one, and then each reference of
 # derivedFrom is refused at the reference, holding it, or, where derivedFrom
-# has none, each code of the IG's own system at the code. A reference that is
+# is missing or empty, each code of the IG's own system at the code. A reference that is
 # not to an Observation, and a reference to a contained resource, are not read:
 # beside a link they are refused at the reference, holding it, and an item with
 # no reference always at the item, holding its identifier's value, else its display.
@@ -309,7 +309,7 @@ WHERE {
     FILTER NOT EXISTS {
       ?resource xyz:derivedFrom ?anyDerivedFrom .
       ?anyDerivedFrom ?anySlot ?anyItem .
-      ?anyItem xyz:reference ?anyReference
+      FILTER (STRSTARTS(STR(?anySlot), STR(rdf:_)))
     }
     ?resource xyz:code ?codeConcept . ?codeConcept xyz:coding ?codeCodings . ?codeCodings ?codeSlot ?codeCoding .
     ?codeCoding xyz:system "http://hl7.org/fhir/uv/genomics-reporting/CodeSystem/tbd-codes-cs" ;

@@ -105,7 +105,7 @@ fhirr4:conditionOrAllergyCategoryRepeated a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:conditionCategoryOutsideConditionCategorySystem a skos:Concept ;
-  skos:prefLabel "No category of a condition has a coding of FHIR's condition-category system, and only such a coding is carried as a condition's category, so its first category is not carried."@en ;
+  skos:prefLabel "No category of a condition has a coding of FHIR's condition-category system, and only such a coding is carried as a condition's category, so none of its categories is carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:valueNotMapped .
 

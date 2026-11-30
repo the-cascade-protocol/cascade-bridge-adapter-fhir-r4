@@ -79,9 +79,10 @@ test("AllergyIntolerance/code/coding/code is an allergenCode: the code's term in
 
 test("AllergyIntolerance/code/coding/system: only RxNorm and SNOMED CT codes are carried; another is reported", () => {
   const ndc = { system: "http://hl7.org/fhir/sid/ndc", code: "0054-0156" };
-  const other = convert(change(source, "code.coding", [ndc]), { facts });
+  const other = convert(change(source, "code.coding", [ndc, { code: "7980" }]), { facts });
   assert.equal(other.version["cascade:allergenCode"], undefined);
   assert.deepEqual(other.notes["/code/coding/0/code"], { [CODE_OUTSIDE]: "0054-0156" });
+  assert.deepEqual(other.notes["/code/coding/1/code"], { [CODE_OUTSIDE]: "7980" });
 });
 
 test("AllergyIntolerance/code/coding/display is allergenName when there is no code/text: the first display", () => {

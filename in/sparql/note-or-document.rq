@@ -27,7 +27,8 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # are not carried, and are refused where they stand: an identifier holding its
 # value, a category the code of its first coding, else its text, the custodian
 # its reference, else its display, the context's period each date of service at
-# its start or end, and each other part of the context at the part.
+# its start or end, and each other part of the context at the part, holding
+# its first reference, else the code of its first coding.
 # Its author is report-and-note-performer.rq's, its attachments and text
 # attachments.rq's. A coding not carried is reported by code-findings.rq.
 
@@ -174,6 +175,14 @@ WHERE {
   {
     ?resource xyz:context ?context . ?context ?contextMember ?contextPart .
     FILTER (STRSTARTS(STR(?contextMember), STR(xyz:)) && ?contextMember != xyz:period)
+    OPTIONAL { ?contextPart xyz:reference ?partReference }
+    OPTIONAL { ?contextPart rdf:_1 ?firstPartItem . ?firstPartItem xyz:reference ?itemReference }
+    OPTIONAL { ?contextPart xyz:coding ?partCodings . ?partCodings rdf:_1 ?partCoding . ?partCoding xyz:code ?partCode }
+    OPTIONAL {
+      ?contextPart rdf:_1 ?firstPartConcept .
+      ?firstPartConcept xyz:coding ?itemCodings . ?itemCodings rdf:_1 ?itemCoding . ?itemCoding xyz:code ?itemCode
+    }
+    BIND (COALESCE(?partReference, ?itemReference, ?partCode, ?itemCode) AS ?refused)
     BIND (fhirr4:noteCategoryContextAndCustodianNotCarried AS ?gap)
     BIND (CONCAT("/context/", STRAFTER(STR(?contextMember), STR(xyz:))) AS ?step)
   }

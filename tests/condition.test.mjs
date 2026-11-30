@@ -59,10 +59,12 @@ test("Condition/category/coding/code: the first is conditionCategory; a later on
   assert.deepEqual(notes["/category/1"], repeated);
 });
 
-test("Condition/category/coding/system: a code of any other system is not carried; a lone category is reported", () => {
-  const other = convert(change(source, "category", [{ coding: [{ system: "http://example.org/c", code: "x1" }] }]), { facts });
+test("Condition/category/coding/system: a code of any other system is not carried; each such category is reported", () => {
+  const others = [{ coding: [{ system: "http://example.org/c", code: "x1" }] }, { coding: [{ system: "http://example.org/c", code: "x2" }] }];
+  const other = convert(change(source, "category", others), { facts });
   assert.equal(other.version["cascade:conditionCategory"], undefined);
   assert.deepEqual(other.notes["/category/0"], { "fhirr4:conditionCategoryOutsideConditionCategorySystem": "x1" });
+  assert.deepEqual(other.notes["/category/1"], { "fhirr4:conditionCategoryOutsideConditionCategorySystem": "x2" });
 });
 
 test("Condition/code/extension: a data-absent-reason says why there is no conditionCode", () => {
@@ -262,6 +264,8 @@ test("A Condition's absent-reason code is no reason beside a real code: the real
   assert.deepEqual(beside.absent, {});
   assert.deepEqual(beside.notes["/code/coding/0/code"], { "fhirr4:absentReasonNotCarried": "unknown" });
   assert.deepEqual(beside.notes["/code/coding/0/system"], { "fhirr4:absentReasonNotCarried": unknown.system });
+  const extended = convert(change(source, "code", { extension: [ABSENT_REASON], coding: [{ system: SNOMED, code: "38341003" }] }), { facts });
+  assert.deepEqual(extended.notes["/code/extension/0/valueCode"], { "fhirr4:absentReasonNotCarried": "unknown" });
 });
 
 test("A Condition's data-absent-reason code that the system does not define is reported, not carried", () => {

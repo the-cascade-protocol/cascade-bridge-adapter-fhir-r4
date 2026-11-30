@@ -302,10 +302,12 @@ test("DocumentReference/custodian naming a contained Organization makes no recor
   assert.deepEqual(convert(kept, { facts }).notes["/contained/0"], { "fhirr4:resourceTypeNotMapped": "Organization" });
 });
 
-test("DocumentReference/context/encounter is not carried, and is reported at the encounter", () => {
-  const visited = convert(change(source, "context", { encounter: [{ reference: "Encounter/e1" }] }), { facts });
+test("DocumentReference/context/encounter and practiceSetting are not carried, and are reported holding a reference or code", () => {
+  const setting = { coding: [{ system: "http://snomed.info/sct", code: "394802001" }] };
+  const visited = convert(change(source, "context", { encounter: [{ reference: "Encounter/e1" }], practiceSetting: setting }), { facts });
   assert.deepEqual(visited.version, version);
-  assert.deepEqual(visited.notes["/context/encounter"], { [NOTE_PART_NOT_CARRIED]: undefined });
+  assert.deepEqual(visited.notes["/context/encounter"], { [NOTE_PART_NOT_CARRIED]: "Encounter/e1" });
+  assert.deepEqual(visited.notes["/context/practiceSetting"], { [NOTE_PART_NOT_CARRIED]: "394802001" });
 });
 
 test("DocumentReference/context/period, the date of service, is not carried, and is reported at its start", () => {
