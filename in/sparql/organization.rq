@@ -7,7 +7,8 @@ PREFIX foaf:    <http://xmlns.com/foaf/0.1/>
 PREFIX org:     <http://www.w3.org/ns/org#>
 PREFIX fx:      <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:     <http://sparql.xyz/facade-x/data/>
-PREFIX bridge:  <https://ns.cascadeprotocol.org/bridge/v1-draft#>
+PREFIX sh:      <http://www.w3.org/ns/shacl#>
+PREFIX bridge: <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX cascade: <https://ns.cascadeprotocol.org/cascade#>
 PREFIX fhirr4:  <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 
@@ -25,7 +26,11 @@ PREFIX fhirr4:  <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # names the record once in each role, from the first Organization named in it,
 # and a performer names it in none. A role is the hadRole of an association of
 # an act that generated the document; as every role here is an author's or a
-# custodian's, the record is also what the document was attributed to.
+# custodian's, the record is also what the document was attributed to. An
+# Organization whose record another gives the version of, holding a name, an
+# identifier or an address that version does not carry, as organization-table.rq
+# lists them, is refused at the Organization, holding the identifier the record
+# is named by, typed by its system.
 #
 # Its version carries its name, every identifier with a value, typed by its
 # system where it states one, a system urn:oid: and the NPI's OID as the NPI's
@@ -48,6 +53,7 @@ CONSTRUCT {
   ?selectorNode a oa:FragmentSelector ;
     dcterms:conformsTo <https://www.rfc-editor.org/rfc/rfc6901> ;
     rdf:value ?selector .
+  ?refusal bridge:gap fhirr4:duplicateOrganizationNotCarried ; bridge:at ?at ; sh:value ?refusedIdentifier .
 }
 WHERE {
   bridge:thisRecord bridge:selector ?recordSelector .
@@ -120,7 +126,8 @@ WHERE {
         AS ?variant)
   BIND (IRI(CONCAT("urn:uuid:", SUBSTR(?hash, 1, 8), "-", SUBSTR(?hash, 9, 4), "-8", SUBSTR(?hash, 14, 3), "-", ?variant,
                    SUBSTR(?hash, 18, 3), "-", SUBSTR(?hash, 21, 12))) AS ?organization)
-  BIND (STRAFTER(?firstNamed, " ") = ?pointer AS ?givesVersion)
+  BIND (STRAFTER(?firstNamed, " ") AS ?kept)
+  BIND (?kept = ?pointer AS ?givesVersion)
   BIND (IRI(CONCAT("urn:cascade:version-at:", SHA256(?pointer))) AS ?resourceVersion)
 
   {
@@ -194,4 +201,15 @@ WHERE {
   BIND (IF(?givesVersion && ?branch = "arrival", BNODE(), 1/0) AS ?arrival)
   BIND (IF(BOUND(?arrival) && BOUND(?contained), BNODE(), 1/0) AS ?selectorNode)
   BIND (IF(BOUND(?selectorNode), ?pointer, 1/0) AS ?selector)
+  BIND (IF(!?givesVersion && COALESCE(?branch = "arrival", false)
+           && EXISTS {
+             ?heldItem fhirr4:organizationAt ?pointer ;
+               fhirr4:organizationContent ?item .
+             FILTER NOT EXISTS {
+               ?carried fhirr4:organizationAt ?kept ;
+                 fhirr4:organizationContent ?item .
+             }
+           }, BNODE(), 1/0) AS ?refusal)
+  BIND (IF(BOUND(?refusal), CONCAT(?topStep, ?containedStep), 1/0) AS ?at)
+  BIND (IF(BOUND(?refusal), STRDT(?input2, IRI(?input1)), 1/0) AS ?refusedIdentifier)
 }
