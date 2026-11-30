@@ -1,0 +1,2156 @@
+{
+  "env": {
+    "os": "Ubuntu 26.04.1 LTS",
+    "runner": "github-hosted",
+    "cpus": 4,
+    "node": "24.22.3",
+    "host": "node",
+    "profile": "wasm",
+    "cpu": "AMD EPYC 9V74 80-Core Processor"
+  },
+  "commit": {
+    "cascade-bridge-adapter-fhir-r4": "bf3a715989bbf9576b7e208b3e60873573906ddc",
+    "cascade-vocabulary": "b35eecde9588d5d9ade2dc07a1e5691c3ceca8b9",
+    "cascade-bridge-rs": "8cfad8c70064e90b7fb093abcf889279bd578e02"
+  },
+  "results": [
+    {
+      "name": "fhir-r4-lab-pull-3000/convert/first",
+      "unit": "s",
+      "value": 6.202771,
+      "kind": "clock",
+      "samples": 3,
+      "range": "6.200795-6.329322",
+      "extra": "Seconds the first convert of a fresh process takes, timed without the step-by-step breakdown. A caller that opens an adapter and converts once also waits for the engine to start (the boot rows) and the adapter to load (the load rows), which this does not count. A pull of 3,000 lab results in one FHIR R4 searchset Bundle. sha256 69b4daac45fd32449b8c290be9a7551566b537a6171218e8125169e94ca5882b, 2760035 bytes"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/convert/second",
+      "unit": "s",
+      "value": 5.871398,
+      "kind": "clock",
+      "samples": 3,
+      "range": "5.842021-5.906416",
+      "extra": "Seconds a second convert of the same document takes in the same process, timed without the step-by-step breakdown: the warm cost."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/convert/profiled",
+      "unit": "s",
+      "value": 6.287426,
+      "kind": "clock",
+      "samples": 1,
+      "range": "6.287426-6.287426",
+      "extra": "Seconds of the one convert run with the step-by-step breakdown on, from which the stage and query rows are read. The breakdown makes it slower than a plain convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/memory.grow/first",
+      "unit": "{count}",
+      "value": 6,
+      "kind": "cost",
+      "samples": 3,
+      "range": "6-6",
+      "extra": "How many times the engine's memory grew during the first convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/memory.grow/second",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "cost",
+      "samples": 3,
+      "range": "0-0",
+      "extra": "How many times the engine's memory grew during the second convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/wasm-memory/first",
+      "unit": "By",
+      "value": 170065920,
+      "kind": "cost",
+      "samples": 3,
+      "range": "170065920-170065920",
+      "extra": "Bytes of memory the engine holds once the first convert is done."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/wasm-memory/second",
+      "unit": "By",
+      "value": 170065920,
+      "kind": "cost",
+      "samples": 3,
+      "range": "170065920-170065920",
+      "extra": "Bytes of memory the engine holds once the second convert is done."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/rss",
+      "unit": "By",
+      "value": 340246528,
+      "kind": "clock",
+      "samples": 3,
+      "range": "323502080-343535616",
+      "extra": "Peak memory the whole process held in RAM, in bytes: the engine's start, the adapter's load and both converts all count."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/records",
+      "unit": "{count}",
+      "value": 3004,
+      "kind": "output",
+      "extra": "Source records the Bridge found in the document and converted. A pull of 3,000 lab results in one FHIR R4 searchset Bundle."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/triples",
+      "unit": "{count}",
+      "value": 63025,
+      "kind": "output",
+      "extra": "Distinct triples in the output graph."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/findings",
+      "unit": "{count}",
+      "value": 6006,
+      "kind": "output",
+      "extra": "Findings the conversion wrote."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/output-bytes/graph",
+      "unit": "By",
+      "value": 4356620,
+      "kind": "output",
+      "extra": "Bytes of the output graph as Turtle."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/output-bytes/findings",
+      "unit": "By",
+      "value": 6278509,
+      "kind": "output",
+      "extra": "Bytes of the findings as Turtle."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/fallbacks",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Record executions the general evaluator answered because a query was not compiled or a compiled plan gave up. The detect query, which runs once, is not counted."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/coding-system-table.rq",
+      "unit": "s",
+      "value": 0.060872,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.060872-0.060872",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/date-table.rq",
+      "unit": "s",
+      "value": 0.044969,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.044969-0.044969",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/document-table.rq",
+      "unit": "s",
+      "value": 0.009623,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.009623-0.009623",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/lab-result-table.rq",
+      "unit": "s",
+      "value": 0.019234,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.019234-0.019234",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/medication-table.rq",
+      "unit": "s",
+      "value": 0.010064,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.010064-0.010064",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/note-or-document-table.rq",
+      "unit": "s",
+      "value": 0.005378,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.005378-0.005378",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/number-table.rq",
+      "unit": "s",
+      "value": 0.045132,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.045132-0.045132",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/organization-table.rq",
+      "unit": "s",
+      "value": 0.017611,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.017611-0.017611",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/variant-interpretation-table.rq",
+      "unit": "s",
+      "value": 0.007995,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.007995-0.007995",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/variant-table.rq",
+      "unit": "s",
+      "value": 0.008515,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.008515-0.008515",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/absent-reasons.rq",
+      "unit": "s",
+      "value": 0.035757,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.035757-0.035757",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/allergy-intolerance.rq",
+      "unit": "s",
+      "value": 0.008439,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.008439-0.008439",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/attachments.rq",
+      "unit": "s",
+      "value": 0.010526,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.010526-0.010526",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/condition.rq",
+      "unit": "s",
+      "value": 0.00809,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.00809-0.00809",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/immunization.rq",
+      "unit": "s",
+      "value": 0.007215,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.007215-0.007215",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/lab-result-codes.rq",
+      "unit": "s",
+      "value": 0.113418,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.113418-0.113418",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/lab-result-identifiers.rq",
+      "unit": "s",
+      "value": 0.022064,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.022064-0.022064",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/lab-result-performer.rq",
+      "unit": "s",
+      "value": 0.047419,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.047419-0.047419",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/lab-result-quantities.rq",
+      "unit": "s",
+      "value": 0.082438,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.082438-0.082438",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/lab-result.rq",
+      "unit": "s",
+      "value": 0.091624,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.091624-0.091624",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/medication-dispense-prescription.rq",
+      "unit": "s",
+      "value": 0.011072,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.011072-0.011072",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/medication-dispense.rq",
+      "unit": "s",
+      "value": 0.006892,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.006892-0.006892",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/medication-supply-and-dosages.rq",
+      "unit": "s",
+      "value": 0.008542,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.008542-0.008542",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/medication.rq",
+      "unit": "s",
+      "value": 0.008937,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.008937-0.008937",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/narrative-text.rq",
+      "unit": "s",
+      "value": 0.031258,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.031258-0.031258",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/note-or-document.rq",
+      "unit": "s",
+      "value": 0.00729,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.00729-0.00729",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/organization-from-server.rq",
+      "unit": "s",
+      "value": 0.004385,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.004385-0.004385",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/organization.rq",
+      "unit": "s",
+      "value": 0.011748,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.011748-0.011748",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/patient.rq",
+      "unit": "s",
+      "value": 0.007352,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.007352-0.007352",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/procedure.rq",
+      "unit": "s",
+      "value": 0.007075,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.007075-0.007075",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/record.rq",
+      "unit": "s",
+      "value": 0.290687,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.290687-0.290687",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/report-and-note-performer.rq",
+      "unit": "s",
+      "value": 0.012264,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.012264-0.012264",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/report-results.rq",
+      "unit": "s",
+      "value": 0.010183,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.010183-0.010183",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/report.rq",
+      "unit": "s",
+      "value": 0.007558,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.007558-0.007558",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/variant-interpretation.rq",
+      "unit": "s",
+      "value": 0.009707,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.009707-0.009707",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/variant.rq",
+      "unit": "s",
+      "value": 0.009314,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.009314-0.009314",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/code-findings.rq",
+      "unit": "s",
+      "value": 0.020354,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.020354-0.020354",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/date-findings.rq",
+      "unit": "s",
+      "value": 0.061981,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.061981-0.061981",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/document-version-findings.rq",
+      "unit": "s",
+      "value": 0.001462,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.001462-0.001462",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/identifier-and-address-findings.rq",
+      "unit": "s",
+      "value": 0.011842,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.011842-0.011842",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/narrative-findings.rq",
+      "unit": "s",
+      "value": 0.006023,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.006023-0.006023",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/observation-component-findings.rq",
+      "unit": "s",
+      "value": 0.009344,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.009344-0.009344",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/observation-findings.rq",
+      "unit": "s",
+      "value": 0.063734,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.063734-0.063734",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/repeated-id-findings.rq",
+      "unit": "s",
+      "value": 0.023436,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.023436-0.023436",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/report-and-note-findings.rq",
+      "unit": "s",
+      "value": 0.0082,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.0082-0.0082",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/resource-type-findings.rq",
+      "unit": "s",
+      "value": 0.008754,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.008754-0.008754",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/variant-findings.rq",
+      "unit": "s",
+      "value": 0.016805,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.016805-0.016805",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-time/detect.rq",
+      "unit": "s",
+      "value": 0.007731,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.007731-0.007731",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/coding-system-table.rq",
+      "unit": "{count}",
+      "value": 18006,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/date-table.rq",
+      "unit": "{count}",
+      "value": 9003,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/document-table.rq",
+      "unit": "{count}",
+      "value": 12014,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/lab-result-table.rq",
+      "unit": "{count}",
+      "value": 3000,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/medication-table.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/note-or-document-table.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/number-table.rq",
+      "unit": "{count}",
+      "value": 6006,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/organization-table.rq",
+      "unit": "{count}",
+      "value": 48,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/variant-interpretation-table.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/variant-table.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/absent-reasons.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/allergy-intolerance.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/attachments.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/condition.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/immunization.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/lab-result-codes.rq",
+      "unit": "{count}",
+      "value": 3000,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/lab-result-identifiers.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/lab-result-performer.rq",
+      "unit": "{count}",
+      "value": 9000,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/lab-result-quantities.rq",
+      "unit": "{count}",
+      "value": 15000,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/lab-result.rq",
+      "unit": "{count}",
+      "value": 12000,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/medication-dispense-prescription.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/medication-dispense.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/medication-supply-and-dosages.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/medication.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/narrative-text.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/note-or-document.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/organization-from-server.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/organization.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/patient.rq",
+      "unit": "{count}",
+      "value": 3,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/procedure.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/record.rq",
+      "unit": "{count}",
+      "value": 21006,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/report-and-note-performer.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/report-results.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/report.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/variant-interpretation.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/variant.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/code-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/date-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/document-version-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/identifier-and-address-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/narrative-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/observation-component-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/observation-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/repeated-id-findings.rq",
+      "unit": "{count}",
+      "value": 20,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/report-and-note-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/resource-type-findings.rq",
+      "unit": "{count}",
+      "value": 30,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/variant-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 3004"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/query-rows/detect.rq",
+      "unit": "{count}",
+      "value": 1,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/stage/document-table",
+      "unit": "s",
+      "value": 0.269349,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.269349-0.269349",
+      "extra": "Running the adapter's document-table query on every record of the document, to link a record to any other record, in the document or not. (Specification stage: link records.)"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/stage/lift",
+      "unit": "s",
+      "value": 0.29855,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.29855-0.29855",
+      "extra": "Reading the source document into the triples the adapter's queries can ask about, one record at a time. (Specification stage: read and chunk.)"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/stage/source-validation",
+      "unit": "s",
+      "value": 0.882909,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.882909-0.882909",
+      "extra": "Checking each source record, and the document as a whole where the adapter gives a document schema, against the adapter's schema (XSD or JSON Schema). A failure is a finding, never a refusal. (Specification stage: check, validate.)"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/stage/dataset",
+      "unit": "s",
+      "value": 0.009094,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.009094-0.009094",
+      "extra": "Putting the facts about a record into the store its queries run over."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/stage/index",
+      "unit": "s",
+      "value": 0.201498,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.201498-0.201498",
+      "extra": "Building the lookup structure that compiled queries read, from a record's triples. A query the general evaluator answers needs none."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/stage/mapping",
+      "unit": "s",
+      "value": 0.92508,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.92508-0.92508",
+      "extra": "Running the adapter's mapping queries on each record, without the time of building their lookup structure. (Specification stage: transform.)"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/stage/records",
+      "unit": "s",
+      "value": 0.204785,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.204785-0.204785",
+      "extra": "Turning what the mapping produced into each record's graph: naming its versions, keeping one where the mapping wrote several, and writing their arrivals. (Specification stage: name versions, write arrivals.)"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/stage/output-validation",
+      "unit": "s",
+      "value": 2.474589,
+      "kind": "clock",
+      "samples": 1,
+      "range": "2.474589-2.474589",
+      "extra": "Checking each record's output against the vocabulary's SHACL shapes."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/stage/findings",
+      "unit": "s",
+      "value": 0.285376,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.285376-0.285376",
+      "extra": "Running the adapter's findings queries to find what the source record got wrong or left out. (Specification stage: findings.)"
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/stage/unresolved-addresses",
+      "unit": "s",
+      "value": 0.038872,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.038872-0.038872",
+      "extra": "Finding the references to records the document does not hold, which keep their computed names."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/stage/detect",
+      "unit": "s",
+      "value": 0.007785,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.007785-0.007785",
+      "extra": "Running the adapter's detect query, which reports whether the adapter reads this document. The Bridge converts every record whatever the answer; it never routes."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/stage/not-carried",
+      "unit": "s",
+      "value": 0.125729,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.125729-0.125729",
+      "extra": "Walking the whole document once against the adapter's list of carried fields, to count each place the list does not carry."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/stage/summary",
+      "unit": "s",
+      "value": 0.016865,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.016865-0.016865",
+      "extra": "Counting the graph's distinct triples and the findings once every record is done."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/stage/serialising",
+      "unit": "s",
+      "value": 0.179522,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.179522-0.179522",
+      "extra": "Writing the graph and the findings out as Turtle or N-Triples."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/stage/unaccounted",
+      "unit": "s",
+      "value": 0.367423,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.367423-0.367423",
+      "extra": "Seconds of the profiled convert that none of the stages accounts for, such as writing the document and the import into the graph."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/output/graph",
+      "unit": "{count}",
+      "value": 63025,
+      "kind": "output",
+      "sha256": "37ddd3ff45eedcca686486482a5dd0ea90120d791c04352fb96a41e20d5fe7ac",
+      "extra": "Distinct triples in the output graph, with a SHA-256 fingerprint of the output that is the same whenever the content is the same, whatever order the engine wrote it in and whatever it named its blank nodes."
+    },
+    {
+      "name": "fhir-r4-lab-pull-3000/output/findings",
+      "unit": "{count}",
+      "value": 90090,
+      "kind": "output",
+      "sha256": "ab1ce0f96bb2575e66e43148a630d178f3f62b49592d4c49b91ec7790db62417",
+      "extra": "Distinct triples in the findings, with a SHA-256 fingerprint of them that is the same whenever the content is the same, whatever order the engine wrote them in and whatever it named its blank nodes."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/convert/first",
+      "unit": "s",
+      "value": 1.565665,
+      "kind": "clock",
+      "samples": 3,
+      "range": "1.564341-1.566558",
+      "extra": "Seconds the first convert of a fresh process takes, timed without the step-by-step breakdown. A caller that opens an adapter and converts once also waits for the engine to start (the boot rows) and the adapter to load (the load rows), which this does not count. The trimmed ten-year Synthea record of the demo hospitals, as a FHIR R4 Bundle. sha256 2703dc1e7e920fa1e45d16c58f8338ef13b3cc1916ee40ffa461112d54dce5de, 1098812 bytes"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/convert/second",
+      "unit": "s",
+      "value": 1.331539,
+      "kind": "clock",
+      "samples": 3,
+      "range": "1.321102-1.3361",
+      "extra": "Seconds a second convert of the same document takes in the same process, timed without the step-by-step breakdown: the warm cost."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/convert/profiled",
+      "unit": "s",
+      "value": 1.589446,
+      "kind": "clock",
+      "samples": 1,
+      "range": "1.589446-1.589446",
+      "extra": "Seconds of the one convert run with the step-by-step breakdown on, from which the stage and query rows are read. The breakdown makes it slower than a plain convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/memory.grow/first",
+      "unit": "{count}",
+      "value": 1,
+      "kind": "cost",
+      "samples": 3,
+      "range": "1-1",
+      "extra": "How many times the engine's memory grew during the first convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/memory.grow/second",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "cost",
+      "samples": 3,
+      "range": "0-0",
+      "extra": "How many times the engine's memory grew during the second convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/wasm-memory/first",
+      "unit": "By",
+      "value": 69402624,
+      "kind": "cost",
+      "samples": 3,
+      "range": "69402624-69402624",
+      "extra": "Bytes of memory the engine holds once the first convert is done."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/wasm-memory/second",
+      "unit": "By",
+      "value": 69402624,
+      "kind": "cost",
+      "samples": 3,
+      "range": "69402624-69402624",
+      "extra": "Bytes of memory the engine holds once the second convert is done."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/rss",
+      "unit": "By",
+      "value": 259424256,
+      "kind": "clock",
+      "samples": 3,
+      "range": "258531328-287518720",
+      "extra": "Peak memory the whole process held in RAM, in bytes: the engine's start, the adapter's load and both converts all count."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/records",
+      "unit": "{count}",
+      "value": 647,
+      "kind": "output",
+      "extra": "Source records the Bridge found in the document and converted. The trimmed ten-year Synthea record of the demo hospitals, as a FHIR R4 Bundle."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/triples",
+      "unit": "{count}",
+      "value": 12654,
+      "kind": "output",
+      "extra": "Distinct triples in the output graph."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/findings",
+      "unit": "{count}",
+      "value": 1040,
+      "kind": "output",
+      "extra": "Findings the conversion wrote."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/output-bytes/graph",
+      "unit": "By",
+      "value": 860516,
+      "kind": "output",
+      "extra": "Bytes of the output graph as Turtle."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/output-bytes/findings",
+      "unit": "By",
+      "value": 1014509,
+      "kind": "output",
+      "extra": "Bytes of the findings as Turtle."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/fallbacks",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Record executions the general evaluator answered because a query was not compiled or a compiled plan gave up. The detect query, which runs once, is not counted."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/coding-system-table.rq",
+      "unit": "s",
+      "value": 0.018766,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.018766-0.018766",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/date-table.rq",
+      "unit": "s",
+      "value": 0.028444,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.028444-0.028444",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/document-table.rq",
+      "unit": "s",
+      "value": 0.002895,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.002895-0.002895",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/lab-result-table.rq",
+      "unit": "s",
+      "value": 0.004413,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.004413-0.004413",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/medication-table.rq",
+      "unit": "s",
+      "value": 0.00286,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.00286-0.00286",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/note-or-document-table.rq",
+      "unit": "s",
+      "value": 0.001563,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.001563-0.001563",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/number-table.rq",
+      "unit": "s",
+      "value": 0.009805,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.009805-0.009805",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/organization-table.rq",
+      "unit": "s",
+      "value": 0.004426,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.004426-0.004426",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/variant-interpretation-table.rq",
+      "unit": "s",
+      "value": 0.002275,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.002275-0.002275",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/variant-table.rq",
+      "unit": "s",
+      "value": 0.002134,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.002134-0.002134",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/absent-reasons.rq",
+      "unit": "s",
+      "value": 0.008052,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.008052-0.008052",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/allergy-intolerance.rq",
+      "unit": "s",
+      "value": 0.002374,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.002374-0.002374",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/attachments.rq",
+      "unit": "s",
+      "value": 0.00239,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.00239-0.00239",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/condition.rq",
+      "unit": "s",
+      "value": 0.005416,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.005416-0.005416",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/immunization.rq",
+      "unit": "s",
+      "value": 0.001775,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.001775-0.001775",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/lab-result-codes.rq",
+      "unit": "s",
+      "value": 0.016892,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.016892-0.016892",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/lab-result-identifiers.rq",
+      "unit": "s",
+      "value": 0.003599,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.003599-0.003599",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/lab-result-performer.rq",
+      "unit": "s",
+      "value": 0.00535,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.00535-0.00535",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/lab-result-quantities.rq",
+      "unit": "s",
+      "value": 0.010999,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.010999-0.010999",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/lab-result.rq",
+      "unit": "s",
+      "value": 0.01454,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.01454-0.01454",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/medication-dispense-prescription.rq",
+      "unit": "s",
+      "value": 0.002497,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.002497-0.002497",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/medication-dispense.rq",
+      "unit": "s",
+      "value": 0.00156,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.00156-0.00156",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/medication-supply-and-dosages.rq",
+      "unit": "s",
+      "value": 0.006602,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.006602-0.006602",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/medication.rq",
+      "unit": "s",
+      "value": 0.008001,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.008001-0.008001",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/narrative-text.rq",
+      "unit": "s",
+      "value": 0.007695,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.007695-0.007695",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/note-or-document.rq",
+      "unit": "s",
+      "value": 0.0017,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.0017-0.0017",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/organization-from-server.rq",
+      "unit": "s",
+      "value": 0.001013,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.001013-0.001013",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/organization.rq",
+      "unit": "s",
+      "value": 0.002662,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.002662-0.002662",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/patient.rq",
+      "unit": "s",
+      "value": 0.002036,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.002036-0.002036",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/procedure.rq",
+      "unit": "s",
+      "value": 0.003654,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.003654-0.003654",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/record.rq",
+      "unit": "s",
+      "value": 0.060862,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.060862-0.060862",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/report-and-note-performer.rq",
+      "unit": "s",
+      "value": 0.002838,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.002838-0.002838",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/report-results.rq",
+      "unit": "s",
+      "value": 0.002296,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.002296-0.002296",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/report.rq",
+      "unit": "s",
+      "value": 0.001756,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.001756-0.001756",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/variant-interpretation.rq",
+      "unit": "s",
+      "value": 0.002034,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.002034-0.002034",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/variant.rq",
+      "unit": "s",
+      "value": 0.001917,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.001917-0.001917",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/code-findings.rq",
+      "unit": "s",
+      "value": 0.00601,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.00601-0.00601",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/date-findings.rq",
+      "unit": "s",
+      "value": 0.019888,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.019888-0.019888",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/document-version-findings.rq",
+      "unit": "s",
+      "value": 0.000343,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.000343-0.000343",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/identifier-and-address-findings.rq",
+      "unit": "s",
+      "value": 0.002618,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.002618-0.002618",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/narrative-findings.rq",
+      "unit": "s",
+      "value": 0.001766,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.001766-0.001766",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/observation-component-findings.rq",
+      "unit": "s",
+      "value": 0.002219,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.002219-0.002219",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/observation-findings.rq",
+      "unit": "s",
+      "value": 0.011164,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.011164-0.011164",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/repeated-id-findings.rq",
+      "unit": "s",
+      "value": 0.004655,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.004655-0.004655",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/report-and-note-findings.rq",
+      "unit": "s",
+      "value": 0.001836,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.001836-0.001836",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/resource-type-findings.rq",
+      "unit": "s",
+      "value": 0.001938,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.001938-0.001938",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/variant-findings.rq",
+      "unit": "s",
+      "value": 0.003322,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.003322-0.003322",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-time/detect.rq",
+      "unit": "s",
+      "value": 0.009021,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.009021-0.009021",
+      "extra": "Seconds one of the adapter's queries took, summed over every record it ran on, in the profiled convert."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/coding-system-table.rq",
+      "unit": "{count}",
+      "value": 3768,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/date-table.rq",
+      "unit": "{count}",
+      "value": 5529,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/document-table.rq",
+      "unit": "{count}",
+      "value": 2588,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/lab-result-table.rq",
+      "unit": "{count}",
+      "value": 410,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/medication-table.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/note-or-document-table.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/number-table.rq",
+      "unit": "{count}",
+      "value": 876,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/organization-table.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/variant-interpretation-table.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/variant-table.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/absent-reasons.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/allergy-intolerance.rq",
+      "unit": "{count}",
+      "value": 26,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/attachments.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/condition.rq",
+      "unit": "{count}",
+      "value": 295,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/immunization.rq",
+      "unit": "{count}",
+      "value": 12,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/lab-result-codes.rq",
+      "unit": "{count}",
+      "value": 410,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/lab-result-identifiers.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/lab-result-performer.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/lab-result-quantities.rq",
+      "unit": "{count}",
+      "value": 1720,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/lab-result.rq",
+      "unit": "{count}",
+      "value": 1772,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/medication-dispense-prescription.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/medication-dispense.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/medication-supply-and-dosages.rq",
+      "unit": "{count}",
+      "value": 339,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/medication.rq",
+      "unit": "{count}",
+      "value": 408,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/narrative-text.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/note-or-document.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/organization-from-server.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/organization.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/patient.rq",
+      "unit": "{count}",
+      "value": 7,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/procedure.rq",
+      "unit": "{count}",
+      "value": 184,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/record.rq",
+      "unit": "{count}",
+      "value": 5172,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/report-and-note-performer.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/report-results.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/report.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/variant-interpretation.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/variant.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/code-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/date-findings.rq",
+      "unit": "{count}",
+      "value": 4100,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/document-version-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/identifier-and-address-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/narrative-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/observation-component-findings.rq",
+      "unit": "{count}",
+      "value": 120,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/observation-findings.rq",
+      "unit": "{count}",
+      "value": 420,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/repeated-id-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/report-and-note-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/resource-type-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/variant-findings.rq",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 647"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/query-rows/detect.rq",
+      "unit": "{count}",
+      "value": 1,
+      "kind": "output",
+      "extra": "Rows one of the adapter's queries returned, summed over every record it ran on. executions: 1"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/stage/document-table",
+      "unit": "s",
+      "value": 0.091097,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.091097-0.091097",
+      "extra": "Running the adapter's document-table query on every record of the document, to link a record to any other record, in the document or not. (Specification stage: link records.)"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/stage/lift",
+      "unit": "s",
+      "value": 0.09174,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.09174-0.09174",
+      "extra": "Reading the source document into the triples the adapter's queries can ask about, one record at a time. (Specification stage: read and chunk.)"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/stage/source-validation",
+      "unit": "s",
+      "value": 0.261413,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.261413-0.261413",
+      "extra": "Checking each source record, and the document as a whole where the adapter gives a document schema, against the adapter's schema (XSD or JSON Schema). A failure is a finding, never a refusal. (Specification stage: check, validate.)"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/stage/dataset",
+      "unit": "s",
+      "value": 0.002376,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.002376-0.002376",
+      "extra": "Putting the facts about a record into the store its queries run over."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/stage/index",
+      "unit": "s",
+      "value": 0.060963,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.060963-0.060963",
+      "extra": "Building the lookup structure that compiled queries read, from a record's triples. A query the general evaluator answers needs none."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/stage/mapping",
+      "unit": "s",
+      "value": 0.191194,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.191194-0.191194",
+      "extra": "Running the adapter's mapping queries on each record, without the time of building their lookup structure. (Specification stage: transform.)"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/stage/records",
+      "unit": "s",
+      "value": 0.057051,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.057051-0.057051",
+      "extra": "Turning what the mapping produced into each record's graph: naming its versions, keeping one where the mapping wrote several, and writing their arrivals. (Specification stage: name versions, write arrivals.)"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/stage/output-validation",
+      "unit": "s",
+      "value": 0.568032,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.568032-0.568032",
+      "extra": "Checking each record's output against the vocabulary's SHACL shapes."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/stage/findings",
+      "unit": "s",
+      "value": 0.075667,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.075667-0.075667",
+      "extra": "Running the adapter's findings queries to find what the source record got wrong or left out. (Specification stage: findings.)"
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/stage/unresolved-addresses",
+      "unit": "s",
+      "value": 0.009234,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.009234-0.009234",
+      "extra": "Finding the references to records the document does not hold, which keep their computed names."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/stage/detect",
+      "unit": "s",
+      "value": 0.009067,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.009067-0.009067",
+      "extra": "Running the adapter's detect query, which reports whether the adapter reads this document. The Bridge converts every record whatever the answer; it never routes."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/stage/not-carried",
+      "unit": "s",
+      "value": 0.036742,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.036742-0.036742",
+      "extra": "Walking the whole document once against the adapter's list of carried fields, to count each place the list does not carry."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/stage/summary",
+      "unit": "s",
+      "value": 0.00369,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.00369-0.00369",
+      "extra": "Counting the graph's distinct triples and the findings once every record is done."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/stage/serialising",
+      "unit": "s",
+      "value": 0.036244,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.036244-0.036244",
+      "extra": "Writing the graph and the findings out as Turtle or N-Triples."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/stage/unaccounted",
+      "unit": "s",
+      "value": 0.094936,
+      "kind": "clock",
+      "samples": 1,
+      "range": "0.094936-0.094936",
+      "extra": "Seconds of the profiled convert that none of the stages accounts for, such as writing the document and the import into the graph."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/output/graph",
+      "unit": "{count}",
+      "value": 12654,
+      "kind": "output",
+      "sha256": "7cc449ffbde5128e52fafcf8acfb64362df9b08f54ac053668923208f8175856",
+      "extra": "Distinct triples in the output graph, with a SHA-256 fingerprint of the output that is the same whenever the content is the same, whatever order the engine wrote it in and whatever it named its blank nodes."
+    },
+    {
+      "name": "fhir-r4-synthea-10y-trimmed/output/findings",
+      "unit": "{count}",
+      "value": 15600,
+      "kind": "output",
+      "sha256": "fb188a0a7d2f5aa36a94e00b1e42a5d3e5312fd672498ea7e9c684ad2b9f13df",
+      "extra": "Distinct triples in the findings, with a SHA-256 fingerprint of them that is the same whenever the content is the same, whatever order the engine wrote them in and whatever it named its blank nodes."
+    },
+    {
+      "name": "fhir-r4/load",
+      "unit": "s",
+      "value": 0.531652,
+      "kind": "clock",
+      "samples": 6,
+      "range": "0.509013-0.541648",
+      "extra": "Seconds to read the adapter's and the vocabulary's files, describe the adapter and prepare it, with the engine already started."
+    },
+    {
+      "name": "fhir-r4/load/read-files",
+      "unit": "s",
+      "value": 0.014601,
+      "kind": "clock",
+      "samples": 6,
+      "range": "0.008748-0.023461",
+      "extra": "Seconds of the load spent reading files from disk."
+    },
+    {
+      "name": "fhir-r4/load/prepare",
+      "unit": "s",
+      "value": 0.517326,
+      "kind": "clock",
+      "samples": 6,
+      "range": "0.493205-0.526694",
+      "extra": "Seconds of the load spent describing the adapter and preparing it: parsing and compiling its queries, schemas and shapes."
+    },
+    {
+      "name": "fhir-r4/load/files-read",
+      "unit": "{count}",
+      "value": 58,
+      "kind": "cost",
+      "samples": 6,
+      "range": "58-58",
+      "extra": "Files read for the load, the adapter's and the vocabulary's."
+    },
+    {
+      "name": "fhir-r4/load/missing-files",
+      "unit": "{count}",
+      "value": 0,
+      "kind": "cost",
+      "samples": 6,
+      "range": "0-0",
+      "extra": "Files the load needed that the adapter's description did not list, which the host read from the folder as the load asked for them."
+    },
+    {
+      "name": "fhir-r4/boot/read-wasm",
+      "unit": "s",
+      "value": 0.004568,
+      "kind": "clock",
+      "samples": 6,
+      "range": "0.004445-0.004873",
+      "extra": "Seconds to read the engine's compiled code from disk."
+    },
+    {
+      "name": "fhir-r4/boot/compile-wasm",
+      "unit": "s",
+      "value": 0.016932,
+      "kind": "clock",
+      "samples": 6,
+      "range": "0.016766-0.019661",
+      "extra": "Seconds to turn the engine's compiled code into something the machine can run."
+    },
+    {
+      "name": "fhir-r4/boot/instantiate-wasm",
+      "unit": "s",
+      "value": 0.001485,
+      "kind": "clock",
+      "samples": 6,
+      "range": "0.001394-0.003247",
+      "extra": "Seconds to start the compiled code, which runs its start-up work."
+    }
+  ]
+}
