@@ -1,11 +1,9 @@
 PREFIX rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-PREFIX xsd:     <http://www.w3.org/2001/XMLSchema#>
 PREFIX dcterms: <http://purl.org/dc/terms/>
 PREFIX prov:    <http://www.w3.org/ns/prov#>
 PREFIX oa:      <http://www.w3.org/ns/oa#>
 PREFIX foaf:    <http://xmlns.com/foaf/0.1/>
 PREFIX org:     <http://www.w3.org/ns/org#>
-PREFIX fx:      <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:     <http://sparql.xyz/facade-x/data/>
 PREFIX sh:      <http://www.w3.org/ns/shacl#>
 PREFIX bridge: <https://ns.cascadeprotocol.org/bridge/v1-draft#>
@@ -56,28 +54,10 @@ CONSTRUCT {
   ?refusal bridge:gap fhirr4:duplicateOrganizationNotCarried ; bridge:at ?at ; sh:value ?refusedIdentifier .
 }
 WHERE {
-  bridge:thisRecord bridge:selector ?recordSelector .
   bridge:thisDocument bridge:sha256 ?sha256 .
   BIND (IRI(?sha256) AS ?document)
-  FILTER NOT EXISTS {
-    bridge:thisDocument cascade:sourceFormatVersion ?stated .
-    FILTER (!STRSTARTS(?stated, "4.0."))
-  }
-  ?root a fx:root .
-  { ?root xyz:resourceType ?topType . BIND (?root AS ?top) BIND ("" AS ?topStep) }
-  UNION
-  { ?root xyz:resource ?top . ?top xyz:resourceType ?topType . BIND ("/resource" AS ?topStep) }
-  { BIND ("" AS ?containedStep) }
-  UNION
-  {
-    ?top xyz:contained ?containedList .
-    ?containedList ?containedSlot ?contained .
-    ?contained xyz:resourceType ?containedType .
-    BIND (CONCAT("/contained/", STR(xsd:integer(STRAFTER(STR(?containedSlot), "#_")) - 1)) AS ?containedStep)
-  }
-  BIND (COALESCE(?contained, ?top) AS ?resource)
-  ?resource xyz:resourceType "Organization" .
-  BIND (CONCAT(?recordSelector, ?topStep, ?containedStep) AS ?pointer)
+  ?resource fhirr4:resourceTypeRead "Organization" ; fhirr4:resourceAtInRecord ?resourceStep ;
+    fhirr4:resourceAtInDocument ?pointer ; fhirr4:versionAt ?resourceVersion .
   ?named fhirr4:organizationAt ?pointer ;
     fhirr4:organizationIdentifierSystem ?input1 ;
     fhirr4:organizationIdentifierValue ?input2 .
@@ -128,7 +108,6 @@ WHERE {
                    SUBSTR(?hash, 18, 3), "-", SUBSTR(?hash, 21, 12))) AS ?organization)
   BIND (STRAFTER(?firstNamed, " ") AS ?kept)
   BIND (?kept = ?pointer AS ?givesVersion)
-  BIND (IRI(CONCAT("urn:cascade:version-at:", SHA256(?pointer))) AS ?resourceVersion)
 
   {
     {
@@ -199,7 +178,7 @@ WHERE {
   BIND (IF(BOUND(?attributing), BNODE(), 1/0) AS ?association)
   BIND (IF(?givesVersion && COALESCE(?branch, "") != "attribution", ?resourceVersion, 1/0) AS ?version)
   BIND (IF(?givesVersion && ?branch = "arrival", BNODE(), 1/0) AS ?arrival)
-  BIND (IF(BOUND(?arrival) && BOUND(?contained), BNODE(), 1/0) AS ?selectorNode)
+  BIND (IF(BOUND(?arrival) && CONTAINS(?resourceStep, "/contained/"), BNODE(), 1/0) AS ?selectorNode)
   BIND (IF(BOUND(?selectorNode), ?pointer, 1/0) AS ?selector)
   BIND (IF(!?givesVersion && COALESCE(?branch = "arrival", false)
            && EXISTS {
@@ -210,6 +189,6 @@ WHERE {
                  fhirr4:organizationContent ?item .
              }
            }, BNODE(), 1/0) AS ?refusal)
-  BIND (IF(BOUND(?refusal), CONCAT(?topStep, ?containedStep), 1/0) AS ?at)
+  BIND (IF(BOUND(?refusal), ?resourceStep, 1/0) AS ?at)
   BIND (IF(BOUND(?refusal), STRDT(?input2, IRI(?input1)), 1/0) AS ?refusedIdentifier)
 }
