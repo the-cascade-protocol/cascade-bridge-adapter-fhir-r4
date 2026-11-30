@@ -1,6 +1,5 @@
 PREFIX rdf:      <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX xsd:      <http://www.w3.org/2001/XMLSchema#>
-PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
 PREFIX sh:       <http://www.w3.org/ns/shacl#>
 PREFIX bridge:   <https://ns.cascadeprotocol.org/bridge/v1-draft#>
@@ -76,28 +75,10 @@ CONSTRUCT {
     cascade:timeAsWritten ?endDateWritten .
 }
 WHERE {
-  FILTER NOT EXISTS {
-    bridge:thisDocument cascade:sourceFormatVersion ?stated .
-    FILTER (!STRSTARTS(?stated, "4.0."))
-  }
-  bridge:thisRecord bridge:selector ?recordSelector .
-  ?root a fx:root .
-  { ?root xyz:resourceType ?topType . BIND (?root AS ?top) BIND ("" AS ?topStep) }
-  UNION
-  { ?root xyz:resource ?top . ?top xyz:resourceType ?topType . BIND ("/resource" AS ?topStep) }
-  { BIND ("" AS ?containedStep) }
-  UNION
-  {
-    ?top xyz:contained ?containedList .
-    ?containedList ?containedSlot ?contained .
-    ?contained xyz:resourceType ?containedType .
-    BIND (CONCAT("/contained/", STR(xsd:integer(STRAFTER(STR(?containedSlot), "#_")) - 1)) AS ?containedStep)
-  }
-  BIND (COALESCE(?contained, ?top) AS ?resource)
-  ?resource xyz:resourceType ?type .
+  ?resource fhirr4:resourceTypeRead ?type ; fhirr4:resourceAtInRecord ?resourceStep ;
+    fhirr4:resourceAtInDocument ?resourcePointer ; fhirr4:versionAt ?resourceVersion .
   FILTER (?type IN ("MedicationRequest", "MedicationStatement", "MedicationDispense", "Medication"))
-  BIND (CONCAT(?recordSelector, ?topStep, ?containedStep) AS ?resourcePointer)
-  BIND (IF(?type = "Medication", 1/0, IRI(CONCAT("urn:cascade:version-at:", SHA256(?resourcePointer)))) AS ?version)
+  BIND (IF(?type = "Medication", 1/0, ?resourceVersion) AS ?version)
   OPTIONAL { ?resource xyz:reportedBoolean ?reportedBoolean }
   OPTIONAL { ?resource xyz:reportedReference ?reportedReference }
   BIND (IF(?type = "MedicationDispense", 1/0,
@@ -222,7 +203,7 @@ WHERE {
     BIND (IF(?codingPart = "/code", ?codedWritten, ?codedSystemWritten) AS ?codingValue)
   }
   FILTER (!BOUND(?codeMember) || ?codeMember = IF(?type = "Medication", xyz:code, xyz:medicationCodeableConcept))
-  BIND (CONCAT(?topStep, ?containedStep) AS ?at)
+  BIND (?resourceStep AS ?at)
   BIND (CONCAT(?at, "/", STRAFTER(STR(?codeMember), "data/"), "/coding/", STR(xsd:integer(STRAFTER(STR(?codedSlot), "#_")) - 1))
         AS ?codingAt)
   BIND (CONCAT(?codingAt, ?codingPart) AS ?codeAt)
