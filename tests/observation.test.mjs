@@ -479,12 +479,12 @@ test("Observation/referenceRange/type/coding/code: of several ranges, the one ty
   assert.equal(ranged.notes["/referenceRange/1/low/value"], undefined);
 });
 
-test("Observation/referenceRange/low/code of a first range typed critical, beside a normal one, is reported", () => {
+test("Observation/referenceRange/type/coding/code: a critical range beside a normal one reports its low bound", () => {
   const ranged = changed("referenceRange", [critical, typed("normal")]);
   assert.deepEqual(ranged.notes["/referenceRange/0/low/value"], { [RANGE_REPEATED]: "3.9" });
 });
 
-test("Observation/referenceRange/high/code of a first range typed critical, beside a normal one, is reported", () => {
+test("Observation/referenceRange/type/coding/code: a critical range beside a normal one reports its high bound", () => {
   const ranged = changed("referenceRange", [critical, typed("normal")]);
   assert.deepEqual(ranged.notes["/referenceRange/0/high/value"], { [RANGE_REPEATED]: "5.5" });
 });
@@ -501,27 +501,27 @@ test("Observation/referenceRange/text of a later range typed normal is reported,
   assert.equal(ranged.notes["/referenceRange/1/low/value"], undefined);
 });
 
-test("Observation/referenceRange/low/code of two ranges typed critical: neither is carried, both are reported", () => {
+test("Observation/referenceRange/type/coding/code of two critical ranges: no low is carried, each is reported", () => {
   const ranged = changed("referenceRange", [critical, typed("critical")]);
   assert.equal(ranged.version["cascade:referenceRangeLow"], undefined);
   assert.deepEqual(ranged.notes["/referenceRange/0/low/value"], { [RANGE_REPEATED]: "3.9" });
   assert.deepEqual(ranged.notes["/referenceRange/1/low/value"], { [RANGE_REPEATED]: "1" });
 });
 
-test("Observation/referenceRange/low/code of a lone range typed critical is carried, and not reported", () => {
+test("Observation/referenceRange/type/coding/code of a lone critical range: its low is carried, not reported", () => {
   const lone = changed("referenceRange", [critical]);
   assert.deepEqual(nodeOf(lone, "cascade:referenceRangeLow")["cascade:decimalValue"], ["3.9^^xsd:decimal"]);
   assert.equal(lone.notes["/referenceRange/0/low/value"], undefined);
 });
 
-test("Observation/referenceRange/low/code of two ranges typed normal: neither is carried, both are reported", () => {
+test("Observation/referenceRange/type/coding/code of two normal ranges: no low is carried, each is reported", () => {
   const ranged = changed("referenceRange", [source.referenceRange[0], typed("normal")]);
   assert.equal(ranged.version["cascade:referenceRangeLow"], undefined);
   assert.deepEqual(ranged.notes["/referenceRange/0/low/value"], { [RANGE_REPEATED]: "3.9" });
   assert.deepEqual(ranged.notes["/referenceRange/1/low/value"], { [RANGE_REPEATED]: "1" });
 });
 
-test("Observation/referenceRange/low/code of the normal range, its high bound refused, is left to that refusal", () => {
+test("Observation/referenceRange/type/coding/code of a normal range, its high refused: its low is left to that", () => {
   const compared = { ...typed("normal"), high: { value: 2, comparator: ">" } };
   const ranged = changed("referenceRange", [critical, compared]);
   assert.equal(ranged.version["cascade:referenceRangeLow"], undefined);
@@ -530,6 +530,12 @@ test("Observation/referenceRange/low/code of the normal range, its high bound re
 });
 
 // Beyond the list: what the mapping decides that the list does not say.
+
+test("An Observation's referenceRange written as one object, not a list, is no range; the rest is converted", () => {
+  const unlisted = changed("referenceRange", { text: "a", low: { value: 1 }, type: { text: "Normal" } });
+  assert.equal(unlisted.version["cascade:referenceRangeLow"], undefined);
+  assert.deepEqual(unlisted.version[TEST_CODE], version[TEST_CODE]);
+});
 
 test("An Observation with no category is a lab result when it has a LOINC code that is no vital sign's", () => {
   assert.deepEqual(convert(uncategorised).version[TEST_CODE], version[TEST_CODE]);
