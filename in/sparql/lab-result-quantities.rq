@@ -69,8 +69,7 @@ WHERE {
 
   {
     ?resource xyz:valueQuantity ?quantity .
-    OPTIONAL { ?quantity xyz:value ?written }
-    OPTIONAL { ?quantity xyz:value ?written . ?numberRow fhirr4:numberWritten ?written ; fhirr4:numberRead ?decimal }
+    OPTIONAL { ?quantity xyz:value ?written OPTIONAL { ?numberRow fhirr4:numberWritten ?written ; fhirr4:numberRead ?decimal } }
     BIND ("value" AS ?role) BIND (cascade:resultQuantity AS ?link) BIND (false AS ?bound)
     BIND ("/valueQuantity" AS ?place)
   }
@@ -88,8 +87,7 @@ WHERE {
       (xyz:numerator "numerator" cascade:resultRatioNumerator "/valueRatio/numerator")
       (xyz:denominator "denominator" cascade:resultRatioDenominator "/valueRatio/denominator")
     }
-    OPTIONAL { ?quantity xyz:value ?written }
-    OPTIONAL { ?quantity xyz:value ?written . ?numberRow fhirr4:numberWritten ?written ; fhirr4:numberRead ?decimal }
+    OPTIONAL { ?quantity xyz:value ?written OPTIONAL { ?numberRow fhirr4:numberWritten ?written ; fhirr4:numberRead ?decimal } }
     BIND (false AS ?bound)
   }
   UNION
@@ -99,8 +97,7 @@ WHERE {
       (xyz:low "range-low" cascade:resultValueRangeLow "/valueRange/low")
       (xyz:high "range-high" cascade:resultValueRangeHigh "/valueRange/high")
     }
-    OPTIONAL { ?quantity xyz:value ?written }
-    OPTIONAL { ?quantity xyz:value ?written . ?numberRow fhirr4:numberWritten ?written ; fhirr4:numberRead ?decimal }
+    OPTIONAL { ?quantity xyz:value ?written OPTIONAL { ?numberRow fhirr4:numberWritten ?written ; fhirr4:numberRead ?decimal } }
     BIND (true AS ?bound)
   }
   UNION
@@ -112,8 +109,7 @@ WHERE {
       (xyz:low "reference-low" cascade:referenceRangeLow "/low")
       (xyz:high "reference-high" cascade:referenceRangeHigh "/high")
     }
-    OPTIONAL { ?quantity xyz:value ?written }
-    OPTIONAL { ?quantity xyz:value ?written . ?numberRow fhirr4:numberWritten ?written ; fhirr4:numberRead ?decimal }
+    OPTIONAL { ?quantity xyz:value ?written OPTIONAL { ?numberRow fhirr4:numberWritten ?written ; fhirr4:numberRead ?decimal } }
     BIND (CONCAT("/referenceRange/", STR(xsd:integer(STRAFTER(STR(?rangeSlot), "#_")) - 1), ?side) AS ?place)
     BIND (true AS ?bound)
     BIND (?rangeSlot = rdf:_1 && NOT EXISTS { ?range xyz:text ?rangeText } AS ?boundsAreText)
@@ -159,14 +155,14 @@ WHERE {
 
   OPTIONAL { ?quantity xyz:comparator ?statedComparator }
   OPTIONAL { ?quantity xyz:unit ?unitText }
-  OPTIONAL { ?quantity xyz:system "http://unitsofmeasure.org" ; xyz:code ?ucumUnit }
+  OPTIONAL { ?quantity xyz:code ?unitCode }
+  BIND (IF(EXISTS { ?quantity xyz:system "http://unitsofmeasure.org" }, ?unitCode, 1/0) AS ?ucumUnit)
   BIND (?valueRead && BOUND(?decimal) && (!BOUND(?statedComparator) || (!?bound && ?statedComparator IN ("<", "<=", ">=", ">")))
         AS ?carried)
   BIND (?statedComparator AS ?comparator)
   BIND (IF(?carried, IRI(CONCAT(STR(?version), "#", ?role)), 1/0) AS ?node)
 
   BIND (BOUND(?place) AS ?measured)
-  OPTIONAL { ?quantity xyz:code ?unitCode }
   BIND (IF(?measured && BOUND(?written) && !BOUND(?decimal), BNODE(), 1/0) AS ?numberRefusal)
   BIND (IF(?measured && BOUND(?unitCode) && !BOUND(?ucumUnit), BNODE(), 1/0) AS ?unitRefusal)
   BIND (IF(?measured && BOUND(?statedComparator),

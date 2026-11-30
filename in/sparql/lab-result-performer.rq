@@ -82,16 +82,6 @@ WHERE {
                fhirr4:heldAt ?twiceAt .
              FILTER (?onceAt != ?twiceAt)
            }, false) AS ?attributed)
-  ?resource xyz:performer ?namingPerformers .
-  ?namingPerformers ?namingSlot ?namingPerformer .
-  ?namingPerformer xyz:reference ?written .
-  BIND (REPLACE(?written, "/_history/[A-Za-z0-9.-]{1,64}$", "") AS ?namingUnversioned)
-  BIND (IF(BOUND(?input1) && STRSTARTS(?namingUnversioned, CONCAT(?input1, "/")),
-           STRAFTER(?namingUnversioned, CONCAT(?input1, "/")), ?namingUnversioned) AS ?namingRelative)
-  BIND (?attributed && ?namingRelative = CONCAT("Organization/", ?input3) AS ?names)
-  BIND (IF(?names, 1/0, BNODE()) AS ?refusal)
-  BIND (CONCAT(?topStep, ?containedStep, "/performer/", STR(xsd:integer(STRAFTER(STR(?namingSlot), "#_")) - 1), "/reference")
-        AS ?at)
   BIND ("Organization" AS ?input2)
   BIND (SHA256(CONCAT("90c60849-c5ef-4ca6-bfb8-8662bd07d2b5|https://ns.cascadeprotocol.org/cascade#OrganizationNamingRule",
                        "|", REPLACE(REPLACE(?input1, "%", "%25"), "\\|", "%7C"),
@@ -102,4 +92,14 @@ WHERE {
   BIND (IF(?attributed,
            IRI(CONCAT("urn:uuid:", SUBSTR(?hash, 1, 8), "-", SUBSTR(?hash, 9, 4), "-8", SUBSTR(?hash, 14, 3), "-", ?variant,
                       SUBSTR(?hash, 18, 3), "-", SUBSTR(?hash, 21, 12))), 1/0) AS ?organization)
+  ?resource xyz:performer ?namingPerformers .
+  ?namingPerformers ?namingSlot ?namingPerformer .
+  ?namingPerformer xyz:reference ?written .
+  BIND (REPLACE(?written, "/_history/[A-Za-z0-9.-]{1,64}$", "") AS ?namingUnversioned)
+  BIND (IF(BOUND(?input1) && STRSTARTS(?namingUnversioned, CONCAT(?input1, "/")),
+           STRAFTER(?namingUnversioned, CONCAT(?input1, "/")), ?namingUnversioned) AS ?namingRelative)
+  BIND (?attributed && ?namingRelative = CONCAT("Organization/", ?input3) AS ?names)
+  BIND (IF(?names, 1/0, BNODE()) AS ?refusal)
+  BIND (CONCAT(?topStep, ?containedStep, "/performer/", STR(xsd:integer(STRAFTER(STR(?namingSlot), "#_")) - 1), "/reference")
+        AS ?at)
 }
