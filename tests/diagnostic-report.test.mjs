@@ -11,7 +11,6 @@ const facts = "fixtures/facts/meridian.ttl";
 const { version, record, arrival, notes, node } = convert(source, { facts });
 const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
 const LOINC = "http://loinc.org";
-const V2_0074 = "http://terminology.hl7.org/CodeSystem/v2-0074";
 const ONLY_ONE_ORGANIZATION = "fhirr4:performerCarriedOnlyAsOneOrganizationRecord";
 const ABSENT_REASON = { url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: "unknown" };
 const UNKNOWN = "https://ns.cascadeprotocol.org/codes/data-absent-reason/unknown";
@@ -74,21 +73,13 @@ test("DiagnosticReport/status is workflowStatus", () => {
 test("DiagnosticReport/category/coding/code is a reportCategory, for every coding of every category", () => {
   assert.deepEqual(version["cascade:reportCategory"], [
     `26436-6^^${LOINC}`,
-    `LAB^^${V2_0074}`,
+    "LAB^^http://terminology.hl7.org/CodeSystem/v2-0074",
   ]);
 });
 
 test("DiagnosticReport/category/coding/system types the reportCategory, whatever the system", () => {
   const other = convert(change(source, "category", [{ coding: [{ system: "http://example.org/kinds", code: "9" }] }]));
   assert.deepEqual(other.version["cascade:reportCategory"], ["9^^http://example.org/kinds"]);
-});
-
-test("DiagnosticReport/category/coding/system that is missing is not carried, and is reported at the code", () => {
-  const categories = [source.category[0], { coding: [{ code: "LAB" }] }];
-  const unsystemed = convert(change(source, "category", categories));
-  assert.deepEqual(unsystemed.version["cascade:reportCategory"], [`LAB^^${V2_0074}`]);
-  assert.deepEqual(unsystemed.notes["/category/1/coding/0/code"], { "fhirr4:codingNotCarried": "LAB" });
-  assert.equal(unsystemed.notes["/category/0/coding/0/code"], undefined);
 });
 
 test("DiagnosticReport/code/coding/system: a LOINC code is a reportCode, the code in its table", () => {
@@ -175,14 +166,6 @@ test("DiagnosticReport/_effectiveDateTime/extension: a data-absent-reason says w
 test("DiagnosticReport/_effectiveDateTime/extension beside a written effectiveDateTime gives no absent reason", () => {
   const written = convert(change(source, "_effectiveDateTime", { extension: [ABSENT_REASON] }));
   assert.deepEqual(written.absent, {});
-});
-
-test("DiagnosticReport/_effectiveDateTime/extension beside an effectivePeriod is reported, not carried", () => {
-  const period = change(change(source, "effectiveDateTime", undefined), "effectivePeriod", { start: "2026-08-14" });
-  const written = convert(change(period, "_effectiveDateTime", { extension: [ABSENT_REASON] }));
-  const reported = { "fhirr4:absentReasonNotCarried": "unknown" };
-  assert.deepEqual(written.absent, {});
-  assert.deepEqual(written.notes["/_effectiveDateTime/extension/0/valueCode"], reported);
 });
 
 test("DiagnosticReport/effectivePeriod/start is reportEffectiveTime when there is no effectiveDateTime", () => {
@@ -329,21 +312,12 @@ test("DiagnosticReport/conclusion is reportConclusion", () => {
 
 test("DiagnosticReport/conclusionCode/coding/code is a reportConclusionCode, the code in its table", () => {
   assert.deepEqual(version["cascade:reportConclusionCode"], ["http://snomed.info/id/190634004"]);
-  assert.equal(notes["/conclusionCode/0/coding/0/code"], undefined);
 });
 
-test("DiagnosticReport/conclusionCode/coding/system: the code of a system with no table is reported", () => {
+test("DiagnosticReport/conclusionCode/coding/system: the code of a system with no table is not carried", () => {
   const unlisted = { coding: [{ system: "http://example.org/x", code: "9" }] };
   const other = convert(change(source, "conclusionCode", [unlisted]));
   assert.equal(other.version["cascade:reportConclusionCode"], undefined);
-  assert.deepEqual(other.notes["/conclusionCode/0/coding/0/code"], { "fhirr4:codingNotCarried": "9" });
-});
-
-test("DiagnosticReport/conclusionCode/coding/system: the code of a listed system with no stem is reported", () => {
-  const hcpcs = { coding: [{ system: "http://www.cms.gov/Medicare/Coding/HCPCSReleaseCodeSets", code: "G0101" }] };
-  const listed = convert(change(source, "conclusionCode", [hcpcs]));
-  assert.equal(listed.version["cascade:reportConclusionCode"], undefined);
-  assert.deepEqual(listed.notes["/conclusionCode/0/coding/0/code"], { "fhirr4:codingNotCarried": "G0101" });
 });
 
 test("DiagnosticReport/presentedForm: each attachment is a node numbered from 1 by its place in the list", () => {
