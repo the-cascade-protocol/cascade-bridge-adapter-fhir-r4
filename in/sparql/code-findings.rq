@@ -3,11 +3,9 @@ PREFIX xsd:     <http://www.w3.org/2001/XMLSchema#>
 PREFIX sh:      <http://www.w3.org/ns/shacl#>
 PREFIX oa:      <http://www.w3.org/ns/oa#>
 PREFIX dcterms: <http://purl.org/dc/terms/>
-PREFIX fx:      <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:     <http://sparql.xyz/facade-x/data/>
 PREFIX bridge:  <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX fhirr4:  <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
-PREFIX cascade: <https://ns.cascadeprotocol.org/cascade#>
 
 # What condition.rq, procedure.rq and report.rq leave behind of a code, and
 # note-or-document.rq of a note's type: a coding with no
@@ -32,26 +30,9 @@ CONSTRUCT {
     sh:value ?value .
 }
 WHERE {
-  FILTER NOT EXISTS {
-    bridge:thisDocument cascade:sourceFormatVersion ?stated .
-    FILTER (!STRSTARTS(?stated, "4.0."))
-  }
+  ?resource fhirr4:resourceTypeRead ?type ; fhirr4:resourceAt ?resourceStep .
   bridge:thisRecord bridge:selector ?recordSelector .
-  ?root a fx:root .
-  { ?root xyz:resourceType ?topType . BIND (?root AS ?top) BIND ("" AS ?topStep) }
-  UNION
-  { ?root xyz:resource ?top . ?top xyz:resourceType ?topType . BIND ("/resource" AS ?topStep) }
-  { BIND ("" AS ?containedStep) }
-  UNION
-  {
-    ?top xyz:contained ?containedList .
-    ?containedList ?containedSlot ?contained .
-    ?contained xyz:resourceType ?containedType .
-    BIND (CONCAT("/contained/", STR(xsd:integer(STRAFTER(STR(?containedSlot), "#_")) - 1)) AS ?containedStep)
-  }
-  BIND (COALESCE(?contained, ?top) AS ?resource)
-  ?resource xyz:resourceType ?type .
-  BIND (CONCAT(?recordSelector, ?topStep, ?containedStep) AS ?resourcePointer)
+  BIND (CONCAT(?recordSelector, ?resourceStep) AS ?resourcePointer)
   FILTER (?type != "DocumentReference" || EXISTS { ?note fhirr4:noteOrDocumentAt ?resourcePointer })
 
   {
@@ -87,6 +68,6 @@ WHERE {
   BIND (IF(?reported = "failing", ?failing, "/code") AS ?part)
   BIND (IF(?part = "/code", ?codeWritten, ?systemWritten) AS ?value)
   BIND (fhirr4:codingNotCarried AS ?gap)
-  BIND (CONCAT(?topStep, ?containedStep, ?conceptStep, "/coding/", STR(xsd:integer(STRAFTER(STR(?codingSlot), "#_")) - 1), ?part)
+  BIND (CONCAT(?resourceStep, ?conceptStep, "/coding/", STR(xsd:integer(STRAFTER(STR(?codingSlot), "#_")) - 1), ?part)
         AS ?pointer)
 }
