@@ -14,11 +14,12 @@ PREFIX void:    <http://rdfs.org/ns/void#>
 # Each reason a value is absent that absent-reasons.rq does not carry: a coding
 # of a lab result's dataAbsentReason in a system other than FHIR's data absent
 # reasons and v3 NullFlavor, or with a code its system does not define, and a
-# data-absent-reason extension's code the CodeSystem does not define; and the
-# same of a condition's or a procedure's code, in a coding of FHIR's data absent
+# data-absent-reason extension's code the CodeSystem does not define; the same of
+# a condition's or a procedure's code, in a coding of FHIR's data absent
 # reasons or v3 NullFlavor or in the extension, where it has no other coding; a
 # coding of a condition's or a procedure's code is reported at its system and at
-# its code, which are not carried.
+# its code, which are not carried; and a reason, defined or not, beside a value
+# the source states, which absent-reasons.rq leaves out.
 
 CONSTRUCT {
   [] a oa:Annotation ;
@@ -61,30 +62,38 @@ WHERE {
     ?resource xyz:dataAbsentReason ?concept . ?concept xyz:coding ?codings . ?codings ?codingSlot ?coding .
     OPTIONAL { ?coding xyz:system ?system }
     OPTIONAL { ?coding xyz:code ?value }
+    BIND (EXISTS {
+      ?resource ?besideKey ?beside .
+      FILTER (?besideKey IN (xyz:valueQuantity, xyz:valueRatio, xyz:valueRange, xyz:valueCodeableConcept, xyz:valueString,
+                             xyz:valueInteger, xyz:valueBoolean, xyz:valueTime, xyz:valueDateTime, xyz:valuePeriod,
+                             xyz:valueSampledData))
+    } AS ?withValue)
     BIND (CONCAT("/dataAbsentReason/coding/", STR(xsd:integer(STRAFTER(STR(?codingSlot), "#_")) - 1)) AS ?tail)
   }
   UNION
   {
-    VALUES (?type ?absentKey ?keyName) {
-      ("Patient"             xyz:_birthDate          "_birthDate")
-      ("Patient"             xyz:_gender             "_gender")
-      ("AllergyIntolerance"  xyz:_onsetDateTime      "_onsetDateTime")
-      ("Condition"           xyz:_onsetDateTime      "_onsetDateTime")
-      ("Condition"           xyz:_abatementDateTime  "_abatementDateTime")
-      ("Immunization"        xyz:_occurrenceDateTime "_occurrenceDateTime")
-      ("Procedure"           xyz:_performedDateTime  "_performedDateTime")
-      ("Observation"         xyz:_effectiveDateTime  "_effectiveDateTime")
-      ("MedicationStatement" xyz:_effectiveDateTime  "_effectiveDateTime")
-      ("MedicationRequest"   xyz:_authoredOn         "_authoredOn")
-      ("DiagnosticReport"    xyz:_effectiveDateTime  "_effectiveDateTime")
-      ("DiagnosticReport"    xyz:_issued             "_issued")
-      ("DocumentReference"   xyz:_date               "_date")
-      ("MedicationDispense"  xyz:_whenPrepared       "_whenPrepared")
-      ("MedicationDispense"  xyz:_whenHandedOver     "_whenHandedOver")
+    VALUES (?type ?absentKey ?keyName ?valueKey ?otherKey) {
+      ("Patient"             xyz:_birthDate          "_birthDate"          xyz:birthDate          UNDEF)
+      ("Patient"             xyz:_gender             "_gender"             xyz:gender             UNDEF)
+      ("AllergyIntolerance"  xyz:_onsetDateTime      "_onsetDateTime"      xyz:onsetDateTime      UNDEF)
+      ("Condition"           xyz:_onsetDateTime      "_onsetDateTime"      xyz:onsetDateTime      UNDEF)
+      ("Condition"           xyz:_abatementDateTime  "_abatementDateTime"  xyz:abatementDateTime  UNDEF)
+      ("Immunization"        xyz:_occurrenceDateTime "_occurrenceDateTime" xyz:occurrenceDateTime UNDEF)
+      ("Procedure"           xyz:_performedDateTime  "_performedDateTime"  xyz:performedDateTime  UNDEF)
+      ("Observation"         xyz:_effectiveDateTime  "_effectiveDateTime"  xyz:effectiveDateTime  xyz:effectivePeriod)
+      ("MedicationStatement" xyz:_effectiveDateTime  "_effectiveDateTime"  xyz:effectiveDateTime  xyz:effectivePeriod)
+      ("MedicationRequest"   xyz:_authoredOn         "_authoredOn"         xyz:authoredOn         UNDEF)
+      ("DiagnosticReport"    xyz:_effectiveDateTime  "_effectiveDateTime"  xyz:effectiveDateTime  xyz:effectivePeriod)
+      ("DiagnosticReport"    xyz:_issued             "_issued"             xyz:issued             UNDEF)
+      ("DocumentReference"   xyz:_date               "_date"               xyz:date               UNDEF)
+      ("MedicationDispense"  xyz:_whenPrepared       "_whenPrepared"       xyz:whenPrepared       UNDEF)
+      ("MedicationDispense"  xyz:_whenHandedOver     "_whenHandedOver"     xyz:whenHandedOver     UNDEF)
     }
     ?resource ?absentKey ?element .
     ?element xyz:extension ?extensions . ?extensions ?extensionSlot ?extension .
     ?extension xyz:url "http://hl7.org/fhir/StructureDefinition/data-absent-reason" ; xyz:valueCode ?value .
+    BIND (EXISTS { ?resource ?valueKey ?written } || (BOUND(?otherKey) && EXISTS { ?resource ?otherKey ?other })
+          AS ?withValue)
     BIND ("http://terminology.hl7.org/CodeSystem/data-absent-reason" AS ?system)
     BIND (CONCAT("/", ?keyName, "/extension/", STR(xsd:integer(STRAFTER(STR(?extensionSlot), "#_")) - 1),
                  "/valueCode") AS ?tail)
@@ -125,5 +134,5 @@ WHERE {
   BIND (STRDT(COALESCE(?system, ""), xsd:anyURI) AS ?systemUri)
   OPTIONAL { ?codeSystem skos:inScheme fhirr4:codeSystems ; cascade:codingSystemUri ?systemUri ; void:uriSpace ?stem }
   BIND (IRI(CONCAT(?stem, ENCODE_FOR_URI(?value))) AS ?reason)
-  FILTER (!BOUND(?reason) || NOT EXISTS { ?reason skos:inScheme fhirr4:absentReasonCodes })
+  FILTER (!BOUND(?reason) || NOT EXISTS { ?reason skos:inScheme fhirr4:absentReasonCodes } || COALESCE(?withValue, false))
 }

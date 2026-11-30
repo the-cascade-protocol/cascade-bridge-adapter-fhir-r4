@@ -163,7 +163,9 @@ test("A data-absent-reason beside a gender is not carried, and is reported: the 
 });
 
 test("A data-absent-reason beside a birth date is not carried, and is reported at the extension's code", () => {
-  const beside = convert(change(source, "entry[0].resource._birthDate", { extension: [ABSENT_REASON] }), AT_PATIENT);
+  const dated = change(source, "entry[0].resource.birthDate", "1970-01-01");
+  const beside = convert(change(dated, "entry[0].resource._birthDate", { extension: [ABSENT_REASON] }), AT_PATIENT);
+  assert.deepEqual(beside.version["cascade:dateOfBirth"], ["1970-01-01^^xsd:date"]);
   const reported = { "fhirr4:absentReasonNotCarried": "unknown" };
   assert.deepEqual(beside.absent, {});
   assert.deepEqual(beside.notes["/resource/_birthDate/extension/0/valueCode"], reported);
