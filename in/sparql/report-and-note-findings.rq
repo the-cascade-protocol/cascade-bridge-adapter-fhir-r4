@@ -1,12 +1,9 @@
 PREFIX rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
-PREFIX xsd:     <http://www.w3.org/2001/XMLSchema#>
 PREFIX oa:      <http://www.w3.org/ns/oa#>
 PREFIX sh:      <http://www.w3.org/ns/shacl#>
 PREFIX dcterms: <http://purl.org/dc/terms/>
-PREFIX fx:      <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:     <http://sparql.xyz/facade-x/data/>
 PREFIX bridge:  <https://ns.cascadeprotocol.org/bridge/v1-draft#>
-PREFIX cascade: <https://ns.cascadeprotocol.org/cascade#>
 PREFIX fhirr4:  <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 
 # A DocumentReference whose content is a C-CDA document, at the
@@ -29,25 +26,7 @@ CONSTRUCT {
     sh:value ?value .
 }
 WHERE {
-  FILTER NOT EXISTS {
-    bridge:thisDocument cascade:sourceFormatVersion ?stated .
-    FILTER (!STRSTARTS(?stated, "4.0."))
-  }
-  bridge:thisRecord bridge:selector ?recordSelector .
-  ?root a fx:root .
-  { ?root xyz:resourceType ?topType . BIND (?root AS ?top) BIND ("" AS ?topStep) }
-  UNION
-  { ?root xyz:resource ?top . ?top xyz:resourceType ?topType . BIND ("/resource" AS ?topStep) }
-  { BIND ("" AS ?containedStep) }
-  UNION
-  {
-    ?top xyz:contained ?containedList .
-    ?containedList ?containedSlot ?contained .
-    ?contained xyz:resourceType ?containedType .
-    BIND (CONCAT("/contained/", STR(xsd:integer(STRAFTER(STR(?containedSlot), "#_")) - 1)) AS ?containedStep)
-  }
-  BIND (COALESCE(?contained, ?top) AS ?resource)
-  ?resource xyz:resourceType ?resourceType ;
+  ?resource fhirr4:resourceTypeRead ?resourceType ; fhirr4:resourceAtInRecord ?pointer ;
     xyz:content ?ccdaContents .
   FILTER (?resourceType IN ("DiagnosticReport", "DocumentReference"))
   ?ccdaContents ?slot ?ccdaContent .
@@ -58,5 +37,4 @@ WHERE {
                             "http://ihe.net/fhir/ValueSet/IHE.FormatCode.codesystem",
                             "http://ihe.net/fhir/ihe.formatcode.fhir/CodeSystem/formatcode")
           && STRSTARTS(STR(?value), "urn:hl7-org:sdwg:ccda-structuredBody:"))
-  BIND (CONCAT(?topStep, ?containedStep) AS ?pointer)
 }

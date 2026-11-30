@@ -1,5 +1,4 @@
 PREFIX xsd:      <http://www.w3.org/2001/XMLSchema#>
-PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
 PREFIX sh:       <http://www.w3.org/ns/shacl#>
 PREFIX bridge:   <https://ns.cascadeprotocol.org/bridge/v1-draft#>
@@ -24,29 +23,10 @@ CONSTRUCT {
   ?refusal bridge:gap fhirr4:narrative ; bridge:at ?at ; sh:value ?path .
 }
 WHERE {
-  FILTER NOT EXISTS {
-    bridge:thisDocument cascade:sourceFormatVersion ?stated .
-    FILTER (!STRSTARTS(?stated, "4.0."))
-  }
-  bridge:thisRecord bridge:selector ?recordSelector .
-  ?root a fx:root .
-  { ?root xyz:resourceType ?topType . BIND (?root AS ?top) BIND ("" AS ?topStep) }
-  UNION
-  { ?root xyz:resource ?top . ?top xyz:resourceType ?topType . BIND ("/resource" AS ?topStep) }
-  { BIND ("" AS ?containedStep) }
-  UNION
-  {
-    ?top xyz:contained ?containedList .
-    ?containedList ?containedSlot ?contained .
-    ?contained xyz:resourceType ?containedType .
-    BIND (CONCAT("/contained/", STR(xsd:integer(STRAFTER(STR(?containedSlot), "#_")) - 1)) AS ?containedStep)
-  }
-  BIND (COALESCE(?contained, ?top) AS ?resource)
-  BIND (CONCAT(?recordSelector, ?topStep, ?containedStep) AS ?resourcePointer)
-  ?resource xyz:resourceType ?resourceType .
+  ?resource fhirr4:resourceTypeRead ?resourceType ; fhirr4:resourceAtInRecord ?resourceStep ;
+    fhirr4:resourceAtInDocument ?resourcePointer ; fhirr4:versionAt ?version .
   FILTER (?resourceType = "DiagnosticReport"
           || (?resourceType = "DocumentReference" && EXISTS { ?note fhirr4:noteOrDocumentAt ?resourcePointer }))
-  BIND (IRI(CONCAT("urn:cascade:version-at:", SHA256(?resourcePointer))) AS ?version)
 
   OPTIONAL {
     {
@@ -84,6 +64,6 @@ WHERE {
   BIND (IF(?plain, REPLACE(?raw, "^\\s+|\\s+$", ""), REPLACE(?lines, "^\\n|\\n$|^ | $", "")) AS ?trimmed)
   BIND (IF(BOUND(?raw) && ?trimmed != "", ?trimmed, 1/0) AS ?text)
   BIND (IF(BOUND(?decodedText) && BOUND(?div), BNODE(), 1/0) AS ?refusal)
-  BIND (IF(BOUND(?refusal), CONCAT(?topStep, ?containedStep, "/text/div"), 1/0) AS ?at)
-  BIND (IF(BOUND(?refusal), CONCAT(?topStep, IF(BOUND(?contained), "/contained", ""), "/text/div"), 1/0) AS ?path)
+  BIND (IF(BOUND(?refusal), CONCAT(?resourceStep, "/text/div"), 1/0) AS ?at)
+  BIND (IF(BOUND(?refusal), CONCAT(REPLACE(?resourceStep, "/[0-9]+$", ""), "/text/div"), 1/0) AS ?path)
 }
