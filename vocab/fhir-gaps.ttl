@@ -251,7 +251,7 @@ fhirr4:userSelectedNotCarried a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:codingNotCarried a skos:Concept ;
-  skos:prefLabel "A coding of a lab result's test, a medication's drug, a condition, a procedure, a report's code or category or a note's type states no system, a system that is no absolute URI or holds a character an IRI may not, or no code, or a code of blanks, so its code is not carried; nor is a code of a report's conclusion in a system with no stem for its IRIs."@en ;
+  skos:prefLabel "A coding of a lab result's test, a medication's drug or a dosage's route, a condition, a procedure, a report's code or category or a note's type states no system, a system that is no absolute URI or holds a character an IRI may not, or no code, or a code of blanks, so its code is not carried; nor is a code of a report's conclusion in a system with no stem for its IRIs."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -273,7 +273,7 @@ fhirr4:expectedSupplyDurationBound a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:courseOfTherapyTypeNotMapped a skos:Concept ;
-  skos:prefLabel "A prescription's course of therapy is a coding in a system other than FHIR's medicationrequest-course-of-therapy, a code that system does not define, or a second coding in that system (a course holds one, the first), so it is not carried."@en ;
+  skos:prefLabel "A prescription's course of therapy is a coding in a system other than FHIR's medicationrequest-course-of-therapy, a coding with no code, a code that system does not define, or a second coding in that system (a course holds one, the first), so it is not carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:valueNotMapped ;
   sh:resultSeverity sh:Warning .

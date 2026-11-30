@@ -31,8 +31,10 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # <holder>#padded- and its property's local name, or <holder>-padded- where the
 # holder is a dosage node.
 # Each value a branch reads and does not carry is refused at its place, holding
-# it: a later dosage's text, a later dose quantity, a course coding, and a number,
-# unit or date in no form its predicate takes. A quantity that is none is refused
+# it: a later dosage's text, a later dose quantity, a course coding, a route
+# coding with no system, a system no row reads, or no code or one of blanks
+# (at its code where the code fails or there is no system, else at its system),
+# and a number, unit or date in no form its predicate takes. A quantity that is none is refused
 # at the quantity, holding the value that stopped it (the unit's system where its
 # code is a unit of time and the system is not UCUM's, nothing where it states no
 # unit), so that one refusal speaks for its unit, code and number too; a carried
@@ -83,8 +85,11 @@ WHERE {
     ?resource xyz:courseOfTherapyType ?course .
     ?course xyz:coding ?courseCodings . ?courseCodings ?courseSlot ?courseCoding .
     FILTER (STRSTARTS(STR(?courseSlot), STR(rdf:_)))
-    ?courseCoding xyz:code ?refused .
-    BIND (COALESCE(?refused IN ("continuous", "acute", "seasonal"), false) && EXISTS {
+    OPTIONAL { ?courseCoding xyz:code ?courseCode }
+    OPTIONAL { ?courseCoding xyz:system ?courseSystem }
+    BIND (COALESCE(?courseCode, ?courseSystem) AS ?refused)
+    FILTER (BOUND(?refused))
+    BIND (COALESCE(?courseCode IN ("continuous", "acute", "seasonal"), false) && EXISTS {
       ?courseCoding xyz:system "http://terminology.hl7.org/CodeSystem/medicationrequest-course-of-therapy" .
     } && NOT EXISTS {
       ?courseCodings ?earlierCourseSlot ?earlierCourse .
@@ -97,7 +102,8 @@ WHERE {
     BIND (cascade:courseOfTherapyType AS ?p)
     BIND (IF(?carried, ?refused, 1/0) AS ?value)
     BIND (IF(?carried, 1/0, fhirr4:courseOfTherapyTypeNotMapped) AS ?gap)
-    BIND (CONCAT("/courseOfTherapyType/coding/", STR(xsd:integer(STRAFTER(STR(?courseSlot), "#_")) - 1), "/code") AS ?leaf)
+    BIND (CONCAT("/courseOfTherapyType/coding/", STR(xsd:integer(STRAFTER(STR(?courseSlot), "#_")) - 1),
+                 IF(BOUND(?courseCode), "/code", "/system")) AS ?leaf)
   }
   UNION
   {
@@ -166,12 +172,17 @@ WHERE {
     VALUES ?dosageMember { xyz:dosage xyz:dosageInstruction }
     ?dosages ?dosageSlot ?dosage .
     ?dosage xyz:route ?route . ?route xyz:coding ?routeCodings . ?routeCodings ?routeSlot ?routeCoding .
-    ?routeCoding xyz:system ?routeSystemWritten ;
-      xyz:code ?routeWritten .
-    ?routeSystemRow fhirr4:systemWritten ?routeSystemWritten ;
-      fhirr4:systemRead ?routeSystem .
+    FILTER (STRSTARTS(STR(?routeSlot), STR(rdf:_)))
+    OPTIONAL { ?routeCoding xyz:code ?routeWritten }
+    OPTIONAL { ?routeCoding xyz:system ?routeSystemWritten }
+    FILTER (BOUND(?routeWritten) || BOUND(?routeSystemWritten))
+    OPTIONAL {
+      ?routeCoding xyz:system ?routeSystemRowWritten .
+      ?routeSystemRow fhirr4:systemWritten ?routeSystemRowWritten ; fhirr4:systemRead ?routeSystemRead .
+    }
     BIND (REPLACE(STR(?routeWritten), "^\\s+|\\s+$", "") AS ?routeCode)
-    FILTER (?routeCode != "")
+    BIND (BOUND(?routeSystemRead) && COALESCE(?routeCode != "", false) AS ?carried)
+    BIND (IF(?carried, ?routeSystemRead, "") AS ?routeSystem)
     OPTIONAL {
       VALUES ?routeSystem { "http://snomed.info/sct" }
       ?routeCodeSystem skos:inScheme fhirr4:codeSystems ;
@@ -181,8 +192,13 @@ WHERE {
     }
     BIND (CONCAT("#dosage-", STRAFTER(STR(?dosageSlot), "#_")) AS ?suffix)
     BIND (IF(BOUND(?routeStem), cascade:dosageRouteCode, cascade:dosageRouteCodeInOtherSystem) AS ?p)
-    BIND (IF(BOUND(?routeStem), IRI(CONCAT(?routeStem, ENCODE_FOR_URI(?routeCode))),
-             STRDT(?routeCode, IRI(?routeSystem))) AS ?value)
+    BIND (IF(?carried, IF(BOUND(?routeStem), IRI(CONCAT(?routeStem, ENCODE_FOR_URI(?routeCode))),
+                          STRDT(?routeCode, IRI(?routeSystem))), 1/0) AS ?value)
+    BIND (IF(?carried, 1/0, fhirr4:codingNotCarried) AS ?gap)
+    BIND (!BOUND(?routeSystemWritten) || (BOUND(?routeSystemRead) && BOUND(?routeWritten)) AS ?routeCodeFails)
+    BIND (IF(?routeCodeFails, ?routeWritten, ?routeSystemWritten) AS ?refused)
+    BIND (CONCAT("/route/coding/", STR(xsd:integer(STRAFTER(STR(?routeSlot), "#_")) - 1),
+                 IF(?routeCodeFails, "/code", "/system")) AS ?leaf)
   }
   UNION
   {
@@ -271,7 +287,7 @@ WHERE {
       BIND (cascade:dosageDoseQuantity AS ?p)
       BIND (IF(?carried, CONCAT("#dosage-", STRAFTER(STR(?dosageSlot), "#_"), "-dose-quantity"), 1/0) AS ?objectSuffix)
       BIND (IF(?carried, ?doseCode, IF(?first, COALESCE(?doseComparator, ?numberWritten, ?doseCode, ?quantityUnit, ?doseSystem),
-                                        COALESCE(?numberWritten, ?doseCode, ?quantityUnit))) AS ?refused)
+                                        COALESCE(?numberWritten, ?doseCode, ?quantityUnit, ?doseComparator, ?doseSystem))) AS ?refused)
       BIND (IF(?carried, IF(BOUND(?doseCode) && !BOUND(?quantityUcum), fhirr4:doseUnitCodeOutsideUcum, 1/0),
                IF(BOUND(?refused), fhirr4:doseQuantityNotCarried, 1/0)) AS ?gap)
       BIND (CONCAT("/doseAndRate/", STR(xsd:integer(STRAFTER(STR(?doseSlot), "#_")) - 1), "/doseQuantity", IF(?carried, "/code", ""))
