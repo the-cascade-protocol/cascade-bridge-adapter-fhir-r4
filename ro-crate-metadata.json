@@ -233,9 +233,6 @@
           "@id": "in/sparql/code-findings.rq"
         },
         {
-          "@id": "in/sparql/absent-reason-findings.rq"
-        },
-        {
           "@id": "in/sparql/variant-findings.rq"
         },
         {
@@ -410,9 +407,6 @@
         },
         {
           "@id": "in/sparql/code-findings.rq"
-        },
-        {
-          "@id": "in/sparql/absent-reason-findings.rq"
         },
         {
           "@id": "in/sparql/variant-findings.rq"
@@ -826,11 +820,6 @@
     },
     {
       "@id": "in/sparql/code-findings.rq",
-      "@type": "File",
-      "encodingFormat": "application/sparql-query"
-    },
-    {
-      "@id": "in/sparql/absent-reason-findings.rq",
       "@type": "File",
       "encodingFormat": "application/sparql-query"
     },
