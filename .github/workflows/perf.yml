@@ -87,3 +87,22 @@ jobs:
         with:
           checkout-only: 'true'
       - uses: ./cascade-bridge-spec/.github/actions/perf
+      - name: measure only, the ten-year record's findings
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/ff2"
+          node "$GITHUB_WORKSPACE/cascade-bridge-rs/hosts/node/bench-sample.mjs" "$(jq -n \
+            --arg package "$GITHUB_WORKSPACE/cascade-bridge-rs/package/dist" \
+            --arg adapter "$GITHUB_WORKSPACE/cascade-bridge-adapter-fhir-r4" \
+            --arg vocabularies "$GITHUB_WORKSPACE/cascade-vocabulary" \
+            --arg document "$GITHUB_WORKSPACE/cascade-bridge-adapter-fhir-r4/bench/syn-c521b4f4b8f5b303.json.gz" \
+            --arg out "$RUNNER_TEMP/ff2" \
+            '{package: $package, adapter: $adapter, vocabularies: $vocabularies, document: $document, envelope: "ro-crate-metadata.json#envelope-bundle", mode: "digest", outputDirectory: $out}')" > "$RUNNER_TEMP/ff2/sample.log" 2>&1 || true
+          wc -l "$RUNNER_TEMP/ff2"/*.nt || true
+          tail -5 "$RUNNER_TEMP/ff2/sample.log"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ff2-findings
+          path: ${{ runner.temp }}/ff2
