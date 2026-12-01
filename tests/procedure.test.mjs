@@ -149,6 +149,20 @@ test("A Procedure's reasonCode in v3 NullFlavor gives no reason, and is reported
   assert.deepEqual(unknown.notes["/reasonCode/0/coding/0/code"], { "fhirr4:absentReasonNotCarried": "UNK" });
 });
 
+test("A Procedure's code its system's form rejects is not carried, and is reported at its code", () => {
+  const malformed = convert(change(source, "code.coding", [{ system: SNOMED, code: "COLON-1" }]), { facts });
+  assert.equal(malformed.version["cascade:procedureCode"], undefined);
+  assert.equal(malformed.version["cascade:procedureCodeInOtherSystem"], undefined);
+  assert.deepEqual(malformed.notes["/code/coding/0/code"], { "fhirr4:codingNotCarried": "COLON-1" });
+});
+
+test("A Procedure's reason code its system's form rejects is not carried, and is reported at its code", () => {
+  const malformed = convert(change(source, "reasonCode", [{ coding: [{ system: SNOMED, code: "BRADY" }] }]), { facts });
+  assert.equal(malformed.version["cascade:reasonCode"], undefined);
+  assert.equal(malformed.version["cascade:reasonCodeInOtherSystem"], undefined);
+  assert.deepEqual(malformed.notes["/reasonCode/0/coding/0/code"], { "fhirr4:codingNotCarried": "BRADY" });
+});
+
 test("A Procedure's performedDateTime wins over its performedPeriod/start, which is reported", () => {
   const beside = convert(change(source, "performedPeriod", { start: "2026-02-10" }), { facts });
   assert.deepEqual(beside.version["cascade:procedureDate"], [`${source.performedDateTime}^^xsd:date`]);

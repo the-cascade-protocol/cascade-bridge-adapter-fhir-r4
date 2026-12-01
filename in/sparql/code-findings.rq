@@ -5,6 +5,9 @@ PREFIX oa:      <http://www.w3.org/ns/oa#>
 PREFIX dcterms: <http://purl.org/dc/terms/>
 PREFIX xyz:     <http://sparql.xyz/facade-x/data/>
 PREFIX bridge:  <https://ns.cascadeprotocol.org/bridge/v1-draft#>
+PREFIX skos:    <http://www.w3.org/2004/02/skos/core#>
+PREFIX void:    <http://rdfs.org/ns/void#>
+PREFIX cascade: <https://ns.cascadeprotocol.org/cascade#>
 PREFIX fhirr4:  <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 
 # What condition.rq, procedure.rq, reason-code.rq and report.rq leave behind of a code, and
@@ -13,6 +16,8 @@ PREFIX fhirr4:  <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # blanks, reported at its code where the code is the part that fails or the
 # system names nothing, else at its system, and, where that is a system no row
 # reads beside a code that is not blank, at that code too, which is dropped with it.
+# A procedure's code or a reason code whose IRI fails the pattern
+# fhir-code-systems.ttl lists for its system is reported at its code.
 # A report's category and conclusion code are read as its code is.
 
 CONSTRUCT {
@@ -34,22 +39,22 @@ WHERE {
   FILTER (?type != "DocumentReference" || EXISTS { ?note fhirr4:noteOrDocumentAt ?resourcePointer })
 
   {
-    VALUES (?type ?member ?memberStep) {
-      ("Condition"         xyz:code "/code")
-      ("Procedure"         xyz:code "/code")
-      ("DiagnosticReport"  xyz:code "/code")
-      ("DocumentReference" xyz:type "/type")
+    VALUES (?type ?member ?memberStep ?formChecked) {
+      ("Condition"         xyz:code "/code" false)
+      ("Procedure"         xyz:code "/code" true)
+      ("DiagnosticReport"  xyz:code "/code" false)
+      ("DocumentReference" xyz:type "/type" false)
     }
     ?resource ?member ?concept .
     BIND (?memberStep AS ?conceptStep)
   }
   UNION
   {
-    VALUES (?type ?member ?memberStep) {
-      ("DiagnosticReport" xyz:category       "/category")
-      ("DiagnosticReport" xyz:conclusionCode "/conclusionCode")
-      ("MedicationRequest" xyz:reasonCode    "/reasonCode")
-      ("Procedure"         xyz:reasonCode    "/reasonCode")
+    VALUES (?type ?member ?memberStep ?formChecked) {
+      ("DiagnosticReport" xyz:category       "/category"       false)
+      ("DiagnosticReport" xyz:conclusionCode "/conclusionCode" false)
+      ("MedicationRequest" xyz:reasonCode    "/reasonCode"     true)
+      ("Procedure"         xyz:reasonCode    "/reasonCode"     true)
     }
     ?resource ?member ?concepts . ?concepts ?conceptSlot ?concept .
     BIND (CONCAT(?memberStep, "/", STR(xsd:integer(STRAFTER(STR(?conceptSlot), "#_")) - 1)) AS ?conceptStep)
@@ -61,7 +66,19 @@ WHERE {
   FILTER (BOUND(?codeWritten) || BOUND(?systemWritten))
   BIND (EXISTS { ?coding xyz:system ?readSystem . ?readRow fhirr4:systemWritten ?readSystem } AS ?systemRead)
   BIND (COALESCE(REPLACE(STR(?codeWritten), "^\\s+|\\s+$", "") != "", false) AS ?codeRead)
-  FILTER (!?systemRead || !?codeRead)
+  BIND (COALESCE(?systemWritten, <urn:cascade:no-system>) AS ?systemKey)
+  OPTIONAL {
+    ?formRow fhirr4:systemWritten ?systemKey ;
+      fhirr4:systemRead ?formSystem .
+    ?formListed skos:inScheme fhirr4:codeSystems ;
+      cascade:codingSystemUri ?formListedSystem ;
+      void:uriSpace ?formStem ;
+      void:uriRegexPattern ?form .
+    FILTER (STR(?formListedSystem) = ?formSystem)
+  }
+  BIND (?codeRead && COALESCE(?formChecked
+        && !REGEX(CONCAT(?formStem, ENCODE_FOR_URI(REPLACE(STR(?codeWritten), "^\\s+|\\s+$", ""))), ?form), false) AS ?misformed)
+  FILTER (!?systemRead || !?codeRead || ?misformed)
   BIND (IF(!BOUND(?systemWritten) || (?systemRead && BOUND(?codeWritten)), "/code", "/system") AS ?failing)
   VALUES ?reported { "failing" "dropped" }
   FILTER (?reported = "failing" || (?failing = "/system" && ?codeRead))
