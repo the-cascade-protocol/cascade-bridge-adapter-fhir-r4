@@ -6,17 +6,9 @@ The **Cascade Bridge Adapter** for FHIR R4 JSON: the package of data a
 **Cascade Bridge** runs to turn FHIR R4 resources, alone or in a Bundle, into
 Cascade records. Import-only.
 
-The contract it is written against is the
-[Cascade Bridge Specification](https://github.com/the-cascade-protocol/cascade-bridge-spec),
-and the terms it writes are
-[cascade-vocabulary](https://github.com/the-cascade-protocol/cascade-vocabulary)'s. An adapter
-is mappings, schemas, fixtures and a manifest, with no code but its small tests, and
-the thing that runs it is a Bridge.
-
-## Docs
-
-- [The Cascade hub](https://reference.cascadeprotocol.org/): where to go for each thing, and every repository.
-- [This adapter's crosswalk](https://reference.cascadeprotocol.org/adapters/fhir-r4/): this adapter's crosswalk and what it drops.
+Its contract is the
+[Cascade Bridge Specification](https://github.com/the-cascade-protocol/cascade-bridge-spec);
+[its crosswalk and what it drops](https://reference.cascadeprotocol.org/adapters/fhir-r4/).
 
 ## The source format
 
@@ -59,10 +51,6 @@ views/                   one SELECT for each kind of record, over a Bridge's gra
 bench/                   the large inputs the performance workflow converts, and its manifest
 .github/workflows/       runs the specification's checks, then the small tests
 ```
-
-How a Bridge runs an adapter, and what the lint checks, are the specification's:
-[`engine/stages.md`](https://github.com/the-cascade-protocol/cascade-bridge-spec/blob/main/engine/stages.md)
-and [`adapter/validation.md`](https://github.com/the-cascade-protocol/cascade-bridge-spec/blob/main/adapter/validation.md).
 
 ## Licence
 
