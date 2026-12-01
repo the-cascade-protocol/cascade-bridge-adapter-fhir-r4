@@ -1,31 +1,13 @@
 # Contributing to cascade-bridge-adapter-fhir-r4
 
-Thank you for helping. This repository is the Cascade Bridge Adapter for FHIR R4 JSON: the package of data a Cascade
-Bridge runs to turn FHIR R4 resources into Cascade records: mappings, schemas, fixtures and a manifest, and no code but
-the [small tests](#small-tests). [`README.md`](README.md) names the parts, and [`CLAUDE.md`](CLAUDE.md) holds the rules a change here follows;
+[`README.md`](README.md) names the parts, and [`CLAUDE.md`](CLAUDE.md) holds the rules a change here follows;
 read it before you change a mapping, a fixture or the manifest.
 
-The contract is the [Cascade Bridge Specification](https://github.com/the-cascade-protocol/cascade-bridge-spec), and the terms the
-adapter writes are [cascade-vocabulary](https://github.com/the-cascade-protocol/cascade-vocabulary)'s. Where either is silent or
-wrong, the fix is a pull request there, not a copy or a new term here.
+Where the [Cascade Bridge Specification](https://github.com/the-cascade-protocol/cascade-bridge-spec) or
+[cascade-vocabulary](https://github.com/the-cascade-protocol/cascade-vocabulary) is silent or wrong, the fix is a pull
+request there, not a copy or a new term here.
 
 Report a security problem privately, by email to contact@cascadeprotocol.org, never in a public issue.
-
-## Set up
-
-You need git. Nothing is installed to work on the adapter itself.
-
-```sh
-git clone git@github.com:<you>/cascade-bridge-adapter-fhir-r4.git
-cd cascade-bridge-adapter-fhir-r4
-```
-
-The checks are the specification's, and they run in CI. To run the adapter lint yourself you need Python 3.12 and a
-checkout of [cascade-bridge-spec](https://github.com/the-cascade-protocol/cascade-bridge-spec);
-[`adapter/validation.md`](https://github.com/the-cascade-protocol/cascade-bridge-spec/blob/main/adapter/validation.md) there gives
-the command and says what it checks. Running a mapping over a fixture is a Bridge's job: the Bridges that must pass are
-named in [`compatibility.json`](compatibility.json), and CI runs them. [Run a Bridge](#run-a-bridge) below does the same on
-your machine.
 
 ## Run a Bridge
 
@@ -47,11 +29,8 @@ bridge() { node "$bridge_dir/hosts/node/cascade-bridge.mjs" "$@"; }
 cd ..
 ```
 
-The host is read from the commit the build was made from, so the two always match. The folder is named as the
-repository, beside your clone, because that is where the small tests look for it. `bridge` is a shell function, so it
-lasts for the shell: define it again in a new one, and repeat the steps to take a newer build. `bridge` alone prints the
-usage. The release also holds
-`cascade-bridge-x86_64-unknown-linux-gnu`, the executable CI runs, which takes the same arguments.
+The folder is named as the repository, beside your clone, because that is where the small tests look for it. `bridge` is
+a shell function, so it lasts for the shell: define it again in a new one, and repeat the steps to take a newer build.
 
 ## Run the tests
 
@@ -63,8 +42,6 @@ git clone --depth 1 https://github.com/the-cascade-protocol/cascade-vocabulary.g
 cd cascade-bridge-adapter-fhir-r4
 bridge test . --vocabularies ../cascade-vocabulary
 ```
-
-It prints a line for each case and a count, and exits 1 when a case failed.
 
 `test` runs every case; none can be named. To read one, convert its input as its entry in
 [`fixtures/manifest.ttl`](fixtures/manifest.ttl) names it (`bridge:input`, `bridge:facts`, `bridge:envelope`) and read the record
@@ -79,39 +56,13 @@ bridge convert . fixtures/in/condition-no-id-narrative-diabetes-with-subject.jso
 ## Small tests
 
 [`tests/`](tests/) holds a file for each kind of record, such as
-[`tests/allergy-intolerance.test.mjs`](tests/allergy-intolerance.test.mjs), with the document it reads beside it. Each
-test names one field and reads the document on one side and what the adapter made of it on the other. They run on the
-Node host of the Bridge [set up above](#run-a-bridge), with cascade-vocabulary beside this repository:
-
-```sh
-node --test
-```
-
-A failure names the field and shows the value expected and the value got. `node --test --test-name-pattern=criticality`
-runs the tests whose names hold `criticality`, and `grep -r AllergyIntolerance/criticality tests/` shows what the field
-becomes.
+[`tests/allergy-intolerance.test.mjs`](tests/allergy-intolerance.test.mjs). They run on the Node host of the Bridge
+[set up above](#run-a-bridge), with cascade-vocabulary beside this repository: `node --test`, or
+`node --test --test-name-pattern=criticality` for the tests whose names hold `criticality`.
 
 A test's name starts with the field's line of [`vocab/fhir-carried.txt`](vocab/fhir-carried.txt) and then says what it
 becomes. `convert` converts a document and `change` copies one with a place set, or removed where the value is
-`undefined`:
-
-```js
-const facts = "fixtures/facts/meridian.ttl";
-const { version, notes } = convert(source, { facts });
-
-test("AllergyIntolerance/criticality is allergyCriticality", () => {
-  assert.deepEqual(version["cascade:allergyCriticality"], [source.criticality]);
-});
-test("AllergyIntolerance/code/coding/display is allergenName when there is no code/text: the first display", () => {
-  const untexted = change(source, "code.text", undefined);
-  assert.deepEqual(convert(untexted).version["cascade:allergenName"], ["Codeine"]);
-});
-test("AllergyIntolerance/category: a later one is reported, not carried", () => {
-  assert.deepEqual(notes["/category/1"], { "fhirr4:conditionOrAllergyCategoryRepeated": "food" });
-});
-```
-
-`convert` gives `version`, `record`, `arrival`, `absent` and `notes`, and `{ at: "/entry/0" }` names a record inside a
+`undefined`. `convert` gives `version`, `record`, `arrival`, `absent` and `notes`, and `{ at: "/entry/0" }` names a record inside a
 Bundle; the comments of
 [`small-tests.mjs`](https://github.com/the-cascade-protocol/cascade-bridge-rs/blob/main/hosts/node/small-tests.mjs) say the rest.
 
@@ -126,24 +77,11 @@ Rules for the tests of the next kind of record:
    and no patient link, and the conversion adds a `fhirr4:referenceWithoutServer` note.
 7. Remove each alternative of a query in turn: every break must fail the tests named for it, and no others.
 
-## Say what the adapter carries
-
-[`vocab/fhir-carried.txt`](vocab/fhir-carried.txt) lists what the adapter carries
-([the rule](https://github.com/the-cascade-protocol/cascade-bridge-spec/blob/main/adapter/README.md#saying-what-the-adapter-carries)).
-A path is written from the resource, so a reaction's severity is `AllergyIntolerance/reaction/severity`. The lines
-ending in `/extension`, such as `Condition/_onsetDateTime/extension`, are the places where `absent-reasons.rq` reads a
-data-absent-reason extension.
-
 ## What a pull request must pass
 
 By hand, [`in/CLAUDE.md`](in/CLAUDE.md), [`fixtures/CLAUDE.md`](fixtures/CLAUDE.md) and
 [`schema/CLAUDE.md`](schema/CLAUDE.md) each list what CI cannot run for that directory. Say in the commit which of
 them you ran.
-
-## Commits and pull requests
-
-Use conventional commits: `feat(adapter): ...`, `docs: ...`, `fix(fixtures): ...`. A fact copied from HL7 or a sibling
-repository names its source and date.
 
 ## A change that spans two repositories
 
