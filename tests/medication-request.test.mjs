@@ -229,10 +229,15 @@ test("MedicationRequest/dispenseRequest/expectedSupplyDuration/code is ucumUnit,
   assert.deepEqual(durationOf(source)["cascade:ucumUnit"], ["d"]);
 });
 
-test("MedicationRequest/reasonReference/reference is reasonCondition, the record of the Condition it names", () => {
-  const condition = convert({ resourceType: "Condition", id: "c1" }, { facts });
-  const reasoned = convert(change(source, "reasonReference", [{ reference: "Condition/c1" }]), { facts });
-  assert.deepEqual(reasoned.version["cascade:reasonCondition"], [condition.record.id]);
+test("MedicationRequest/reasonReference/reference is reasonCondition, the record of the Condition its Bundle holds", () => {
+  const base = "https://fhir.example.org/r4";
+  const request = change(source, "reasonReference", [{ reference: "Condition/c1" }]);
+  const bundle = { resourceType: "Bundle", type: "collection", entry: [
+    { fullUrl: `${base}/MedicationRequest/${source.id}`, resource: request },
+    { fullUrl: `${base}/Condition/c1`, resource: { resourceType: "Condition", id: "c1", subject: source.subject } },
+  ] };
+  const condition = convert(bundle, { at: "/entry/1" });
+  assert.deepEqual(convert(bundle, { at: "/entry/0" }).version["cascade:reasonCondition"], [condition.record.id]);
 });
 
 test("MedicationRequest/reasonReference/reference to no Condition is not carried, and is reported holding it", () => {

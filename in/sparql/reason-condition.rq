@@ -14,7 +14,10 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # entry's record; by Condition/<id> on the referrer's server, as record.rq names
 # a record from its server, unless an entry holds that id under a urn:uuid or two
 # entries hold a Condition under it; or by "#" and the id of a Condition the
-# referrer's resource contains. Any other reference names none and is refused at
+# referrer's resource contains. Where no server is known, Condition/<id> from an
+# entry whose fullUrl is a RESTful URL is read, as FHIR resolves it in a Bundle,
+# against that fullUrl's base: the Condition exactly one entry holds under the
+# URL that makes is named, as record.rq names that entry's record. Any other reference names none and is refused at
 # its reference, holding it. Every code and text of a reasonCode is refused at
 # its place, holding it.
 
@@ -118,9 +121,24 @@ WHERE {
       FILTER (?rivalUrl = ?heldUrl && ?rivalSelector != ?heldSelector)
     }
   }
+  BIND (IF(!BOUND(?server) && REGEX(?unversioned, "^Condition/[A-Za-z0-9.-]{1,64}$")
+           && REGEX(COALESCE(?fullUrl, ""), "^[A-Za-z][A-Za-z0-9+.-]*://.+/[A-Za-z]+/[A-Za-z0-9.-]{1,64}$"),
+           CONCAT(REPLACE(?fullUrl, "/[A-Za-z]+/[A-Za-z0-9.-]{1,64}$", ""), "/", ?unversioned), 1/0) AS ?siblingUrl)
+  OPTIONAL {
+    ?sibling fhirr4:fullUrl ?siblingHeldUrl ;
+      fhirr4:heldAt ?siblingSelector ;
+      fhirr4:resourceType "Condition" .
+    FILTER (?siblingHeldUrl = ?siblingUrl)
+    FILTER NOT EXISTS {
+      ?siblingRival fhirr4:fullUrl ?siblingRivalUrl ;
+        fhirr4:heldAt ?siblingRivalSelector .
+      FILTER (?siblingRivalUrl = ?siblingHeldUrl && ?siblingRivalSelector != ?siblingSelector)
+    }
+  }
   BIND (IF(STRSTARTS(?written, "urn:uuid:"), COALESCE(?heldSelector, 1/0),
+           IF(BOUND(?siblingSelector), ?siblingSelector,
            IF(BOUND(?server) && (STRSTARTS(?unversioned, CONCAT(?server, "/")) || !STRSTARTS(COALESCE(?fullUrl, ""), "urn:uuid:"))
-              && REGEX(?relative, "^Condition/[A-Za-z0-9.-]{1,64}$"), "", 1/0)) AS ?target)
+              && REGEX(?relative, "^Condition/[A-Za-z0-9.-]{1,64}$"), "", 1/0))) AS ?target)
   BIND (STRAFTER(?relative, "Condition/") AS ?conditionId)
   BIND (?namesContained || (BOUND(?target) && IF(?target != "",
              EXISTS {
