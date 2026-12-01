@@ -17,8 +17,8 @@ PREFIX cascade: <https://ns.cascadeprotocol.org/cascade#>
 # mappings read too. A last update, an instant, must hold a time. A mapping
 # with a rule of its own for a date refuses it itself: the medication mappings
 # their dates, patient.rq a birth date, procedure.rq a period start beside a
-# performedDateTime, which it does not read, and report.rq a report's issued and
-# a period start beside an effectiveDateTime.
+# performedDateTime, which it does not read, report.rq a report's issued and
+# a period start beside an effectiveDateTime, and lab-result.rq such a start.
 # A lab result's and a variant's issued is
 # carried by no mapping, and is reported as fhirr4:issuedNotCarried, and a
 # variant's effective time, readable or not, as fhirr4:variantTimeNotCarried.
@@ -67,7 +67,7 @@ WHERE {
       ("Observation" "interpretation")
     }
     ?resource xyz:effectivePeriod ?period . ?period xyz:start ?value .
-    FILTER (?type != "DiagnosticReport" || NOT EXISTS { ?resource xyz:effectiveDateTime ?reportTime })
+    FILTER (?scope = "interpretation" || NOT EXISTS { ?resource xyz:effectiveDateTime ?besideTime })
     BIND ("/effectivePeriod/start" AS ?step)
   }
   UNION

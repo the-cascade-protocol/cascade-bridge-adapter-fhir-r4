@@ -388,6 +388,11 @@ fhirr4:labResultEffectivePeriodEndNotCarried a skos:Concept ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
+fhirr4:labResultEffectivePeriodStartBesideDateTime a skos:Concept ;
+  skos:prefLabel "A lab result states an effective period's start beside an effectiveDateTime, which FHIR allows only one of: the effectiveDateTime is the lab result's clinically relevant time, the start is not carried, and no Cascade term carries it, whether or not it is a date FHIR allows."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss .
+
 fhirr4:conditionRecordedDateNotCarried a skos:Concept ;
   skos:prefLabel "A condition's recorded date, when it was first recorded, is not carried: no Cascade predicate of a condition carries it, whether or not it is a date FHIR allows."@en ;
   skos:inScheme fhirr4:gaps ;
@@ -395,6 +400,11 @@ fhirr4:conditionRecordedDateNotCarried a skos:Concept ;
 
 fhirr4:vaccinationRouteCodingNotCarried a skos:Concept ;
   skos:prefLabel "An immunization's route coding is not carried as a code, its code and its system with it: no Cascade predicate holds a vaccination's route code, and only the route's text, else its first coding's display, is carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:noPredicate .
+
+fhirr4:vaccinationSiteCodingNotCarried a skos:Concept ;
+  skos:prefLabel "An immunization's site coding is not carried as a code, its code and its system with it: no Cascade predicate holds a vaccination's body site code, and only the site's text, else its first coding's display, is carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:noPredicate .
 
