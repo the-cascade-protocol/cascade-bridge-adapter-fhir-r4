@@ -335,13 +335,13 @@ fhirr4:medicationDispenseQuantityNotCarried a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:authorizingPrescriptionNotNamed a skos:Concept ;
-  skos:prefLabel "A MedicationDispense's authorizing prescription references no medication record: one on another server, a resource that is no MedicationRequest, a reference with no entry or an ambiguous one, so the link is not carried."@en ;
+  skos:prefLabel "A MedicationDispense's authorizing prescription names no prescription's record, so the link is not carried: it references a resource that is no MedicationRequest, one on another server, a urn:uuid no one entry holds, an id an entry holds under a urn:uuid or two entries hold, a relative reference from an entry held under a urn:uuid, or, where no server is known, one that resolves to no one entry."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:reasonConditionNotNamed a skos:Concept ;
-  skos:prefLabel "A prescription's or a procedure's reasonReference references no condition record: one on another server, a resource that is no Condition, a reference with no entry or an ambiguous one, so the reason is not carried."@en ;
+  skos:prefLabel "A prescription's or a procedure's reasonReference names no condition's record, so the reason is not carried: it references a resource that is no Condition, one on another server, a urn:uuid no one entry holds, an id an entry holds under a urn:uuid or two entries hold, a relative reference from an entry held under a urn:uuid, or, where no server is known, one that resolves to no one entry."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .

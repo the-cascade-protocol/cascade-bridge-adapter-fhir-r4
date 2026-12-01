@@ -15,7 +15,7 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # as the canonical xsd:decimal number-table.rq reads it, its
 # unit text, and its unit only where its system is UCUM's. A quantity with a
 # comparator is none, since FHIR's SimpleQuantity forbids one. Its prescriptions
-# are medication-dispense-prescription.rq's. A time that matches no form of FHIR's
+# are referenced-record.rq's. A time that matches no form of FHIR's
 # date and dateTime is refused at its member, holding it; a quantity that is none
 # at the quantity, holding the value that stopped it (the unit's system where its
 # code is a unit of time and the system is not UCUM's, nothing where it states no

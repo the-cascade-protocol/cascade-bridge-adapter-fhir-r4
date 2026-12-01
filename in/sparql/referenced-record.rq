@@ -7,76 +7,44 @@ PREFIX bridge:   <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX cascade:  <https://ns.cascadeprotocol.org/cascade#>
 PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 
-# Each condition a prescription or a procedure was for, by the IRI of that
-# condition's record, one for each reasonReference, on the referrer's version. A
-# reference names a Condition as medication-dispense-prescription.rq's names a
-# MedicationRequest: by the urn:uuid exactly one entry holds as its fullUrl, that
-# entry's record; by Condition/<id> on the referrer's server, as record.rq names
-# a record from its server, unless an entry holds that id under a urn:uuid or two
-# entries hold a Condition under it; or by "#" and the id of a Condition the
-# referrer's resource contains. Where no server is known, Condition/<id> from an
-# entry whose fullUrl is a RESTful URL is read, as FHIR resolves it in a Bundle,
-# against that fullUrl's base: the Condition exactly one entry holds under the
-# URL that makes is named, as record.rq names that entry's record. Any other reference names none and is refused at
-# its reference, holding it. Every code and text of a reasonCode is refused at
-# its place, holding it.
+# Each record a resource references, as the table below lists them, by the IRI
+# of that record, one for each reference, on the referrer's version. A reference
+# names a resource of the target type: by "#" and the id of one the referrer's
+# resource contains, that contained record, as record.rq names it; by the
+# urn:uuid exactly one entry holds as its fullUrl, that entry's record; by
+# <type>/<id>, a version's /_history/ dropped, on the document's server, from an
+# entry whose fullUrl is no urn:uuid or written with the server's base, as
+# record.rq names a record from its server, whether or not this document holds
+# it, unless an entry holds that id under a urn:uuid or two entries hold one
+# under it; and where no server is known, by <type>/<id> from an entry whose
+# fullUrl is a RESTful URL, read against that URL's base as FHIR resolves it in
+# a Bundle, the record of the one entry held under the URL that gives. Any other
+# reference names none and is refused at the reference, holding it.
 
 CONSTRUCT {
-  ?version cascade:reasonCondition ?condition .
-  ?refusal bridge:gap ?gap ; bridge:at ?at ; sh:value ?refused .
+  ?version ?predicate ?linked .
+  ?refusal bridge:gap ?gap ; bridge:at ?at ; sh:value ?written .
 }
 WHERE {
-  FILTER NOT EXISTS {
-    bridge:thisDocument cascade:sourceFormatVersion ?stated .
-    FILTER (!STRSTARTS(?stated, "4.0."))
-  }
   bridge:thisRecord bridge:selector ?recordSelector .
   bridge:thisDocument bridge:sha256 ?document .
   OPTIONAL { bridge:thisDocument cascade:serverBaseUrl ?server }
   ?root a fx:root .
   OPTIONAL { ?root xyz:fullUrl ?fullUrl }
-  { ?root xyz:resourceType ?topType . BIND (?root AS ?top) BIND ("" AS ?topStep) }
+  { ?root xyz:resourceType ?topType . BIND (?root AS ?top) }
   UNION
-  { ?root xyz:resource ?top . ?top xyz:resourceType ?topType . BIND ("/resource" AS ?topStep) }
-  { BIND ("" AS ?containedStep) }
-  UNION
-  {
-    ?top xyz:contained ?containedList .
-    ?containedList ?containedSlot ?contained .
-    ?contained xyz:resourceType ?containedType .
-    BIND (CONCAT("/contained/", IF(STRSTARTS(STR(?containedSlot), STR(xyz:)), STRAFTER(STR(?containedSlot), STR(xyz:)),
-                                   STR(xsd:integer(STRAFTER(STR(?containedSlot), "#_")) - 1))) AS ?containedStep)
+  { ?root xyz:resource ?top . ?top xyz:resourceType ?topType }
+  VALUES (?referrerType ?member ?targetType ?predicate ?notNamed) {
+    ("MedicationDispense" xyz:authorizingPrescription "MedicationRequest" cascade:authorizingPrescription
+     fhirr4:authorizingPrescriptionNotNamed)
+    ("MedicationRequest" xyz:reasonReference "Condition" cascade:reasonCondition fhirr4:reasonConditionNotNamed)
+    ("Procedure" xyz:reasonReference "Condition" cascade:reasonCondition fhirr4:reasonConditionNotNamed)
   }
-  BIND (COALESCE(?contained, ?top) AS ?resource)
-  VALUES ?referrerType { "MedicationRequest" "Procedure" }
-  ?resource xyz:resourceType ?referrerType .
-  {
-    ?resource xyz:reasonReference ?reasons .
-    ?reasons ?reasonSlot ?reason .
-    ?reason xyz:reference ?written .
-    FILTER (STRSTARTS(STR(?reasonSlot), STR(rdf:_)))
-    BIND (CONCAT("/reasonReference/", STR(xsd:integer(STRAFTER(STR(?reasonSlot), "#_")) - 1), "/reference") AS ?step)
-  }
-  UNION
-  {
-    ?resource xyz:reasonCode ?reasonCodes .
-    ?reasonCodes ?reasonCodeSlot ?reasonConcept .
-    FILTER (STRSTARTS(STR(?reasonCodeSlot), STR(rdf:_)))
-    {
-      ?reasonConcept xyz:coding ?reasonCodings .
-      ?reasonCodings ?reasonCodingSlot ?reasonCoding .
-      ?reasonCoding xyz:code ?codeWritten .
-      FILTER (STRSTARTS(STR(?reasonCodingSlot), STR(rdf:_)))
-      BIND (CONCAT("/coding/", STR(xsd:integer(STRAFTER(STR(?reasonCodingSlot), "#_")) - 1), "/code") AS ?conceptStep)
-    }
-    UNION
-    {
-      ?reasonConcept xyz:text ?codeWritten .
-      BIND ("/text" AS ?conceptStep)
-    }
-    BIND (CONCAT("/reasonCode/", STR(xsd:integer(STRAFTER(STR(?reasonCodeSlot), "#_")) - 1), ?conceptStep) AS ?step)
-  }
-  BIND (CONCAT(?recordSelector, ?topStep, ?containedStep) AS ?resourcePointer)
+  ?resource fhirr4:resourceTypeRead ?referrerType ; fhirr4:resourceAtInRecord ?resourceStep ; fhirr4:resourceVersion ?version .
+  ?resource ?member ?references .
+  ?references ?referenceSlot ?reference .
+  ?reference xyz:reference ?written .
+  FILTER (STRSTARTS(STR(?referenceSlot), STR(rdf:_)))
   OPTIONAL { ?top xyz:id ?topId }
   OPTIONAL { ?top xyz:meta ?topMeta . ?topMeta xyz:versionId ?topVersionId . FILTER (STR(?topVersionId) != "") }
   OPTIONAL { ?top xyz:meta ?topUpdatedMeta . ?topUpdatedMeta xyz:lastUpdated ?topUpdated }
@@ -103,14 +71,16 @@ WHERE {
   OPTIONAL {
     ?top xyz:contained ?targetList .
     ?targetList ?targetSlot ?targetResource .
-    ?targetResource xyz:resourceType "Condition" ;
+    ?targetResource xyz:resourceType ?containedTargetType ;
       xyz:id ?targetId .
-    FILTER (CONCAT("#", STR(?targetId)) = ?written)
+    FILTER (CONCAT("#", STR(?targetId)) = ?written && ?containedTargetType = ?targetType)
   }
   BIND (BOUND(?targetSlot) AS ?namesContained)
   BIND (REPLACE(?written, "/_history/[A-Za-z0-9.-]{1,64}$", "") AS ?unversioned)
   BIND (IF(BOUND(?server) && STRSTARTS(?unversioned, CONCAT(?server, "/")), STRAFTER(?unversioned, CONCAT(?server, "/")),
            ?unversioned) AS ?relative)
+  BIND (IF(REGEX(?relative, "^[A-Za-z]+/[A-Za-z0-9.-]{1,64}$") && STRBEFORE(?relative, "/") = ?targetType,
+           STRAFTER(?relative, "/"), 1/0) AS ?referencedId)
   OPTIONAL {
     ?held fhirr4:fullUrl ?heldUrl ;
       fhirr4:heldAt ?heldSelector .
@@ -121,14 +91,14 @@ WHERE {
       FILTER (?rivalUrl = ?heldUrl && ?rivalSelector != ?heldSelector)
     }
   }
-  BIND (IF(!BOUND(?server) && REGEX(?unversioned, "^Condition/[A-Za-z0-9.-]{1,64}$")
+  BIND (IF(!BOUND(?server) && BOUND(?referencedId)
            && REGEX(COALESCE(?fullUrl, ""), "^[A-Za-z][A-Za-z0-9+.-]*://.+/[A-Za-z]+/[A-Za-z0-9.-]{1,64}$"),
-           CONCAT(REPLACE(?fullUrl, "/[A-Za-z]+/[A-Za-z0-9.-]{1,64}$", ""), "/", ?unversioned), 1/0) AS ?siblingUrl)
+           CONCAT(REPLACE(?fullUrl, "/[A-Za-z]+/[A-Za-z0-9.-]{1,64}$", ""), "/", ?relative), 1/0) AS ?siblingUrl)
   OPTIONAL {
     ?sibling fhirr4:fullUrl ?siblingHeldUrl ;
       fhirr4:heldAt ?siblingSelector ;
-      fhirr4:resourceType "Condition" .
-    FILTER (?siblingHeldUrl = ?siblingUrl)
+      fhirr4:resourceType ?siblingType .
+    FILTER (?siblingHeldUrl = ?siblingUrl && ?siblingType = ?targetType)
     FILTER NOT EXISTS {
       ?siblingRival fhirr4:fullUrl ?siblingRivalUrl ;
         fhirr4:heldAt ?siblingRivalSelector .
@@ -138,33 +108,30 @@ WHERE {
   BIND (IF(STRSTARTS(?written, "urn:uuid:"), COALESCE(?heldSelector, 1/0),
            IF(BOUND(?siblingSelector), ?siblingSelector,
            IF(BOUND(?server) && (STRSTARTS(?unversioned, CONCAT(?server, "/")) || !STRSTARTS(COALESCE(?fullUrl, ""), "urn:uuid:"))
-              && REGEX(?relative, "^Condition/[A-Za-z0-9.-]{1,64}$"), "", 1/0))) AS ?target)
-  BIND (STRAFTER(?relative, "Condition/") AS ?conditionId)
+              && BOUND(?referencedId), "", 1/0))) AS ?target)
   BIND (?namesContained || (BOUND(?target) && IF(?target != "",
              EXISTS {
-               ?heldCondition fhirr4:heldAt ?heldConditionAt ; fhirr4:resourceType "Condition" .
-               FILTER (?heldConditionAt = ?target)
+               ?heldTarget fhirr4:heldAt ?heldTargetAt ; fhirr4:resourceType ?heldTargetType .
+               FILTER (?heldTargetAt = ?target && ?heldTargetType = ?targetType)
              },
              NOT EXISTS {
                ?urnHeld fhirr4:resourceId ?urnId ;
-                 fhirr4:resourceType "Condition" ;
+                 fhirr4:resourceType ?urnType ;
                  fhirr4:fullUrl ?urnUrl .
-               FILTER (STRSTARTS(?urnUrl, "urn:uuid:") && ?urnId = ?conditionId)
+               FILTER (STRSTARTS(?urnUrl, "urn:uuid:") && ?urnId = ?referencedId && ?urnType = ?targetType)
              }
              && NOT EXISTS {
                ?onceHeld fhirr4:resourceId ?onceId ;
-                 fhirr4:resourceType "Condition" ;
+                 fhirr4:resourceType ?onceType ;
                  fhirr4:heldAt ?onceAt .
                ?twiceHeld fhirr4:resourceId ?onceId ;
-                 fhirr4:resourceType "Condition" ;
+                 fhirr4:resourceType ?onceType ;
                  fhirr4:heldAt ?twiceAt .
-               FILTER (?onceId = ?conditionId && ?onceAt != ?twiceAt)
+               FILTER (?onceId = ?referencedId && ?onceType = ?targetType && ?onceAt != ?twiceAt)
              })) AS ?namesRecord)
-  BIND (IF(BOUND(?codeWritten), fhirr4:reasonCodeNotCarried,
-           IF(?namesRecord, 1/0, fhirr4:reasonConditionNotNamed)) AS ?gap)
-  BIND (COALESCE(?codeWritten, ?written) AS ?refused)
-  BIND (CONCAT(?topStep, ?containedStep, ?step) AS ?at)
-  BIND (IRI(CONCAT("urn:cascade:version-at:", SHA256(?resourcePointer))) AS ?version)
+  BIND (IF(?namesRecord, 1/0, ?notNamed) AS ?gap)
+  BIND (CONCAT(?resourceStep, "/", STRAFTER(STR(?member), STR(xyz:)), "/",
+               STR(xsd:integer(STRAFTER(STR(?referenceSlot), "#_")) - 1), "/reference") AS ?at)
   BIND (IF(?namesContained,
            CONCAT("90c60849-c5ef-4ca6-bfb8-8662bd07d2b5|https://ns.cascadeprotocol.org/cascade#ContainedRecordNamingRule",
                   "|", REPLACE(REPLACE(?topName, "%", "%25"), "\\|", "%7C"),
@@ -176,13 +143,13 @@ WHERE {
                   "|", REPLACE(REPLACE(?target, "%", "%25"), "\\|", "%7C")),
            CONCAT("90c60849-c5ef-4ca6-bfb8-8662bd07d2b5|https://ns.cascadeprotocol.org/cascade#RecordFromServerNamingRule",
                   "|", REPLACE(REPLACE(?server, "%", "%25"), "\\|", "%7C"),
-                  "|", REPLACE(REPLACE("Condition", "%", "%25"), "\\|", "%7C"),
-                  "|", REPLACE(REPLACE(?conditionId, "%", "%25"), "\\|", "%7C")))) AS ?named)
+                  "|", REPLACE(REPLACE(?targetType, "%", "%25"), "\\|", "%7C"),
+                  "|", REPLACE(REPLACE(?referencedId, "%", "%25"), "\\|", "%7C")))) AS ?named)
   BIND (SHA256(?named) AS ?hash)
   BIND (REPLACE(REPLACE(REPLACE(REPLACE(SUBSTR(?hash, 17, 1), "[048c]", "8"), "[159d]", "9"), "[26ae]", "a"), "[37bf]", "b")
         AS ?variant)
   BIND (IF(BOUND(?gap), 1/0,
            IRI(CONCAT("urn:uuid:", SUBSTR(?hash, 1, 8), "-", SUBSTR(?hash, 9, 4), "-8", SUBSTR(?hash, 14, 3), "-", ?variant,
-                      SUBSTR(?hash, 18, 3), "-", SUBSTR(?hash, 21, 12)))) AS ?condition)
+                      SUBSTR(?hash, 18, 3), "-", SUBSTR(?hash, 21, 12)))) AS ?linked)
   BIND (IF(BOUND(?gap), BNODE(), 1/0) AS ?refusal)
 }
