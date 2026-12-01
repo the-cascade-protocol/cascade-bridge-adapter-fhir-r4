@@ -1,9 +1,5 @@
 # vocab — Agent Context
 
-This adapter's own namespace, `https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#`,
-prefix `fhirr4:`, never `fhir:`, which is HL7's FHIR RDF namespace. No Cascade
-term is minted here.
-
 ## A lookup table is a concept map, and its rows are transcribed
 
 - `skos:closeMatch` where the code and the term do not mean the same thing.
@@ -28,14 +24,6 @@ only place a findings query may take a body from.
   Adding a kind is a change to [cascade-bridge-spec](https://github.com/the-cascade-protocol/cascade-bridge-spec).
 - A gap whose sentence proposed two `bridge:closedBy` terms names neither until
   the rule is split.
-
-## Adding, removing or renaming a gap
-
-A body a findings query constructs is a gap of this scheme, and outside it is
-red. So a findings query and the small tests of `tests/` that read its
-notes change in the same commit.
-
-A gap no findings query constructs is dead, and goes.
 
 A gap whose findings are not `sh:Info` carries its own `sh:resultSeverity`,
 and no rule reporting it writes one: severity belongs to the kind of problem
