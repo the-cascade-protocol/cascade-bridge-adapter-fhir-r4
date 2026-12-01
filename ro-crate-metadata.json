@@ -160,6 +160,9 @@
           "@id": "in/sparql/referenced-record.rq"
         },
         {
+          "@id": "in/sparql/reason-code.rq"
+        },
+        {
           "@id": "in/sparql/organization.rq"
         },
         {
@@ -339,6 +342,9 @@
         },
         {
           "@id": "in/sparql/referenced-record.rq"
+        },
+        {
+          "@id": "in/sparql/reason-code.rq"
         },
         {
           "@id": "in/sparql/organization.rq"
@@ -705,6 +711,11 @@
     },
     {
       "@id": "in/sparql/referenced-record.rq",
+      "@type": "File",
+      "encodingFormat": "application/sparql-query"
+    },
+    {
+      "@id": "in/sparql/reason-code.rq",
       "@type": "File",
       "encodingFormat": "application/sparql-query"
     },

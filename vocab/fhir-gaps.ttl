@@ -245,7 +245,7 @@ fhirr4:variantTimeNotCarried a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:absentReasonNotCarried a skos:Concept ;
-  skos:prefLabel "A value FHIR says is absent gives a reason in a code system other than FHIR's data absent reasons and v3 NullFlavor, or a code its system does not define, and that reason is not carried; the absence is, where another reason is given. A reason given beside a value the source states is not carried either, the value being. A variant's data absent reason is not carried at all, a variant stating a value and no absence."@en ;
+  skos:prefLabel "A value FHIR says is absent gives a reason in a code system other than FHIR's data absent reasons and v3 NullFlavor, or a code its system does not define, and that reason is not carried; the absence is, where another reason is given. A reason given beside a value the source states is not carried either, the value being. A variant's data absent reason is not carried at all, a variant stating a value and no absence, nor is a coding of a prescription's or a procedure's reason in either system, which gives no reason."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -266,7 +266,7 @@ fhirr4:userSelectedNotCarried a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:codingNotCarried a skos:Concept ;
-  skos:prefLabel "A coding of a lab result's test, a medication's drug or a dosage's route, a condition, a procedure, a report's code or category or a note's type states no system, a system that is no absolute URI or holds a character an IRI may not, or no code, or a code of blanks, so its code is not carried; nor is a code of a report's conclusion in a system with no stem for its IRIs, nor a coding of an allergy's code or a reaction's manifestation that states no code."@en ;
+  skos:prefLabel "A coding of a lab result's test, a medication's drug or a dosage's route, a condition, a procedure, a prescription's or a procedure's reason, a report's code or category or a note's type states no system, a system that is no absolute URI or holds a character an IRI may not, or no code, or a code of blanks, so its code is not carried; nor is a code of a report's conclusion in a system with no stem for its IRIs, nor a coding of an allergy's code or a reaction's manifestation that states no code."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -345,11 +345,6 @@ fhirr4:reasonConditionNotNamed a skos:Concept ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
-
-fhirr4:reasonCodeNotCarried a skos:Concept ;
-  skos:prefLabel "A prescription's or a procedure's reasonCode, its codings and its text, is not carried: this release of the adapter carries a reason only as the condition a reasonReference names."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:elementNotCarried .
 
 fhirr4:documentReferenceToCcdaDocument a skos:Concept ;
   skos:prefLabel "A DocumentReference's content is a C-CDA document, a source of its own for a C-CDA adapter to import, so it makes no note or document record and nothing in it is carried."@en ;

@@ -246,12 +246,15 @@ test("MedicationRequest/reasonReference/reference to no Condition is not carried
   assert.deepEqual(reasoned.notes["/reasonReference/0/reference"], { "fhirr4:reasonConditionNotNamed": "Observation/o1" });
 });
 
-test("A MedicationRequest's reasonCode is not carried, and each code and text is reported holding it", () => {
-  const reasonCode = [{ coding: [{ system: SNOMED, code: "38341003" }], text: "Hypertension" }];
-  const coded = convert(change(source, "reasonCode", reasonCode), { facts });
-  assert.deepEqual(coded.version, version);
-  assert.deepEqual(coded.notes["/reasonCode/0/coding/0/code"], { "fhirr4:reasonCodeNotCarried": "38341003" });
-  assert.deepEqual(coded.notes["/reasonCode/0/text"], { "fhirr4:reasonCodeNotCarried": "Hypertension" });
+test("MedicationRequest/reasonCode/coding/system: a code of a system with no IRI form is a reasonCodeInOtherSystem", () => {
+  const other = "http://example.org/reasons";
+  const coded = convert(change(source, "reasonCode", [{ coding: [{ system: other, code: "R1" }] }]), { facts });
+  assert.deepEqual(coded.version["cascade:reasonCodeInOtherSystem"], [`R1^^${other}`]);
+});
+
+test("MedicationRequest/reasonCode/coding/code is a reasonCode: the code's term in its system's table", () => {
+  const coded = convert(change(source, "reasonCode", [{ coding: [{ system: SNOMED, code: "38341003" }] }]), { facts });
+  assert.deepEqual(coded.version["cascade:reasonCode"], ["http://snomed.info/id/38341003"]);
 });
 
 // The Dosage a request holds in dosageInstruction, as the nodes `cascade:structuredDosage` names.
