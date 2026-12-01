@@ -235,8 +235,9 @@ test("A Procedure's contained Condition is of the Procedure's patient", () => {
   assert.deepEqual(condition.version["cascade:patient"], version["cascade:patient"]);
 });
 
-test("A Procedure's reasonReference to a contained Condition is not carried", () => {
-  assert.deepEqual(convert(reasoned, { facts }).version, version);
+test("Procedure/reasonReference/reference is reasonCondition, the record of the contained Condition it names", () => {
+  const condition = convert(reasoned, { at: "/contained/0", facts });
+  assert.deepEqual(convert(reasoned, { facts }).version["cascade:reasonCondition"], [condition.record.id]);
 });
 
 test("A Procedure's meta is not the arrival of its contained Condition, a blank versionId too", () => {

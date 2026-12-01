@@ -229,6 +229,26 @@ test("MedicationRequest/dispenseRequest/expectedSupplyDuration/code is ucumUnit,
   assert.deepEqual(durationOf(source)["cascade:ucumUnit"], ["d"]);
 });
 
+test("MedicationRequest/reasonReference/reference is reasonCondition, the record of the Condition it names", () => {
+  const condition = convert({ resourceType: "Condition", id: "c1" }, { facts });
+  const reasoned = convert(change(source, "reasonReference", [{ reference: "Condition/c1" }]), { facts });
+  assert.deepEqual(reasoned.version["cascade:reasonCondition"], [condition.record.id]);
+});
+
+test("MedicationRequest/reasonReference/reference to no Condition is not carried, and is reported holding it", () => {
+  const reasoned = convert(change(source, "reasonReference", [{ reference: "Observation/o1" }]), { facts });
+  assert.equal(reasoned.version["cascade:reasonCondition"], undefined);
+  assert.deepEqual(reasoned.notes["/reasonReference/0/reference"], { "fhirr4:reasonConditionNotNamed": "Observation/o1" });
+});
+
+test("A MedicationRequest's reasonCode is not carried, and each code and text is reported holding it", () => {
+  const reasonCode = [{ coding: [{ system: SNOMED, code: "38341003" }], text: "Hypertension" }];
+  const coded = convert(change(source, "reasonCode", reasonCode), { facts });
+  assert.deepEqual(coded.version, version);
+  assert.deepEqual(coded.notes["/reasonCode/0/coding/0/code"], { "fhirr4:reasonCodeNotCarried": "38341003" });
+  assert.deepEqual(coded.notes["/reasonCode/0/text"], { "fhirr4:reasonCodeNotCarried": "Hypertension" });
+});
+
 // The Dosage a request holds in dosageInstruction, as the nodes `cascade:structuredDosage` names.
 
 test("Dosage/text is dosageInstructionText, of the first dosage only", () => {

@@ -11,9 +11,10 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # A date is read as date-table.rq reads it; one it pads keeps a
 # cascade:PaddedDateTime node, <version>#padded- and its property's local name,
 # holding what was written. The vocabulary holds one category and one severity
-# of an allergy: the first category, and the severity of the first reaction
-# that states one, are carried; each other category is refused at the
-# category, and each other reaction's severity at the severity, holding it.
+# of an allergy: the first category, and the most severe of its reactions'
+# severities, severe over moderate over mild, the first of them where two are
+# as severe, are carried; each other category is refused at the category, and
+# each other reaction's severity at the severity, holding it.
 # A code of a coding in a system no branch reads, of the allergy's code (RxNorm
 # and SNOMED CT are read), a manifestation (SNOMED CT) or a status (FHIR's own
 # system for it), or with no system, is refused at the code, holding it; a
@@ -134,14 +135,19 @@ WHERE {
   {
     ?resource xyz:reaction ?reactions . ?reactions ?reactionSlot ?reaction . ?reaction xyz:severity ?severity .
     FILTER (STRSTARTS(STR(?reactionSlot), STR(rdf:_)))
+    BIND (IF(STR(?severity) = "severe", 3, IF(STR(?severity) = "moderate", 2, IF(STR(?severity) = "mild", 1, 0))) AS ?rank)
     BIND (EXISTS {
-      ?reactions ?earlierReactionSlot ?earlierReaction . ?earlierReaction xyz:severity ?earlierSeverity .
-      FILTER (STRSTARTS(STR(?earlierReactionSlot), STR(rdf:_))
-              && xsd:integer(STRAFTER(STR(?earlierReactionSlot), "#_")) < xsd:integer(STRAFTER(STR(?reactionSlot), "#_")))
-    } AS ?laterSeverity)
+      ?reactions ?otherReactionSlot ?otherReaction . ?otherReaction xyz:severity ?otherSeverity .
+      FILTER (STRSTARTS(STR(?otherReactionSlot), STR(rdf:_))
+              && (IF(STR(?otherSeverity) = "severe", 3, IF(STR(?otherSeverity) = "moderate", 2, IF(STR(?otherSeverity) = "mild", 1, 0)))
+                    > ?rank
+                  || (IF(STR(?otherSeverity) = "severe", 3, IF(STR(?otherSeverity) = "moderate", 2, IF(STR(?otherSeverity) = "mild", 1, 0)))
+                        = ?rank
+                      && xsd:integer(STRAFTER(STR(?otherReactionSlot), "#_")) < xsd:integer(STRAFTER(STR(?reactionSlot), "#_")))))
+    } AS ?outranked)
     BIND (cascade:allergySeverity AS ?p)
-    BIND (IF(?laterSeverity, 1/0, ?severity) AS ?o)
-    BIND (IF(?laterSeverity, fhirr4:allergyReactionSeverityRepeated, 1/0) AS ?gap)
+    BIND (IF(?outranked, 1/0, ?severity) AS ?o)
+    BIND (IF(?outranked, fhirr4:allergyReactionSeverityRepeated, 1/0) AS ?gap)
     BIND (CONCAT("/reaction/", STR(xsd:integer(STRAFTER(STR(?reactionSlot), "#_")) - 1), "/severity") AS ?step)
     BIND (?severity AS ?refused)
   }

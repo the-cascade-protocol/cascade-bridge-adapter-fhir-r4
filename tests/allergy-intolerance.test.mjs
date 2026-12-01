@@ -172,11 +172,18 @@ test("An AllergyIntolerance's code or manifestation coding with no code is not c
   assert.deepEqual(reported.notes["/reaction/0/manifestation/0/coding/0/system"], { "fhirr4:codingNotCarried": SNOMED });
 });
 
-test("AllergyIntolerance/reaction/severity: the first given is allergySeverity; a later one is reported", () => {
+test("AllergyIntolerance/reaction/severity: the most severe given is allergySeverity; another is reported", () => {
   assert.equal(source.reaction[0].severity, undefined);
   assert.deepEqual(version["cascade:allergySeverity"], [source.reaction[1].severity]);
   const repeated = { "fhirr4:allergyReactionSeverityRepeated": source.reaction[2].severity };
   assert.deepEqual(notes["/reaction/2/severity"], repeated);
+});
+
+test("AllergyIntolerance/reaction/severity: a mild then a moderate reaction carries moderate, mild reported", () => {
+  const mildFirst = change(change(source, "reaction[1].severity", "mild"), "reaction[2].severity", "moderate");
+  const swapped = convert(mildFirst, { facts });
+  assert.deepEqual(swapped.version["cascade:allergySeverity"], ["moderate"]);
+  assert.deepEqual(swapped.notes["/reaction/1/severity"], { "fhirr4:allergyReactionSeverityRepeated": "mild" });
 });
 
 // Beyond the list: what the vocabulary has no term for, reported at the place that holds it.

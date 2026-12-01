@@ -160,6 +160,9 @@
           "@id": "in/sparql/medication-dispense-prescription.rq"
         },
         {
+          "@id": "in/sparql/reason-condition.rq"
+        },
+        {
           "@id": "in/sparql/organization.rq"
         },
         {
@@ -339,6 +342,9 @@
         },
         {
           "@id": "in/sparql/medication-dispense-prescription.rq"
+        },
+        {
+          "@id": "in/sparql/reason-condition.rq"
         },
         {
           "@id": "in/sparql/organization.rq"
@@ -705,6 +711,11 @@
     },
     {
       "@id": "in/sparql/medication-dispense-prescription.rq",
+      "@type": "File",
+      "encodingFormat": "application/sparql-query"
+    },
+    {
+      "@id": "in/sparql/reason-condition.rq",
       "@type": "File",
       "encodingFormat": "application/sparql-query"
     },

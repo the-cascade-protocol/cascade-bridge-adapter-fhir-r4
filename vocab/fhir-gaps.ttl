@@ -120,7 +120,7 @@ fhirr4:statusCodeOutsideItsSystem a skos:Concept ;
   skos:broader bridge:valueNotMapped .
 
 fhirr4:allergyReactionSeverityRepeated a skos:Concept ;
-  skos:prefLabel "An allergy states a severity for more than one reaction, and an allergy has one severity: only the first severity its reactions state is carried."@en ;
+  skos:prefLabel "An allergy states a severity for more than one reaction, and an allergy has one severity: only the most severe its reactions state is carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
@@ -339,6 +339,17 @@ fhirr4:authorizingPrescriptionNotNamed a skos:Concept ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
+
+fhirr4:reasonConditionNotNamed a skos:Concept ;
+  skos:prefLabel "A prescription's or a procedure's reasonReference references no condition record: one on another server, a resource that is no Condition, a reference with no entry or an ambiguous one, so the reason is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:reasonCodeNotCarried a skos:Concept ;
+  skos:prefLabel "A prescription's or a procedure's reasonCode, its codings and its text, is not carried: this release of the adapter carries a reason only as the condition a reasonReference names."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:elementNotCarried .
 
 fhirr4:documentReferenceToCcdaDocument a skos:Concept ;
   skos:prefLabel "A DocumentReference's content is a C-CDA document, a source of its own for a C-CDA adapter to import, so it makes no note or document record and nothing in it is carried."@en ;
