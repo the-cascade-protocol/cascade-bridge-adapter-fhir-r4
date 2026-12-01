@@ -16,8 +16,8 @@ PREFIX fhirr4:  <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # blanks, reported at its code where the code is the part that fails or the
 # system names nothing, else at its system, and, where that is a system no row
 # reads beside a code that is not blank, at that code too, which is dropped with it.
-# A procedure's code or a reason code whose IRI fails the pattern
-# fhir-code-systems.ttl lists for its system is reported at its code.
+# A procedure's code or a reason code that procedure.rq does not carry for its
+# form is reported at its code.
 # A report's category and conclusion code are read as its code is.
 
 CONSTRUCT {
@@ -72,12 +72,13 @@ WHERE {
       fhirr4:systemRead ?formSystem .
     ?formListed skos:inScheme fhirr4:codeSystems ;
       cascade:codingSystemUri ?formListedSystem ;
-      void:uriSpace ?formStem ;
-      void:uriRegexPattern ?form .
-    FILTER (STR(?formListedSystem) = ?formSystem)
+      void:uriSpace ?formStem .
+    FILTER (STR(?formListedSystem) = ?formSystem
+            && REGEX(?formStem, "^(http://snomed\\.info/id/|http://loinc\\.org/rdf/|https://ns\\.cascadeprotocol\\.org/codes/(rxnorm|ndc11|icd10cm|cvx|cpt)/)$"))
   }
   BIND (?codeRead && COALESCE(?formChecked
-        && !REGEX(CONCAT(?formStem, ENCODE_FOR_URI(REPLACE(STR(?codeWritten), "^\\s+|\\s+$", ""))), ?form), false) AS ?misformed)
+        && !REGEX(CONCAT(?formStem, ENCODE_FOR_URI(REPLACE(STR(?codeWritten), "^\\s+|\\s+$", ""))),
+                  "^(http://snomed\\.info/id/[0-9]+|http://loinc\\.org/rdf/[A-Za-z0-9]+-[0-9]|https://ns\\.cascadeprotocol\\.org/codes/(rxnorm/[0-9]+|ndc11/[0-9]{11}|icd10cm/[A-Z][0-9A-Z]{2}(\\.?[0-9A-Z]{1,4})?|cvx/(0[1-9]|[1-9][0-9]{1,2})|cpt/[0-9]{4}[0-9FTU]))$"), false) AS ?misformed)
   FILTER (!?systemRead || !?codeRead || ?misformed)
   BIND (IF(!BOUND(?systemWritten) || (?systemRead && BOUND(?codeWritten)), "/code", "/system") AS ?failing)
   VALUES ?reported { "failing" "dropped" }

@@ -35,9 +35,10 @@ WHERE {
       cascade:codingSystemUri ?listedSystem ;
       void:uriSpace ?stem .
     FILTER (STR(?listedSystem) = ?system)
-    OPTIONAL { ?codeSystem void:uriRegexPattern ?form }
   }
-  FILTER (COALESCE(REGEX(CONCAT(?stem, ENCODE_FOR_URI(?code)), ?form), true))
+  FILTER (!BOUND(?stem)
+          || !REGEX(?stem, "^(http://snomed\\.info/id/|http://loinc\\.org/rdf/|https://ns\\.cascadeprotocol\\.org/codes/(rxnorm|ndc11|icd10cm|cvx|cpt)/)$")
+          || REGEX(CONCAT(?stem, ENCODE_FOR_URI(?code)), "^(http://snomed\\.info/id/[0-9]+|http://loinc\\.org/rdf/[A-Za-z0-9]+-[0-9]|https://ns\\.cascadeprotocol\\.org/codes/(rxnorm/[0-9]+|ndc11/[0-9]{11}|icd10cm/[A-Z][0-9A-Z]{2}(\\.?[0-9A-Z]{1,4})?|cvx/(0[1-9]|[1-9][0-9]{1,2})|cpt/[0-9]{4}[0-9FTU]))$"))
   BIND (?system IN ("http://terminology.hl7.org/CodeSystem/data-absent-reason", "http://terminology.hl7.org/CodeSystem/v3-NullFlavor")
         AS ?absent)
   BIND (IF(?absent, 1/0, IF(BOUND(?stem), cascade:reasonCode, cascade:reasonCodeInOtherSystem)) AS ?p)

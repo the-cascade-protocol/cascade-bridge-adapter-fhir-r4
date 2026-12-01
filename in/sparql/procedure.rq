@@ -13,8 +13,10 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 # cascade:procedureCodeInOtherSystem literal typed by the system. A coding's
 # system is read as coding-system-table.rq reads it, and its code trimmed of
 # leading and trailing whitespace; one with no system, a system no row reads,
-# no code, or a code whose IRI fails its system's pattern is not carried, and
-# code-findings.rq reports each. A coding in FHIR's data-absent-reason or v3 NullFlavor is why the code is
+# no code, or a code whose IRI is not in its system's form is not carried, and
+# code-findings.rq reports each. The forms are those of cascade-vocabulary's
+# CodeInAListedSystemShape, ontologies/cascade.shapes.ttl at 365240e (2026-11-30).
+# A coding in FHIR's data-absent-reason or v3 NullFlavor is why the code is
 # absent, not a code, and absent-reasons.rq carries it where no other coding is.
 # A procedure performed over a period is dated by the period's start, as the
 # vocabulary's procedure date takes the low of a C-CDA effectiveTime, unless it
@@ -67,9 +69,10 @@ WHERE {
         cascade:codingSystemUri ?listedSystem ;
         void:uriSpace ?stem .
       FILTER (STR(?listedSystem) = ?system)
-      OPTIONAL { ?codeSystem void:uriRegexPattern ?form }
     }
-    FILTER (COALESCE(REGEX(CONCAT(?stem, ENCODE_FOR_URI(?code)), ?form), true))
+    FILTER (!BOUND(?stem)
+            || !REGEX(?stem, "^(http://snomed\\.info/id/|http://loinc\\.org/rdf/|https://ns\\.cascadeprotocol\\.org/codes/(rxnorm|ndc11|icd10cm|cvx|cpt)/)$")
+            || REGEX(CONCAT(?stem, ENCODE_FOR_URI(?code)), "^(http://snomed\\.info/id/[0-9]+|http://loinc\\.org/rdf/[A-Za-z0-9]+-[0-9]|https://ns\\.cascadeprotocol\\.org/codes/(rxnorm/[0-9]+|ndc11/[0-9]{11}|icd10cm/[A-Z][0-9A-Z]{2}(\\.?[0-9A-Z]{1,4})?|cvx/(0[1-9]|[1-9][0-9]{1,2})|cpt/[0-9]{4}[0-9FTU]))$"))
     BIND (IF(BOUND(?stem), cascade:procedureCode, cascade:procedureCodeInOtherSystem) AS ?p)
     BIND (IF(BOUND(?stem), IRI(CONCAT(?stem, ENCODE_FOR_URI(?code))), STRDT(?code, IRI(?system))) AS ?o)
   }

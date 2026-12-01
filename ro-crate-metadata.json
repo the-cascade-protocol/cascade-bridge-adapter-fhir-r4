@@ -903,9 +903,6 @@
         },
         {
           "@id": "https://terminology.hl7.org/CodeSystem-v3-ObservationInterpretation.html"
-        },
-        {
-          "@id": "https://github.com/the-cascade-protocol/cascade-vocabulary/blob/365240ee50eacb52ba4f15f636aeafb8bb31dcca/ontologies/cascade.shapes.ttl"
         }
       ]
     },
