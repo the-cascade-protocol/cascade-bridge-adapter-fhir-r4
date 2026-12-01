@@ -10,15 +10,15 @@ PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 
 # A date is read as date-table.rq reads it; one it pads keeps a
 # cascade:PaddedDateTime node, <version>#padded- and its property's local name,
-# holding what was written. A route's codings are not carried as codes: each is
-# refused at its code, holding it, else at its system.
+# holding what was written. A route's and a site's codings are not carried as
+# codes: each is refused at its code, holding it, else at its system.
 
 CONSTRUCT {
   ?version ?p ?o .
   ?version cascade:paddedDateTime ?paddedNode .
   ?paddedNode cascade:paddedDateTimeProperty ?p ;
     cascade:timeAsWritten ?writtenTime .
-  ?refusal bridge:gap fhirr4:vaccinationRouteCodingNotCarried ; bridge:at ?at ; sh:value ?refused .
+  ?refusal bridge:gap ?gap ; bridge:at ?at ; sh:value ?refused .
 }
 WHERE {
   ?resource fhirr4:resourceTypeRead "Immunization" ; fhirr4:resourceAtInRecord ?resourceStep ; fhirr4:resourceVersion ?version .
@@ -91,14 +91,18 @@ WHERE {
   }
   UNION
   {
-    ?resource xyz:route ?routeConcept . ?routeConcept xyz:coding ?routeCodings . ?routeCodings ?routeSlot ?routeCoding .
-    FILTER (STRSTARTS(STR(?routeSlot), STR(rdf:_)))
-    OPTIONAL { ?routeCoding xyz:code ?routeCode }
-    OPTIONAL { ?routeCoding xyz:system ?routeSystem }
-    BIND (COALESCE(?routeCode, ?routeSystem) AS ?refused)
+    VALUES (?codedMember ?codedStep ?gap) {
+      (xyz:route "/route" fhirr4:vaccinationRouteCodingNotCarried)
+      (xyz:site  "/site"  fhirr4:vaccinationSiteCodingNotCarried)
+    }
+    ?resource ?codedMember ?codedConcept . ?codedConcept xyz:coding ?codedCodings . ?codedCodings ?codedSlot ?codedCoding .
+    FILTER (STRSTARTS(STR(?codedSlot), STR(rdf:_)))
+    OPTIONAL { ?codedCoding xyz:code ?codedCode }
+    OPTIONAL { ?codedCoding xyz:system ?codedSystem }
+    BIND (COALESCE(?codedCode, ?codedSystem) AS ?refused)
     FILTER (BOUND(?refused))
-    BIND (CONCAT("/route/coding/", STR(xsd:integer(STRAFTER(STR(?routeSlot), "#_")) - 1),
-                 IF(BOUND(?routeCode), "/code", "/system")) AS ?step)
+    BIND (CONCAT(?codedStep, "/coding/", STR(xsd:integer(STRAFTER(STR(?codedSlot), "#_")) - 1),
+                 IF(BOUND(?codedCode), "/code", "/system")) AS ?step)
   }
   UNION
   {

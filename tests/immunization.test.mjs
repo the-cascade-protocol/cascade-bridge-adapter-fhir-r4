@@ -121,6 +121,12 @@ test("An Immunization's route coding is not carried as a code, and is reported h
   assert.deepEqual(coded.notes["/route/coding/0/code"], { "fhirr4:vaccinationRouteCodingNotCarried": "IM" });
 });
 
+test("An immunization's site coding is reported as not carried, holding its code", () => {
+  const coded = convert(change(source, "site.coding[0].code", "368208006"), { facts });
+  assert.deepEqual(coded.version, version);
+  assert.deepEqual(coded.notes["/site/coding/0/code"], { "fhirr4:vaccinationSiteCodingNotCarried": "368208006" });
+});
+
 test("Immunization/doseQuantity is vaccineDoseQuantityText: its value, then its unit", () => {
   assert.deepEqual(version["cascade:vaccineDoseQuantityText"], ["0.5 mL"]);
 });
