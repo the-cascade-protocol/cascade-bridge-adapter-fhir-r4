@@ -1,3 +1,4 @@
+PREFIX rdf:      <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 PREFIX xsd:      <http://www.w3.org/2001/XMLSchema#>
 PREFIX fx:       <http://sparql.xyz/facade-x/ns/>
 PREFIX xyz:      <http://sparql.xyz/facade-x/data/>
@@ -6,61 +7,53 @@ PREFIX bridge:   <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX cascade:  <https://ns.cascadeprotocol.org/cascade#>
 PREFIX fhirr4:   <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 
-# Each prescription a dispense names, by the IRI of that prescription's medication
-# record, one for each reference, on the dispense's version. A reference names a
-# MedicationRequest of its document by the urn:uuid exactly one entry holds as its
-# fullUrl, that entry's record, or one on the dispense's server, by a reference
-# MedicationRequest/<id> from an entry whose fullUrl is no urn:uuid, or the server's
-# base, "/" and that from any entry, a version's /_history/ dropped, as record.rq
-# names a record from its server, whether or not this document holds it. As report-results.rq
-# resolves a result, MedicationRequest/<id> naming an entry held under a urn:uuid,
-# or an id two entries hold a MedicationRequest under, names none; "#" and an id
-# names the record of the MedicationRequest the dispense's resource contains under
-# that id, as record.rq names a contained record. Any other reference, one on
-# another server and one to another kind of resource among them, names none and is
-# refused at its reference, the reference as its value.
+# Each record a resource references, as the table below lists them, by the IRI
+# of that record, one for each reference, on the referrer's version. A reference
+# names a resource of the target type: by "#" and the id of one the referrer's
+# resource contains, that contained record, as record.rq names it; by the
+# urn:uuid exactly one entry holds as its fullUrl, that entry's record; by
+# <type>/<id>, a version's /_history/ dropped, on the document's server, from an
+# entry whose fullUrl is no urn:uuid or written with the server's base, as
+# record.rq names a record from its server, whether or not this document holds
+# it, unless an entry holds that id under a urn:uuid or two entries hold one
+# under it; and where no server is known, by <type>/<id> from an entry whose
+# fullUrl is a RESTful URL, read against that URL's base as FHIR resolves it in
+# a Bundle, the record of the one entry held under the URL that gives. Any other
+# reference names none and is refused at the reference, holding it.
 
 CONSTRUCT {
-  ?version cascade:authorizingPrescription ?prescription .
+  ?version ?predicate ?linked .
   ?refusal bridge:gap ?gap ; bridge:at ?at ; sh:value ?written .
 }
 WHERE {
-  FILTER NOT EXISTS {
-    bridge:thisDocument cascade:sourceFormatVersion ?stated .
-    FILTER (!STRSTARTS(?stated, "4.0."))
-  }
   bridge:thisRecord bridge:selector ?recordSelector .
   bridge:thisDocument bridge:sha256 ?document .
   OPTIONAL { bridge:thisDocument cascade:serverBaseUrl ?server }
   ?root a fx:root .
   OPTIONAL { ?root xyz:fullUrl ?fullUrl }
-  { ?root xyz:resourceType ?topType . BIND (?root AS ?top) BIND ("" AS ?topStep) }
+  { ?root xyz:resourceType ?topType . BIND (?root AS ?top) }
   UNION
-  { ?root xyz:resource ?top . ?top xyz:resourceType ?topType . BIND ("/resource" AS ?topStep) }
-  { BIND ("" AS ?containedStep) }
-  UNION
-  {
-    ?top xyz:contained ?containedList .
-    ?containedList ?containedSlot ?contained .
-    ?contained xyz:resourceType ?containedType .
-    BIND (CONCAT("/contained/", IF(STRSTARTS(STR(?containedSlot), STR(xyz:)), STRAFTER(STR(?containedSlot), STR(xyz:)),
-                                   STR(xsd:integer(STRAFTER(STR(?containedSlot), "#_")) - 1))) AS ?containedStep)
+  { ?root xyz:resource ?top . ?top xyz:resourceType ?topType }
+  VALUES (?referrerType ?member ?targetType ?predicate ?notNamed) {
+    ("MedicationDispense" xyz:authorizingPrescription "MedicationRequest" cascade:authorizingPrescription
+     fhirr4:authorizingPrescriptionNotNamed)
+    ("MedicationRequest" xyz:reasonReference "Condition" cascade:reasonCondition fhirr4:reasonConditionNotNamed)
+    ("Procedure" xyz:reasonReference "Condition" cascade:reasonCondition fhirr4:reasonConditionNotNamed)
   }
-  BIND (COALESCE(?contained, ?top) AS ?resource)
-  ?resource xyz:resourceType "MedicationDispense" ;
-    xyz:authorizingPrescription ?prescriptions .
-  ?prescriptions ?prescriptionSlot ?prescriptionReference .
-  ?prescriptionReference xyz:reference ?written .
-  BIND (CONCAT(?recordSelector, ?topStep, ?containedStep) AS ?resourcePointer)
+  ?resource fhirr4:resourceTypeRead ?referrerType ; fhirr4:resourceAtInRecord ?resourceStep ; fhirr4:resourceVersion ?version .
+  ?resource ?member ?references .
+  ?references ?referenceSlot ?reference .
+  ?reference xyz:reference ?written .
+  FILTER (STRSTARTS(STR(?referenceSlot), STR(rdf:_)))
   OPTIONAL { ?top xyz:id ?topId }
   OPTIONAL { ?top xyz:meta ?topMeta . ?topMeta xyz:versionId ?topVersionId . FILTER (STR(?topVersionId) != "") }
   OPTIONAL { ?top xyz:meta ?topUpdatedMeta . ?topUpdatedMeta xyz:lastUpdated ?topUpdated }
 
   BIND (BOUND(?topId) && BOUND(?server) && !STRSTARTS(COALESCE(?fullUrl, ""), "urn:uuid:") && NOT EXISTS {
           ?sameId fhirr4:resourceId ?sameIdValue ;
-            fhirr4:resourceType ?topType ;
+            fhirr4:resourceType ?sameIdType ;
             fhirr4:heldAt ?sameIdSelector .
-          FILTER (?sameIdValue = ?topId && ?sameIdSelector != ?recordSelector)
+          FILTER (?sameIdValue = ?topId && ?sameIdType = ?topType && ?sameIdSelector != ?recordSelector)
         } AS ?fromServer)
   BIND (IF(?fromServer,
            CONCAT("90c60849-c5ef-4ca6-bfb8-8662bd07d2b5|https://ns.cascadeprotocol.org/cascade#RecordFromServerNamingRule",
@@ -78,50 +71,67 @@ WHERE {
   OPTIONAL {
     ?top xyz:contained ?targetList .
     ?targetList ?targetSlot ?targetResource .
-    ?targetResource xyz:resourceType "MedicationRequest" ;
+    ?targetResource xyz:resourceType ?containedTargetType ;
       xyz:id ?targetId .
-    FILTER (CONCAT("#", STR(?targetId)) = ?written)
+    FILTER (CONCAT("#", STR(?targetId)) = ?written && ?containedTargetType = ?targetType)
   }
   BIND (BOUND(?targetSlot) AS ?namesContained)
   BIND (REPLACE(?written, "/_history/[A-Za-z0-9.-]{1,64}$", "") AS ?unversioned)
   BIND (IF(BOUND(?server) && STRSTARTS(?unversioned, CONCAT(?server, "/")), STRAFTER(?unversioned, CONCAT(?server, "/")),
            ?unversioned) AS ?relative)
+  BIND (IF(REGEX(?relative, "^[A-Za-z]+/[A-Za-z0-9.-]{1,64}$") && STRBEFORE(?relative, "/") = ?targetType,
+           STRAFTER(?relative, "/"), 1/0) AS ?referencedId)
   OPTIONAL {
-    ?held fhirr4:fullUrl ?written ;
+    ?held fhirr4:fullUrl ?heldUrl ;
       fhirr4:heldAt ?heldSelector .
-    FILTER (STRSTARTS(?written, "urn:uuid:"))
+    FILTER (?heldUrl = ?written && STRSTARTS(?written, "urn:uuid:"))
     FILTER NOT EXISTS {
-      ?rival fhirr4:fullUrl ?written ;
+      ?rival fhirr4:fullUrl ?rivalUrl ;
         fhirr4:heldAt ?rivalSelector .
-      FILTER (?rivalSelector != ?heldSelector)
+      FILTER (?rivalUrl = ?heldUrl && ?rivalSelector != ?heldSelector)
+    }
+  }
+  BIND (IF(!BOUND(?server) && BOUND(?referencedId)
+           && REGEX(COALESCE(?fullUrl, ""), "^[A-Za-z][A-Za-z0-9+.-]*://.+/[A-Za-z]+/[A-Za-z0-9.-]{1,64}$"),
+           CONCAT(REPLACE(?fullUrl, "/[A-Za-z]+/[A-Za-z0-9.-]{1,64}$", ""), "/", ?relative), 1/0) AS ?siblingUrl)
+  OPTIONAL {
+    ?sibling fhirr4:fullUrl ?siblingHeldUrl ;
+      fhirr4:heldAt ?siblingSelector ;
+      fhirr4:resourceType ?siblingType .
+    FILTER (?siblingHeldUrl = ?siblingUrl && ?siblingType = ?targetType)
+    FILTER NOT EXISTS {
+      ?siblingRival fhirr4:fullUrl ?siblingRivalUrl ;
+        fhirr4:heldAt ?siblingRivalSelector .
+      FILTER (?siblingRivalUrl = ?siblingHeldUrl && ?siblingRivalSelector != ?siblingSelector)
     }
   }
   BIND (IF(STRSTARTS(?written, "urn:uuid:"), COALESCE(?heldSelector, 1/0),
+           IF(BOUND(?siblingSelector), ?siblingSelector,
            IF(BOUND(?server) && (STRSTARTS(?unversioned, CONCAT(?server, "/")) || !STRSTARTS(COALESCE(?fullUrl, ""), "urn:uuid:"))
-              && REGEX(?relative, "^MedicationRequest/[A-Za-z0-9.-]{1,64}$"), "", 1/0)) AS ?target)
-  BIND (STRAFTER(?relative, "MedicationRequest/") AS ?requestId)
+              && BOUND(?referencedId), "", 1/0))) AS ?target)
   BIND (?namesContained || (BOUND(?target) && IF(?target != "",
-             EXISTS { ?request fhirr4:heldAt ?target ; fhirr4:resourceType "MedicationRequest" },
+             EXISTS {
+               ?heldTarget fhirr4:heldAt ?heldTargetAt ; fhirr4:resourceType ?heldTargetType .
+               FILTER (?heldTargetAt = ?target && ?heldTargetType = ?targetType)
+             },
              NOT EXISTS {
                ?urnHeld fhirr4:resourceId ?urnId ;
-                 fhirr4:resourceType "MedicationRequest" ;
+                 fhirr4:resourceType ?urnType ;
                  fhirr4:fullUrl ?urnUrl .
-               FILTER (STRSTARTS(?urnUrl, "urn:uuid:") && ?urnId = ?requestId)
+               FILTER (STRSTARTS(?urnUrl, "urn:uuid:") && ?urnId = ?referencedId && ?urnType = ?targetType)
              }
              && NOT EXISTS {
                ?onceHeld fhirr4:resourceId ?onceId ;
-                 fhirr4:resourceType "MedicationRequest" ;
+                 fhirr4:resourceType ?onceType ;
                  fhirr4:heldAt ?onceAt .
                ?twiceHeld fhirr4:resourceId ?onceId ;
-                 fhirr4:resourceType "MedicationRequest" ;
+                 fhirr4:resourceType ?onceType ;
                  fhirr4:heldAt ?twiceAt .
-               FILTER (?onceId = ?requestId && ?onceAt != ?twiceAt)
+               FILTER (?onceId = ?referencedId && ?onceType = ?targetType && ?onceAt != ?twiceAt)
              })) AS ?namesRecord)
-  BIND (IF(?namesRecord, 1/0, fhirr4:authorizingPrescriptionNotNamed) AS ?gap)
-  BIND (IF(BOUND(?gap), BNODE(), 1/0) AS ?refusal)
-  BIND (CONCAT(?topStep, ?containedStep, "/authorizingPrescription/", STR(xsd:integer(STRAFTER(STR(?prescriptionSlot), "#_")) - 1), "/reference")
-        AS ?at)
-  BIND (IRI(CONCAT("urn:cascade:version-at:", SHA256(?resourcePointer))) AS ?version)
+  BIND (IF(?namesRecord, 1/0, ?notNamed) AS ?gap)
+  BIND (CONCAT(?resourceStep, "/", STRAFTER(STR(?member), STR(xyz:)), "/",
+               STR(xsd:integer(STRAFTER(STR(?referenceSlot), "#_")) - 1), "/reference") AS ?at)
   BIND (IF(?namesContained,
            CONCAT("90c60849-c5ef-4ca6-bfb8-8662bd07d2b5|https://ns.cascadeprotocol.org/cascade#ContainedRecordNamingRule",
                   "|", REPLACE(REPLACE(?topName, "%", "%25"), "\\|", "%7C"),
@@ -133,12 +143,13 @@ WHERE {
                   "|", REPLACE(REPLACE(?target, "%", "%25"), "\\|", "%7C")),
            CONCAT("90c60849-c5ef-4ca6-bfb8-8662bd07d2b5|https://ns.cascadeprotocol.org/cascade#RecordFromServerNamingRule",
                   "|", REPLACE(REPLACE(?server, "%", "%25"), "\\|", "%7C"),
-                  "|", REPLACE(REPLACE("MedicationRequest", "%", "%25"), "\\|", "%7C"),
-                  "|", REPLACE(REPLACE(?requestId, "%", "%25"), "\\|", "%7C")))) AS ?named)
+                  "|", REPLACE(REPLACE(?targetType, "%", "%25"), "\\|", "%7C"),
+                  "|", REPLACE(REPLACE(?referencedId, "%", "%25"), "\\|", "%7C")))) AS ?named)
   BIND (SHA256(?named) AS ?hash)
   BIND (REPLACE(REPLACE(REPLACE(REPLACE(SUBSTR(?hash, 17, 1), "[048c]", "8"), "[159d]", "9"), "[26ae]", "a"), "[37bf]", "b")
         AS ?variant)
   BIND (IF(BOUND(?gap), 1/0,
            IRI(CONCAT("urn:uuid:", SUBSTR(?hash, 1, 8), "-", SUBSTR(?hash, 9, 4), "-8", SUBSTR(?hash, 14, 3), "-", ?variant,
-                      SUBSTR(?hash, 18, 3), "-", SUBSTR(?hash, 21, 12)))) AS ?prescription)
+                      SUBSTR(?hash, 18, 3), "-", SUBSTR(?hash, 21, 12)))) AS ?linked)
+  BIND (IF(BOUND(?gap), BNODE(), 1/0) AS ?refusal)
 }

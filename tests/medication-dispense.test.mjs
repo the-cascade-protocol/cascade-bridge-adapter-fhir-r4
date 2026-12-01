@@ -206,7 +206,7 @@ test("MedicationDispense/daysSupply with only a system is reported at the days' 
 });
 
 
-test("MedicationDispense/authorizingPrescription/reference in a document from no known server names none", () => {
+test("MedicationDispense/authorizingPrescription/reference with no server known and no entry's URL to read it against names none", () => {
   const withoutServer = convert(source);
   assert.equal(withoutServer.version["cascade:authorizingPrescription"], undefined);
   const note = withoutServer.notes["/authorizingPrescription/0/reference"];
@@ -265,6 +265,12 @@ test("MedicationDispense/authorizingPrescription/reference to a version of the r
   const version3 = authorizing(`${SERVER}/MedicationRequest/rx-1/_history/3`);
   const versioned = authorizedBy(held(version3), held(request("rx-1")));
   assert.deepEqual(versioned.version[PRESCRIPTION], [rx1.id]);
+});
+
+test("MedicationDispense/authorizingPrescription/reference relative, with no server known, names the request its Bundle holds", () => {
+  const bundle = bundleOf(held(authorizing("MedicationRequest/rx-1")), rx1Held);
+  const named = convert(bundle, { at: "/entry/0" }).version[PRESCRIPTION];
+  assert.deepEqual(named, [convert(bundle, { at: "/entry/1" }).record.id]);
 });
 
 test("MedicationDispense/authorizingPrescription/reference to the urn:uuid of a request's entry names it", () => {

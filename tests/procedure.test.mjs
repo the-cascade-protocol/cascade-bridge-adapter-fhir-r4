@@ -129,7 +129,25 @@ test("Procedure/performedPeriod/start is procedureDate when there is no performe
   assert.deepEqual(period.version["cascade:procedureDate"], ["2026-02-17T08:00:00Z^^xsd:dateTime"]);
 });
 
+test("Procedure/reasonCode/coding/system: a coding with no system is not carried, and is reported at its code", () => {
+  const unsystemed = convert(change(source, "reasonCode", [{ coding: [{ code: "48867003" }] }]), { facts });
+  assert.equal(unsystemed.version["cascade:reasonCode"], undefined);
+  assert.deepEqual(unsystemed.notes["/reasonCode/0/coding/0/code"], { "fhirr4:codingNotCarried": "48867003" });
+});
+
+test("Procedure/reasonCode/coding/code is a reasonCode: the code's term in its system's table", () => {
+  const coded = convert(change(source, "reasonCode", [{ coding: [{ system: SNOMED, code: "48867003" }] }]), { facts });
+  assert.deepEqual(coded.version["cascade:reasonCode"], ["http://snomed.info/id/48867003"]);
+});
+
 // Beyond the list: what the mapping chooses between, and what it reports and does not carry.
+
+test("A Procedure's reasonCode in v3 NullFlavor gives no reason, and is reported holding it", () => {
+  const nullFlavor = "http://terminology.hl7.org/CodeSystem/v3-NullFlavor";
+  const unknown = convert(change(source, "reasonCode", [{ coding: [{ system: nullFlavor, code: "UNK" }] }]), { facts });
+  assert.equal(unknown.version["cascade:reasonCodeInOtherSystem"], undefined);
+  assert.deepEqual(unknown.notes["/reasonCode/0/coding/0/code"], { "fhirr4:absentReasonNotCarried": "UNK" });
+});
 
 test("A Procedure's performedDateTime wins over its performedPeriod/start, which is reported", () => {
   const beside = convert(change(source, "performedPeriod", { start: "2026-02-10" }), { facts });
@@ -235,8 +253,9 @@ test("A Procedure's contained Condition is of the Procedure's patient", () => {
   assert.deepEqual(condition.version["cascade:patient"], version["cascade:patient"]);
 });
 
-test("A Procedure's reasonReference to a contained Condition is not carried", () => {
-  assert.deepEqual(convert(reasoned, { facts }).version, version);
+test("Procedure/reasonReference/reference is reasonCondition, the record of the contained Condition it names", () => {
+  const condition = convert(reasoned, { at: "/contained/0", facts });
+  assert.deepEqual(convert(reasoned, { facts }).version["cascade:reasonCondition"], [condition.record.id]);
 });
 
 test("A Procedure's meta is not the arrival of its contained Condition, a blank versionId too", () => {

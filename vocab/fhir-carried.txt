@@ -161,6 +161,9 @@ MedicationRequest/dispenseRequest/expectedSupplyDuration/comparator
 MedicationRequest/dispenseRequest/expectedSupplyDuration/unit
 MedicationRequest/dispenseRequest/expectedSupplyDuration/system
 MedicationRequest/dispenseRequest/expectedSupplyDuration/code
+MedicationRequest/reasonReference/reference
+MedicationRequest/reasonCode/coding/system
+MedicationRequest/reasonCode/coding/code
 
 MedicationStatement/id
 MedicationStatement/meta
@@ -272,6 +275,9 @@ Procedure/subject/reference
 Procedure/performedDateTime
 Procedure/_performedDateTime/extension
 Procedure/performedPeriod/start
+Procedure/reasonReference/reference
+Procedure/reasonCode/coding/system
+Procedure/reasonCode/coding/code
 
 Attachment/contentType
 Attachment/data

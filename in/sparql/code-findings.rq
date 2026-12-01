@@ -7,7 +7,7 @@ PREFIX xyz:     <http://sparql.xyz/facade-x/data/>
 PREFIX bridge:  <https://ns.cascadeprotocol.org/bridge/v1-draft#>
 PREFIX fhirr4:  <https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#>
 
-# What condition.rq, procedure.rq and report.rq leave behind of a code, and
+# What condition.rq, procedure.rq, reason-code.rq and report.rq leave behind of a code, and
 # note-or-document.rq of a note's type: a coding with no
 # system, a system coding-system-table.rq gives no row, or no code or a code of
 # blanks, reported at its code where the code is the part that fails or the
@@ -48,6 +48,8 @@ WHERE {
     VALUES (?type ?member ?memberStep) {
       ("DiagnosticReport" xyz:category       "/category")
       ("DiagnosticReport" xyz:conclusionCode "/conclusionCode")
+      ("MedicationRequest" xyz:reasonCode    "/reasonCode")
+      ("Procedure"         xyz:reasonCode    "/reasonCode")
     }
     ?resource ?member ?concepts . ?concepts ?conceptSlot ?concept .
     BIND (CONCAT(?memberStep, "/", STR(xsd:integer(STRAFTER(STR(?conceptSlot), "#_")) - 1)) AS ?conceptStep)

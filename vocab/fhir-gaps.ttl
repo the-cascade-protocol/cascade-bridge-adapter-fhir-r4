@@ -120,7 +120,7 @@ fhirr4:statusCodeOutsideItsSystem a skos:Concept ;
   skos:broader bridge:valueNotMapped .
 
 fhirr4:allergyReactionSeverityRepeated a skos:Concept ;
-  skos:prefLabel "An allergy states a severity for more than one reaction, and an allergy has one severity: only the first severity its reactions state is carried."@en ;
+  skos:prefLabel "An allergy states a severity for more than one reaction, and an allergy has one severity: only the most severe its reactions state is carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
@@ -245,7 +245,7 @@ fhirr4:variantTimeNotCarried a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:absentReasonNotCarried a skos:Concept ;
-  skos:prefLabel "A value FHIR says is absent gives a reason in a code system other than FHIR's data absent reasons and v3 NullFlavor, or a code its system does not define, and that reason is not carried; the absence is, where another reason is given. A reason given beside a value the source states is not carried either, the value being. A variant's data absent reason is not carried at all, a variant stating a value and no absence."@en ;
+  skos:prefLabel "A value FHIR says is absent gives a reason in a code system other than FHIR's data absent reasons and v3 NullFlavor, or a code its system does not define, and that reason is not carried; the absence is, where another reason is given. A reason given beside a value the source states is not carried either, the value being. A variant's data absent reason is not carried at all, a variant stating a value and no absence, nor is a coding of a prescription's or a procedure's reason in either system, which gives no reason."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -266,7 +266,7 @@ fhirr4:userSelectedNotCarried a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:codingNotCarried a skos:Concept ;
-  skos:prefLabel "A coding of a lab result's test, a medication's drug or a dosage's route, a condition, a procedure, a report's code or category or a note's type states no system, a system that is no absolute URI or holds a character an IRI may not, or no code, or a code of blanks, so its code is not carried; nor is a code of a report's conclusion in a system with no stem for its IRIs, nor a coding of an allergy's code or a reaction's manifestation that states no code."@en ;
+  skos:prefLabel "A coding of a lab result's test, a medication's drug or a dosage's route, a condition, a procedure, a prescription's or a procedure's reason, a report's code or category or a note's type states no system, a system that is no absolute URI or holds a character an IRI may not, or no code, or a code of blanks, so its code is not carried; nor is a code of a report's conclusion in a system with no stem for its IRIs, nor a coding of an allergy's code or a reaction's manifestation that states no code."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -335,7 +335,13 @@ fhirr4:medicationDispenseQuantityNotCarried a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:authorizingPrescriptionNotNamed a skos:Concept ;
-  skos:prefLabel "A MedicationDispense's authorizing prescription references no medication record: one on another server, a resource that is no MedicationRequest, a reference with no entry or an ambiguous one, so the link is not carried."@en ;
+  skos:prefLabel "A MedicationDispense's authorizing prescription names no prescription's record, so the link is not carried: it references a resource that is no MedicationRequest, one on another server, a urn:uuid no one entry holds, an id an entry holds under a urn:uuid or two entries hold, a relative reference from an entry held under a urn:uuid, or, where no server is known, one that resolves to no one entry."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:reasonConditionNotNamed a skos:Concept ;
+  skos:prefLabel "A prescription's or a procedure's reasonReference names no condition's record, so the reason is not carried: it references a resource that is no Condition, one on another server, a urn:uuid no one entry holds, an id an entry holds under a urn:uuid or two entries hold, a relative reference from an entry held under a urn:uuid, or, where no server is known, one that resolves to no one entry."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .

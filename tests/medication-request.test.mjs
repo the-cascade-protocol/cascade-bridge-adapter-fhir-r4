@@ -229,6 +229,34 @@ test("MedicationRequest/dispenseRequest/expectedSupplyDuration/code is ucumUnit,
   assert.deepEqual(durationOf(source)["cascade:ucumUnit"], ["d"]);
 });
 
+test("MedicationRequest/reasonReference/reference is reasonCondition, the record of the Condition its Bundle holds", () => {
+  const base = "https://fhir.example.org/r4";
+  const request = change(source, "reasonReference", [{ reference: "Condition/c1" }]);
+  const bundle = { resourceType: "Bundle", type: "collection", entry: [
+    { fullUrl: `${base}/MedicationRequest/${source.id}`, resource: request },
+    { fullUrl: `${base}/Condition/c1`, resource: { resourceType: "Condition", id: "c1", subject: source.subject } },
+  ] };
+  const condition = convert(bundle, { at: "/entry/1" });
+  assert.deepEqual(convert(bundle, { at: "/entry/0" }).version["cascade:reasonCondition"], [condition.record.id]);
+});
+
+test("MedicationRequest/reasonReference/reference to no Condition is not carried, and is reported holding it", () => {
+  const reasoned = convert(change(source, "reasonReference", [{ reference: "Observation/o1" }]), { facts });
+  assert.equal(reasoned.version["cascade:reasonCondition"], undefined);
+  assert.deepEqual(reasoned.notes["/reasonReference/0/reference"], { "fhirr4:reasonConditionNotNamed": "Observation/o1" });
+});
+
+test("MedicationRequest/reasonCode/coding/system: a code of a system with no IRI form is a reasonCodeInOtherSystem", () => {
+  const other = "http://example.org/reasons";
+  const coded = convert(change(source, "reasonCode", [{ coding: [{ system: other, code: "R1" }] }]), { facts });
+  assert.deepEqual(coded.version["cascade:reasonCodeInOtherSystem"], [`R1^^${other}`]);
+});
+
+test("MedicationRequest/reasonCode/coding/code is a reasonCode: the code's term in its system's table", () => {
+  const coded = convert(change(source, "reasonCode", [{ coding: [{ system: SNOMED, code: "38341003" }] }]), { facts });
+  assert.deepEqual(coded.version["cascade:reasonCode"], ["http://snomed.info/id/38341003"]);
+});
+
 // The Dosage a request holds in dosageInstruction, as the nodes `cascade:structuredDosage` names.
 
 test("Dosage/text is dosageInstructionText, of the first dosage only", () => {
