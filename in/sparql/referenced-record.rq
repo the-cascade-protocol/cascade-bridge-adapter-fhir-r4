@@ -50,10 +50,10 @@ WHERE {
   OPTIONAL { ?top xyz:meta ?topUpdatedMeta . ?topUpdatedMeta xyz:lastUpdated ?topUpdated }
 
   BIND (BOUND(?topId) && BOUND(?server) && !STRSTARTS(COALESCE(?fullUrl, ""), "urn:uuid:") && NOT EXISTS {
-          ?sameId fhirr4:resourceId ?sameIdValue ;
-            fhirr4:resourceType ?sameIdType ;
+          ?sameId fhirr4:resourceId ?topId ;
+            fhirr4:resourceType ?topType ;
             fhirr4:heldAt ?sameIdSelector .
-          FILTER (?sameIdValue = ?topId && ?sameIdType = ?topType && ?sameIdSelector != ?recordSelector)
+          FILTER (?sameIdSelector != ?recordSelector)
         } AS ?fromServer)
   BIND (IF(?fromServer,
            CONCAT("90c60849-c5ef-4ca6-bfb8-8662bd07d2b5|https://ns.cascadeprotocol.org/cascade#RecordFromServerNamingRule",
@@ -82,27 +82,27 @@ WHERE {
   BIND (IF(REGEX(?relative, "^[A-Za-z]+/[A-Za-z0-9.-]{1,64}$") && STRBEFORE(?relative, "/") = ?targetType,
            STRAFTER(?relative, "/"), 1/0) AS ?referencedId)
   OPTIONAL {
-    ?held fhirr4:fullUrl ?heldUrl ;
+    ?held fhirr4:fullUrl ?written ;
       fhirr4:heldAt ?heldSelector .
-    FILTER (?heldUrl = ?written && STRSTARTS(?written, "urn:uuid:"))
+    FILTER (STRSTARTS(?written, "urn:uuid:"))
     FILTER NOT EXISTS {
-      ?rival fhirr4:fullUrl ?rivalUrl ;
+      ?rival fhirr4:fullUrl ?written ;
         fhirr4:heldAt ?rivalSelector .
-      FILTER (?rivalUrl = ?heldUrl && ?rivalSelector != ?heldSelector)
+      FILTER (?rivalSelector != ?heldSelector)
     }
   }
   BIND (IF(!BOUND(?server) && BOUND(?referencedId)
            && REGEX(COALESCE(?fullUrl, ""), "^[A-Za-z][A-Za-z0-9+.-]*://.+/[A-Za-z]+/[A-Za-z0-9.-]{1,64}$"),
            CONCAT(REPLACE(?fullUrl, "/[A-Za-z]+/[A-Za-z0-9.-]{1,64}$", ""), "/", ?relative), 1/0) AS ?siblingUrl)
+  BIND (COALESCE(?siblingUrl, false) AS ?siblingUrlHeld)
   OPTIONAL {
-    ?sibling fhirr4:fullUrl ?siblingHeldUrl ;
+    ?sibling fhirr4:fullUrl ?siblingUrlHeld ;
       fhirr4:heldAt ?siblingSelector ;
-      fhirr4:resourceType ?siblingType .
-    FILTER (?siblingHeldUrl = ?siblingUrl && ?siblingType = ?targetType)
+      fhirr4:resourceType ?targetType .
     FILTER NOT EXISTS {
-      ?siblingRival fhirr4:fullUrl ?siblingRivalUrl ;
+      ?siblingRival fhirr4:fullUrl ?siblingUrlHeld ;
         fhirr4:heldAt ?siblingRivalSelector .
-      FILTER (?siblingRivalUrl = ?siblingHeldUrl && ?siblingRivalSelector != ?siblingSelector)
+      FILTER (?siblingRivalSelector != ?siblingSelector)
     }
   }
   BIND (IF(STRSTARTS(?written, "urn:uuid:"), COALESCE(?heldSelector, 1/0),
@@ -111,23 +111,22 @@ WHERE {
               && BOUND(?referencedId), "", 1/0))) AS ?target)
   BIND (?namesContained || (BOUND(?target) && IF(?target != "",
              EXISTS {
-               ?heldTarget fhirr4:heldAt ?heldTargetAt ; fhirr4:resourceType ?heldTargetType .
-               FILTER (?heldTargetAt = ?target && ?heldTargetType = ?targetType)
+               ?heldTarget fhirr4:heldAt ?target ; fhirr4:resourceType ?targetType .
              },
              NOT EXISTS {
-               ?urnHeld fhirr4:resourceId ?urnId ;
-                 fhirr4:resourceType ?urnType ;
+               ?urnHeld fhirr4:resourceId ?referencedId ;
+                 fhirr4:resourceType ?targetType ;
                  fhirr4:fullUrl ?urnUrl .
-               FILTER (STRSTARTS(?urnUrl, "urn:uuid:") && ?urnId = ?referencedId && ?urnType = ?targetType)
+               FILTER (STRSTARTS(?urnUrl, "urn:uuid:"))
              }
              && NOT EXISTS {
-               ?onceHeld fhirr4:resourceId ?onceId ;
-                 fhirr4:resourceType ?onceType ;
+               ?onceHeld fhirr4:resourceId ?referencedId ;
+                 fhirr4:resourceType ?targetType ;
                  fhirr4:heldAt ?onceAt .
-               ?twiceHeld fhirr4:resourceId ?onceId ;
-                 fhirr4:resourceType ?onceType ;
+               ?twiceHeld fhirr4:resourceId ?referencedId ;
+                 fhirr4:resourceType ?targetType ;
                  fhirr4:heldAt ?twiceAt .
-               FILTER (?onceId = ?referencedId && ?onceType = ?targetType && ?onceAt != ?twiceAt)
+               FILTER (?onceAt != ?twiceAt)
              })) AS ?namesRecord)
   BIND (IF(?namesRecord, 1/0, ?notNamed) AS ?gap)
   BIND (CONCAT(?resourceStep, "/", STRAFTER(STR(?member), STR(xyz:)), "/",
