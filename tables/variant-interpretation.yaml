@@ -8,7 +8,8 @@ rows:
   - { path: $.status, predicate: cascade:workflowStatus, rule: text }
   - { path: $.component, rule: acmg-classification }
   - { path: $.component, rule: components-not-read, with: { of: interpretation } }
-  - { rule: interpretation-date }
+  - { path: [$.issued, $.effectiveDateTime, $.effectivePeriod.start, $.effectiveInstant],
+      predicate: cascade:variantInterpretationDate, rule: day-of }
   - { path: $.issued, rule: not-a-date, gap: fhirr4:dateNotCarried }
   - { path: $.effectiveDateTime, rule: not-a-date, gap: fhirr4:dateNotCarried }
   - { path: $.effectiveInstant, rule: not-a-date, gap: fhirr4:dateNotCarried }

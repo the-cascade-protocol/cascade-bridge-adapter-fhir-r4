@@ -17,7 +17,9 @@ rows:
   - { path: "$.category[*]", rule: not-carried, with: { holding: coding/0/code text }, gap: fhirr4:noteCategoryContextAndCustodianNotCarried }
   - { path: $.custodian, rule: not-carried, with: { holding: reference display },
       gap: fhirr4:noteCategoryContextAndCustodianNotCarried }
-  - { path: $.context, rule: context-part, gap: fhirr4:noteCategoryContextAndCustodianNotCarried }
+  - { path: "$.context['event','encounter','facilityType','practiceSetting','sourcePatientInfo','related']",
+      rule: not-carried, with: { holding: reference 0/reference coding/0/code 0/coding/0/code },
+      gap: fhirr4:noteCategoryContextAndCustodianNotCarried }
   - { path: [$.context.period.start], rule: not-carried, gap: fhirr4:noteCategoryContextAndCustodianNotCarried }
   - { path: [$.context.period.end], rule: not-carried, gap: fhirr4:noteCategoryContextAndCustodianNotCarried }
   - { path: $.author, rule: organization-reference }

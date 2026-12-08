@@ -3,7 +3,7 @@
 
 use crate::reference::{self, Written};
 use crate::values::names_text;
-use crate::{first_code, observation, regex, text, ATTRIBUTED_TO, SPACE};
+use crate::{observation, regex, text, ATTRIBUTED_TO, SPACE};
 use cascade_convert::rules::{items, member, text_from_base64};
 use cascade_convert::term;
 use cascade_convert::{literal, Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
@@ -18,7 +18,6 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "report-result" => ReportResult::make,
         "organization-reference" => OrganizationReference::make,
         "not-a-note" => NotANote::make,
-        "context-part" => ContextPart::make,
         _ => return None,
     })
 }
@@ -357,46 +356,6 @@ impl Rule for NotANote {
         if member(resource, "text").is_some_and(|narrative| member(narrative, "div").is_some()) {
             let at = format!("{pointer}/text/div");
             out.refuse(NARRATIVE, &at, Some(div_path(ctx)));
-        }
-    }
-}
-
-/// **context-part.** Nothing is written; each member of a note's context but its period is
-/// reported under the row's gap at the member, holding its reference, else its first item's,
-/// else the code of its first coding, else of its first item's first coding.
-struct ContextPart {
-    gap: String,
-}
-
-impl ContextPart {
-    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        Ok(Box::new(ContextPart { gap: row.gap()? }))
-    }
-}
-
-impl Rule for ContextPart {
-    fn reads(&self) -> Reads<'_> {
-        Reads::Nothing
-    }
-
-    fn apply<'t>(&'t self, context: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        let Some(members) = context.as_object() else {
-            return;
-        };
-        for (name, part) in members {
-            if name == "period" || part.is_null() {
-                continue;
-            }
-            let first = items(Some(part)).first();
-            let held = member(part, "reference")
-                .or_else(|| first.and_then(|item| member(item, "reference")))
-                .or_else(|| first_code(part))
-                .or_else(|| first.and_then(first_code));
-            out.refuse(
-                &self.gap,
-                &format!("{pointer}/{name}"),
-                held.and_then(literal),
-            );
         }
     }
 }

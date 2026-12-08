@@ -22,7 +22,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "variant-not-present" => VariantNotPresent::make,
         "components-not-read" => ComponentsNotRead::make,
         "acmg-classification" => Classification::make,
-        "interpretation-date" => InterpretationDate::make,
+        "day-of" => DayOf::make,
         "subject-variant" => SubjectVariant::make,
         "interpreting-lab" => InterpretingLab::make,
         _ => return None,
@@ -54,7 +54,6 @@ terms! { "https://ns.cascadeprotocol.org/cascade#":
     CLINVAR_ID = "clinvarVariationId";
     GENE_SYMBOL = "geneSymbol";
     ACMG_CLASSIFICATION = "acmgClassification";
-    INTERPRETATION_DATE = "variantInterpretationDate";
     SUBJECT_VARIANT = "subjectVariant";
 }
 
@@ -475,44 +474,32 @@ impl Rule for Classification {
     }
 }
 
-/// **interpretation-date.** The day a variant was interpreted, by the source's own clock, as
-/// written: its `issued`, else its effective time. A time is its day; a year or a month is
-/// typed by its precision. One that is no date writes nothing.
-struct InterpretationDate;
+/// **day-of.** The day of a FHIR date or time, as written by the source's own clock. A time is
+/// its day; a year or a month is typed by its precision. One that is no date writes nothing.
+struct DayOf {
+    predicate: String,
+}
 
-impl InterpretationDate {
-    fn make(_: &mut Params) -> Result<Box<dyn Rule>, String> {
-        Ok(Box::new(InterpretationDate))
+impl DayOf {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(DayOf {
+            predicate: row.predicate()?,
+        }))
     }
 }
 
-impl Rule for InterpretationDate {
-    fn reads(&self) -> Reads<'_> {
-        Reads::Members(&[
-            "issued",
-            "effectiveDateTime",
-            "effectivePeriod/start",
-            "effectiveInstant",
-        ])
-    }
-
-    fn apply<'t>(&'t self, resource: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        let period_start =
-            || member(resource, "effectivePeriod").and_then(|period| member(period, "start"));
-        let written = member(resource, "issued")
-            .or_else(|| member(resource, "effectiveDateTime"))
-            .or_else(period_start)
-            .or_else(|| member(resource, "effectiveInstant"))
-            .and_then(Value::as_str);
-        let Some((written, (read, _))) =
-            written.and_then(|written| Some((written, read_date(written)?)))
+impl Rule for DayOf {
+    fn apply<'t>(&'t self, written: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        let Some((written, (read, _))) = written
+            .as_str()
+            .and_then(|written| Some((written, read_date(written)?)))
         else {
             return;
         };
         if written.len() > 10 {
-            out.write(INTERPRETATION_DATE, term::typed(&written[..10], XSD_DATE));
+            out.write(&self.predicate, term::typed(&written[..10], XSD_DATE));
         } else {
-            out.write(INTERPRETATION_DATE, read);
+            out.write(&self.predicate, read);
         }
     }
 }
