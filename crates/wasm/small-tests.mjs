@@ -11,7 +11,7 @@ const root = new URL("../../", import.meta.url);
 await init({ module_or_path: readFileSync(new URL("./dist/cascade_fhir_r4_bg.wasm", import.meta.url)) });
 const adapter = new FhirR4(
   new Map(
-    ["vocab/fhir-code-systems.ttl", "vocab/fhir-vital-signs.ttl"]
+    ["vocab/fhir-code-systems.ttl", "vocab/fhir-vital-signs.ttl", "vocab/fhir-acmg-classifications.ttl"]
       .concat(readdirSync(new URL("tables/", root)).map((name) => `tables/${name}`))
       .map((name) => [name, readFileSync(new URL(name, root), "utf8")]),
   ),

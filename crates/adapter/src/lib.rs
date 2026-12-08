@@ -1,6 +1,7 @@
 //! The FHIR R4 adapter: its tables, which resources of a document are records, and the rules FHIR
 //! alone needs.
 
+mod genomics;
 mod medication;
 mod observation;
 mod organization;
@@ -8,7 +9,8 @@ mod report;
 mod rules;
 
 use cascade_convert::{
-    notations, record_name, Adapter, CodeSystems, Held, Index, Record, Release, Source, Table,
+    exact_matches, notations, record_name, Adapter, CodeSystems, Held, Index, Record, Release,
+    Source, Table,
 };
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
@@ -29,6 +31,7 @@ pub(crate) const FROM_DOCUMENT: &str =
     "https://ns.cascadeprotocol.org/cascade#RecordFromDocumentNamingRule";
 const CODE_SYSTEMS: &str = "vocab/fhir-code-systems.ttl";
 const VITAL_SIGNS: &str = "vocab/fhir-vital-signs.ttl";
+const ACMG: &str = "vocab/fhir-acmg-classifications.ttl";
 pub(crate) const FROM_SERVER: &str =
     "https://ns.cascadeprotocol.org/cascade#RecordFromServerNamingRule";
 const FORMAT_VERSION: &str = "https://ns.cascadeprotocol.org/cascade#sourceFormatVersion";
@@ -48,7 +51,7 @@ pub fn rule(name: &str) -> Option<cascade_convert::Make> {
 }
 
 impl FhirR4 {
-    /// Reads the adapter from its folder: the tables in `tables/`, and the two vocabulary files
+    /// Reads the adapter from its folder: the tables in `tables/`, and the three vocabulary files
     /// they are read with.
     pub fn load(folder: &Path) -> Result<Self, String> {
         let mut files = BTreeMap::new();
@@ -61,6 +64,7 @@ impl FhirR4 {
         };
         read(CODE_SYSTEMS.to_owned())?;
         read(VITAL_SIGNS.to_owned())?;
+        read(ACMG.to_owned())?;
         let tables = folder.join("tables");
         let listed =
             std::fs::read_dir(&tables).map_err(|error| format!("{}: {error}", tables.display()))?;
@@ -73,7 +77,8 @@ impl FhirR4 {
     }
 
     /// Makes the adapter from its files, each under its path from the adapter's folder:
-    /// `vocab/fhir-code-systems.ttl`, `vocab/fhir-vital-signs.ttl`, and one `tables/<kind>.yaml`
+    /// `vocab/fhir-code-systems.ttl`, `vocab/fhir-vital-signs.ttl`,
+    /// `vocab/fhir-acmg-classifications.ttl`, and one `tables/<kind>.yaml`
     /// per kind of record.
     pub fn from_files(files: &BTreeMap<String, String>) -> Result<Self, String> {
         let read = |name: &str| {
@@ -89,6 +94,10 @@ impl FhirR4 {
         codes.list(
             observation::VITAL_SIGNS,
             notations(read(VITAL_SIGNS)?, &format!("{GAPS}vitalSigns"))?,
+        );
+        codes.map(
+            genomics::ACMG,
+            exact_matches(read(ACMG)?, &format!("{GAPS}acmgClassifications"))?,
         );
         let files: Vec<String> = files
             .iter()
@@ -116,19 +125,10 @@ impl FhirR4 {
         resource: &Value,
         place: &str,
         organizations: &organization::Standings,
-        not_built: &mut BTreeMap<String, usize>,
     ) -> Option<usize> {
         let resource_type = text(resource, "resourceType")?;
         let when = match resource_type {
-            "Observation" => match observation::kind(resource, &self.codes) {
-                Some(kind) => Some(kind.to_owned()),
-                None => {
-                    *not_built
-                        .entry("a genomics Observation".to_owned())
-                        .or_default() += 1;
-                    return None;
-                }
-            },
+            "Observation" => Some(observation::kind(resource, &self.codes).to_owned()),
             "Organization" => Some(organizations.kind(place).to_owned()),
             "DocumentReference" => Some(
                 if report::is_note(resource) {
@@ -264,7 +264,7 @@ impl Adapter for FhirR4 {
         &self,
         document: &'d Value,
         source: &Source,
-        not_built: &mut BTreeMap<String, usize>,
+        _not_built: &mut BTreeMap<String, usize>,
     ) -> (Vec<Record<'d>>, Index<'d>) {
         let mut index = Index::default();
         let mut records = Vec::new();
@@ -331,7 +331,7 @@ impl Adapter for FhirR4 {
             for (inside, held) in contained(top.resource) {
                 let step = format!("{}{inside}", top.step);
                 let place = format!("{}{step}", top.selector);
-                let Some(table) = self.table_of(held, &place, organizations, not_built) else {
+                let Some(table) = self.table_of(held, &place, organizations) else {
                     continue;
                 };
                 let organization = organizations.name(&place);
@@ -357,7 +357,7 @@ impl Adapter for FhirR4 {
                 });
             }
             let place = format!("{}{}", top.selector, top.step);
-            if let Some(table) = self.table_of(top.resource, &place, organizations, not_built) {
+            if let Some(table) = self.table_of(top.resource, &place, organizations) {
                 let organization = organizations.name(&place).map(str::to_owned);
                 records.push(Record {
                     table,

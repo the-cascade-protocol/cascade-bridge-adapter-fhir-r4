@@ -169,9 +169,13 @@ pub(crate) struct Organizations<'d> {
     references: Vec<Reference>,
 }
 
-/// What each Organization of the document is, by its place.
+/// What each Organization of the document is, by its place, and the name of the record each
+/// reference to one names, by what the reference says and the resource it is read within.
 #[derive(Default)]
-pub(crate) struct Standings(HashMap<String, Standing>);
+pub(crate) struct Standings {
+    at: HashMap<String, Standing>,
+    named: HashMap<(String, String), String>,
+}
 
 impl<'d> Organizations<'d> {
     /// Reads one top resource, at its selector, and what it contains.
@@ -287,6 +291,8 @@ impl<'d> Organizations<'d> {
         // The Organizations a document names by an identifier, under that identifier.
         let mut named: HashMap<(String, String), Vec<usize>> = HashMap::new();
         let mut standing = HashMap::new();
+        // The name of the record each Organization would be, a record or not.
+        let mut names: HashMap<usize, String> = HashMap::new();
         for (at, found) in self.found.iter().enumerate() {
             if let Some((server, id)) = from_server(found) {
                 let repeated = self.found.iter().any(|other| {
@@ -294,11 +300,13 @@ impl<'d> Organizations<'d> {
                         && other.place != found.place
                         && text(other.resource, "id") == Some(id)
                 });
+                let name = organization_name(&server, id);
+                names.insert(at, name.clone());
                 let is = if repeated {
                     Standing::Repeated
                 } else {
                     Standing::FromServer {
-                        name: organization_name(&server, id),
+                        name,
                         roles: roles_of(&|named| named == at),
                     }
                 };
@@ -323,6 +331,7 @@ impl<'d> Organizations<'d> {
             let carried = content(self.found[kept].resource);
             for at in &members {
                 let found = &self.found[*at];
+                names.insert(*at, record_name(NAMING, &[&system, &value]));
                 let is = if *at == kept {
                     Standing::Named {
                         name: record_name(NAMING, &[&system, &value]),
@@ -338,14 +347,28 @@ impl<'d> Organizations<'d> {
                 standing.insert(found.place.clone(), is);
             }
         }
-        Standings(standing)
+        let named = self
+            .references
+            .iter()
+            .filter_map(|reference| {
+                let name = names.get(&self.resolved(reference)?)?;
+                Some((
+                    (reference.target.clone(), reference.scope.clone()),
+                    name.clone(),
+                ))
+            })
+            .collect();
+        Standings {
+            at: standing,
+            named,
+        }
     }
 }
 
 impl Standings {
     /// What the Organization at a place is; none for one the adapter does not read.
     pub(crate) fn at(&self, place: &str) -> Option<&Standing> {
-        self.0.get(place)
+        self.at.get(place)
     }
 
     /// The table of the Organization at a place, as its `when` names it.
@@ -357,6 +380,13 @@ impl Standings {
             Some(Standing::Duplicate { .. }) => "duplicate",
             None => "not-read",
         }
+    }
+
+    /// The name of the record of the one Organization a reference names: what it says, without
+    /// a version, and the top resource it is read within where it begins `#`, else nothing.
+    pub(crate) fn named_by(&self, target: &str, scope: &str) -> Option<&str> {
+        let name = self.named.get(&(target.to_owned(), scope.to_owned()))?;
+        Some(name.as_str())
     }
 
     /// The name of the record the Organization at a place is.
@@ -379,7 +409,8 @@ fn is_diagnostic_implication(observation: &Value) -> bool {
 
 /// What the document says of the record's Organization.
 fn standing<'a>(ctx: &'a Ctx) -> Option<&'a Standing> {
-    ctx.index.kept::<Standings>()?.at(&ctx.record.place)
+    let place = format!("{}{}", ctx.record.selector, ctx.record.step);
+    ctx.index.kept::<Standings>()?.at(&place)
 }
 
 /// **organization-identifier.** An identifier with a value, as the value typed by its system,

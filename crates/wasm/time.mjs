@@ -12,7 +12,7 @@ const here = (path) => new URL(path, import.meta.url);
 await init({ module_or_path: readFileSync(here("./dist/cascade_fhir_r4_bg.wasm")) });
 const adapter = here("../../");
 const files = new Map(
-  ["vocab/fhir-code-systems.ttl", "vocab/fhir-vital-signs.ttl"]
+  ["vocab/fhir-code-systems.ttl", "vocab/fhir-vital-signs.ttl", "vocab/fhir-acmg-classifications.ttl"]
     .concat(readdirSync(new URL("tables/", adapter)).map((name) => `tables/${name}`))
     .map((name) => [name, readFileSync(new URL(name, adapter), "utf8")]),
 );

@@ -12,7 +12,6 @@ const LOINC: &str = "http://loinc.org";
 const SNOMED: &str = "http://snomed.info/sct";
 const UCUM: &str = "http://unitsofmeasure.org";
 const CATEGORIES: &str = "http://terminology.hl7.org/CodeSystem/observation-category";
-const GENOMICS: &str = "http://hl7.org/fhir/uv/genomics-reporting/CodeSystem/tbd-codes-cs";
 
 const KIND: &str = "https://ns.cascadeprotocol.org/cascade#resultValueKind";
 const QUANTITY_KIND: &str = "https://ns.cascadeprotocol.org/cascade#QuantityResultValue";
@@ -81,35 +80,33 @@ fn is_vital_sign(coding: &Value, codes: &CodeSystems) -> bool {
             .is_some_and(|code| codes.is_listed(VITAL_SIGNS, code))
 }
 
-/// The kind of an Observation, as its table's `when` names it; none for a Variant or a Diagnostic
-/// Implication of the Genomics Reporting IG, which this converter does not read yet.
+/// The kind of an Observation, as its table's `when` names it. A Variant and a Diagnostic
+/// Implication of the Genomics Reporting IG are kinds of their own, whatever their category.
 ///
 /// A category of laboratory makes a lab result; another category makes none. With no category, a
 /// LOINC code makes one unless a LOINC code it carries is a vital sign's. An Observation with
 /// members is a panel, and no panel is a lab result.
-pub(crate) fn kind(resource: &Value, codes: &CodeSystems) -> Option<&'static str> {
-    let code = codings(resource, "code");
-    if code.iter().any(|coding| {
-        is(coding, LOINC, "69548-6") || is(coding, GENOMICS, "diagnostic-implication")
-    }) {
-        return None;
+pub(crate) fn kind(resource: &Value, codes: &CodeSystems) -> &'static str {
+    if let Some(genomics) = crate::genomics::kind(resource) {
+        return genomics;
     }
+    let code = codings(resource, "code");
     let lab = if member(resource, "category").is_some() {
         is_laboratory(resource)
     } else {
         code.iter().any(|coding| in_system(coding, LOINC))
             && !code.iter().any(|coding| is_vital_sign(coding, codes))
     };
-    Some(if lab && member(resource, "hasMember").is_none() {
+    if lab && member(resource, "hasMember").is_none() {
         "lab-result"
     } else {
         "not-a-lab-result"
-    })
+    }
 }
 
 /// Whether an Observation is a record: a lab result, or a Variant or Diagnostic Implication.
 pub(crate) fn is_record(resource: &Value, codes: &CodeSystems) -> bool {
-    kind(resource, codes) != Some("not-a-lab-result")
+    kind(resource, codes) == "lab-result" || crate::genomics::is_record(resource)
 }
 
 /// **why-not-a-lab-result.** An Observation that is no lab result is reported, at the resource,

@@ -1,0 +1,9 @@
+# An Observation coded as a Variant whose value is not Present is no record and no lab result.
+kind: VariantNotPresent
+from: { resourceType: Observation, when: variant-not-present }
+
+rows:
+  - { rule: variant-not-present }
+  - { path: "$.component[*].code.coding[*].code", rule: not-carried, gap: fhirr4:observationComponentDataNotCarried }
+  - { path: "$.component[*].valueCodeableConcept.coding[*].code", rule: not-carried, gap: fhirr4:observationComponentDataNotCarried }
+  - { path: "$.component[*].valueCodeableConcept.coding[*].display", rule: not-carried, gap: fhirr4:observationComponentDataNotCarried }

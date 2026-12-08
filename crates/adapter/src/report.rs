@@ -487,20 +487,24 @@ fn first_code(concept: &Value) -> Option<&Value> {
 }
 
 /// **first-code-or-text.** Nothing is written; a CodeableConcept is reported under the row's
-/// gap, holding the code of its first coding, else its text.
+/// gap, holding the code of its first coding, else its text; with `text: no`, never its text.
 struct FirstCodeOrText {
     gap: String,
+    or_text: bool,
 }
 
 impl FirstCodeOrText {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        Ok(Box::new(FirstCodeOrText { gap: row.gap()? }))
+        Ok(Box::new(FirstCodeOrText {
+            or_text: row.optional("text").as_deref() != Some("no"),
+            gap: row.gap()?,
+        }))
     }
 }
 
 impl Rule for FirstCodeOrText {
     fn apply<'t>(&'t self, concept: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        let held = first_code(concept).or_else(|| member(concept, "text"));
+        let held = first_code(concept).or_else(|| member(concept, "text").filter(|_| self.or_text));
         out.refuse(&self.gap, pointer, held.and_then(literal));
     }
 }
