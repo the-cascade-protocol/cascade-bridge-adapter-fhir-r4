@@ -1,4 +1,4 @@
-// The built module, run in Node: sh crates/wasm/build.sh, then node --test crates/wasm/tests/convert.test.mjs
+// The built module, run in Node: sh crates/wasm/build.sh, then node --test crates/wasm/tests/convert.mjs
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
