@@ -1,0 +1,6 @@
+# An Organization from a server whose id another Organization of the document has is no record.
+kind: OrganizationWithARepeatedId
+from: { type: Organization, when: repeated }
+
+rows:
+  - { rule: repeated-id }

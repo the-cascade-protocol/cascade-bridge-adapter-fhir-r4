@@ -1,11 +1,11 @@
-// How the pieces that every kind of record shares are mapped: a Bundle entry's fullUrl, a resource's meta and
-// the data-absent-reason extension. A test for each of their lines of vocab/fhir-carried.txt, its name starting
-// with that line; Patient and AllergyIntolerance entries carry them. `source` is converted a test at a time,
+// How the pieces that every kind of record shares are carried: a Bundle entry's fullUrl, a resource's meta and
+// the data-absent-reason extension. A test for each of their fields, its name starting
+// with the field; Patient and AllergyIntolerance entries carry them. `source` is converted a test at a time,
 // with the one place that test is about changed. `genderSaying` starts from a Patient without a gender.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert, reportedWithoutRecord } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { change, convert, reportedWithoutRecord } from "./small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./bundle.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
@@ -95,7 +95,7 @@ test("Meta/lastUpdated is the arrival's pav:lastUpdateOn", () => {
   assert.deepEqual(patient.arrival["pav:lastUpdateOn"], ["2026-04-08T13:05:00Z^^xsd:dateTime"]);
 });
 
-// Beyond the list: what the mapping chooses between, and what it reports and does not carry.
+// What the adapter chooses between, and what it reports and does not carry.
 
 test("A resource's meta/lastUpdated keeps its fraction and offset as written", () => {
   const kept = updatedAt("2026-04-08T13:05:00.250+02:00");
@@ -186,7 +186,7 @@ test("An extension of another url is no data-absent-reason", () => {
   assert.deepEqual(elsewhere.absent, {});
 });
 
-// Beyond the list: how the Bundle itself is read.
+// Beyond the fields: how the Bundle itself is read.
 
 const idless = (n) => change(source, `entry[${n}].resource.id`, undefined);
 const twins = change(change(idless(1), "entry[2]", source.entry[1]), "entry[2].resource.id", undefined);
@@ -219,7 +219,7 @@ test("A searchset's matches are records, as a collection's entries are", () => {
   assert.deepEqual(match.record["cascade:sourceUrl"], [`${SERVER}/AllergyIntolerance/alg-2`]);
 });
 
-test("A resource of a type no mapping reads is no record, and its meta/lastUpdated is not reported", () => {
+test("A resource of a type no row reads is no record, and its meta/lastUpdated is not reported", () => {
   const encounter = { resourceType: "Encounter", id: "e1", meta: { lastUpdated: "2026-05-04T08:45" } };
   assert.equal(reportedWithoutRecord(encounter, { facts })["/meta/lastUpdated"], undefined);
 });

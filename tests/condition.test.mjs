@@ -1,10 +1,13 @@
-// How each field of a FHIR Condition is mapped: a test for each line of vocab/fhir-carried.txt,
-// its name starting with that line. `source` is converted once; a test that needs the document to
+// How each field of a FHIR Condition is carried: a test for each field,
+// its name starting with the field. `source` is converted once; a test that needs the document to
 // differ converts a copy with that one place changed.
+//
+// The rows every kind of record has are tested here, once, for every kind: `id`, `meta` and
+// `subject/reference`. `patient/reference` is tested with AllergyIntolerance.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { change, convert } from "./small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./condition.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
@@ -164,7 +167,7 @@ test("Condition/subject/reference to a Group, in a Bundle entry: no link, report
   assert.deepEqual(group.notes["/resource/subject/reference"], { "fhirr4:referenceNotToAPatient": "Group/g1" });
 });
 
-// date-table.rq's tests: every query reads a date as Condition/onsetDateTime is read here.
+// The date rule's tests: every table reads a date as Condition/onsetDateTime is read here.
 
 test("Condition/onsetDateTime is onsetDate, typed by how precisely it was written", () => {
   assert.deepEqual(version["cascade:onsetDate"], [`${source.onsetDateTime}^^xsd:date`]);
@@ -240,7 +243,7 @@ test("Condition/note/text is addedNoteText, for every note", () => {
   assert.deepEqual(version["cascade:addedNoteText"], ["Controlled on medication.", "Review in spring."]);
 });
 
-// Beyond the list: what the mapping chooses between, and what it reports and does not carry.
+// What the adapter chooses between, and what it reports and does not carry.
 
 test("A Condition's onsetDateTime that is not a FHIR date is not carried, and is reported at its place", () => {
   const impossible = convert(change(source, "onsetDateTime", "2021-02-30"), { facts });

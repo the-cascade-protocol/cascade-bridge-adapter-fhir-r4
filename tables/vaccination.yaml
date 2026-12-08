@@ -1,0 +1,19 @@
+kind: Vaccination
+from: { type: Immunization }
+becomes: cascade:Vaccination
+
+rows:
+  - { path: $.vaccineCode, predicate: cascade:vaccineName, rule: label }
+  - { path: "$.vaccineCode.coding[*]", predicate: cascade:vaccineCode, rule: iri-in-systems,
+      with: { systems: http://hl7.org/fhir/sid/cvx } }
+  - { path: $.occurrenceDateTime, predicate: cascade:vaccinationOccurrenceTime, rule: date }
+  - { path: $._occurrenceDateTime, predicate: cascade:vaccinationOccurrenceTime, rule: absent-reason,
+      with: { beside: occurrenceDateTime } }
+  - { path: $.status, predicate: cascade:workflowStatus, rule: text }
+  - { path: $.lotNumber, predicate: cascade:vaccineLotNumber, rule: text }
+  - { path: $.doseQuantity, predicate: cascade:vaccineDoseQuantityText, rule: amount-and-unit }
+  - { path: $.route, predicate: cascade:vaccinationRouteText, rule: label }
+  - { path: "$.route.coding[*]", rule: coding-not-carried, gap: fhirr4:vaccinationRouteCodingNotCarried }
+  - { path: $.site, predicate: cascade:vaccinationBodySiteText, rule: label }
+  - { path: "$.site.coding[*]", rule: coding-not-carried, gap: fhirr4:vaccinationSiteCodingNotCarried }
+  - { path: "$.note[*].text", predicate: cascade:addedNoteText, rule: text }

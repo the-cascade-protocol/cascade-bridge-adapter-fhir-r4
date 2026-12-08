@@ -1,0 +1,493 @@
+//! The rules FHIR alone needs.
+
+use crate::reference::{self, Server, Written};
+use crate::{regex, text, FROM_DOCUMENT, FROM_SERVER};
+use cascade_convert::rules::{as_text, items, member};
+use cascade_convert::term::{self, Term};
+use cascade_convert::{literal, record_name, Ctx, Make, Out, Params, Reads, Rule};
+use regex::Regex;
+use serde_json::Value;
+use std::sync::LazyLock;
+
+const CATEGORY_REPEATED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#conditionOrAllergyCategoryRepeated";
+const NOT_TO_A_PATIENT: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#referenceNotToAPatient";
+const NOT_HELD: &str = "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#referenceNotHeld";
+const RELATIVE_UNDEFINED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#referenceRelativeUndefined";
+const BASE_REFUSED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#referenceBaseRefused";
+const ANOTHER_SERVER: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#referenceToAnotherServer";
+const WITHOUT_SERVER: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#referenceWithoutServer";
+
+pub(crate) fn named(name: &str) -> Option<Make> {
+    Some(match name {
+        "first-category-in-system" => FirstCategoryInSystem::make,
+        "patient-reference" => PatientReference::make,
+        "patient-name" => PatientName::make,
+        "most-severe" => MostSevere::make,
+        "record-reference" => RecordReference::make,
+        "business-identifier" => BusinessIdentifier::make,
+        "repeated-id" => RepeatedId::make,
+        "other-fhir-version" => OtherFhirVersion::make,
+        other => {
+            return crate::observation::named(other)
+                .or_else(|| crate::medication::named(other))
+                .or_else(|| crate::report::named(other))
+                .or_else(|| crate::organization::named(other))
+                .or_else(|| crate::genomics::named(other))
+        }
+    })
+}
+
+/// **first-category-in-system.** The codings of the row's system in the first category that has
+/// one are carried. Every other category is refused, holding the code of its first coding, else
+/// its text: as repeated where some category was carried, and under the row's gap where none was.
+struct FirstCategoryInSystem {
+    predicate: String,
+    system: String,
+    /// The gap of a category where none is of the system.
+    outside: String,
+}
+
+impl FirstCategoryInSystem {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(FirstCategoryInSystem {
+            predicate: row.predicate()?,
+            system: row.text("system")?,
+            outside: row.gap()?,
+        }))
+    }
+
+    fn codes(&self, category: &Value) -> Vec<Term> {
+        items(member(category, "coding"))
+            .iter()
+            .filter(|coding| {
+                member(coding, "system").and_then(Value::as_str) == Some(self.system.as_str())
+            })
+            .filter_map(|coding| member(coding, "code").and_then(literal))
+            .collect()
+    }
+}
+
+impl Rule for FirstCategoryInSystem {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&["coding/system", "coding/code"])
+    }
+
+    fn apply<'t>(&'t self, categories: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        let categories = items(Some(categories));
+        let carried = categories
+            .iter()
+            .position(|category| !self.codes(category).is_empty());
+        for (place, category) in categories.iter().enumerate() {
+            if Some(place) == carried {
+                for code in self.codes(category) {
+                    out.write(&self.predicate, code);
+                }
+                continue;
+            }
+            let gap = if carried.is_some() {
+                CATEGORY_REPEATED
+            } else {
+                &self.outside
+            };
+            let holding = items(member(category, "coding"))
+                .first()
+                .and_then(|coding| member(coding, "code"))
+                .and_then(literal)
+                .or_else(|| member(category, "text").and_then(literal));
+            out.refuse(gap, &format!("{pointer}/{place}"), holding);
+        }
+    }
+}
+
+/// **patient-reference.** The patient a version is about, named as that Patient's record is
+/// named.
+///
+/// - A `urn:uuid:` names the one Patient this document holds under it, by where that stands.
+/// - `Patient/<id>` names the Patient of that id on the server the caller says the document came
+///   from. FHIR gives it no meaning where the record's own entry, or a Patient of that id, is
+///   held under a `urn:uuid:`.
+/// - An absolute URL ending `/Patient/<id>` names the Patient of that id on the server before
+///   it, as every Bridge writes a server's base: scheme and host in lower case, a default port
+///   dropped, dot segments resolved. A base that carries userinfo, a query or a fragment is
+///   refused.
+/// - `/_history/<version>` after any of them is not read.
+///
+/// What names no Patient is refused at the reference, holding it. A reference relative to a
+/// server, of any type, is also reported where the caller named no server.
+struct PatientReference {
+    predicate: String,
+}
+
+impl PatientReference {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(PatientReference {
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for PatientReference {
+    fn apply<'t>(&'t self, value: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let Some(reference) = value.as_str() else {
+            return;
+        };
+        let holding = || Some(term::text(reference));
+        let written = reference::read(reference);
+        let alone = matches!(&written, Written::Typed(typed) if typed.base.is_none());
+        match written {
+            Written::Urn(urn) => {
+                let mut patients = ctx.index.under(urn).filter(|held| held.kind == "Patient");
+                match (patients.next(), patients.next()) {
+                    (Some(patient), None) => {
+                        let name =
+                            record_name(FROM_DOCUMENT, &[ctx.source.name, &patient.selector]);
+                        out.write(&self.predicate, term::iri(name));
+                    }
+                    _ if ctx.index.under(urn).next().is_some() => {
+                        out.refuse(NOT_TO_A_PATIENT, pointer, holding())
+                    }
+                    _ => out.refuse(NOT_HELD, pointer, holding()),
+                }
+            }
+            Written::Typed(typed) if typed.kind == "Patient" => match typed.server(ctx) {
+                Server::Named(server) => {
+                    let name = record_name(FROM_SERVER, &[&server, "Patient", typed.id]);
+                    out.write(&self.predicate, term::iri(name));
+                }
+                Server::Another => out.refuse(ANOTHER_SERVER, pointer, holding()),
+                Server::Undefined => out.refuse(RELATIVE_UNDEFINED, pointer, holding()),
+                Server::BaseRefused => out.refuse(BASE_REFUSED, pointer, holding()),
+                Server::Unknown => {}
+            },
+            _ => out.refuse(NOT_TO_A_PATIENT, pointer, holding()),
+        }
+        if alone && ctx.source.facts.server().is_none() {
+            out.refuse(WITHOUT_SERVER, pointer, holding());
+        }
+    }
+}
+
+const NAME_REPEATED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#patientNameRepeated";
+const FAMILY_NAME: &str = "http://xmlns.com/foaf/0.1/familyName";
+const GIVEN_NAME: &str = "http://xmlns.com/foaf/0.1/givenName";
+const NAME: &str = "http://xmlns.com/foaf/0.1/name";
+
+/// **patient-name.** One name is carried: the first whose `use` is `official`, else the first,
+/// among the names that say anything. Its family is `foaf:familyName`, its first given name
+/// `foaf:givenName`, its text `foaf:name`. A later given name is refused at itself; every other
+/// name that says anything is refused whole, holding its text, else its family.
+struct PatientName;
+
+impl PatientName {
+    fn make(_: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(PatientName))
+    }
+}
+
+/// A member's text where it is more than white space.
+fn said(value: Option<&Value>) -> Option<&Value> {
+    value.filter(|value| as_text(value).is_some_and(|text| !text.trim().is_empty()))
+}
+
+fn givens(name: &Value) -> impl Iterator<Item = (usize, &Value)> {
+    items(member(name, "given"))
+        .iter()
+        .enumerate()
+        .filter(|(_, given)| said(Some(given)).is_some())
+}
+
+impl Rule for PatientName {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&["use", "text", "family", "given"])
+    }
+
+    fn apply<'t>(&'t self, names: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        let names = items(Some(names));
+        let says_anything = |name: &Value| {
+            said(member(name, "family")).is_some()
+                || said(member(name, "text")).is_some()
+                || givens(name).next().is_some()
+        };
+        let official =
+            |name: &Value| member(name, "use").and_then(Value::as_str) == Some("official");
+        let saying = || {
+            names
+                .iter()
+                .enumerate()
+                .filter(|(_, name)| says_anything(name))
+        };
+        let carried = saying()
+            .find(|(_, name)| official(name))
+            .or_else(|| saying().next())
+            .map(|(place, _)| place);
+        for (place, name) in saying() {
+            if Some(place) != carried {
+                let holding = member(name, "text")
+                    .or_else(|| member(name, "family"))
+                    .and_then(literal);
+                out.refuse(NAME_REPEATED, &format!("{pointer}/{place}"), holding);
+                continue;
+            }
+            if let Some(family) = said(member(name, "family")).and_then(literal) {
+                out.write(FAMILY_NAME, family);
+            }
+            if let Some(text) = said(member(name, "text")).and_then(literal) {
+                out.write(NAME, text);
+            }
+            for (nth, (given_place, given)) in givens(name).enumerate() {
+                match (nth, literal(given)) {
+                    (0, Some(given)) => out.write(GIVEN_NAME, given),
+                    (_, holding) => out.refuse(
+                        NAME_REPEATED,
+                        &format!("{pointer}/{place}/given/{given_place}"),
+                        holding,
+                    ),
+                }
+            }
+        }
+    }
+}
+
+/// **most-severe.** One severity of the reactions is carried: the most severe, `severe` over
+/// `moderate` over `mild` over any other word, and the first of those as severe. Each other
+/// reaction's severity is refused at the severity, holding it.
+struct MostSevere {
+    predicate: String,
+    gap: String,
+}
+
+impl MostSevere {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(MostSevere {
+            predicate: row.predicate()?,
+            gap: row.gap()?,
+        }))
+    }
+}
+
+impl Rule for MostSevere {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&["severity"])
+    }
+
+    fn apply<'t>(&'t self, reactions: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        let rank = |severity: &Value| match severity.as_str() {
+            Some("severe") => 3,
+            Some("moderate") => 2,
+            Some("mild") => 1,
+            _ => 0,
+        };
+        let severities: Vec<(usize, &Value)> = items(Some(reactions))
+            .iter()
+            .enumerate()
+            .filter_map(|(place, reaction)| Some((place, member(reaction, "severity")?)))
+            .collect();
+        let most = severities.iter().map(|(_, severity)| rank(severity)).max();
+        let carried = severities
+            .iter()
+            .find(|(_, severity)| Some(rank(severity)) == most)
+            .map(|(place, _)| *place);
+        for (place, severity) in severities {
+            let Some(written) = literal(severity) else {
+                continue;
+            };
+            if Some(place) == carried {
+                out.write(&self.predicate, written);
+            } else {
+                out.refuse(
+                    &self.gap,
+                    &format!("{pointer}/{place}/severity"),
+                    Some(written),
+                );
+            }
+        }
+    }
+}
+
+/// **record-reference.** The record a reference names, of the row's `type`, as
+/// [`reference::record`] names it. Any other reference names none and is refused at the
+/// reference, holding it.
+struct RecordReference {
+    predicate: String,
+    target: String,
+    gap: String,
+}
+
+impl RecordReference {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(RecordReference {
+            predicate: row.predicate()?,
+            target: row.text("type")?,
+            gap: row.gap()?,
+        }))
+    }
+}
+
+impl Rule for RecordReference {
+    fn apply<'t>(&'t self, value: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let Some(written) = value.as_str() else {
+            return;
+        };
+        match reference::record(written, &self.target, &|_| true, ctx) {
+            Some(name) => out.write(&self.predicate, term::iri(name)),
+            None => out.refuse(&self.gap, pointer, Some(term::text(written))),
+        }
+    }
+}
+
+pub(crate) const NPI_OID: &str = "urn:oid:2.16.840.1.113883.4.6";
+pub(crate) const NPI: &str = "http://hl7.org/fhir/sid/us-npi";
+pub(crate) const RFC_3986: &str = "urn:ietf:rfc:3986";
+static ABSOLUTE_URI: LazyLock<Regex> = LazyLock::new(|| regex(r"^[A-Za-z][A-Za-z0-9+.-]*:"));
+
+/// A text beginning `prefix`, in any case, with the prefix in lower case.
+fn folded_prefix(text: &str, prefix: &str) -> Option<String> {
+    let head = text.get(..prefix.len())?;
+    head.eq_ignore_ascii_case(prefix)
+        .then(|| format!("{prefix}{}", &text[prefix.len()..]))
+}
+
+/// An identifier's system as the datatype its value is typed by: `urn:oid:` in lower case, a
+/// `urn:uuid:` wholly so, and the NPI's OID as the NPI's URI.
+pub(crate) fn identifier_type(system: &str) -> String {
+    let folded = folded_prefix(system, "urn:oid:")
+        .or_else(|| folded_prefix(system, "urn:uuid:").map(|uuid| uuid.to_lowercase()))
+        .unwrap_or_else(|| system.to_owned());
+    if folded == NPI_OID {
+        NPI.to_owned()
+    } else {
+        folded
+    }
+}
+
+/// An identifier with a value, as it is carried: the value typed by its system. A `urn:oid:`
+/// system is in lower case, a `urn:uuid:` one wholly so, and the NPI's OID is the NPI's URI. A
+/// value of the system `urn:ietf:rfc:3986` that is a `urn:uuid:` is in lower case, and one that
+/// is a `urn:oid:` has that in lower case. With no system, or one that is no absolute URI, the
+/// value is a plain string; a system no IRI may be gives nothing.
+pub(crate) fn carried_identifier(identifier: &Value) -> Option<Term> {
+    let value = text(identifier, "value").filter(|value| !value.is_empty())?;
+    let Some(system) = text(identifier, "system").filter(|system| ABSOLUTE_URI.is_match(system))
+    else {
+        return Some(term::text(value));
+    };
+    let text = if system == RFC_3986 {
+        folded_prefix(value, "urn:uuid:")
+            .map(|uuid| uuid.to_lowercase())
+            .or_else(|| folded_prefix(value, "urn:oid:"))
+            .unwrap_or_else(|| value.to_owned())
+    } else {
+        value.to_owned()
+    };
+    let datatype = identifier_type(system);
+    term::is_iri(&datatype).then(|| term::typed(text, datatype))
+}
+
+/// **business-identifier.** An identifier with a value, as [`carried_identifier`] writes it.
+struct BusinessIdentifier {
+    predicate: String,
+}
+
+impl BusinessIdentifier {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(BusinessIdentifier {
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for BusinessIdentifier {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&["system", "value"])
+    }
+
+    fn apply<'t>(&'t self, identifier: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        if let Some(carried) = carried_identifier(identifier) {
+            out.write(&self.predicate, carried);
+        }
+    }
+}
+
+const ID_REPEATED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#resourceIdRepeated";
+
+const REPORTED_WHEN_REPEATED: [&str; 10] = [
+    "AllergyIntolerance",
+    "Condition",
+    "Immunization",
+    "Procedure",
+    "Patient",
+    "MedicationRequest",
+    "MedicationStatement",
+    "MedicationDispense",
+    "Observation",
+    "Organization",
+];
+
+/// **repeated-id.** A top resource whose type and id another top resource has is reported at
+/// its id, and one whose entry's `urn:uuid:` `fullUrl` another entry has, at the `fullUrl`.
+struct RepeatedId;
+
+impl RepeatedId {
+    fn make(_: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(RepeatedId))
+    }
+}
+
+impl Rule for RepeatedId {
+    fn apply<'t>(&'t self, resource: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let record = ctx.record;
+        let kind = text(resource, "resourceType").unwrap_or_default();
+        if record.step.contains("/contained/") || !REPORTED_WHEN_REPEATED.contains(&kind) {
+            return;
+        }
+        let elsewhere = |held: &cascade_convert::Held| held.selector != record.selector;
+        if let (Some(kind), Some(id)) = (text(resource, "resourceType"), text(resource, "id")) {
+            if ctx
+                .index
+                .under(&crate::reference::key(kind, id))
+                .any(elsewhere)
+            {
+                out.refuse(ID_REPEATED, &format!("{pointer}/id"), Some(term::text(id)));
+            }
+        }
+        if let Some(url) =
+            text(record.envelope, "fullUrl").filter(|url| url.starts_with("urn:uuid:"))
+        {
+            if ctx.index.under(url).any(elsewhere) {
+                out.refuse_beside(ID_REPEATED, "/fullUrl", Some(term::text(url)));
+            }
+        }
+    }
+}
+
+/// **other-fhir-version.** Nothing is written; the document is reported under the row's gap,
+/// holding each FHIR version its caller says it is of that is not R4.
+struct OtherFhirVersion {
+    gap: String,
+}
+
+impl OtherFhirVersion {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(OtherFhirVersion { gap: row.gap()? }))
+    }
+}
+
+impl Rule for OtherFhirVersion {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Nothing
+    }
+
+    fn apply<'t>(&'t self, _: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        for stated in crate::other_versions(ctx.source) {
+            out.refuse(&self.gap, pointer, Some(term::text(stated)));
+        }
+    }
+}

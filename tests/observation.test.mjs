@@ -1,12 +1,12 @@
-// How each field of a FHIR Observation that is a lab result is mapped: a test for each line of vocab/fhir-carried.txt,
-// its name starting with that line. `source` is converted once; a test that needs the document to differ converts
+// How each field of a FHIR Observation that is a lab result is carried: a test for each field,
+// its name starting with the field. `source` is converted once; a test that needs the document to differ converts
 // a copy with that one place changed. `changed` converts without `facts`, so its `version` is the lab result's alone;
 // a test that reads the record or the link to a patient or an organization passes `{ facts }`. What an Observation
 // holds that is a variant or a diagnostic implication is in observation-genomics.test.mjs.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert, reportedWithoutRecord } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { change, convert, reportedWithoutRecord } from "./small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./observation.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
@@ -73,21 +73,6 @@ const reasonCoded = (system, code) => withValue("dataAbsentReason", { coding: [{
 const ratio = (numerator, denominator) => withValue("valueRatio", { numerator, denominator });
 const typed = (code, system) => ({ ...BOUNDS, type: meaning(code, system) });
 
-test("Observation/id is the record's sourceRecordId, and the end of its sourceUrl", () => {
-  assert.deepEqual(record["cascade:sourceRecordId"], [source.id]);
-  assert.deepEqual(record["cascade:sourceUrl"], [`${SERVER}/Observation/${source.id}`]);
-});
-
-test("Observation/id names the record: another id, another record; the same id, other content, the same", () => {
-  assert.notEqual(idOf(change(source, "id", "another")), record.id);
-  assert.equal(idOf(change(source, "status", "amended")), record.id);
-});
-
-test("Observation/meta: versionId and lastUpdated are the arrival's pav:version and pav:lastUpdateOn", () => {
-  assert.deepEqual(arrival["pav:version"], [source.meta.versionId]);
-  assert.deepEqual(arrival["pav:lastUpdateOn"], [`${source.meta.lastUpdated}^^xsd:dateTime`]);
-});
-
 test("Observation/identifier/system types the identifier; with none, or none a URI, it is a plain string", () => {
   assert.deepEqual(version["dcterms:identifier"], [ORDER]);
   assert.deepEqual(identifiedBy(undefined), ["GLU-2026-0414"]);
@@ -150,11 +135,6 @@ test("Observation/code/coding/display is testName when there is no code/text: th
 
 test("Observation/code/text is testName", () => {
   assert.deepEqual(version["cascade:testName"], [source.code.text]);
-});
-
-test("Observation/subject/reference links the lab result to that patient's record", () => {
-  const patient = convert({ resourceType: "Patient", id: "pat-conformance-1" }, { facts });
-  assert.deepEqual(version["cascade:patient"], [patient.record.id]);
 });
 
 test("Observation/subject/reference to a Group: no link, reported", () => {
@@ -549,7 +529,7 @@ test("Observation/referenceRange/type/coding/code of a normal range, its high re
   assert.equal(ranged.notes["/referenceRange/1/high/comparator"][BOUND_COMPARATOR], ">");
 });
 
-// Beyond the list: what the mapping decides that the list does not say.
+// What the adapter decides of the whole resource.
 
 test("An Observation's referenceRange written as one object, not a list, is no range; the rest is converted", () => {
   const unlisted = changed("referenceRange", { text: "a", low: { value: 1 }, type: { text: "Normal" } });

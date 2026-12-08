@@ -1,0 +1,61 @@
+# record-reference: The record a reference names, of the row's `type`, as that record is named.
+# `#` and an id names the resource of that id the record's top resource contains; a urn:uuid: the
+# one entry held under it; <type>/<id> that record on the server the caller says the document
+# came from. Any other reference names none and is refused at the reference, holding it.
+#
+# The vectors' resource stands at /entry/0 of the document ni:///sha-256;document. Each name
+# below is the vocabulary's naming rule for those inputs, worked out by hand.
+
+- name: a hash and an id names the resource of that id the top resource contains
+  row: { path: "$.reason[*].reference", predicate: ex:reason, rule: record-reference, with: { type: Condition }, gap: ex:notNamed }
+  given: { reason: [{ reference: "#c1" }] }
+  envelope: { resource: { contained: [{ resourceType: Condition, id: c1 }] } }
+  writes:
+    - version ex:reason <urn:uuid:b913edec-9a9c-8b25-a631-c5349007f5b4>
+
+- name: a hash and an id of a contained resource of another type names none
+  row: { path: "$.reason[*].reference", predicate: ex:reason, rule: record-reference, with: { type: Condition }, gap: ex:notNamed }
+  given: { reason: [{ reference: "#c1" }] }
+  envelope: { resource: { contained: [{ resourceType: Observation, id: c1 }] } }
+  findings:
+    - { at: /reason/0/reference, gap: ex:notNamed, holding: '"#c1"' }
+
+- name: a urn:uuid names the one entry held under it
+  row: { path: "$.reason[*].reference", predicate: ex:reason, rule: record-reference, with: { type: Condition }, gap: ex:notNamed }
+  given: { reason: [{ reference: urn:uuid:11111111-1111-4111-8111-111111111111 }] }
+  held:
+    - { at: /entry/2, kind: Condition, under: ["Condition/c1", "urn:uuid:11111111-1111-4111-8111-111111111111"] }
+  writes:
+    - version ex:reason <urn:uuid:ec4ec6c0-61d1-8c52-8354-f3a124360067>
+
+- name: a type and an id names that record on the document's server
+  row: { path: "$.reason[*].reference", predicate: ex:reason, rule: record-reference, with: { type: Condition }, gap: ex:notNamed }
+  given: { reason: [{ reference: Condition/c1/_history/2 }] }
+  facts: '<https://ns.cascadeprotocol.org/bridge/v1-draft#thisDocument> <https://ns.cascadeprotocol.org/cascade#serverBaseUrl> "https://shop.example/r4" .'
+  writes:
+    - version ex:reason <urn:uuid:0c2801fa-0959-8279-9469-6b683894dc08>
+
+- name: a type and an id the document holds under a urn:uuid names none
+  row: { path: "$.reason[*].reference", predicate: ex:reason, rule: record-reference, with: { type: Condition }, gap: ex:notNamed }
+  given: { reason: [{ reference: Condition/c1 }] }
+  facts: '<https://ns.cascadeprotocol.org/bridge/v1-draft#thisDocument> <https://ns.cascadeprotocol.org/cascade#serverBaseUrl> "https://shop.example/r4" .'
+  held:
+    - { at: /entry/2, kind: Condition, under: ["Condition/c1", "urn:uuid:11111111-1111-4111-8111-111111111111"] }
+  findings:
+    - { at: /reason/0/reference, gap: ex:notNamed, holding: '"Condition/c1"' }
+
+- name: with no server, a type and an id from an entry at a RESTful URL names the entry held beside it
+  row: { path: "$.reason[*].reference", predicate: ex:reason, rule: record-reference, with: { type: Condition }, gap: ex:notNamed }
+  given: { reason: [{ reference: Condition/c1 }] }
+  envelope: { fullUrl: https://shop.example/r4/Procedure/p1 }
+  held:
+    - { at: /entry/2, kind: Condition, under: ["Condition/c1", "https://shop.example/r4/Condition/c1"] }
+  writes:
+    - version ex:reason <urn:uuid:ec4ec6c0-61d1-8c52-8354-f3a124360067>
+
+- name: a reference to another type names none
+  row: { path: "$.reason[*].reference", predicate: ex:reason, rule: record-reference, with: { type: Condition }, gap: ex:notNamed }
+  given: { reason: [{ reference: Observation/o1 }] }
+  facts: '<https://ns.cascadeprotocol.org/bridge/v1-draft#thisDocument> <https://ns.cascadeprotocol.org/cascade#serverBaseUrl> "https://shop.example/r4" .'
+  findings:
+    - { at: /reason/0/reference, gap: ex:notNamed, holding: '"Observation/o1"' }

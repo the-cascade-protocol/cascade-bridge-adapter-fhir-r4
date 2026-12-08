@@ -1,14 +1,14 @@
-// How each field of a FHIR MedicationDispense is mapped: a test for each line of vocab/fhir-carried.txt, its name
-// starting with that line. `source` is converted once; a test that needs the document to differ converts a copy with
+// How each field of a FHIR MedicationDispense is carried: a test for each field, its name
+// starting with the field. `source` is converted once; a test that needs the document to differ converts a copy with
 // that one place changed.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { change, convert } from "./small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./medication-dispense.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
-const { version, record, arrival, notes } = convert(source, { facts });
+const { version, record, notes } = convert(source, { facts });
 const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
 const RXNORM = "http://www.nlm.nih.gov/research/umls/rxnorm";
 const NDC = "http://hl7.org/fhir/sid/ndc";
@@ -25,21 +25,6 @@ function daysSupplyOf(document) {
   const made = convert(document);
   return made.node(made.version["cascade:dispenseDaysSupply"]);
 }
-
-test("MedicationDispense/id is the record's sourceRecordId, and the end of its sourceUrl", () => {
-  assert.deepEqual(record["cascade:sourceRecordId"], [source.id]);
-  assert.deepEqual(record["cascade:sourceUrl"], [`${SERVER}/MedicationDispense/${source.id}`]);
-});
-
-test("MedicationDispense/id names the record: another id, another record; the same id, the same", () => {
-  assert.notEqual(convert(change(source, "id", "another"), { facts }).record.id, record.id);
-  assert.equal(convert(change(source, "status", "in-progress"), { facts }).record.id, record.id);
-});
-
-test("MedicationDispense/meta: versionId and lastUpdated are the arrival's pav:version and pav:lastUpdateOn", () => {
-  assert.deepEqual(arrival["pav:version"], [source.meta.versionId]);
-  assert.deepEqual(arrival["pav:lastUpdateOn"], [`${source.meta.lastUpdated}^^xsd:dateTime`]);
-});
 
 test("MedicationDispense/status is workflowStatus", () => {
   assert.deepEqual(version["cascade:workflowStatus"], [source.status]);
@@ -89,11 +74,6 @@ test("MedicationDispense/medicationReference/display is drugName when no Medicat
   const unnamed = change(source, "medicationCodeableConcept", undefined);
   const referring = change(unnamed, "medicationReference", { reference: "Medication/m9", display: "Statin" });
   assert.deepEqual(convert(referring).version["cascade:drugName"], ["Statin"]);
-});
-
-test("MedicationDispense/subject/reference links the dispense to that patient's record", () => {
-  const patient = convert({ resourceType: "Patient", id: "pat-conformance-1" }, { facts });
-  assert.deepEqual(version["cascade:patient"], [patient.record.id]);
 });
 
 test("MedicationDispense/authorizingPrescription/reference is the record of the request it names", () => {
@@ -160,7 +140,7 @@ test("MedicationDispense/_whenHandedOver/extension: a data-absent-reason says wh
   assert.deepEqual(declined.absent, { "cascade:dispenseHandedOverTime": `${CODES}/data-absent-reason/asked-declined` });
 });
 
-// Beyond the list: what the mapping chooses, and what it reports at the place that holds what it leaves out.
+// What the adapter chooses, and what it reports at the place that holds what it leaves out.
 
 test("MedicationDispense is a record of its own kind: no prescribedOrReported, no intent, no dosage", () => {
   assert.deepEqual(record["rdf:type"], ["cascade:MedicationDispense"]);
@@ -174,7 +154,7 @@ test("MedicationDispense/note/text is not carried", () => {
   assert.deepEqual(convert(change(source, "note", undefined), { facts }).version, version);
 });
 
-test("MedicationDispense/type, category, performer and the other elements no mapping reads are not carried", () => {
+test("MedicationDispense/type, category, performer and the other elements no row reads are not carried", () => {
   const elements = ["type", "category", "statusReasonCodeableConcept", "statusReasonReference", "partOf", "context",
     "supportingInformation", "performer", "location", "destination", "receiver", "dosageInstruction", "substitution",
     "detectedIssue", "eventHistory"];

@@ -1,33 +1,17 @@
-// How each field of a FHIR Patient is mapped: a test for each line of vocab/fhir-carried.txt,
-// its name starting with that line. `source` is converted once; a test that needs the document to
+// How each field of a FHIR Patient is carried: a test for each field,
+// its name starting with the field. `source` is converted once; a test that needs the document to
 // differ converts a copy with that one place changed.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { change, convert } from "./small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./patient.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
-const { version, record, arrival, notes } = convert(source, { facts });
-const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
+const { version, record, notes } = convert(source, { facts });
 const ABSENT_REASON = { url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: "unknown" };
 const UNKNOWN = "https://ns.cascadeprotocol.org/codes/data-absent-reason/unknown";
 const living = change(source, "deceasedDateTime", undefined);
-
-test("Patient/id is the record's sourceRecordId, and the end of its sourceUrl", () => {
-  assert.deepEqual(record["cascade:sourceRecordId"], [source.id]);
-  assert.deepEqual(record["cascade:sourceUrl"], [`${SERVER}/Patient/${source.id}`]);
-});
-
-test("Patient/id names the record: another id, another record; the same id, other content, the same", () => {
-  assert.notEqual(convert(change(source, "id", "another"), { facts }).record.id, record.id);
-  assert.equal(convert(change(source, "gender", "female"), { facts }).record.id, record.id);
-});
-
-test("Patient/meta: versionId and lastUpdated are the arrival's pav:version and pav:lastUpdateOn", () => {
-  assert.deepEqual(arrival["pav:version"], [source.meta.versionId]);
-  assert.deepEqual(arrival["pav:lastUpdateOn"], [`${source.meta.lastUpdated}^^xsd:dateTime`]);
-});
 
 test("Patient/name/use: the first official name is the one carried, wherever it stands", () => {
   assert.equal(source.name[0].use, "usual");
@@ -98,7 +82,7 @@ test("Patient/deceasedDateTime says the person died: deceased true, and dateOfDe
   assert.deepEqual(version["cascade:dateOfDeath"], [`${source.deceasedDateTime}^^xsd:dateTime`]);
 });
 
-// Beyond the list: what the mapping chooses between, and what it reports and does not carry.
+// What the adapter chooses between, and what it reports and does not carry.
 
 test("A Patient's name with nothing in it is no name: it never shadows one that has something", () => {
   const emptyOfficial = change(source, "name[1]", { use: "official", family: " ", given: [""], text: "" });

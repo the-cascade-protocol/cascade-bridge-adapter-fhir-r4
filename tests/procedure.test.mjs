@@ -1,10 +1,10 @@
-// How each field of a FHIR Procedure is mapped: a test for each line of vocab/fhir-carried.txt,
-// its name starting with that line. `source` is converted once; a test that needs the document to
+// How each field of a FHIR Procedure is carried: a test for each field,
+// its name starting with the field. `source` is converted once; a test that needs the document to
 // differ converts a copy with that one place changed.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { change, convert } from "./small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./procedure.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
@@ -16,21 +16,6 @@ const UNKNOWN = "https://ns.cascadeprotocol.org/codes/data-absent-reason/unknown
 
 // A performed period in place of the document's performedDateTime.
 const performedOver = (period) => change(change(source, "performedDateTime", undefined), "performedPeriod", period);
-
-test("Procedure/id is the record's sourceRecordId, and the end of its sourceUrl", () => {
-  assert.deepEqual(record["cascade:sourceRecordId"], [source.id]);
-  assert.deepEqual(record["cascade:sourceUrl"], [`${SERVER}/Procedure/${source.id}`]);
-});
-
-test("Procedure/id names the record: another id, another record; the same id, other content, the same", () => {
-  assert.notEqual(convert(change(source, "id", "another"), { facts }).record.id, record.id);
-  assert.equal(convert(change(source, "performedDateTime", "2020-01-01"), { facts }).record.id, record.id);
-});
-
-test("Procedure/meta: versionId and lastUpdated are the arrival's pav:version and pav:lastUpdateOn", () => {
-  assert.deepEqual(arrival["pav:version"], [source.meta.versionId]);
-  assert.deepEqual(arrival["pav:lastUpdateOn"], [`${source.meta.lastUpdated}^^xsd:dateTime`]);
-});
 
 test("Procedure/status is workflowStatus", () => {
   assert.deepEqual(version["cascade:workflowStatus"], [source.status]);
@@ -93,11 +78,6 @@ test("Procedure/code/text is procedureName", () => {
   assert.deepEqual(version["cascade:procedureName"], [source.code.text]);
 });
 
-test("Procedure/subject/reference links the procedure to that patient's record", () => {
-  const patient = convert({ resourceType: "Patient", id: source.subject.reference.split("/")[1] }, { facts });
-  assert.deepEqual(version["cascade:patient"], [patient.record.id]);
-});
-
 test("Procedure/subject/reference to a Group, in a Bundle entry: no link, reported at the entry", () => {
   const toGroup = change(source, "subject.reference", "Group/g1");
   const bundle = { resourceType: "Bundle", type: "collection", entry: [{ resource: toGroup }] };
@@ -124,6 +104,14 @@ test("Procedure/_performedDateTime/extension: a data-absent-reason says why ther
   assert.deepEqual(unknown.absent, { "cascade:procedureDate": UNKNOWN });
 });
 
+test("Procedure/_performedDateTime/extension beside a performedPeriod is reported, not carried", () => {
+  const withReason = change(performedOver({ start: "2026-02-17" }), "_performedDateTime", { extension: [ABSENT_REASON] });
+  const written = convert(withReason);
+  assert.deepEqual(written.absent, {});
+  const reported = { "fhirr4:absentReasonNotCarried": "unknown" };
+  assert.deepEqual(written.notes["/_performedDateTime/extension/0/valueCode"], reported);
+});
+
 test("Procedure/performedPeriod/start is procedureDate when there is no performedDateTime", () => {
   const period = convert(performedOver({ start: "2026-02-17T08:00Z", end: "2026-02-17T09:10Z" }));
   assert.deepEqual(period.version["cascade:procedureDate"], ["2026-02-17T08:00:00Z^^xsd:dateTime"]);
@@ -140,7 +128,7 @@ test("Procedure/reasonCode/coding/code is a reasonCode: the code's term in its s
   assert.deepEqual(coded.version["cascade:reasonCode"], ["http://snomed.info/id/48867003"]);
 });
 
-// Beyond the list: what the mapping chooses between, and what it reports and does not carry.
+// What the adapter chooses between, and what it reports and does not carry.
 
 test("A Procedure's reasonCode in v3 NullFlavor gives no reason, and is reported holding it", () => {
   const nullFlavor = "http://terminology.hl7.org/CodeSystem/v3-NullFlavor";

@@ -1,0 +1,6 @@
+# A Medication is no record: the medication that names it by reference reads its name and codes.
+kind: Medication
+from: { type: Medication }
+
+rows:
+  - { rule: medication-held }

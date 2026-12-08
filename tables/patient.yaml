@@ -1,0 +1,14 @@
+kind: Patient
+from: { type: Patient }
+becomes: cascade:PatientProfile
+
+rows:
+  - { path: $.name, rule: patient-name }
+  - { path: $.birthDate, predicate: cascade:dateOfBirth, rule: day }
+  - { path: $._birthDate, predicate: cascade:dateOfBirth, rule: absent-reason, with: { beside: birthDate } }
+  - { path: $.gender, predicate: cascade:administrativeGender, rule: one-of,
+      with: { among: male female other unknown }, gap: fhirr4:administrativeGenderNotMapped }
+  - { path: $._gender, predicate: cascade:administrativeGender, rule: absent-reason, with: { beside: gender } }
+  - { path: $.deceasedBoolean, predicate: cascade:deceased, rule: boolean }
+  - { path: $.deceasedDateTime, predicate: cascade:deceased, rule: stated }
+  - { path: $.deceasedDateTime, predicate: cascade:dateOfDeath, rule: date }

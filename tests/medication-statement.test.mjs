@@ -1,15 +1,14 @@
-// How each field of a FHIR MedicationStatement is mapped: a test for each line of vocab/fhir-carried.txt, its name
-// starting with that line. `source` is converted once; a test that needs the document to differ converts a copy with
+// How each field of a FHIR MedicationStatement is carried: a test for each field, its name
+// starting with the field. `source` is converted once; a test that needs the document to differ converts a copy with
 // that one place changed. The Dosage it holds is tested in medication-request.test.mjs, the same dosage nodes made.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { change, convert } from "./small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./medication-statement.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
-const { version, record, arrival, notes } = convert(source, { facts });
-const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
+const { version, record, notes } = convert(source, { facts });
 const RXNORM = "http://www.nlm.nih.gov/research/umls/rxnorm";
 const SNOMED = "http://snomed.info/sct";
 const UCUM = "http://unitsofmeasure.org";
@@ -36,21 +35,6 @@ function doseOf(document) {
   const dosage = made.node(made.version["cascade:structuredDosage"]);
   return made.node(dosage["cascade:dosageDoseQuantity"]);
 }
-
-test("MedicationStatement/id is the record's sourceRecordId, and the end of its sourceUrl", () => {
-  assert.deepEqual(record["cascade:sourceRecordId"], [source.id]);
-  assert.deepEqual(record["cascade:sourceUrl"], [`${SERVER}/MedicationStatement/${source.id}`]);
-});
-
-test("MedicationStatement/id names the record: another id, another record; the same id, the same", () => {
-  assert.notEqual(convert(change(source, "id", "another"), { facts }).record.id, record.id);
-  assert.equal(convert(change(source, "status", "stopped"), { facts }).record.id, record.id);
-});
-
-test("MedicationStatement/meta: versionId and lastUpdated are the arrival's pav:version and pav:lastUpdateOn", () => {
-  assert.deepEqual(arrival["pav:version"], [source.meta.versionId]);
-  assert.deepEqual(arrival["pav:lastUpdateOn"], [`${source.meta.lastUpdated}^^xsd:dateTime`]);
-});
 
 test("MedicationStatement/status is workflowStatus", () => {
   assert.deepEqual(version["cascade:workflowStatus"], [source.status]);
@@ -105,11 +89,6 @@ test("MedicationStatement/medicationReference/display is drugName when no Medica
   assert.deepEqual(convert(referring).version["cascade:drugName"], ["Painkiller"]);
 });
 
-test("MedicationStatement/subject/reference links the statement to that patient's record", () => {
-  const patient = convert({ resourceType: "Patient", id: "pat-conformance-1" }, { facts });
-  assert.deepEqual(version["cascade:patient"], [patient.record.id]);
-});
-
 test("MedicationStatement/effectiveDateTime is medicationUseStartDate", () => {
   const dated = convert(change(withoutPeriod, "effectiveDateTime", "2026-01-10"));
   assert.deepEqual(dated.version["cascade:medicationUseStartDate"], ["2026-01-10^^xsd:date"]);
@@ -134,6 +113,34 @@ test("MedicationStatement/effectivePeriod/start is medicationUseStartDate", () =
 
 test("MedicationStatement/effectivePeriod/end is medicationUseEndDate", () => {
   assert.deepEqual(version["cascade:medicationUseEndDate"], ["2026-03-20^^xsd:date"]);
+});
+
+test("MedicationStatement/reasonCode/coding/code is a reasonCode: the code's term in its system's table", () => {
+  const coded = convert(change(source, "reasonCode", [{ coding: [{ system: SNOMED, code: "30989003" }] }]), { facts });
+  assert.deepEqual(coded.version["cascade:reasonCode"], ["http://snomed.info/id/30989003"]);
+});
+
+test("MedicationStatement/reasonCode/coding/system: a code of a system with no IRI form is a reasonCodeInOtherSystem", () => {
+  const other = "http://example.org/reasons";
+  const coded = convert(change(source, "reasonCode", [{ coding: [{ system: other, code: "R1" }] }]), { facts });
+  assert.deepEqual(coded.version["cascade:reasonCodeInOtherSystem"], [`R1^^${other}`]);
+});
+
+test("MedicationStatement/reasonReference/reference is reasonCondition, the record of the Condition its Bundle holds", () => {
+  const base = "https://fhir.example.org/r4";
+  const statement = change(source, "reasonReference", [{ reference: "Condition/c1" }]);
+  const bundle = { resourceType: "Bundle", type: "collection", entry: [
+    { fullUrl: `${base}/MedicationStatement/${source.id}`, resource: statement },
+    { fullUrl: `${base}/Condition/c1`, resource: { resourceType: "Condition", id: "c1", subject: source.subject } },
+  ] };
+  const condition = convert(bundle, { at: "/entry/1" });
+  assert.deepEqual(convert(bundle, { at: "/entry/0" }).version["cascade:reasonCondition"], [condition.record.id]);
+});
+
+test("MedicationStatement/reasonReference/reference to no Condition is not carried, and is reported holding it", () => {
+  const reasoned = convert(change(source, "reasonReference", [{ reference: "Observation/o1" }]), { facts });
+  assert.equal(reasoned.version["cascade:reasonCondition"], undefined);
+  assert.deepEqual(reasoned.notes["/reasonReference/0/reference"], { "fhirr4:reasonConditionNotNamed": "Observation/o1" });
 });
 
 test("MedicationStatement/dosage is a structuredDosage for each dosage", () => {
@@ -187,7 +194,7 @@ test("MedicationStatement/dosage with a bound that is no date is reported at the
   assert.deepEqual(note, { "fhirr4:dateNotCarried": "2026-02-30" });
 });
 
-// Beyond the list: what the mapping chooses, and what it reports at the place that holds what it leaves out.
+// What the adapter chooses, and what it reports at the place that holds what it leaves out.
 
 test("MedicationStatement/effectiveDateTime is the start, before effectivePeriod/start", () => {
   const both = convert(change(source, "effectiveDateTime", "2026-02-01"));

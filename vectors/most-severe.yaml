@@ -1,0 +1,20 @@
+# most-severe: One severity of the reactions is carried: the most severe, `severe` over `moderate`
+# over `mild` over any other word, and the first of those as severe. Each other reaction's
+# severity is refused at the severity, holding it.
+
+- name: the most severe is carried, wherever it stands, and each other is refused
+  row: { path: $.reaction, predicate: ex:severity, rule: most-severe, gap: ex:severityRepeated }
+  given: { reaction: [{ severity: mild }, { severity: severe }, { severity: moderate }] }
+  writes:
+    - version ex:severity "severe"
+  findings:
+    - { at: /reaction/0/severity, gap: ex:severityRepeated, holding: '"mild"' }
+    - { at: /reaction/2/severity, gap: ex:severityRepeated, holding: '"moderate"' }
+
+- name: of two as severe, the first is carried
+  row: { path: $.reaction, predicate: ex:severity, rule: most-severe, gap: ex:severityRepeated }
+  given: { reaction: [{}, { severity: moderate }, { severity: moderate }] }
+  writes:
+    - version ex:severity "moderate"
+  findings:
+    - { at: /reaction/2/severity, gap: ex:severityRepeated, holding: '"moderate"' }

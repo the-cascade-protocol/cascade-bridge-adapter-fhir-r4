@@ -1,34 +1,18 @@
-// How each field of a FHIR AllergyIntolerance is mapped: a test for each line of vocab/fhir-carried.txt,
-// its name starting with that line. `source` is converted once; a test that needs the document to
+// How each field of a FHIR AllergyIntolerance is carried: a test for each field,
+// its name starting with the field. `source` is converted once; a test that needs the document to
 // differ converts a copy with that one place changed.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { change, convert } from "./small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./allergy-intolerance.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
-const { version, record, arrival, notes } = convert(source, { facts });
-const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
+const { version, record, notes } = convert(source, { facts });
 const RXNORM = "http://www.nlm.nih.gov/research/umls/rxnorm";
 const SNOMED = "http://snomed.info/sct";
 const STATUS_OUTSIDE = "fhirr4:statusCodeOutsideItsSystem";
 const CODE_OUTSIDE = "fhirr4:allergenOrManifestationCodeOutsideSystemsRead";
-
-test("AllergyIntolerance/id is the record's sourceRecordId, and the end of its sourceUrl", () => {
-  assert.deepEqual(record["cascade:sourceRecordId"], [source.id]);
-  assert.deepEqual(record["cascade:sourceUrl"], [`${SERVER}/AllergyIntolerance/${source.id}`]);
-});
-
-test("AllergyIntolerance/id names the record: another id, another record; the same id, other content, the same", () => {
-  assert.notEqual(convert(change(source, "id", "another"), { facts }).record.id, record.id);
-  assert.equal(convert(change(source, "criticality", "high"), { facts }).record.id, record.id);
-});
-
-test("AllergyIntolerance/meta: versionId and lastUpdated are the arrival's pav:version and pav:lastUpdateOn", () => {
-  assert.deepEqual(arrival["pav:version"], [source.meta.versionId]);
-  assert.deepEqual(arrival["pav:lastUpdateOn"], [`${source.meta.lastUpdated}^^xsd:dateTime`]);
-});
 
 test("AllergyIntolerance/clinicalStatus/coding/code is clinicalStatus", () => {
   assert.deepEqual(version["cascade:clinicalStatus"], [source.clinicalStatus.coding[0].code]);
@@ -186,7 +170,7 @@ test("AllergyIntolerance/reaction/severity: a mild then a moderate reaction carr
   assert.deepEqual(swapped.notes["/reaction/1/severity"], { "fhirr4:allergyReactionSeverityRepeated": "mild" });
 });
 
-// Beyond the list: what the vocabulary has no term for, reported at the place that holds it.
+// Beyond the fields: what the vocabulary has no term for, reported at the place that holds it.
 
 test("AllergyIntolerance/reaction/note/authorString and AllergyIntolerance/reaction/note/time are not carried", () => {
   const timed = { ...source.reaction[0].note[0], time: "2015-06-02T10:00:00Z" };

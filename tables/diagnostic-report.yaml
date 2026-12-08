@@ -1,0 +1,27 @@
+kind: DiagnosticReport
+from: { type: DiagnosticReport }
+becomes: cascade:DiagnosticReport
+
+rows:
+  - { path: $.code, predicate: cascade:reportName, rule: label }
+  - { path: "$.code.coding[*]", predicate: cascade:reportCode, rule: coding,
+      with: { iris: "http://loinc.org http://snomed.info/sct", other: cascade:reportCodeInOtherSystem, reasons: as-codes } }
+  - { path: "$.category[*].coding[*]", predicate: cascade:reportCategory, rule: coding,
+      with: { iris: "", other: cascade:reportCategory, reasons: as-codes } }
+  - { path: $.conclusion, predicate: cascade:reportConclusion, rule: said }
+  - { path: "$.conclusionCode[*].coding[*]", predicate: cascade:reportConclusionCode, rule: coding,
+      with: { reasons: as-codes } }
+  - { path: $.status, predicate: cascade:workflowStatus, rule: text }
+  - { path: $.issued, predicate: cascade:reportIssuedTime, rule: instant, with: { form: canonical } }
+  - { path: $._issued, predicate: cascade:reportIssuedTime, rule: absent-reason, with: { beside: issued } }
+  - { path: [$.effectiveDateTime, $.effectivePeriod.start], predicate: cascade:reportEffectiveTime, rule: date }
+  - { path: $._effectiveDateTime, predicate: cascade:reportEffectiveTime, rule: absent-reason,
+      with: { beside: effectiveDateTime effectivePeriod } }
+  - { path: $.effectivePeriod.end, rule: not-carried, gap: fhirr4:reportEffectivePeriodEndNotCarried }
+  - { path: $.effectivePeriod.start, rule: not-carried, with: { beside: effectiveDateTime },
+      gap: fhirr4:reportEffectivePeriodStartBesideDateTime }
+  - { path: "$.identifier[*]", rule: not-carried, with: { holding: value }, gap: fhirr4:businessIdentifierNotCarried }
+  - { path: "$.result[*].reference", predicate: obo:RO_0002351, rule: report-result, gap: fhirr4:reportResultNotNamed }
+  - { path: $.performer, rule: organization-reference }
+  - { rule: attachments, with: { list: presentedForm } }
+  - { rule: narrative-text, with: { list: presentedForm } }

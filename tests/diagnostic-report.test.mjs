@@ -1,14 +1,14 @@
-// How each field of a FHIR DiagnosticReport is mapped, and each field of the Attachment its presentedForm
-// holds: a test for each line of vocab/fhir-carried.txt, its name starting with that line. `source` is
+// How each field of a FHIR DiagnosticReport is carried, and each field of the Attachment its presentedForm
+// holds: a test for each field, its name starting with the field. `source` is
 // converted once; a test that needs the document to differ converts a copy with that one place changed.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { change, convert } from "./small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./diagnostic-report.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
-const { version, record, arrival, notes, node } = convert(source, { facts });
+const { version, record, notes, node } = convert(source, { facts });
 const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
 const LOINC = "http://loinc.org";
 const V2_0074 = "http://terminology.hl7.org/CodeSystem/v2-0074";
@@ -39,21 +39,6 @@ const observation = (id, code) => ({
   status: "final",
   category: [{ coding: [laboratory] }],
   code: { coding: [{ system: LOINC, code }] },
-});
-
-test("DiagnosticReport/id is the record's sourceRecordId, and the end of its sourceUrl", () => {
-  assert.deepEqual(record["cascade:sourceRecordId"], [source.id]);
-  assert.deepEqual(record["cascade:sourceUrl"], [`${SERVER}/DiagnosticReport/${source.id}`]);
-});
-
-test("DiagnosticReport/id names the record: another id, another record; the same id, other content, the same", () => {
-  assert.notEqual(convert(change(source, "id", "another"), { facts }).record.id, record.id);
-  assert.equal(convert(change(source, "conclusion", "Normal"), { facts }).record.id, record.id);
-});
-
-test("DiagnosticReport/meta: versionId and lastUpdated are the arrival's pav:version and pav:lastUpdateOn", () => {
-  assert.deepEqual(arrival["pav:version"], [source.meta.versionId]);
-  assert.deepEqual(arrival["pav:lastUpdateOn"], [`${source.meta.lastUpdated}^^xsd:dateTime`]);
 });
 
 test("DiagnosticReport/text/div is narrativeText when no attachment carries the text, without its markup", () => {
@@ -130,11 +115,6 @@ test("DiagnosticReport/code/coding/display is the second coding's when the first
 
 test("DiagnosticReport/code/text is reportName", () => {
   assert.deepEqual(version["cascade:reportName"], [source.code.text]);
-});
-
-test("DiagnosticReport/subject/reference links the report to that patient's record", () => {
-  const patient = convert({ resourceType: "Patient", id: "pat-b12" }, { facts });
-  assert.deepEqual(version["cascade:patient"], [patient.record.id]);
 });
 
 test("DiagnosticReport/subject/reference to a Group links nothing and is reported at the reference", () => {
@@ -402,10 +382,10 @@ test("Attachment/data of type text/plain is not held by the attachment's node", 
   assert.deepEqual(Object.keys(textAttachment).sort(), ["cascade:attachmentContentType", "id"]);
 });
 
-test("Attachment/data of type text/html is narrativeText without its markup, a block of it on its own line", () => {
+test("Attachment/data of type text/html is narrativeText without its markup, an empty line between its paragraphs", () => {
   const html = base64("<div><p>Low &amp; <b>flat</b></p><p>Repeat</p></div>");
   const converted = convert(presenting({ contentType: "text/html", data: html }));
-  assert.deepEqual(converted.version["cascade:narrativeText"], ["Low & flat\nRepeat"]);
+  assert.deepEqual(converted.version["cascade:narrativeText"], ["Low & flat\r\n\r\nRepeat"]);
 });
 
 test("Attachment/data of any other type is not carried, and is reported at the data with its content type", () => {
@@ -421,7 +401,7 @@ test("Attachment/data of a second text attachment is not carried, and is reporte
   assert.deepEqual(two.notes["/presentedForm/1/data"], { "fhirr4:textAttachmentNotCarried": "text/plain" });
 });
 
-// Beyond the list: what the mapping chooses, and what it reports.
+// What the adapter chooses, and what it reports.
 
 test("DiagnosticReport/effectivePeriod/end is not carried", () => {
   const withoutTime = change(source, "effectiveDateTime", undefined);
@@ -482,12 +462,12 @@ test("DiagnosticReport/issued with fractions of a second is reportIssuedTime as 
   assert.deepEqual(fractional.version["cascade:reportIssuedTime"], ["2026-08-14T10:00:00.25Z^^xsd:dateTime"]);
 });
 
-test("DiagnosticReport/text/div: a block tag breaks the line, and other tags go", () => {
-  assert.deepEqual(narrated("<p>B12<br/>in 3 months</p><b>Low</b>"), ["B12\nin 3 months\nLow"]);
+test("DiagnosticReport/text/div: a br breaks the line, a paragraph ends with an empty line, and other tags go", () => {
+  assert.deepEqual(narrated("<p>B12<br/>in 3 months</p><b>Low</b>"), ["B12\r\nin 3 months\r\n\r\nLow"]);
 });
 
 test("DiagnosticReport/text/div: a table's rows and cells each break the line", () => {
-  assert.deepEqual(narrated("<table><tr><td>B12</td><td>150 pg/mL</td></tr></table>"), ["B12\n150 pg/mL"]);
+  assert.deepEqual(narrated("<table><tr><td>B12</td><td>150 pg/mL</td></tr></table>"), ["B12\r\n150 pg/mL"]);
 });
 
 test("DiagnosticReport/text/div: the entities &lt; &gt; &amp; &quot; &apos; are read", () => {
@@ -499,11 +479,11 @@ test("DiagnosticReport/text/div: the numeric entity &#39; is read as an apostrop
 });
 
 test("DiagnosticReport/text/div: the numeric entities &#160; and &#8211; and the hex &#x2014; are read", () => {
-  assert.deepEqual(narrated("B12&#160;low &#8211; repeat &#x2014; again"), ["B12 low – repeat — again"]);
+  assert.deepEqual(narrated("B12&#160;low &#8211; repeat &#x2014; again"), ["B12\u00a0low – repeat — again"]);
 });
 
-test("DiagnosticReport/text/div: &nbsp; is read as a space", () => {
-  assert.deepEqual(narrated("B12&nbsp;low"), ["B12 low"]);
+test("DiagnosticReport/text/div: &nbsp; is read as a no-break space", () => {
+  assert.deepEqual(narrated("B12&nbsp;low"), ["B12\u00a0low"]);
 });
 
 test("Attachment/data of text/plain is kept as written, trimmed; one of only white space is passed over", () => {

@@ -1,0 +1,28 @@
+kind: Allergy
+from: { type: AllergyIntolerance }
+becomes: cascade:AllergyOrIntolerance
+
+rows:
+  - { path: $.code, predicate: cascade:allergenName, rule: label }
+  - { path: "$.code.coding[*]", predicate: cascade:allergenCode, rule: iri-in-systems,
+      with: { systems: "http://www.nlm.nih.gov/research/umls/rxnorm http://snomed.info/sct",
+              outside: fhirr4:allergenOrManifestationCodeOutsideSystemsRead, no-code: fhirr4:codingNotCarried } }
+  - { path: "$.clinicalStatus.coding[*]", predicate: cascade:clinicalStatus, rule: code-in-system,
+      with: { system: http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical },
+      gap: fhirr4:statusCodeOutsideItsSystem }
+  - { path: "$.verificationStatus.coding[*]", predicate: cascade:verificationStatus, rule: code-in-system,
+      with: { system: http://terminology.hl7.org/CodeSystem/allergyintolerance-verification },
+      gap: fhirr4:statusCodeOutsideItsSystem }
+  - { path: $.type, predicate: cascade:allergyType, rule: text }
+  - { path: $.criticality, predicate: cascade:allergyCriticality, rule: text }
+  - { path: $.category, predicate: cascade:allergyCategory, rule: first, gap: fhirr4:conditionOrAllergyCategoryRepeated }
+  - { path: $.onsetDateTime, predicate: cascade:onsetDate, rule: date }
+  - { path: $._onsetDateTime, predicate: cascade:onsetDate, rule: absent-reason, with: { beside: onsetDateTime } }
+  - { path: "$.reaction[*].manifestation[*].text", predicate: cascade:reactionManifestationText, rule: text }
+  - { path: "$.reaction[*].manifestation[*].coding[*]", predicate: cascade:reactionManifestationCode, rule: iri-in-systems,
+      with: { systems: http://snomed.info/sct,
+              outside: fhirr4:allergenOrManifestationCodeOutsideSystemsRead, no-code: fhirr4:codingNotCarried } }
+  - { path: $.reaction, predicate: cascade:allergySeverity, rule: most-severe,
+      gap: fhirr4:allergyReactionSeverityRepeated }
+  - { path: "$.note[*].text", predicate: cascade:addedNoteText, rule: text }
+  - { path: "$.reaction[*].note[*].text", predicate: cascade:addedNoteText, rule: said }

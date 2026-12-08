@@ -1,0 +1,7 @@
+# An Observation coded as a Variant whose value is not Present is no record and no lab result.
+kind: VariantNotPresent
+from: { type: Observation, when: variant-not-present }
+told_by: [code/coding/system, code/coding/code]
+
+rows:
+  - { rule: variant-not-present }

@@ -52,6 +52,12 @@ fhirr4:referenceBaseRefused a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
+fhirr4:referenceToAnotherServer a skos:Concept ;
+  skos:prefLabel "A resource references its patient by an absolute URL on a server that is not the one its document came from, or in a document from no known server, so the reference names no record and nothing carries it."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
 fhirr4:referenceRelativeUndefined a skos:Concept ;
   skos:prefLabel "A resource references its patient as Patient/<id> from an entry whose fullUrl is a urn:uuid, or to an entry held under a urn:uuid, which FHIR gives no meaning, so the reference names no record and nothing carries it."@en ;
   skos:inScheme fhirr4:gaps ;

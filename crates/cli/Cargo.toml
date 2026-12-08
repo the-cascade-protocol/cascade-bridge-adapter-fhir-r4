@@ -1,0 +1,16 @@
+[package]
+name = "cascade-adapter-fhir-r4-cli"
+description = "Converts one FHIR R4 Bundle from the command line."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "cascade-fhir-r4"
+path = "src/main.rs"
+
+[dependencies]
+cascade-adapter-fhir-r4 = { path = "../adapter" }
+cascade-convert = { workspace = true }
+mimalloc = "=0.1.52"

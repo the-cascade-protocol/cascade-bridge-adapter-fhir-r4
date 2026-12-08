@@ -1,0 +1,17 @@
+kind: MedicationStatement
+from: { type: MedicationStatement }
+becomes: cascade:PrescribedOrReportedMedication
+
+rows:
+  - { rule: medication, with: { kind: statement } }
+  - { path: $.status, predicate: cascade:workflowStatus, rule: text }
+  - { path: [$.effectiveDateTime, $.effectivePeriod.start], predicate: cascade:medicationUseStartDate, rule: date }
+  - { path: $.effectivePeriod.start, rule: not-a-date, gap: fhirr4:dateNotCarried }
+  - { path: $.effectivePeriod.end, predicate: cascade:medicationUseEndDate, rule: date }
+  - { path: $._effectiveDateTime, predicate: cascade:medicationUseStartDate, rule: absent-reason,
+      with: { beside: effectiveDateTime effectivePeriod } }
+  - { path: $.dosage, rule: dosages }
+  - { path: "$.reasonCode[*].coding[*]", predicate: cascade:reasonCode, rule: coding,
+      with: { other: cascade:reasonCodeInOtherSystem, reasons: fhirr4:absentReasonNotCarried } }
+  - { path: "$.reasonReference[*].reference", predicate: cascade:reasonCondition, rule: record-reference,
+      with: { type: Condition }, gap: fhirr4:reasonConditionNotNamed }

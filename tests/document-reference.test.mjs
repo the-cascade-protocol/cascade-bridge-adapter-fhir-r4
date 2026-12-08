@@ -1,15 +1,15 @@
-// How each field of a FHIR DocumentReference is mapped: a test for each line of vocab/fhir-carried.txt,
-// its name starting with that line. `source` is converted once; a test that needs the document to
+// How each field of a FHIR DocumentReference is carried: a test for each field,
+// its name starting with the field. `source` is converted once; a test that needs the document to
 // differ converts a copy with that one place changed. The Attachment fields are tested in
 // diagnostic-report.test.mjs, which holds them too.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert, reportedWithoutRecord } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { change, convert, reportedWithoutRecord } from "./small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./document-reference.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
-const { version, record, arrival, notes, node } = convert(source, { facts });
+const { version, record, notes, node } = convert(source, { facts });
 const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
 const LOINC = "http://loinc.org";
 const ONLY_ONE_ORGANIZATION = "fhirr4:performerCarriedOnlyAsOneOrganizationRecord";
@@ -29,21 +29,6 @@ const formatted = (system, code) => {
   const attachment = { contentType: "text/plain", data: base64("A") };
   return change(source, "content", [{ attachment, format: { system, code } }]);
 };
-
-test("DocumentReference/id is the record's sourceRecordId, and the end of its sourceUrl", () => {
-  assert.deepEqual(record["cascade:sourceRecordId"], [source.id]);
-  assert.deepEqual(record["cascade:sourceUrl"], [`${SERVER}/DocumentReference/${source.id}`]);
-});
-
-test("DocumentReference/id names the record: another id, another record; the same id, other content, the same", () => {
-  assert.notEqual(convert(change(source, "id", "another"), { facts }).record.id, record.id);
-  assert.equal(convert(change(source, "description", "Other visit"), { facts }).record.id, record.id);
-});
-
-test("DocumentReference/meta: versionId and lastUpdated are the arrival's pav:version and pav:lastUpdateOn", () => {
-  assert.deepEqual(arrival["pav:version"], [source.meta.versionId]);
-  assert.deepEqual(arrival["pav:lastUpdateOn"], [`${source.meta.lastUpdated}^^xsd:dateTime`]);
-});
 
 test("DocumentReference/text/div is narrativeText when no attachment carries the text, without its markup", () => {
   const unattached = convert(change(source, "content", undefined));
@@ -117,11 +102,6 @@ test("DocumentReference/type/coding/display is noteOrDocumentTypeName when there
 
 test("DocumentReference/type/text is noteOrDocumentTypeName", () => {
   assert.deepEqual(version["cascade:noteOrDocumentTypeName"], [source.type.text]);
-});
-
-test("DocumentReference/subject/reference links the document to that patient's record", () => {
-  const patient = convert({ resourceType: "Patient", id: "pat-visit" }, { facts });
-  assert.deepEqual(version["cascade:patient"], [patient.record.id]);
 });
 
 test("DocumentReference/subject/reference to a Group links nothing and is reported at the reference", () => {
@@ -238,7 +218,7 @@ test("DocumentReference/content/format/system: a structured C-CDA code of any ot
   assert.deepEqual(other.version["cascade:narrativeText"], ["A"]);
 });
 
-// Beyond the list: what the mapping chooses, and what it reports.
+// What the adapter chooses, and what it reports.
 
 test("DocumentReference/masterIdentifier of a urn:uuid is written in lower case", () => {
   const upper = { system: "urn:ietf:rfc:3986", value: "URN:UUID:ABCDEF12-0000-0000-0000-000000000000" };

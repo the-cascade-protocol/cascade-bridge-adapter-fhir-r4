@@ -1,0 +1,19 @@
+# A Diagnostic Implication of the Genomics Reporting IG: what a lab says a variant means.
+kind: VariantInterpretation
+from: { type: Observation, when: interpretation }
+becomes: cascade:VariantInterpretation
+told_by: [code/coding/system, code/coding/code]
+
+rows:
+  - { path: $.status, predicate: cascade:workflowStatus, rule: text }
+  - { path: $.component, rule: acmg-classification }
+  - { path: $.component, rule: components-not-read, with: { of: interpretation } }
+  - { path: [$.issued, $.effectiveDateTime, $.effectivePeriod.start, $.effectiveInstant],
+      predicate: cascade:variantInterpretationDate, rule: day-of }
+  - { path: $.issued, rule: not-a-date, gap: fhirr4:dateNotCarried }
+  - { path: $.effectiveDateTime, rule: not-a-date, gap: fhirr4:dateNotCarried }
+  - { path: $.effectiveInstant, rule: not-a-date, gap: fhirr4:dateNotCarried }
+  - { path: $.effectivePeriod.start, rule: not-a-date, gap: fhirr4:dateNotCarried }
+  - { rule: subject-variant }
+  - { path: $.performer, rule: interpreting-lab }
+  - { path: "$.identifier[*]", rule: not-carried, with: { holding: value }, gap: fhirr4:businessIdentifierNotCarried }
