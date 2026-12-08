@@ -2,7 +2,7 @@
 
 use cascade_convert::rules::{as_text, items, member, read_decimal};
 use cascade_convert::term;
-use cascade_convert::{literal, CodeSystems, Ctx, Make, Object, Out, Params, Rule, Subject};
+use cascade_convert::{literal, CodeSystems, Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
 use serde_json::Value;
 
 /// The list of LOINC codes that are vital signs.
@@ -352,6 +352,40 @@ impl LabValue {
 }
 
 impl Rule for LabValue {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&[
+            "valueQuantity/value",
+            "valueQuantity/unit",
+            "valueQuantity/comparator",
+            "valueQuantity/system",
+            "valueQuantity/code",
+            "valueCodeableConcept/coding/system",
+            "valueCodeableConcept/coding/code",
+            "valueCodeableConcept/coding/display",
+            "valueCodeableConcept/text",
+            "valueString",
+            "valueInteger",
+            "valueRange/low/value",
+            "valueRange/low/unit",
+            "valueRange/low/system",
+            "valueRange/low/code",
+            "valueRange/high/value",
+            "valueRange/high/unit",
+            "valueRange/high/system",
+            "valueRange/high/code",
+            "valueRatio/numerator/value",
+            "valueRatio/numerator/unit",
+            "valueRatio/numerator/comparator",
+            "valueRatio/numerator/system",
+            "valueRatio/numerator/code",
+            "valueRatio/denominator/value",
+            "valueRatio/denominator/unit",
+            "valueRatio/denominator/comparator",
+            "valueRatio/denominator/system",
+            "valueRatio/denominator/code",
+        ])
+    }
+
     fn apply<'t>(&'t self, resource: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let numbers = numbers(resource);
         let refused = numbers.iter().any(Number::is_refused);
@@ -509,6 +543,22 @@ impl ReferenceRange {
 }
 
 impl Rule for ReferenceRange {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&[
+            "low/value",
+            "low/unit",
+            "low/system",
+            "low/code",
+            "high/value",
+            "high/unit",
+            "high/system",
+            "high/code",
+            "type/coding/system",
+            "type/coding/code",
+            "text",
+        ])
+    }
+
     fn apply<'t>(&'t self, ranges: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         let ranges = items(Some(ranges));
         let normal = |range: &Value| {
@@ -667,6 +717,10 @@ impl LabAbsentReason {
 }
 
 impl Rule for LabAbsentReason {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&["system", "code"])
+    }
+
     fn apply<'t>(&'t self, codings: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         const NODE: &str = "absent-resultValueKind";
         let with_value = VALUES

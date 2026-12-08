@@ -1,6 +1,7 @@
 kind: NoteOrDocument
 from: { resourceType: DocumentReference, when: note }
 becomes: cascade:ClinicalNoteOrDocument
+told_by: [content/format/system, content/format/code]
 
 rows:
   - { path: $.type, predicate: cascade:noteOrDocumentTypeName, rule: label }

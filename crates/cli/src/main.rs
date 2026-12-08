@@ -1,5 +1,5 @@
 use cascade_adapter_fhir_r4::FhirR4;
-use cascade_convert::{convert, Supplied};
+use cascade_convert::{convert_asking, Asked, Supplied};
 use std::path::Path;
 use std::process::ExitCode;
 use std::time::Instant;
@@ -10,7 +10,7 @@ use std::time::Instant;
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 const USAGE: &str =
-    "usage: cascade-fhir-r4 <adapter folder> <document> [--facts <file.ttl>] [--out <file.nt>] [--findings <file.tsv>]";
+    "usage: cascade-fhir-r4 <adapter folder> <document> [--facts <file.ttl>] [--out <file.nt>] [--findings <file.tsv>] [--not-carried <file.tsv>]";
 
 fn run(arguments: &[String]) -> Result<(), String> {
     let [folder, document, options @ ..] = arguments else {
@@ -35,7 +35,10 @@ fn run(arguments: &[String]) -> Result<(), String> {
         iri: "urn:cascade:facts",
         turtle,
     });
-    let converted = convert(&bytes, &adapter, supplied)?;
+    let asked = Asked {
+        not_carried: option("--not-carried").is_some(),
+    };
+    let converted = convert_asking(&bytes, &adapter, supplied, asked)?;
 
     let clock = Instant::now();
     let mut rows: Vec<String> = converted
@@ -66,6 +69,15 @@ fn run(arguments: &[String]) -> Result<(), String> {
             format!("?body\t?record\t?at\t?value\n{}", rows.concat()),
         )
         .map_err(|error| format!("{out}: {error}"))?;
+    }
+    if let Some(out) = option("--not-carried") {
+        let rows: String = converted
+            .not_carried
+            .iter()
+            .map(|row| format!("{}\t{}\t{}\n", row.place, row.count, row.first))
+            .collect();
+        std::fs::write(out, format!("?place\t?count\t?first\n{rows}"))
+            .map_err(|error| format!("{out}: {error}"))?;
     }
     let written = clock.elapsed();
 

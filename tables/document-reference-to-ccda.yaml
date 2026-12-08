@@ -2,6 +2,7 @@
 # is a source of its own, and its records are its entries.
 kind: DocumentReferenceToCcdaDocument
 from: { resourceType: DocumentReference, when: ccda-document }
+told_by: [content/format/system, content/format/code]
 
 rows:
   - { rule: not-a-note }

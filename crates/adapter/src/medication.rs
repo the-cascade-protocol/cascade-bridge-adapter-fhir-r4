@@ -4,7 +4,7 @@
 use crate::{contained, text, top_of};
 use cascade_convert::rules::{as_text, items, member, read_date, read_decimal, read_whole_number};
 use cascade_convert::term::{self, Term};
-use cascade_convert::{literal, Ctx, Held, Index, Make, Object, Out, Params, Rule, Subject};
+use cascade_convert::{literal, Ctx, Held, Index, Make, Object, Out, Params, Reads, Rule, Subject};
 use regex::Regex;
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
@@ -332,6 +332,21 @@ impl Medication {
 }
 
 impl Rule for Medication {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&[
+            "medicationCodeableConcept/coding/system",
+            "medicationCodeableConcept/coding/code",
+            "medicationCodeableConcept/coding/display",
+            "medicationCodeableConcept/coding/userSelected",
+            "medicationCodeableConcept/text",
+            "medicationReference/reference",
+            "medicationReference/display",
+            "reportedBoolean",
+            "reportedReference",
+            "intent",
+        ])
+    }
+
     fn apply<'t>(&'t self, resource: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let reported = member(resource, "reportedBoolean")
             .and_then(as_text)
@@ -461,6 +476,15 @@ impl MedicationHeld {
 }
 
 impl Rule for MedicationHeld {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&[
+            "code/coding/system",
+            "code/coding/code",
+            "code/coding/display",
+            "code/text",
+        ])
+    }
+
     fn apply<'t>(&'t self, resource: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         if !Self::is_named(resource, ctx) {
             out.refuse(
@@ -490,6 +514,10 @@ impl CourseOfTherapy {
 }
 
 impl Rule for CourseOfTherapy {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&["system", "code"])
+    }
+
     fn apply<'t>(&'t self, codings: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         let mut carried = false;
         for (place, coding) in items(Some(codings)).iter().enumerate() {
@@ -560,6 +588,23 @@ impl Dosages {
 }
 
 impl Rule for Dosages {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&[
+            "text",
+            "timing/repeat/boundsPeriod/start",
+            "timing/repeat/boundsPeriod/end",
+            "timing/repeat/frequency",
+            "timing/repeat/period",
+            "timing/repeat/periodUnit",
+            "route/coding/system",
+            "route/coding/code",
+            "doseAndRate/doseQuantity/value",
+            "doseAndRate/doseQuantity/unit",
+            "doseAndRate/doseQuantity/system",
+            "doseAndRate/doseQuantity/code",
+        ])
+    }
+
     fn apply<'t>(&'t self, dosages: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         for (place, dosage) in items(Some(dosages)).iter().enumerate() {
             let node = format!("dosage-{}", place + 1);
@@ -741,6 +786,10 @@ impl ExpectedSupplyDuration {
 }
 
 impl Rule for ExpectedSupplyDuration {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&["value", "comparator", "unit", "system", "code"])
+    }
+
     fn apply<'t>(&'t self, quantity: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         const NODE: &str = "expected-supply-duration";
         let of = |name: &str| member(quantity, name);
@@ -834,6 +883,10 @@ impl DispensedQuantity {
 }
 
 impl Rule for DispensedQuantity {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&["value", "unit", "system", "code"])
+    }
+
     fn apply<'t>(&'t self, quantity: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         let of = |name: &str| member(quantity, name);
         let in_ucum = of("system").and_then(Value::as_str) == Some(UCUM) && of("code").is_some();

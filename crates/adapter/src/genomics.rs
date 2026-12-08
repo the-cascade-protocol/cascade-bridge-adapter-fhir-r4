@@ -6,7 +6,7 @@ use crate::rules::server_of;
 use crate::{text, FROM_DOCUMENT, FROM_SERVER};
 use cascade_convert::rules::{items, member, read_date};
 use cascade_convert::term;
-use cascade_convert::{literal, record_name, Ctx, Make, Out, Params, Rule};
+use cascade_convert::{literal, record_name, Ctx, Make, Out, Params, Reads, Rule};
 use regex::Regex;
 use serde_json::Value;
 use std::collections::BTreeSet;
@@ -204,6 +204,16 @@ impl VariantComponents {
 }
 
 impl Rule for VariantComponents {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&[
+            "code/coding/system",
+            "code/coding/code",
+            "valueCodeableConcept/coding/system",
+            "valueCodeableConcept/coding/code",
+            "valueCodeableConcept/coding/display",
+        ])
+    }
+
     fn apply<'t>(&'t self, components: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         let components = items(Some(components));
 
@@ -310,6 +320,13 @@ impl VariantNotPresent {
 }
 
 impl Rule for VariantNotPresent {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&[
+            "valueCodeableConcept/coding/system",
+            "valueCodeableConcept/coding/code",
+        ])
+    }
+
     fn apply<'t>(&'t self, resource: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         for (name, value) in values(resource) {
             let held = first_code(value)
@@ -358,6 +375,10 @@ fn acmg<'a>(coding: &Value, ctx: &'a Ctx) -> Option<&'a str> {
 }
 
 impl Rule for ComponentsNotRead {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Nothing
+    }
+
     fn apply<'t>(&'t self, components: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         const READ_OF_VARIANT: [&str; 3] = [HGVS_COMPONENT, CLINVAR_COMPONENT, GENE_COMPONENT];
         for (at, component) in items(Some(components)).iter().enumerate() {
@@ -450,6 +471,16 @@ impl Classification {
 }
 
 impl Rule for Classification {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&[
+            "code/coding/system",
+            "code/coding/code",
+            "valueCodeableConcept/coding/system",
+            "valueCodeableConcept/coding/code",
+            "valueCodeableConcept/coding/display",
+        ])
+    }
+
     fn apply<'t>(&'t self, components: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let stated: Vec<(usize, &Value, Vec<&str>)> = items(Some(components))
             .iter()
@@ -496,6 +527,15 @@ impl InterpretationDate {
 }
 
 impl Rule for InterpretationDate {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&[
+            "issued",
+            "effectiveDateTime",
+            "effectivePeriod/start",
+            "effectiveInstant",
+        ])
+    }
+
     fn apply<'t>(&'t self, resource: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         let period_start =
             || member(resource, "effectivePeriod").and_then(|period| member(period, "start"));
@@ -609,6 +649,10 @@ impl SubjectVariant {
 }
 
 impl Rule for SubjectVariant {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&["derivedFrom/reference"])
+    }
+
     fn apply<'t>(&'t self, resource: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let derived = items(member(resource, "derivedFrom"));
         let targets: Vec<Option<(&str, Target)>> = derived
@@ -685,6 +729,10 @@ impl InterpretingLab {
 }
 
 impl Rule for InterpretingLab {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&["reference"])
+    }
+
     fn apply<'t>(&'t self, performers: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let record = ctx.record;
         let top_step = record.step.split("/contained/").next().unwrap_or_default();

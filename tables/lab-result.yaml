@@ -1,6 +1,7 @@
 kind: LabResult
 from: { resourceType: Observation, when: lab-result }
 becomes: cascade:LaboratoryTestResult
+told_by: [category/coding/system, category/coding/code]
 
 rows:
   - { path: $.code, predicate: cascade:testName, rule: label }

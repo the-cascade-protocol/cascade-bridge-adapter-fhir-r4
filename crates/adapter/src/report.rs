@@ -7,7 +7,7 @@ use crate::{
 };
 use cascade_convert::rules::{items, member, names_text, text_from_base64};
 use cascade_convert::term;
-use cascade_convert::{literal, record_name, Ctx, Make, Object, Out, Params, Rule, Subject};
+use cascade_convert::{literal, record_name, Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
 use regex::Regex;
 use serde_json::Value;
 use std::sync::LazyLock;
@@ -173,6 +173,9 @@ impl Rule for Attachments {
             let name = format!("attachment-{}", place + 1);
             let node = || Subject::Node(name.clone());
             out.write_on(Subject::Version, ATTACHMENT, Object::Node(name.clone()));
+            for read in ["contentType", "data", "url", "title"] {
+                out.carried(&format!("{pointer}/{}/{place}{within}/{read}", self.0.list));
+            }
             let said = |name: &str| text(attachment, name).filter(|said| !said.is_empty());
             if let Some(content_type) = said("contentType") {
                 out.write_on(node(), CONTENT_TYPE, term::text(content_type));
@@ -223,6 +226,10 @@ fn div_path(ctx: &Ctx) -> term::Term {
 }
 
 impl Rule for NarrativeText {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&["text/div"])
+    }
+
     fn apply<'t>(&'t self, resource: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let attached = self.0.first_text(resource);
         let div = member(resource, "text").and_then(|narrative| text(narrative, "div"));
@@ -383,6 +390,10 @@ impl OrganizationReference {
 }
 
 impl Rule for OrganizationReference {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&["reference"])
+    }
+
     fn apply<'t>(&'t self, list: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let server = ctx.source.facts.server();
         let references: Vec<(usize, &str)> = items(Some(list))

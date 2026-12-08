@@ -3,7 +3,7 @@
 #[cfg(target_arch = "wasm32")]
 mod allocator;
 
-use cascade_convert::{accepts, convert, Supplied};
+use cascade_convert::{accepts, convert_asking, Asked, Supplied};
 use js_sys::{Array, Map, Object, Reflect, Uint8Array};
 use std::collections::BTreeMap;
 use wasm_bindgen::prelude::*;
@@ -26,6 +26,11 @@ export interface Conversion {
   triples: number;
   records: number;
   findings: Finding[];
+  /**
+   * Where the convert asked: each place of the document nothing carries, how many values stand there, and the JSON
+   * Pointer of the first.
+   */
+  notCarried?: { place: string; count: number; first: string }[];
   /** Behaviour the converter does not have yet that the document called for, and how often. */
   notBuilt: Map<string, number>;
   /** Each stage and the seconds it took. */
@@ -107,6 +112,7 @@ impl FhirR4 {
 
     /// Converts one document. `facts` is what the caller says of it beside its octets, as Turtle
     /// about `bridge:thisDocument` and `bridge:thisImport`, read against `facts_iri`.
+    /// `not_carried` asks for the places of the document nothing carries.
     ///
     /// A failure is thrown as an `Error` named `BridgeError` whose `kind` is `document` where
     /// the adapter does not read the document, and `facts` otherwise.
@@ -115,12 +121,16 @@ impl FhirR4 {
         document: &[u8],
         facts: Option<String>,
         facts_iri: Option<String>,
+        not_carried: Option<bool>,
     ) -> Result<Conversion, JsValue> {
         let supplied = facts.as_deref().map(|turtle| Supplied {
             iri: facts_iri.as_deref().unwrap_or("urn:cascade:facts"),
             turtle,
         });
-        let converted = convert(document, &self.0, supplied).map_err(|why| {
+        let asked = Asked {
+            not_carried: not_carried.unwrap_or(false),
+        };
+        let converted = convert_asking(document, &self.0, supplied, asked).map_err(|why| {
             let error = js_sys::Error::new(&why);
             error.set_name("BridgeError");
             let kind = if accepts(document, &self.0) {
@@ -159,6 +169,17 @@ impl FhirR4 {
         set(&conversion, "triples", converted.triples as f64);
         set(&conversion, "records", converted.records as f64);
         set(&conversion, "findings", findings);
+        if asked.not_carried {
+            let places = Array::new();
+            for place in &converted.not_carried {
+                let row = Object::new();
+                set(&row, "place", place.place.as_str());
+                set(&row, "count", place.count as f64);
+                set(&row, "first", place.first.as_str());
+                places.push(&row);
+            }
+            set(&conversion, "notCarried", places);
+        }
         set(&conversion, "notBuilt", not_built);
         set(&conversion, "timings", timings);
         Ok(conversion.unchecked_into())

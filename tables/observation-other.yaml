@@ -1,6 +1,7 @@
 # An Observation that is no lab result is no record: nothing in it is carried, and it is reported.
 kind: ObservationThatIsNoLabResult
 from: { resourceType: Observation, when: not-a-lab-result }
+told_by: [category/coding/system, category/coding/code]
 
 rows:
   - { rule: why-not-a-lab-result, gap: fhirr4:observationNotLabResult }

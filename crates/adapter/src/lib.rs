@@ -374,6 +374,74 @@ impl Adapter for FhirR4 {
         (records, index)
     }
 
+    /// What names a resource and says what it is, and the resources it contains, each a record
+    /// of its own.
+    fn reads(&self) -> &[&str] {
+        &[
+            "resourceType",
+            "id",
+            "meta/versionId",
+            "meta/lastUpdated",
+            "contained",
+        ]
+    }
+
+    /// An extension nothing carries is called by its URL.
+    fn called_by(&self) -> &[(&str, &str)] {
+        &[("extension", "url"), ("modifierExtension", "url")]
+    }
+
+    /// A resource of a kind with no table, by its type, and each member of a Bundle and of its
+    /// entries but an entry's `fullUrl` and `resource`, as `Bundle/` and its member names.
+    fn left_beside_records(
+        &self,
+        document: &Value,
+        index: &Index,
+        found: &mut dyn FnMut(&str, &str),
+    ) {
+        let no_organizations = organization::Standings::default();
+        let organizations = index
+            .kept::<organization::Standings>()
+            .unwrap_or(&no_organizations);
+        let mut resource = |resource: &Value, place: &str| {
+            if let Some(resource_type) = text(resource, "resourceType") {
+                if self.table_of(resource, place, organizations).is_none() {
+                    found(resource_type, place);
+                }
+            }
+        };
+        if text(document, "resourceType") != Some("Bundle") {
+            return resource(document, "");
+        }
+        let entries = match document.get("entry") {
+            Some(Value::Array(entries)) => entries.as_slice(),
+            _ => &[],
+        };
+        for (place, entry) in entries.iter().enumerate() {
+            if let Some(held) = entry.get("resource") {
+                resource(held, &format!("/entry/{place}/resource"));
+            }
+        }
+        fn members(of: &Value) -> impl Iterator<Item = (&String, &Value)> {
+            of.as_object().into_iter().flatten()
+        }
+        for (name, _) in members(document) {
+            if name != "resourceType" && name != "entry" {
+                found(&format!("Bundle/{name}"), &format!("/{name}"));
+            }
+        }
+        for (place, entry) in entries.iter().enumerate() {
+            for (name, _) in members(entry) {
+                if name != "fullUrl" && name != "resource" {
+                    found(
+                        &format!("Bundle/entry/{name}"),
+                        &format!("/entry/{place}/{name}"),
+                    );
+                }
+            }
+        }
+    }
+
     fn tables(&self) -> &[Table] {
         &self.tables
     }

@@ -8,7 +8,7 @@
 use crate::{contained, report::organization_name, text};
 use cascade_convert::rules::{items, member};
 use cascade_convert::term;
-use cascade_convert::{record_name, Ctx, Make, Object, Out, Params, Rule, Subject};
+use cascade_convert::{record_name, Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
 use regex::Regex;
 use serde_json::Value;
 use std::collections::{BTreeSet, HashMap};
@@ -428,6 +428,10 @@ impl Identifier {
 }
 
 impl Rule for Identifier {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&["system", "value"])
+    }
+
     fn apply<'t>(&'t self, value: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         match identifier(value) {
             Some((Some(system), value)) if term::is_iri(system) => {
@@ -454,6 +458,10 @@ impl PostalAddress {
 }
 
 impl Rule for PostalAddress {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&["text", "line", "city", "state", "postalCode", "country"])
+    }
+
     fn apply<'t>(&'t self, postal: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         if let Some(address) = address(postal) {
             out.write(&self.predicate, term::text(address));

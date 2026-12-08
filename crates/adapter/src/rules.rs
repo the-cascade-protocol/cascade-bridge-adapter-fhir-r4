@@ -5,7 +5,7 @@ use crate::{
 };
 use cascade_convert::rules::{as_text, items, member};
 use cascade_convert::term::{self, Term};
-use cascade_convert::{literal, record_name, Ctx, Make, Out, Params, Rule};
+use cascade_convert::{literal, record_name, Ctx, Make, Out, Params, Reads, Rule};
 use regex::Regex;
 use serde_json::Value;
 use std::sync::LazyLock;
@@ -72,6 +72,10 @@ impl FirstCategoryInSystem {
 }
 
 impl Rule for FirstCategoryInSystem {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&["coding/system", "coding/code"])
+    }
+
     fn apply<'t>(&'t self, categories: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         let categories = items(Some(categories));
         let carried = categories
@@ -274,6 +278,10 @@ fn givens(name: &Value) -> impl Iterator<Item = (usize, &Value)> {
 }
 
 impl Rule for PatientName {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&["use", "text", "family", "given"])
+    }
+
     fn apply<'t>(&'t self, names: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         let names = items(Some(names));
         let says_anything = |name: &Value| {
@@ -339,6 +347,10 @@ impl MostSevere {
 }
 
 impl Rule for MostSevere {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&["severity"])
+    }
+
     fn apply<'t>(&'t self, reactions: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         let rank = |severity: &Value| match severity.as_str() {
             Some("severe") => 3,
@@ -539,6 +551,10 @@ impl BusinessIdentifier {
 }
 
 impl Rule for BusinessIdentifier {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&["system", "value"])
+    }
+
     fn apply<'t>(&'t self, identifier: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         let Some(value) = member(identifier, "value")
             .and_then(Value::as_str)
