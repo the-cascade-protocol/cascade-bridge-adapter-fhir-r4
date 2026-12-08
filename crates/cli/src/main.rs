@@ -1,5 +1,5 @@
 use cascade_adapter_fhir_r4::FhirR4;
-use cascade_convert::convert;
+use cascade_convert::{convert, Supplied};
 use std::path::Path;
 use std::process::ExitCode;
 use std::time::Instant;
@@ -10,7 +10,7 @@ use std::time::Instant;
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 const USAGE: &str =
-    "usage: cascade-fhir-r4 <adapter folder> <document> [--out <file.nt>] [--findings <file.tsv>]";
+    "usage: cascade-fhir-r4 <adapter folder> <document> [--facts <file.ttl>] [--out <file.nt>] [--findings <file.tsv>]";
 
 fn run(arguments: &[String]) -> Result<(), String> {
     let [folder, document, options @ ..] = arguments else {
@@ -28,7 +28,14 @@ fn run(arguments: &[String]) -> Result<(), String> {
     let clock = Instant::now();
     let bytes = std::fs::read(document).map_err(|error| format!("{document}: {error}"))?;
     let read = clock.elapsed();
-    let converted = convert(&bytes, &adapter)?;
+    let facts = option("--facts")
+        .map(|file| std::fs::read_to_string(file).map_err(|error| format!("{file}: {error}")))
+        .transpose()?;
+    let supplied = facts.as_deref().map(|turtle| Supplied {
+        iri: "urn:cascade:facts",
+        turtle,
+    });
+    let converted = convert(&bytes, &adapter, supplied)?;
 
     let clock = Instant::now();
     let mut rows: Vec<String> = converted

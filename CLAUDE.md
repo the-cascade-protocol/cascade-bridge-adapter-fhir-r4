@@ -5,10 +5,14 @@ Dependencies point one way: an adapter knows about the specification, and the
 specification knows nothing about any adapter.
 ## The rules
 
-- **No code but the small tests.** Markdown, JSON, JSON-LD, YAML, Turtle, SPARQL,
-  and in `tests/` one `<kind>.test.mjs` per kind of record, run by `node --test` on
-  the Node host's `small-tests.mjs`. An adapter is data; the thing that runs it is a
-  Bridge. If something else seems to need code, it is a finding for the specification.
+- **A table first; code only for what a table cannot say.** A kind of record is a table in
+  `tables/`: each row a path, a predicate and a rule by name. A rule the converter's shared ones
+  do not cover is Rust in `crates/adapter`, with its vectors in `vectors/` written from the
+  rule's sentence. The converter itself is `crates/convert` of cascade-bridge-rs and knows
+  nothing of FHIR.
+- **The SPARQL mappings stay until the tables pass their tests.** `in/`, the crate and
+  `tests/<kind>.test.mjs` are today's adapter. The same tests run on the table converter
+  through `crates/wasm/small-tests-here.mjs`.
 - **A change that carries a field adds its line to `vocab/fhir-carried.txt` and a small test whose name
   starts with that line; `compatibility.json` names the engines and the runtime that must pass the adapter, and CI runs
   those.**

@@ -23,7 +23,7 @@ const A_CONDITION: &str =
 fn conditions(entries: Value) -> (String, Vec<String>) {
     let adapter = FhirR4::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
     let bundle = json!({ "resourceType": "Bundle", "entry": entries }).to_string();
-    let converted = convert(bundle.as_bytes(), &adapter).unwrap();
+    let converted = convert(bundle.as_bytes(), &adapter, None).unwrap();
     let records = converted
         .graph
         .lines()
@@ -97,19 +97,23 @@ fn a_contained_resource_with_no_id_is_named_by_its_own_place() {
 }
 
 #[test]
-fn a_contained_record_and_its_container_both_arrive_at_the_containers_entry() {
+fn a_container_arrives_at_its_entry_and_what_it_contains_at_its_own_place_in_it() {
     let adapter = FhirR4::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
     let bundle = json!({ "resourceType": "Bundle", "entry": [
         { "resource": { "resourceType": "Basic" } },
         { "resource": { "resourceType": "Condition", "contained": [{ "resourceType": "Condition", "id": "c1" }] } },
     ] })
     .to_string();
-    let converted = convert(bundle.as_bytes(), &adapter).unwrap();
-    let selectors: Vec<&str> = converted
+    let converted = convert(bundle.as_bytes(), &adapter, None).unwrap();
+    let mut selectors: Vec<&str> = converted
         .graph
         .lines()
         .filter_map(|line| line.split_once("<http://www.w3.org/1999/02/22-rdf-syntax-ns#value> "))
         .map(|(_, selector)| selector)
         .collect();
-    assert_eq!(selectors, ["\"/entry/1\" .", "\"/entry/1\" ."]);
+    selectors.sort_unstable();
+    assert_eq!(
+        selectors,
+        ["\"/entry/1\" .", "\"/entry/1/resource/contained/0\" ."]
+    );
 }

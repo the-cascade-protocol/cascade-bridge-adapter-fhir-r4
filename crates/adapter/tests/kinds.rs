@@ -24,7 +24,7 @@ fn loinc(code: &str) -> Value {
 fn converted(observation: Value) -> (usize, usize) {
     let adapter = FhirR4::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
     let bundle = json!({ "resourceType": "Bundle", "entry": [{ "resource": observation }] });
-    let result = convert(bundle.to_string().as_bytes(), &adapter).unwrap();
+    let result = convert(bundle.to_string().as_bytes(), &adapter, None).unwrap();
     (result.records, result.findings.len())
 }
 

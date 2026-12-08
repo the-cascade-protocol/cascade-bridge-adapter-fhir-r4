@@ -50,3 +50,51 @@
   given: { subject: { reference: see the chart } }
   findings:
     - { at: /subject/reference, gap: fhirr4:referenceNotToAPatient, holding: '"see the chart"' }
+
+# The names below are the vocabulary's RecordFromServerNamingRule for the server, "Patient" and
+# the id, worked out by hand.
+
+- name: Patient and an id names the Patient of that id on the server the document came from
+  row: { path: $.subject.reference, predicate: ex:patient, rule: patient-reference }
+  given: { subject: { reference: Patient/p1 } }
+  facts: '<https://ns.cascadeprotocol.org/bridge/v1-draft#thisDocument> <https://ns.cascadeprotocol.org/cascade#serverBaseUrl> "https://Shop.example/r4/" .'
+  writes:
+    - version ex:patient <urn:uuid:0ea7e2af-046b-87d5-904d-8e2e440c1fe6>
+
+- name: the history part of a reference is not read
+  row: { path: $.subject.reference, predicate: ex:patient, rule: patient-reference }
+  given: { subject: { reference: Patient/p1/_history/3 } }
+  facts: '<https://ns.cascadeprotocol.org/bridge/v1-draft#thisDocument> <https://ns.cascadeprotocol.org/cascade#serverBaseUrl> "https://shop.example/r4" .'
+  writes:
+    - version ex:patient <urn:uuid:0ea7e2af-046b-87d5-904d-8e2e440c1fe6>
+
+- name: Patient and an id with no server named writes nothing and is reported as without a server
+  row: { path: $.subject.reference, predicate: ex:patient, rule: patient-reference }
+  given: { subject: { reference: Patient/p1 } }
+  findings:
+    - { at: /subject/reference, gap: fhirr4:referenceWithoutServer, holding: '"Patient/p1"' }
+
+- name: an absolute URL names the Patient on the server before it, whatever server the document came from
+  row: { path: $.subject.reference, predicate: ex:patient, rule: patient-reference }
+  given: { subject: { reference: "HTTPS://Other.Example:8443/fhir/Patient/p1" } }
+  facts: '<https://ns.cascadeprotocol.org/bridge/v1-draft#thisDocument> <https://ns.cascadeprotocol.org/cascade#serverBaseUrl> "https://shop.example/r4" .'
+  writes:
+    - version ex:patient <urn:uuid:ef481f56-b6ca-83cf-9fdf-b741d5a16946>
+
+- name: an absolute URL's default port is dropped
+  row: { path: $.subject.reference, predicate: ex:patient, rule: patient-reference }
+  given: { subject: { reference: "https://shop.example:443/r4/Patient/p1" } }
+  writes:
+    - version ex:patient <urn:uuid:0ea7e2af-046b-87d5-904d-8e2e440c1fe6>
+
+- name: an absolute URL whose base carries userinfo is refused
+  row: { path: $.subject.reference, predicate: ex:patient, rule: patient-reference }
+  given: { subject: { reference: "https://user:secret@shop.example/r4/Patient/p1" } }
+  findings:
+    - { at: /subject/reference, gap: fhirr4:referenceBaseRefused, holding: '"https://user:secret@shop.example/r4/Patient/p1"' }
+
+- name: an absolute URL whose base has a dot segment is refused
+  row: { path: $.subject.reference, predicate: ex:patient, rule: patient-reference }
+  given: { subject: { reference: "https://shop.example/a/../r4/Patient/p1" } }
+  findings:
+    - { at: /subject/reference, gap: fhirr4:referenceBaseRefused, holding: '"https://shop.example/a/../r4/Patient/p1"' }

@@ -1,10 +1,12 @@
-//! The FHIR R4 adapter: its tables, which resources of a Bundle are records, and the rules FHIR
+//! The FHIR R4 adapter: its tables, which resources of a document are records, and the rules FHIR
 //! alone needs.
 
 mod observation;
 mod rules;
 
-use cascade_convert::{notations, record_name, Adapter, CodeSystems, Held, Index, Record, Table};
+use cascade_convert::{
+    notations, record_name, Adapter, CodeSystems, Held, Index, Record, Release, Source, Table,
+};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
@@ -20,6 +22,9 @@ pub(crate) const FROM_DOCUMENT: &str =
     "https://ns.cascadeprotocol.org/cascade#RecordFromDocumentNamingRule";
 const CODE_SYSTEMS: &str = "vocab/fhir-code-systems.ttl";
 const VITAL_SIGNS: &str = "vocab/fhir-vital-signs.ttl";
+pub(crate) const FROM_SERVER: &str =
+    "https://ns.cascadeprotocol.org/cascade#RecordFromServerNamingRule";
+const FORMAT_VERSION: &str = "https://ns.cascadeprotocol.org/cascade#sourceFormatVersion";
 const CONTAINED: &str = "https://ns.cascadeprotocol.org/cascade#ContainedRecordNamingRule";
 
 pub struct FhirR4 {
@@ -129,75 +134,153 @@ fn text<'d>(of: &'d Value, name: &str) -> Option<&'d str> {
     of.get(name).and_then(Value::as_str)
 }
 
+/// One resource at the top of the document: a Bundle entry's, or the document itself.
+struct Top<'d> {
+    selector: String,
+    /// From the selector to the resource.
+    step: &'static str,
+    envelope: &'d Value,
+    resource: &'d Value,
+}
+
+/// The resources a resource contains, each with its step from it. FHIR writes them as a list; a
+/// source that writes them as an object is read by its member names.
+fn contained(resource: &Value) -> Vec<(String, &Value)> {
+    match resource.get("contained") {
+        Some(Value::Array(list)) => list
+            .iter()
+            .enumerate()
+            .map(|(place, held)| (format!("/contained/{place}"), held))
+            .collect(),
+        Some(Value::Object(members)) => members
+            .iter()
+            .map(|(name, held)| (format!("/contained/{name}"), held))
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
 impl Adapter for FhirR4 {
     fn accepts(&self, document: &Value) -> bool {
-        text(document, "resourceType") == Some("Bundle")
+        text(document, "resourceType").is_some()
     }
 
-    /// Each Bundle entry's resource of a kind a table is from, and each such resource it contains.
-    /// A record is named by where it stands in the document; a contained one that has an id, by
-    /// its container's name and source version.
+    /// The document is a Bundle, each entry's resource at the top, or one resource. A record is
+    /// each top resource of a kind a table is from, and each such resource one contains.
+    ///
+    /// A top resource is named by the server it came from, its type and its id, where the caller
+    /// says which server, the resource has an id, its entry's `fullUrl` is not a `urn:uuid:`, and
+    /// no other top resource has its type and id; otherwise by where it stands in the document. A
+    /// contained resource that has an id is named by its container's name and source version; one
+    /// without, by where it stands.
+    ///
+    /// A document its caller says is of another FHIR version than 4.0 has no records.
     fn records<'d>(
         &self,
         document: &'d Value,
-        named: &str,
+        source: &Source,
         not_built: &mut BTreeMap<String, usize>,
     ) -> (Vec<Record<'d>>, Index<'d>) {
         let mut index = Index::default();
         let mut records = Vec::new();
-        let entries = match document.get("entry") {
-            Some(Value::Array(entries)) => entries.as_slice(),
-            _ => &[],
-        };
-        for (place, entry) in entries.iter().enumerate() {
-            let Some(resource) = entry.get("resource") else {
-                continue;
+        if source
+            .facts
+            .of_the_document(FORMAT_VERSION)
+            .any(|stated| !stated.starts_with("4.0."))
+        {
+            return (records, index);
+        }
+        let tops: Vec<Top> = if text(document, "resourceType") == Some("Bundle") {
+            let entries = match document.get("entry") {
+                Some(Value::Array(entries)) => entries.as_slice(),
+                _ => &[],
             };
-            let Some(resource_type) = text(resource, "resourceType") else {
-                continue;
-            };
-            let selector = format!("/entry/{place}");
-            index.hold(Held {
-                selector: selector.clone(),
-                resource_type,
-                id: text(resource, "id"),
-                url: text(entry, "fullUrl"),
-            });
-            let name = || record_name(FROM_DOCUMENT, &[named, &selector]);
-            if let Some(Value::Array(contained)) = resource.get("contained") {
-                for (inside, held) in contained.iter().enumerate() {
-                    let Some(table) = self.table_of(held, not_built) else {
-                        continue;
-                    };
-                    let step = format!("/resource/contained/{inside}");
-                    let meta = resource.get("meta");
-                    let version = meta
-                        .and_then(|meta| text(meta, "versionId"))
-                        .filter(|version| !version.is_empty())
-                        .or_else(|| meta.and_then(|meta| text(meta, "lastUpdated")))
-                        .unwrap_or_default();
-                    let record = self.named(table, || match text(held, "id") {
-                        Some(id) => record_name(CONTAINED, &[&name(), version, id]),
-                        None => record_name(FROM_DOCUMENT, &[named, &format!("{selector}{step}")]),
-                    });
-                    records.push(Record {
-                        table,
-                        name: record,
-                        selector: selector.clone(),
-                        step,
+            entries
+                .iter()
+                .enumerate()
+                .filter_map(|(place, entry)| {
+                    Some(Top {
+                        selector: format!("/entry/{place}"),
+                        step: "/resource",
                         envelope: entry,
-                        resource: held,
-                    });
-                }
+                        resource: entry.get("resource")?,
+                    })
+                })
+                .collect()
+        } else {
+            vec![Top {
+                selector: String::new(),
+                step: "",
+                envelope: document,
+                resource: document,
+            }]
+        };
+        for top in &tops {
+            if let Some(resource_type) = text(top.resource, "resourceType") {
+                index.hold(Held {
+                    selector: top.selector.clone(),
+                    resource_type,
+                    id: text(top.resource, "id"),
+                    url: text(top.envelope, "fullUrl"),
+                });
             }
-            if let Some(table) = self.table_of(resource, not_built) {
+        }
+        let server = source.facts.server();
+        for top in tops {
+            let Some(resource_type) = text(top.resource, "resourceType") else {
+                continue;
+            };
+            let served = server.zip(text(top.resource, "id")).filter(|(_, id)| {
+                !text(top.envelope, "fullUrl").is_some_and(|url| url.starts_with("urn:uuid:"))
+                    && index
+                        .of_type_and_id(resource_type, id)
+                        .all(|held| held.selector == top.selector)
+            });
+            let name = || match served {
+                Some((server, id)) => record_name(FROM_SERVER, &[server, resource_type, id]),
+                None => record_name(FROM_DOCUMENT, &[source.name, &top.selector]),
+            };
+            let address = served.map(|(server, id)| format!("{server}/{resource_type}/{id}"));
+            for (inside, held) in contained(top.resource) {
+                let Some(table) = self.table_of(held, not_built) else {
+                    continue;
+                };
+                let step = format!("{}{inside}", top.step);
+                let place = format!("{}{step}", top.selector);
+                let meta = top.resource.get("meta");
+                let version = meta
+                    .and_then(|meta| text(meta, "versionId"))
+                    .filter(|version| !version.is_empty())
+                    .or_else(|| meta.and_then(|meta| text(meta, "lastUpdated")))
+                    .unwrap_or_default();
+                let id = text(held, "id");
+                records.push(Record {
+                    table,
+                    name: self.named(table, || match id {
+                        Some(id) => record_name(CONTAINED, &[&name(), version, id]),
+                        None => record_name(FROM_DOCUMENT, &[source.name, &place]),
+                    }),
+                    selector: top.selector.clone(),
+                    step,
+                    envelope: top.envelope,
+                    resource: held,
+                    place,
+                    address: address
+                        .as_ref()
+                        .zip(id)
+                        .map(|(address, id)| format!("{address}#{id}")),
+                });
+            }
+            if let Some(table) = self.table_of(top.resource, not_built) {
                 records.push(Record {
                     table,
                     name: self.named(table, name),
-                    selector: selector.clone(),
-                    step: "/resource".to_owned(),
-                    envelope: entry,
-                    resource,
+                    place: top.selector.clone(),
+                    selector: top.selector,
+                    step: top.step.to_owned(),
+                    envelope: top.envelope,
+                    resource: top.resource,
+                    address,
                 });
             }
         }
@@ -210,5 +293,12 @@ impl Adapter for FhirR4 {
 
     fn codes(&self) -> &CodeSystems {
         &self.codes
+    }
+
+    fn release(&self) -> Release {
+        Release {
+            label: "fhir-r4".to_owned(),
+            version: env!("CARGO_PKG_VERSION").to_owned(),
+        }
     }
 }

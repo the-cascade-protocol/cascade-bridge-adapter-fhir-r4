@@ -3,7 +3,7 @@
 #[cfg(target_arch = "wasm32")]
 mod allocator;
 
-use cascade_convert::convert;
+use cascade_convert::{convert, Supplied};
 use js_sys::{Array, Map, Object, Reflect, Uint8Array};
 use std::collections::BTreeMap;
 use wasm_bindgen::prelude::*;
@@ -81,9 +81,14 @@ impl FhirR4 {
             .map_err(failed)
     }
 
-    /// Converts one document.
-    pub fn convert(&self, document: &[u8]) -> Result<Conversion, JsError> {
-        let converted = convert(document, &self.0).map_err(failed)?;
+    /// Converts one document. `facts` is what the caller says of it beside its octets, as Turtle
+    /// about `bridge:thisDocument` and `bridge:thisImport`.
+    pub fn convert(&self, document: &[u8], facts: Option<String>) -> Result<Conversion, JsError> {
+        let supplied = facts.as_deref().map(|turtle| Supplied {
+            iri: "urn:cascade:facts",
+            turtle,
+        });
+        let converted = convert(document, &self.0, supplied).map_err(failed)?;
         let findings = Array::new();
         for finding in &converted.findings {
             let row = Object::new();
