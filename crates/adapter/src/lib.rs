@@ -5,10 +5,12 @@ mod genomics;
 mod medication;
 mod observation;
 mod organization;
+mod quantity;
 mod reference;
 mod report;
 mod rules;
 
+use cascade_convert::rules::{items, member};
 use cascade_convert::schema::JsonSchema;
 use cascade_convert::{
     exact_matches, notations, record_name, Adapter, CodeSystems, Finding, Held, Index, Record,
@@ -181,6 +183,35 @@ pub(crate) fn other_versions<'a>(source: &Source<'a>) -> impl Iterator<Item = &'
         .facts
         .of_the_document(FORMAT_VERSION)
         .filter(|stated| !stated.starts_with("4.0."))
+}
+
+pub(crate) const LOINC: &str = "http://loinc.org";
+pub(crate) const SNOMED: &str = "http://snomed.info/sct";
+pub(crate) const UCUM: &str = "http://unitsofmeasure.org";
+pub(crate) const GENOMICS: &str =
+    "http://hl7.org/fhir/uv/genomics-reporting/CodeSystem/tbd-codes-cs";
+pub(crate) const XSD_DECIMAL: &str = "http://www.w3.org/2001/XMLSchema#decimal";
+pub(crate) const ATTRIBUTED_TO: &str = "http://www.w3.org/ns/prov#wasAttributedTo";
+pub(crate) const ORGANIZATION_NAMING: &str =
+    "https://ns.cascadeprotocol.org/cascade#OrganizationNamingRule";
+/// The comparators a Quantity may carry.
+pub(crate) const COMPARATORS: [&str; 4] = ["<", "<=", ">=", ">"];
+/// The whitespace FHIR's string rules name.
+pub(crate) const SPACE: [char; 4] = [' ', '\t', '\n', '\r'];
+
+/// The codings of a resource's CodeableConcept, by the concept's name.
+pub(crate) fn codings<'v>(of: &'v Value, concept: &str) -> &'v [Value] {
+    items(member(of, concept).and_then(|concept| member(concept, "coding")))
+}
+
+/// Whether a coding is this code of this system.
+pub(crate) fn is(coding: &Value, system: &str, code: &str) -> bool {
+    text(coding, "system") == Some(system) && text(coding, "code") == Some(code)
+}
+
+/// The code of a CodeableConcept's first coding.
+pub(crate) fn first_code(concept: &Value) -> Option<&Value> {
+    member(items(member(concept, "coding")).first()?, "code")
 }
 
 pub(crate) fn regex(pattern: &str) -> regex::Regex {

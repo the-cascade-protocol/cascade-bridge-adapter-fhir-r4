@@ -6,7 +6,10 @@
 //! id, which only the document gives it.
 
 use crate::reference::{self, Written};
-use crate::{contained, regex, report::organization_name, text};
+use crate::rules::{carried_identifier, identifier_type, NPI, NPI_OID, RFC_3986};
+use crate::{
+    contained, genomics, regex, report::organization_name, text, ATTRIBUTED_TO, ORGANIZATION_NAMING,
+};
 use cascade_convert::rules::{items, member};
 use cascade_convert::term;
 use cascade_convert::{record_name, Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
@@ -17,20 +20,13 @@ use std::sync::LazyLock;
 
 pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
-        "organization-identifier" => Identifier::make,
         "postal-address" => PostalAddress::make,
         "document-roles" => DocumentRoles::make,
         "duplicate-organization" => Duplicate::make,
-        "not-mapped" => NotMapped::make,
         _ => return None,
     })
 }
 
-const NAMING: &str = "https://ns.cascadeprotocol.org/cascade#OrganizationNamingRule";
-const NPI_OID: &str = "urn:oid:2.16.840.1.113883.4.6";
-const NPI: &str = "http://hl7.org/fhir/sid/us-npi";
-const RFC_3986: &str = "urn:ietf:rfc:3986";
-const GENOMICS: &str = "http://hl7.org/fhir/uv/genomics-reporting/CodeSystem/tbd-codes-cs";
 const CUSTODIAN: &str = "https://ns.cascadeprotocol.org/cascade#CustodianRole";
 const AUTHOR: &str = "https://ns.cascadeprotocol.org/cascade#AuthorRole";
 
@@ -39,15 +35,6 @@ static UUID: LazyLock<Regex> = LazyLock::new(|| {
     regex(r"^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
 });
 
-/// An identifier's system as it types the value: the NPI's OID is the NPI's URI.
-fn kept_system(system: &str) -> &str {
-    if system == NPI_OID {
-        NPI
-    } else {
-        system
-    }
-}
-
 /// The identifier an Organization a document names is named by: of its identifiers that are an
 /// NPI, or whose system is an OID or a UUID, or a URI that is one, the NPI, else the least by
 /// system, then value, so the order they are listed in never changes it.
@@ -55,7 +42,8 @@ fn naming_identifier(organization: &Value) -> Option<(String, String)> {
     items(member(organization, "identifier"))
         .iter()
         .filter_map(|identifier| {
-            let system = kept_system(text(identifier, "system")?);
+            let system = identifier_type(text(identifier, "system")?);
+            let system = system.as_str();
             let value = text(identifier, "value").filter(|value| !value.is_empty())?;
             let names = system == NPI
                 || OID.is_match(system)
@@ -91,12 +79,6 @@ fn address(postal: &Value) -> Option<String> {
     (!joined.is_empty()).then_some(joined)
 }
 
-/// An identifier with a value as it is carried: the value, and the system that types it.
-fn identifier(identifier: &Value) -> Option<(Option<&str>, &str)> {
-    let value = text(identifier, "value").filter(|value| !value.is_empty())?;
-    Some((text(identifier, "system").map(kept_system), value))
-}
-
 /// What an Organization's version would carry, an item at a time.
 fn content(organization: &Value) -> BTreeSet<String> {
     let name = text(organization, "name")
@@ -104,8 +86,8 @@ fn content(organization: &Value) -> BTreeSet<String> {
         .map(|name| format!("name {name}"));
     let identifiers = items(member(organization, "identifier"))
         .iter()
-        .filter_map(identifier)
-        .map(|(system, value)| format!("identifier {} {value}", system.unwrap_or_default()));
+        .filter_map(carried_identifier)
+        .map(|identifier| format!("identifier {identifier}"));
     let addresses = items(member(organization, "address"))
         .iter()
         .filter_map(address)
@@ -212,7 +194,7 @@ impl<'d> Organizations<'d> {
                         self.refer(author, &container, Some(AUTHOR));
                     }
                 }
-                Some("Observation") if is_diagnostic_implication(held) => {
+                Some("Observation") if genomics::kind(held) == Some("interpretation") => {
                     for performer in items(member(held, "performer")) {
                         self.refer(performer, &container, None);
                     }
@@ -328,10 +310,10 @@ impl<'d> Organizations<'d> {
             let carried = content(self.found[kept].resource);
             for at in &members {
                 let found = &self.found[*at];
-                names.insert(*at, record_name(NAMING, &[&system, &value]));
+                names.insert(*at, record_name(ORGANIZATION_NAMING, &[&system, &value]));
                 let is = if *at == kept {
                     Standing::Named {
-                        name: record_name(NAMING, &[&system, &value]),
+                        name: record_name(ORGANIZATION_NAMING, &[&system, &value]),
                         roles: roles_of(&|named| members.contains(&named)),
                     }
                 } else {
@@ -395,49 +377,10 @@ impl Standings {
     }
 }
 
-fn is_diagnostic_implication(observation: &Value) -> bool {
-    items(member(observation, "code").and_then(|code| member(code, "coding")))
-        .iter()
-        .any(|coding| {
-            text(coding, "system") == Some(GENOMICS)
-                && text(coding, "code") == Some("diagnostic-implication")
-        })
-}
-
 /// What the document says of the record's Organization.
 fn standing<'a>(ctx: &'a Ctx) -> Option<&'a Standing> {
     let place = format!("{}{}", ctx.record.selector, ctx.record.step);
     ctx.index.kept::<Standings>()?.at(&place)
-}
-
-/// **organization-identifier.** An identifier with a value, as the value typed by its system,
-/// the NPI's OID as the NPI's URI; with no system, a plain string.
-struct Identifier {
-    predicate: String,
-}
-
-impl Identifier {
-    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        Ok(Box::new(Identifier {
-            predicate: row.predicate()?,
-        }))
-    }
-}
-
-impl Rule for Identifier {
-    fn reads(&self) -> Reads<'_> {
-        Reads::Members(&["system", "value"])
-    }
-
-    fn apply<'t>(&'t self, value: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        match identifier(value) {
-            Some((Some(system), value)) if term::is_iri(system) => {
-                out.write(&self.predicate, term::typed(value, system));
-            }
-            Some((None, value)) => out.write(&self.predicate, term::text(value)),
-            _ => {}
-        }
-    }
 }
 
 /// **postal-address.** An address as text: its text, or else its first four lines, then city,
@@ -467,7 +410,6 @@ impl Rule for PostalAddress {
 }
 
 const GENERATED_BY: &str = "http://www.w3.org/ns/prov#wasGeneratedBy";
-const ATTRIBUTED_TO: &str = "http://www.w3.org/ns/prov#wasAttributedTo";
 const ASSOCIATION: &str = "http://www.w3.org/ns/prov#qualifiedAssociation";
 const AGENT: &str = "http://www.w3.org/ns/prov#agent";
 const HAD_ROLE: &str = "http://www.w3.org/ns/prov#hadRole";
@@ -536,24 +478,5 @@ impl Rule for Duplicate {
             let held = term::typed(value.as_str(), system.as_str());
             out.refuse(DUPLICATE, pointer, Some(held));
         }
-    }
-}
-
-const NOT_MAPPED: &str =
-    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#resourceTypeNotMapped";
-
-/// **not-mapped.** A resource the adapter makes no record of is reported whole, holding its type.
-struct NotMapped;
-
-impl NotMapped {
-    fn make(_: &mut Params) -> Result<Box<dyn Rule>, String> {
-        Ok(Box::new(NotMapped))
-    }
-}
-
-impl Rule for NotMapped {
-    fn apply<'t>(&'t self, resource: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        let kind = text(resource, "resourceType").map(term::text);
-        out.refuse(NOT_MAPPED, pointer, kind);
     }
 }

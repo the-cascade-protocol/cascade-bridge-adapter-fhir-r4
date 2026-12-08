@@ -1,5 +1,6 @@
 //! Which kind an Observation is, and what its result holds.
 
+use crate::{codings, is, quantity, COMPARATORS, LOINC, SNOMED};
 use cascade_convert::rules::{as_text, items, member, read_decimal};
 use cascade_convert::term;
 use cascade_convert::{literal, CodeSystems, Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
@@ -8,9 +9,6 @@ use serde_json::Value;
 /// The list of LOINC codes that are vital signs.
 pub(crate) const VITAL_SIGNS: &str = "vital-signs";
 
-const LOINC: &str = "http://loinc.org";
-const SNOMED: &str = "http://snomed.info/sct";
-const UCUM: &str = "http://unitsofmeasure.org";
 const CATEGORIES: &str = "http://terminology.hl7.org/CodeSystem/observation-category";
 
 const KIND: &str = "https://ns.cascadeprotocol.org/cascade#resultValueKind";
@@ -27,12 +25,6 @@ const NUMERATOR: &str = "https://ns.cascadeprotocol.org/cascade#resultRatioNumer
 const DENOMINATOR: &str = "https://ns.cascadeprotocol.org/cascade#resultRatioDenominator";
 const RANGE_LOW: &str = "https://ns.cascadeprotocol.org/cascade#resultValueRangeLow";
 const RANGE_HIGH: &str = "https://ns.cascadeprotocol.org/cascade#resultValueRangeHigh";
-const DECIMAL_VALUE: &str = "https://ns.cascadeprotocol.org/cascade#decimalValue";
-const WRITTEN_VALUE: &str = "https://ns.cascadeprotocol.org/cascade#writtenValue";
-const COMPARATOR: &str = "https://ns.cascadeprotocol.org/cascade#quantityComparator";
-const UCUM_UNIT: &str = "https://ns.cascadeprotocol.org/cascade#ucumUnit";
-const UNIT_TEXT: &str = "https://ns.cascadeprotocol.org/cascade#unitText";
-const XSD_DECIMAL: &str = "http://www.w3.org/2001/XMLSchema#decimal";
 const NUMBER_REFUSED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#labResultNumberRefused";
 const BOUND_WITH_COMPARATOR: &str =
@@ -42,7 +34,6 @@ const UNIT_OUTSIDE_UCUM: &str =
 const VALUE_CODE_REFUSED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#labResultValueCode";
 /// The comparators of a FHIR R4 Quantity.
-const COMPARATORS: [&str; 4] = ["<", "<=", ">=", ">"];
 
 pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
@@ -56,14 +47,6 @@ pub(crate) fn named(name: &str) -> Option<Make> {
 
 fn in_system(coding: &Value, system: &str) -> bool {
     member(coding, "system").and_then(Value::as_str) == Some(system)
-}
-
-fn is(coding: &Value, system: &str, code: &str) -> bool {
-    in_system(coding, system) && member(coding, "code").and_then(Value::as_str) == Some(code)
-}
-
-fn codings<'v>(resource: &'v Value, concept: &str) -> &'v [Value] {
-    items(member(resource, concept).and_then(|concept| member(concept, "coding")))
 }
 
 fn is_laboratory(resource: &Value) -> bool {
@@ -202,65 +185,47 @@ struct Place {
     at: &'static str,
 }
 
-const fn place(
-    holder: &'static str,
-    part: Option<&'static str>,
-    bound: bool,
-    role: &'static str,
-    link: &'static str,
-    at: &'static str,
-) -> Place {
-    Place {
-        holder,
-        part,
-        bound,
-        role,
-        link,
-        at,
-    }
-}
-
 const QUANTITIES: [Place; 5] = [
-    place(
-        "valueQuantity",
-        None,
-        false,
-        "value",
-        RESULT_QUANTITY,
-        "/valueQuantity",
-    ),
-    place(
-        "valueRatio",
-        Some("numerator"),
-        false,
-        "numerator",
-        NUMERATOR,
-        "/valueRatio/numerator",
-    ),
-    place(
-        "valueRatio",
-        Some("denominator"),
-        false,
-        "denominator",
-        DENOMINATOR,
-        "/valueRatio/denominator",
-    ),
-    place(
-        "valueRange",
-        Some("low"),
-        true,
-        "range-low",
-        RANGE_LOW,
-        "/valueRange/low",
-    ),
-    place(
-        "valueRange",
-        Some("high"),
-        true,
-        "range-high",
-        RANGE_HIGH,
-        "/valueRange/high",
-    ),
+    Place {
+        holder: "valueQuantity",
+        part: None,
+        bound: false,
+        role: "value",
+        link: RESULT_QUANTITY,
+        at: "/valueQuantity",
+    },
+    Place {
+        holder: "valueRatio",
+        part: Some("numerator"),
+        bound: false,
+        role: "numerator",
+        link: NUMERATOR,
+        at: "/valueRatio/numerator",
+    },
+    Place {
+        holder: "valueRatio",
+        part: Some("denominator"),
+        bound: false,
+        role: "denominator",
+        link: DENOMINATOR,
+        at: "/valueRatio/denominator",
+    },
+    Place {
+        holder: "valueRange",
+        part: Some("low"),
+        bound: true,
+        role: "range-low",
+        link: RANGE_LOW,
+        at: "/valueRange/low",
+    },
+    Place {
+        holder: "valueRange",
+        part: Some("high"),
+        bound: true,
+        role: "range-high",
+        link: RANGE_HIGH,
+        at: "/valueRange/high",
+    },
 ];
 
 fn numbers(resource: &Value) -> Vec<Number<'_>> {
@@ -294,10 +259,7 @@ fn numbers(resource: &Value) -> Vec<Number<'_>> {
 
 /// A refused value's numbers as the source wrote them.
 fn as_written(resource: &Value) -> Option<String> {
-    let value = |of: Option<&Value>| {
-        of.and_then(|quantity| member(quantity, "value"))
-            .and_then(as_text)
-    };
+    let value = |of: Option<&Value>| of.and_then(quantity::written);
     if let Some(quantity) = member(resource, "valueQuantity") {
         let comparator = member(quantity, "comparator")
             .and_then(as_text)
@@ -312,23 +274,7 @@ fn as_written(resource: &Value) -> Option<String> {
         return Some(format!("{}:{}", part("numerator"), part("denominator")));
     }
     let range = member(resource, "valueRange")?;
-    let (low, high) = (member(range, "low"), member(range, "high"));
-    let bounds = match (value(low), value(high)) {
-        (Some(low), Some(high)) => format!("{low}-{high}"),
-        (Some(low), None) => format!(">={low}"),
-        (None, Some(high)) => format!("<={high}"),
-        (None, None) => return None,
-    };
-    let unit = |of: Option<&Value>| {
-        value(of)
-            .and(of)
-            .and_then(|quantity| member(quantity, "unit"))
-            .and_then(as_text)
-    };
-    Some(match unit(low).or_else(|| unit(high)) {
-        Some(unit) => format!("{bounds} {unit}"),
-        None => bounds,
-    })
+    quantity::bounds_as_written(member(range, "low"), member(range, "high"))
 }
 
 /// **lab-value.** A result's value is of one of five kinds: a valueQuantity or a valueInteger is
@@ -460,31 +406,21 @@ impl Rule for LabValue {
             let decimal = number.written.as_deref().and_then(read_decimal);
             let comparator = number.comparator();
             let unit_code = member(number.quantity, "code");
-            let ucum = unit_code.filter(|_| in_system(number.quantity, UCUM));
-            if let (false, Some(decimal)) = (refused, &decimal) {
-                let node = || Subject::Node(number.role.to_owned());
+            let ucum = quantity::ucum(number.quantity);
+            if let (false, Some(written), Some(decimal)) = (refused, &number.written, &decimal) {
                 out.write_on(
                     Subject::Version,
                     number.link,
                     Object::Node(number.role.to_owned()),
                 );
-                out.write_on(
-                    node(),
-                    DECIMAL_VALUE,
-                    term::typed(decimal.as_str(), XSD_DECIMAL),
+                quantity::write(
+                    number.role,
+                    number.quantity,
+                    written,
+                    decimal,
+                    comparator.as_deref(),
+                    out,
                 );
-                if let Some(written) = &number.written {
-                    out.write_on(node(), WRITTEN_VALUE, term::text(written.as_str()));
-                }
-                if let Some(comparator) = &comparator {
-                    out.write_on(node(), COMPARATOR, term::text(comparator.as_str()));
-                }
-                if let Some(unit) = ucum.and_then(literal) {
-                    out.write_on(node(), UCUM_UNIT, unit);
-                }
-                if let Some(unit) = member(number.quantity, "unit").and_then(literal) {
-                    out.write_on(node(), UNIT_TEXT, unit);
-                }
             }
             let Some(place) = number.place else {
                 continue;
@@ -574,11 +510,7 @@ impl Rule for ReferenceRange {
                 ranges.len() == 1
             }
         };
-        let written = |quantity: Option<&Value>| {
-            quantity
-                .and_then(|quantity| member(quantity, "value"))
-                .and_then(as_text)
-        };
+        let written = |quantity: Option<&Value>| quantity.and_then(quantity::written);
         const SIDES: [(&str, &str, &str); 2] = [
             ("low", "reference-low", REFERENCE_LOW),
             ("high", "reference-high", REFERENCE_HIGH),
@@ -586,24 +518,9 @@ impl Rule for ReferenceRange {
 
         if let Some(first) = ranges.first() {
             let (low, high) = (member(first, "low"), member(first, "high"));
-            let text = member(first, "text").and_then(literal).or_else(|| {
-                let bounds = match (written(low), written(high)) {
-                    (Some(low), Some(high)) => format!("{low}-{high}"),
-                    (Some(low), None) => format!(">={low}"),
-                    (None, Some(high)) => format!("<={high}"),
-                    (None, None) => return None,
-                };
-                let unit = |of: Option<&Value>| {
-                    written(of)
-                        .and(of)
-                        .and_then(|quantity| member(quantity, "unit"))
-                        .and_then(as_text)
-                };
-                Some(term::text(match unit(low).or_else(|| unit(high)) {
-                    Some(unit) => format!("{bounds} {unit}"),
-                    None => bounds,
-                }))
-            });
+            let text = member(first, "text")
+                .and_then(literal)
+                .or_else(|| quantity::bounds_as_written(low, high).map(term::text));
             if let Some(text) = text {
                 out.write(RANGE_TEXT, text);
             }
@@ -637,29 +554,16 @@ impl Rule for ReferenceRange {
                 let decimal = number.as_deref().and_then(read_decimal);
                 let comparator = member(quantity, "comparator");
                 let unit_code = member(quantity, "code");
-                let ucum = unit_code.filter(|_| in_system(quantity, UCUM));
+                let ucum = quantity::ucum(quantity);
                 if let Some(number) = number.as_deref().filter(|_| !is_typed && !bounds_are_text) {
                     let held = Some(term::text(number));
                     out.refuse(RANGE_REPEATED, &format!("{at}/{side}/value"), held);
                 }
-                if let (true, None, Some(decimal)) = (is_typed && bounds_read, comparator, &decimal)
+                if let (true, None, Some(number), Some(decimal)) =
+                    (is_typed && bounds_read, comparator, &number, &decimal)
                 {
-                    let node = || Subject::Node(role.to_owned());
                     out.write_on(Subject::Version, link, Object::Node(role.to_owned()));
-                    out.write_on(
-                        node(),
-                        DECIMAL_VALUE,
-                        term::typed(decimal.as_str(), XSD_DECIMAL),
-                    );
-                    if let Some(number) = &number {
-                        out.write_on(node(), WRITTEN_VALUE, term::text(number.as_str()));
-                    }
-                    if let Some(unit) = ucum.and_then(literal) {
-                        out.write_on(node(), UCUM_UNIT, unit);
-                    }
-                    if let Some(unit) = member(quantity, "unit").and_then(literal) {
-                        out.write_on(node(), UNIT_TEXT, unit);
-                    }
+                    quantity::write(role, quantity, number, decimal, None, out);
                 }
                 if let (Some(number), None) = (&number, &decimal) {
                     let held = Some(term::text(number.as_str()));

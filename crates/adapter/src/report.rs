@@ -2,7 +2,7 @@
 //! a report names, and the organization one is attributed to.
 
 use crate::reference::{self, Written};
-use crate::{observation, regex, text};
+use crate::{first_code, observation, regex, text, ATTRIBUTED_TO, ORGANIZATION_NAMING, SPACE};
 use cascade_convert::rules::{items, member, names_text, text_from_base64};
 use cascade_convert::term;
 use cascade_convert::{literal, record_name, Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
@@ -61,8 +61,6 @@ static SPACES: LazyLock<Regex> = LazyLock::new(|| regex("[ \t\r\u{a0}]+"));
 static AROUND_BREAK: LazyLock<Regex> = LazyLock::new(|| regex(" ?\n ?"));
 static BREAKS: LazyLock<Regex> = LazyLock::new(|| regex("\n+"));
 static ENDS: LazyLock<Regex> = LazyLock::new(|| regex("^\n|\n$|^ | $"));
-
-const SPACE: [char; 4] = [' ', '\t', '\n', '\r'];
 
 fn is_blank(text: &str) -> bool {
     text.chars().all(|character| SPACE.contains(&character))
@@ -274,8 +272,6 @@ impl Rule for ReportResult {
     }
 }
 
-const ORGANIZATION_NAMING: &str = "https://ns.cascadeprotocol.org/cascade#OrganizationNamingRule";
-const ATTRIBUTED_TO: &str = "http://www.w3.org/ns/prov#wasAttributedTo";
 const ONLY_ONE_ORGANIZATION: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#performerCarriedOnlyAsOneOrganizationRecord";
 
@@ -399,11 +395,6 @@ impl Rule for NotANote {
             out.refuse(NARRATIVE, &at, Some(div_path(ctx)));
         }
     }
-}
-
-/// The code of a CodeableConcept's first coding.
-fn first_code(concept: &Value) -> Option<&Value> {
-    member(items(member(concept, "coding")).first()?, "code")
 }
 
 /// **first-code-or-text.** Nothing is written; a CodeableConcept is reported under the row's

@@ -342,8 +342,9 @@ impl Rule for RecordReference {
     }
 }
 
-const NPI_OID: &str = "urn:oid:2.16.840.1.113883.4.6";
-const NPI: &str = "http://hl7.org/fhir/sid/us-npi";
+pub(crate) const NPI_OID: &str = "urn:oid:2.16.840.1.113883.4.6";
+pub(crate) const NPI: &str = "http://hl7.org/fhir/sid/us-npi";
+pub(crate) const RFC_3986: &str = "urn:ietf:rfc:3986";
 static ABSOLUTE_URI: LazyLock<Regex> = LazyLock::new(|| regex(r"^[A-Za-z][A-Za-z0-9+.-]*:"));
 
 /// A text beginning `prefix`, in any case, with the prefix in lower case.
@@ -366,11 +367,30 @@ pub(crate) fn identifier_type(system: &str) -> String {
     }
 }
 
-/// **business-identifier.** An identifier with a value, as the value typed by its system: a
-/// `urn:oid:` system in lower case, a `urn:uuid:` one wholly so, and the NPI's OID as the NPI's
-/// URI. A value of the system `urn:ietf:rfc:3986` that is a `urn:uuid:` is in lower case, and
-/// one that is a `urn:oid:` has that in lower case. With no system, or one that is no absolute
-/// URI, the value is a plain string; a system no IRI may be gives nothing.
+/// An identifier with a value, as it is carried: the value typed by its system. A `urn:oid:`
+/// system is in lower case, a `urn:uuid:` one wholly so, and the NPI's OID is the NPI's URI. A
+/// value of the system `urn:ietf:rfc:3986` that is a `urn:uuid:` is in lower case, and one that
+/// is a `urn:oid:` has that in lower case. With no system, or one that is no absolute URI, the
+/// value is a plain string; a system no IRI may be gives nothing.
+pub(crate) fn carried_identifier(identifier: &Value) -> Option<Term> {
+    let value = text(identifier, "value").filter(|value| !value.is_empty())?;
+    let Some(system) = text(identifier, "system").filter(|system| ABSOLUTE_URI.is_match(system))
+    else {
+        return Some(term::text(value));
+    };
+    let text = if system == RFC_3986 {
+        folded_prefix(value, "urn:uuid:")
+            .map(|uuid| uuid.to_lowercase())
+            .or_else(|| folded_prefix(value, "urn:oid:"))
+            .unwrap_or_else(|| value.to_owned())
+    } else {
+        value.to_owned()
+    };
+    let datatype = identifier_type(system);
+    term::is_iri(&datatype).then(|| term::typed(text, datatype))
+}
+
+/// **business-identifier.** An identifier with a value, as [`carried_identifier`] writes it.
 struct BusinessIdentifier {
     predicate: String,
 }
@@ -389,30 +409,8 @@ impl Rule for BusinessIdentifier {
     }
 
     fn apply<'t>(&'t self, identifier: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        let Some(value) = member(identifier, "value")
-            .and_then(Value::as_str)
-            .filter(|value| !value.is_empty())
-        else {
-            return;
-        };
-        let system = member(identifier, "system")
-            .and_then(Value::as_str)
-            .filter(|system| ABSOLUTE_URI.is_match(system));
-        let Some(system) = system else {
-            out.write(&self.predicate, term::text(value));
-            return;
-        };
-        let text = if system == "urn:ietf:rfc:3986" {
-            folded_prefix(value, "urn:uuid:")
-                .map(|uuid| uuid.to_lowercase())
-                .or_else(|| folded_prefix(value, "urn:oid:"))
-                .unwrap_or_else(|| value.to_owned())
-        } else {
-            value.to_owned()
-        };
-        let datatype = identifier_type(system);
-        if term::is_iri(&datatype) {
-            out.write(&self.predicate, term::typed(text, datatype));
+        if let Some(carried) = carried_identifier(identifier) {
+            out.write(&self.predicate, carried);
         }
     }
 }

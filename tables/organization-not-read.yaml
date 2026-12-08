@@ -4,4 +4,4 @@ kind: OrganizationNotRead
 from: { resourceType: Organization, when: not-read }
 
 rows:
-  - { rule: not-mapped }
+  - { rule: not-carried, with: { holding: resourceType }, gap: fhirr4:resourceTypeNotMapped }

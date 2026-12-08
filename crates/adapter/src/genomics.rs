@@ -3,7 +3,10 @@
 
 use crate::organization::Standings;
 use crate::reference::{self, Server, Written};
-use crate::{regex, text, FROM_DOCUMENT, FROM_SERVER};
+use crate::{
+    codings, first_code, is, regex, text, ATTRIBUTED_TO, FROM_DOCUMENT, FROM_SERVER, GENOMICS,
+    LOINC, SPACE,
+};
 use cascade_convert::rules::{items, member, read_date};
 use cascade_convert::term;
 use cascade_convert::{literal, record_name, Ctx, Make, Out, Params, Reads, Rule};
@@ -29,14 +32,12 @@ pub(crate) fn named(name: &str) -> Option<Make> {
 /// The map from a classification's LOINC answer, in lower case, to ACMG's term.
 pub(crate) const ACMG: &str = "acmg-classifications";
 
-const LOINC: &str = "http://loinc.org";
 const HGVS: &str = "http://varnomen.hgvs.org";
 const CLINVAR: &str = "http://www.ncbi.nlm.nih.gov/clinvar";
 const HGNC: [&str; 2] = [
     "http://www.genenames.org/geneId",
     "http://www.genenames.org",
 ];
-const GENOMICS: &str = "http://hl7.org/fhir/uv/genomics-reporting/CodeSystem/tbd-codes-cs";
 const HGVS_COMPONENT: &str = "48004-6";
 const CLINVAR_COMPONENT: &str = "81252-9";
 const GENE_COMPONENT: &str = "48018-6";
@@ -75,17 +76,7 @@ terms! { "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#":
     ONLY_ONE_ORGANIZATION = "performerCarriedOnlyAsOneOrganizationRecord";
 }
 
-const ATTRIBUTED_TO: &str = "http://www.w3.org/ns/prov#wasAttributedTo";
 const XSD_DATE: &str = "http://www.w3.org/2001/XMLSchema#date";
-const SPACE: [char; 4] = [' ', '\t', '\n', '\r'];
-
-fn codings<'v>(of: &'v Value, concept: &str) -> &'v [Value] {
-    items(member(of, concept).and_then(|concept| member(concept, "coding")))
-}
-
-fn is(coding: &Value, system: &str, code: &str) -> bool {
-    text(coding, "system") == Some(system) && text(coding, "code") == Some(code)
-}
 
 /// Whether a component's code has this LOINC code.
 fn is_component(component: &Value, code: &str) -> bool {
@@ -297,11 +288,6 @@ impl Rule for VariantComponents {
             }
         }
     }
-}
-
-/// The code of a CodeableConcept's first coding.
-fn first_code(concept: &Value) -> Option<&Value> {
-    member(items(member(concept, "coding")).first()?, "code")
 }
 
 /// **variant-not-present.** A Variant whose value is not Present is no record: each value it
@@ -721,7 +707,7 @@ impl Rule for InterpretingLab {
                 } else {
                     ""
                 };
-                let lab = standings.and_then(|standings| standings.named_by(&target, scope));
+                let lab = standings.and_then(|standings| standings.named_by(target, scope));
                 Some((place, written, lab))
             })
             .collect();

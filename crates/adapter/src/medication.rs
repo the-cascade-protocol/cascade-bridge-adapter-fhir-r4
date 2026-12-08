@@ -1,7 +1,7 @@
 //! The rules of a medication: a request, a statement of use, a dispense, and the Medication one
 //! of them names by reference.
 
-use crate::{contained, reference, text, top_of};
+use crate::{contained, quantity, reference, text, top_of, COMPARATORS, SNOMED, UCUM, XSD_DECIMAL};
 use cascade_convert::rules::{
     as_text, items, member, ndc_digits, read_date, read_decimal, read_whole_number,
 };
@@ -13,10 +13,7 @@ use std::collections::{HashMap, HashSet};
 const CASCADE: &str = "https://ns.cascadeprotocol.org/cascade#";
 const RXNORM: &str = "http://www.nlm.nih.gov/research/umls/rxnorm";
 const NDC: &str = "http://hl7.org/fhir/sid/ndc";
-const SNOMED: &str = "http://snomed.info/sct";
-const UCUM: &str = "http://unitsofmeasure.org";
 const COURSE: &str = "http://terminology.hl7.org/CodeSystem/medicationrequest-course-of-therapy";
-const XSD_DECIMAL: &str = "http://www.w3.org/2001/XMLSchema#decimal";
 const INTENTS: [&str; 8] = [
     "proposal",
     "plan",
@@ -28,67 +25,63 @@ const INTENTS: [&str; 8] = [
     "option",
 ];
 const TIME_UNITS: [&str; 7] = ["s", "min", "h", "d", "wk", "mo", "a"];
-const COMPARATORS: [&str; 4] = ["<", "<=", ">=", ">"];
 
-macro_rules! cascade {
-    ($($name:ident = $local:literal;)*) => {
-        $(const $name: &str = concat!("https://ns.cascadeprotocol.org/cascade#", $local);)*
-    };
-}
-macro_rules! gap {
-    ($($name:ident = $local:literal;)*) => {
-        $(const $name: &str =
-            concat!("https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#", $local);)*
-    };
-}
-
-cascade! {
-    PRESCRIBED_OR_REPORTED = "prescribedOrReported";
-    DRUG_NAME = "drugName";
-    RXNORM_CODE = "rxNormCode";
-    NDC_CODE = "ndcCode";
-    CODE_IN_OTHER_SYSTEM = "medicationCodeInOtherSystem";
-    USER_SELECTED_CODE = "userSelectedCode";
-    INTENT = "medicationRequestIntent";
-    COURSE_OF_THERAPY = "courseOfTherapyType";
-    STRUCTURED_DOSAGE = "structuredDosage";
-    DOSAGE_TEXT = "dosageInstructionText";
-    REPEAT_FREQUENCY = "dosageRepeatFrequency";
-    REPEAT_PERIOD = "dosageRepeatPeriod";
-    REPEAT_PERIOD_UNIT = "dosageRepeatPeriodUnit";
-    ROUTE_CODE = "dosageRouteCode";
-    ROUTE_CODE_IN_OTHER_SYSTEM = "dosageRouteCodeInOtherSystem";
-    BOUNDS_START = "dosageBoundsPeriodStart";
-    BOUNDS_END = "dosageBoundsPeriodEnd";
-    DOSE_QUANTITY = "dosageDoseQuantity";
-    EXPECTED_SUPPLY_DURATION = "expectedSupplyDuration";
-    DECIMAL_VALUE = "decimalValue";
-    WRITTEN_VALUE = "writtenValue";
-    COMPARATOR = "quantityComparator";
-    UCUM_UNIT = "ucumUnit";
-    UNIT_TEXT = "unitText";
-    PADDED_DATE_TIME = "paddedDateTime";
-    PADDED_DATE_TIME_PROPERTY = "paddedDateTimeProperty";
-    TIME_AS_WRITTEN = "timeAsWritten";
-}
-
-gap! {
-    REFERENCE_UNRESOLVED = "medicationReferenceUnresolved";
-    INTENT_NOT_MAPPED = "medicationRequestIntentNotMapped";
-    CODING_NOT_CARRIED = "codingNotCarried";
-    NDC_NOT_NORMALISED = "ndcNotNormalised";
-    USER_SELECTED_NOT_CARRIED = "userSelectedNotCarried";
-    RESOURCE_TYPE_NOT_MAPPED = "resourceTypeNotMapped";
-    COURSE_NOT_MAPPED = "courseOfTherapyTypeNotMapped";
-    DOSAGE_REPEATED = "medicationDosageRepeated";
-    NUMBER_NOT_CARRIED = "medicationNumberNotCarried";
-    PERIOD_UNIT_NOT_CARRIED = "dosageRepeatPeriodUnitNotCarried";
-    DATE_NOT_CARRIED = "dateNotCarried";
-    DOSE_QUANTITY_NOT_CARRIED = "doseQuantityNotCarried";
-    DOSE_UNIT_OUTSIDE_UCUM = "doseUnitCodeOutsideUcum";
-    SUPPLY_DURATION_NOT_CARRIED = "expectedSupplyDurationNotCarried";
-    SUPPLY_DURATION_BOUND = "expectedSupplyDurationBound";
-}
+const PRESCRIBED_OR_REPORTED: &str = "https://ns.cascadeprotocol.org/cascade#prescribedOrReported";
+const DRUG_NAME: &str = "https://ns.cascadeprotocol.org/cascade#drugName";
+const RXNORM_CODE: &str = "https://ns.cascadeprotocol.org/cascade#rxNormCode";
+const NDC_CODE: &str = "https://ns.cascadeprotocol.org/cascade#ndcCode";
+const CODE_IN_OTHER_SYSTEM: &str =
+    "https://ns.cascadeprotocol.org/cascade#medicationCodeInOtherSystem";
+const USER_SELECTED_CODE: &str = "https://ns.cascadeprotocol.org/cascade#userSelectedCode";
+const INTENT: &str = "https://ns.cascadeprotocol.org/cascade#medicationRequestIntent";
+const COURSE_OF_THERAPY: &str = "https://ns.cascadeprotocol.org/cascade#courseOfTherapyType";
+const STRUCTURED_DOSAGE: &str = "https://ns.cascadeprotocol.org/cascade#structuredDosage";
+const DOSAGE_TEXT: &str = "https://ns.cascadeprotocol.org/cascade#dosageInstructionText";
+const REPEAT_FREQUENCY: &str = "https://ns.cascadeprotocol.org/cascade#dosageRepeatFrequency";
+const REPEAT_PERIOD: &str = "https://ns.cascadeprotocol.org/cascade#dosageRepeatPeriod";
+const REPEAT_PERIOD_UNIT: &str = "https://ns.cascadeprotocol.org/cascade#dosageRepeatPeriodUnit";
+const ROUTE_CODE: &str = "https://ns.cascadeprotocol.org/cascade#dosageRouteCode";
+const ROUTE_CODE_IN_OTHER_SYSTEM: &str =
+    "https://ns.cascadeprotocol.org/cascade#dosageRouteCodeInOtherSystem";
+const BOUNDS_START: &str = "https://ns.cascadeprotocol.org/cascade#dosageBoundsPeriodStart";
+const BOUNDS_END: &str = "https://ns.cascadeprotocol.org/cascade#dosageBoundsPeriodEnd";
+const DOSE_QUANTITY: &str = "https://ns.cascadeprotocol.org/cascade#dosageDoseQuantity";
+const EXPECTED_SUPPLY_DURATION: &str =
+    "https://ns.cascadeprotocol.org/cascade#expectedSupplyDuration";
+const PADDED_DATE_TIME: &str = "https://ns.cascadeprotocol.org/cascade#paddedDateTime";
+const PADDED_DATE_TIME_PROPERTY: &str =
+    "https://ns.cascadeprotocol.org/cascade#paddedDateTimeProperty";
+const TIME_AS_WRITTEN: &str = "https://ns.cascadeprotocol.org/cascade#timeAsWritten";
+const REFERENCE_UNRESOLVED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#medicationReferenceUnresolved";
+const INTENT_NOT_MAPPED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#medicationRequestIntentNotMapped";
+const CODING_NOT_CARRIED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#codingNotCarried";
+const NDC_NOT_NORMALISED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#ndcNotNormalised";
+const USER_SELECTED_NOT_CARRIED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#userSelectedNotCarried";
+const RESOURCE_TYPE_NOT_MAPPED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#resourceTypeNotMapped";
+const COURSE_NOT_MAPPED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#courseOfTherapyTypeNotMapped";
+const DOSAGE_REPEATED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#medicationDosageRepeated";
+const NUMBER_NOT_CARRIED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#medicationNumberNotCarried";
+const PERIOD_UNIT_NOT_CARRIED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#dosageRepeatPeriodUnitNotCarried";
+const DATE_NOT_CARRIED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#dateNotCarried";
+const DOSE_QUANTITY_NOT_CARRIED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#doseQuantityNotCarried";
+const DOSE_UNIT_OUTSIDE_UCUM: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#doseUnitCodeOutsideUcum";
+const SUPPLY_DURATION_NOT_CARRIED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#expectedSupplyDurationNotCarried";
+const SUPPLY_DURATION_BOUND: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#expectedSupplyDurationBound";
 
 pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
@@ -524,24 +517,6 @@ impl Rule for CourseOfTherapy {
     }
 }
 
-/// Writes a quantity's number, as the source wrote it and as a canonical decimal, and its unit:
-/// a UCUM code only where its system is UCUM's.
-fn write_quantity(node: &str, quantity: &Value, canonical: String, out: &mut Out) {
-    let on = || Subject::Node(node.to_owned());
-    out.write_on(on(), DECIMAL_VALUE, term::typed(canonical, XSD_DECIMAL));
-    if let Some(written) = member(quantity, "value").and_then(as_text) {
-        out.write_on(on(), WRITTEN_VALUE, term::text(written));
-    }
-    if member(quantity, "system").and_then(Value::as_str) == Some(UCUM) {
-        if let Some(code) = member(quantity, "code").and_then(literal) {
-            out.write_on(on(), UCUM_UNIT, code);
-        }
-    }
-    if let Some(unit) = member(quantity, "unit").and_then(literal) {
-        out.write_on(on(), UNIT_TEXT, unit);
-    }
-}
-
 /// **dosages.** Every dosage is a node of the version, `dosage-` and its place from 1, whatever
 /// it holds.
 ///
@@ -715,14 +690,13 @@ impl Rule for Dosages {
                 };
                 let dose_at = format!("{at}/doseAndRate/{nth}/doseQuantity");
                 let of = |name: &str| member(quantity, name);
-                let canonical = of("value")
-                    .and_then(as_text)
-                    .and_then(|written| read_decimal(&written));
-                match canonical.filter(|_| first && of("comparator").is_none()) {
-                    Some(canonical) => {
+                let read = quantity::written(quantity)
+                    .and_then(|written| Some((read_decimal(&written)?, written)));
+                match read.filter(|_| first && of("comparator").is_none()) {
+                    Some((canonical, written)) => {
                         let dose = format!("{node}-dose-quantity");
                         out.write_on(on(), DOSE_QUANTITY, Object::Node(dose.clone()));
-                        write_quantity(&dose, quantity, canonical, out);
+                        quantity::write(&dose, quantity, &written, &canonical, None, out);
                         let in_ucum = of("system").and_then(Value::as_str) == Some(UCUM);
                         if let Some(code) = of("code").filter(|_| !in_ucum) {
                             out.refuse(
@@ -823,10 +797,16 @@ impl Rule for ExpectedSupplyDuration {
                 EXPECTED_SUPPLY_DURATION,
                 Object::Node(NODE.to_owned()),
             );
-            write_quantity(NODE, quantity, canonical, out);
-            if let Some(comparator) = comparator.and_then(literal) {
-                out.write_on(Subject::Node(NODE.to_owned()), COMPARATOR, comparator);
-            }
+            let written = quantity::written(quantity).unwrap_or_default();
+            let comparator = comparator.and_then(as_text);
+            quantity::write(
+                NODE,
+                quantity,
+                &written,
+                &canonical,
+                comparator.as_deref(),
+                out,
+            );
         }
     }
 }
@@ -871,17 +851,16 @@ impl Rule for DispensedQuantity {
             .and_then(Value::as_str)
             .is_some_and(|code| TIME_UNITS.contains(&code));
         let unit_read = !self.time_only || (in_ucum && is_time);
-        let canonical = of("value")
-            .and_then(as_text)
-            .and_then(|written| read_decimal(&written));
-        match canonical.filter(|_| unit_read && of("comparator").is_none()) {
-            Some(canonical) => {
+        let read = quantity::written(quantity)
+            .and_then(|written| Some((read_decimal(&written)?, written)));
+        match read.filter(|_| unit_read && of("comparator").is_none()) {
+            Some((canonical, written)) => {
                 out.write_on(
                     Subject::Version,
                     &self.predicate,
                     Object::Node(self.node.clone()),
                 );
-                write_quantity(&self.node, quantity, canonical, out);
+                quantity::write(&self.node, quantity, &written, &canonical, None, out);
                 if let Some(code) = of("code").filter(|_| !self.time_only && !in_ucum) {
                     out.refuse(
                         DOSE_UNIT_OUTSIDE_UCUM,
