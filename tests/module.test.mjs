@@ -1,18 +1,11 @@
-// The built module, run in Node: sh crates/wasm/build.sh, then node --test crates/wasm/tests/convert.mjs
+// What the module itself gives a JavaScript caller: a conversion's members as they are, and what
+// it refuses to be made from or to read.
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
-import init, { Adapter } from "../../../dist/adapter.js";
+import { Adapter } from "../dist/adapter.js";
+import { adapterFiles } from "./small-tests.mjs";
 
-const here = (path) => new URL(path, import.meta.url);
-await init({ module_or_path: readFileSync(here("../../../dist/adapter_bg.wasm")) });
-
-const adapter = here("../../../");
-const files = new Map(
-  ["vocab/fhir-code-systems.ttl", "vocab/fhir-vital-signs.ttl", "vocab/fhir-acmg-classifications.ttl"]
-    .concat(readdirSync(new URL("tables/", adapter)).map((name) => `tables/${name}`))
-    .map((name) => [name, readFileSync(new URL(name, adapter), "utf8")]),
-);
+const files = adapterFiles();
 const bytes = (document) => new TextEncoder().encode(JSON.stringify(document));
 const laboratory = [
   { coding: [{ system: "http://terminology.hl7.org/CodeSystem/observation-category", code: "laboratory" }] },

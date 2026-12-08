@@ -1,5 +1,5 @@
-// How each field of a FHIR Medication is mapped: a test for each line of vocab/fhir-carried.txt, its name starting with
-// that line. A Medication is no record: a request, a statement or a dispense that names it carries its name and codes.
+// How each field of a FHIR Medication is carried: a test for each field, its name starting with
+// the field. A Medication is no record: a request, a statement or a dispense that names it carries its name and codes.
 // `source` is a Bundle of a request (entry 0) naming a Medication (entry 1); a test that needs the document to differ
 // converts a copy with that one place changed, and reads the request, the record at "/entry/0".
 import assert from "node:assert/strict";
@@ -79,7 +79,7 @@ test("Medication/code/text is drugName, before any display", () => {
   assert.deepEqual(version["cascade:drugName"], ["Lipitor 10 mg tablet"]);
 });
 
-// Beyond the list: what the mapping chooses, and what it reports at the place that holds what it leaves out.
+// What the adapter chooses, and what it reports at the place that holds what it leaves out.
 
 test("A reference to the fullUrl of a Medication's entry names that Medication, whatever its id", () => {
   const url = source.entry[1].fullUrl;

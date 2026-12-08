@@ -1,4 +1,4 @@
-// How each field of a FHIR Condition is mapped: a test for each field,
+// How each field of a FHIR Condition is carried: a test for each field,
 // its name starting with the field. `source` is converted once; a test that needs the document to
 // differ converts a copy with that one place changed.
 import assert from "node:assert/strict";
@@ -240,7 +240,7 @@ test("Condition/note/text is addedNoteText, for every note", () => {
   assert.deepEqual(version["cascade:addedNoteText"], ["Controlled on medication.", "Review in spring."]);
 });
 
-// Beyond the list: what the mapping chooses between, and what it reports and does not carry.
+// What the adapter chooses between, and what it reports and does not carry.
 
 test("A Condition's onsetDateTime that is not a FHIR date is not carried, and is reported at its place", () => {
   const impossible = convert(change(source, "onsetDateTime", "2021-02-30"), { facts });

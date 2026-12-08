@@ -1,6 +1,6 @@
 // How each field of a FHIR Observation that is a genetic variant or a diagnostic implication of the Genomics
-// Reporting IG is mapped: a test for each line of vocab/fhir-carried.txt they read, its name starting with that
-// line. A lab result's fields are in observation.test.mjs. `variant` and `implication` are each converted once.
+// Reporting IG is carried: a test for each field they read, its name starting with the
+// field. A lab result's fields are in observation.test.mjs. `variant` and `implication` are each converted once.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -282,7 +282,7 @@ test("Observation/subject/reference to a Group links a variant and an implicatio
   assert.deepEqual(implication.notes["/subject/reference"], reported);
 });
 
-// Beyond the list: which Observation is a variant, and what two states of one say.
+// Beyond the fields: which Observation is a variant, and what two states of one say.
 
 test("A variant's record is a GeneticVariantFinding, a diagnostic implication's a VariantInterpretation", () => {
   assert.deepEqual(variant.record["rdf:type"], ["cascade:GeneticVariantFinding"]);
@@ -385,14 +385,14 @@ test("A variant's derivedFrom is reported, not carried", () => {
   assert.deepEqual(derived.notes["/derivedFrom/0"], { "fhirr4:derivedFromNotCarried": "Observation/run-1" });
 });
 
-// What each component is read by, and what is reported of a component or a coding no mapping reads.
+// What each component is read by, and what is reported of a component or a coding no row reads.
 
 const coded = (system, code, display) => ({ coding: [{ system, code, display }] });
 const allelicState = { code: coded(LOINC, "53034-5"), valueCodeableConcept: coded(LOINC, "LA6706-1", "Heterozygous") };
 
 const unread = variantWith("component[3]", allelicState).notes;
 
-test("A variant's component no mapping reads is reported at its code, and at its answer's code and display", () => {
+test("A variant's component no row reads is reported at its code, and at its answer's code and display", () => {
   assert.deepEqual(unread["/component/3/code/coding/0/code"], { [NOT_CARRIED]: "53034-5" });
   assert.deepEqual(unread["/component/3/valueCodeableConcept/coding/0/code"], { [NOT_CARRIED]: "LA6706-1" });
   assert.deepEqual(unread["/component/3/valueCodeableConcept/coding/0/display"], { [NOT_CARRIED]: "Heterozygous" });

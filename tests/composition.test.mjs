@@ -1,5 +1,5 @@
-// How the author and custodian of a FHIR Composition are mapped: a test for each line of
-// vocab/fhir-carried.txt, its name starting with that line. A Composition makes no record of its own: each
+// How the author and custodian of a FHIR Composition are carried: a test for each field,
+// its name starting with the field. A Composition makes no record of its own: each
 // Organization it names is a record, and the document is attributed to it in a role. `source` holds the
 // Organization it names, contained; `rolesOf` reads the roles from the converted Organization.
 import assert from "node:assert/strict";
@@ -44,7 +44,7 @@ test("Composition/custodian/reference: the Organization it names is the document
   assert.deepEqual(rolesOf(organization(custodianOnly)), ["cascade:CustodianRole"]);
 });
 
-// Beyond the list: how the references are read, and what a Composition is not.
+// Beyond the fields: how the references are read, and what a Composition is not.
 
 test("Composition/author/reference and custodian/reference naming one Organization give it both roles", () => {
   assert.deepEqual(rolesOf(organization(source)), ["cascade:AuthorRole", "cascade:CustodianRole"]);

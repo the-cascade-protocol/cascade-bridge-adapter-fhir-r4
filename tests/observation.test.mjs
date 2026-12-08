@@ -1,4 +1,4 @@
-// How each field of a FHIR Observation that is a lab result is mapped: a test for each field,
+// How each field of a FHIR Observation that is a lab result is carried: a test for each field,
 // its name starting with the field. `source` is converted once; a test that needs the document to differ converts
 // a copy with that one place changed. `changed` converts without `facts`, so its `version` is the lab result's alone;
 // a test that reads the record or the link to a patient or an organization passes `{ facts }`. What an Observation
@@ -549,7 +549,7 @@ test("Observation/referenceRange/type/coding/code of a normal range, its high re
   assert.equal(ranged.notes["/referenceRange/1/high/comparator"][BOUND_COMPARATOR], ">");
 });
 
-// Beyond the list: what the mapping decides that the list does not say.
+// What the adapter decides of the whole resource.
 
 test("An Observation's referenceRange written as one object, not a list, is no range; the rest is converted", () => {
   const unlisted = changed("referenceRange", { text: "a", low: { value: 1 }, type: { text: "Normal" } });

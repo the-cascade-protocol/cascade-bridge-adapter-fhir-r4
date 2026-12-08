@@ -1,5 +1,5 @@
-// How each field of a FHIR MedicationRequest, and of the Dosage it holds, is mapped: a test for each line of
-// vocab/fhir-carried.txt, its name starting with that line. `source` is converted once; a test that needs the document
+// How each field of a FHIR MedicationRequest, and of the Dosage it holds, is carried: a test for each field,
+// its name starting with the field. `source` is converted once; a test that needs the document
 // to differ converts a copy with that one place changed. A Medication a request names is tested in medication.test.mjs.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -334,7 +334,7 @@ test("Quantity/unit of a dose is its unitText", () => {
   assert.deepEqual(doseOf(source)["cascade:unitText"], ["tablet"]);
 });
 
-// Beyond the list: what the mapping chooses, and what it reports at the place that holds what it leaves out.
+// What the adapter chooses, and what it reports at the place that holds what it leaves out.
 
 test("MedicationRequest/intent outside the eight is not carried, and is reported", () => {
   const outside = convert(change(source, "intent", "refill"), { facts });

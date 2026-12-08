@@ -1,5 +1,5 @@
-// How each field of a FHIR Organization is mapped: a test for each line of vocab/fhir-carried.txt, its name
-// starting with that line. `source` is an Organization from a server, converted once; a document names an
+// How each field of a FHIR Organization is carried: a test for each field, its name
+// starting with the field. `source` is an Organization from a server, converted once; a document names an
 // Organization as its custodian or an author, and `named` builds one that does. The Composition's references
 // that name one are tested in composition.test.mjs.
 import assert from "node:assert/strict";
@@ -97,7 +97,7 @@ test("Organization/address/country is the last line of the address", () => {
   assert.deepEqual(addressOf({ postalCode: "03801", country: "US" }), ["03801\nUS"]);
 });
 
-// Beyond the list: what the mapping chooses between, and what it reports and does not carry.
+// What the adapter chooses between, and what it reports and does not carry.
 
 test("An Organization's address with no text and no part is no address", () => {
   assert.equal(addressOf({ text: "", city: "" }), undefined);

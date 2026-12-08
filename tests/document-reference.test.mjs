@@ -1,4 +1,4 @@
-// How each field of a FHIR DocumentReference is mapped: a test for each field,
+// How each field of a FHIR DocumentReference is carried: a test for each field,
 // its name starting with the field. `source` is converted once; a test that needs the document to
 // differ converts a copy with that one place changed. The Attachment fields are tested in
 // diagnostic-report.test.mjs, which holds them too.
@@ -238,7 +238,7 @@ test("DocumentReference/content/format/system: a structured C-CDA code of any ot
   assert.deepEqual(other.version["cascade:narrativeText"], ["A"]);
 });
 
-// Beyond the list: what the mapping chooses, and what it reports.
+// What the adapter chooses, and what it reports.
 
 test("DocumentReference/masterIdentifier of a urn:uuid is written in lower case", () => {
   const upper = { system: "urn:ietf:rfc:3986", value: "URN:UUID:ABCDEF12-0000-0000-0000-000000000000" };

@@ -1,5 +1,5 @@
-// How each field of a FHIR MedicationDispense is mapped: a test for each line of vocab/fhir-carried.txt, its name
-// starting with that line. `source` is converted once; a test that needs the document to differ converts a copy with
+// How each field of a FHIR MedicationDispense is carried: a test for each field, its name
+// starting with the field. `source` is converted once; a test that needs the document to differ converts a copy with
 // that one place changed.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -160,7 +160,7 @@ test("MedicationDispense/_whenHandedOver/extension: a data-absent-reason says wh
   assert.deepEqual(declined.absent, { "cascade:dispenseHandedOverTime": `${CODES}/data-absent-reason/asked-declined` });
 });
 
-// Beyond the list: what the mapping chooses, and what it reports at the place that holds what it leaves out.
+// What the adapter chooses, and what it reports at the place that holds what it leaves out.
 
 test("MedicationDispense is a record of its own kind: no prescribedOrReported, no intent, no dosage", () => {
   assert.deepEqual(record["rdf:type"], ["cascade:MedicationDispense"]);
@@ -174,7 +174,7 @@ test("MedicationDispense/note/text is not carried", () => {
   assert.deepEqual(convert(change(source, "note", undefined), { facts }).version, version);
 });
 
-test("MedicationDispense/type, category, performer and the other elements no mapping reads are not carried", () => {
+test("MedicationDispense/type, category, performer and the other elements no row reads are not carried", () => {
   const elements = ["type", "category", "statusReasonCodeableConcept", "statusReasonReference", "partOf", "context",
     "supportingInformation", "performer", "location", "destination", "receiver", "dosageInstruction", "substitution",
     "detectedIssue", "eventHistory"];

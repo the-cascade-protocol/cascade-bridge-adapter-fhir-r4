@@ -1,4 +1,4 @@
-// How each field of a FHIR AllergyIntolerance is mapped: a test for each field,
+// How each field of a FHIR AllergyIntolerance is carried: a test for each field,
 // its name starting with the field. `source` is converted once; a test that needs the document to
 // differ converts a copy with that one place changed.
 import assert from "node:assert/strict";
@@ -186,7 +186,7 @@ test("AllergyIntolerance/reaction/severity: a mild then a moderate reaction carr
   assert.deepEqual(swapped.notes["/reaction/1/severity"], { "fhirr4:allergyReactionSeverityRepeated": "mild" });
 });
 
-// Beyond the list: what the vocabulary has no term for, reported at the place that holds it.
+// Beyond the fields: what the vocabulary has no term for, reported at the place that holds it.
 
 test("AllergyIntolerance/reaction/note/authorString and AllergyIntolerance/reaction/note/time are not carried", () => {
   const timed = { ...source.reaction[0].note[0], time: "2015-06-02T10:00:00Z" };

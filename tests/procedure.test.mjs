@@ -1,4 +1,4 @@
-// How each field of a FHIR Procedure is mapped: a test for each field,
+// How each field of a FHIR Procedure is carried: a test for each field,
 // its name starting with the field. `source` is converted once; a test that needs the document to
 // differ converts a copy with that one place changed.
 import assert from "node:assert/strict";
@@ -140,7 +140,7 @@ test("Procedure/reasonCode/coding/code is a reasonCode: the code's term in its s
   assert.deepEqual(coded.version["cascade:reasonCode"], ["http://snomed.info/id/48867003"]);
 });
 
-// Beyond the list: what the mapping chooses between, and what it reports and does not carry.
+// What the adapter chooses between, and what it reports and does not carry.
 
 test("A Procedure's reasonCode in v3 NullFlavor gives no reason, and is reported holding it", () => {
   const nullFlavor = "http://terminology.hl7.org/CodeSystem/v3-NullFlavor";

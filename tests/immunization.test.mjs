@@ -1,4 +1,4 @@
-// How each field of a FHIR Immunization is mapped: a test for each field,
+// How each field of a FHIR Immunization is carried: a test for each field,
 // its name starting with the field. `source` is converted once; a test that needs the document to
 // differ converts a copy with that one place changed.
 import assert from "node:assert/strict";
@@ -147,7 +147,7 @@ test("Immunization/note/text is addedNoteText, for every note", () => {
   assert.deepEqual(version["cascade:addedNoteText"], ["Given with the left hand.", "Mild soreness later."]);
 });
 
-// Beyond the list: what the mapping chooses between, and what it reports and does not carry.
+// What the adapter chooses between, and what it reports and does not carry.
 
 test("An Immunization's occurrenceDateTime that is not a FHIR date is not carried, reported at its place", () => {
   const impossible = convert(change(source, "occurrenceDateTime", "2026-02-30"), { facts });

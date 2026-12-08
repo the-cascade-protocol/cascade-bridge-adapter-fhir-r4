@@ -1,4 +1,4 @@
-// How each field of a FHIR Patient is mapped: a test for each field,
+// How each field of a FHIR Patient is carried: a test for each field,
 // its name starting with the field. `source` is converted once; a test that needs the document to
 // differ converts a copy with that one place changed.
 import assert from "node:assert/strict";
@@ -98,7 +98,7 @@ test("Patient/deceasedDateTime says the person died: deceased true, and dateOfDe
   assert.deepEqual(version["cascade:dateOfDeath"], [`${source.deceasedDateTime}^^xsd:dateTime`]);
 });
 
-// Beyond the list: what the mapping chooses between, and what it reports and does not carry.
+// What the adapter chooses between, and what it reports and does not carry.
 
 test("A Patient's name with nothing in it is no name: it never shadows one that has something", () => {
   const emptyOfficial = change(source, "name[1]", { use: "official", family: " ", given: [""], text: "" });

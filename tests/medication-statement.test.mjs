@@ -1,5 +1,5 @@
-// How each field of a FHIR MedicationStatement is mapped: a test for each line of vocab/fhir-carried.txt, its name
-// starting with that line. `source` is converted once; a test that needs the document to differ converts a copy with
+// How each field of a FHIR MedicationStatement is carried: a test for each field, its name
+// starting with the field. `source` is converted once; a test that needs the document to differ converts a copy with
 // that one place changed. The Dosage it holds is tested in medication-request.test.mjs, the same dosage nodes made.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -187,7 +187,7 @@ test("MedicationStatement/dosage with a bound that is no date is reported at the
   assert.deepEqual(note, { "fhirr4:dateNotCarried": "2026-02-30" });
 });
 
-// Beyond the list: what the mapping chooses, and what it reports at the place that holds what it leaves out.
+// What the adapter chooses, and what it reports at the place that holds what it leaves out.
 
 test("MedicationStatement/effectiveDateTime is the start, before effectivePeriod/start", () => {
   const both = convert(change(source, "effectiveDateTime", "2026-02-01"));

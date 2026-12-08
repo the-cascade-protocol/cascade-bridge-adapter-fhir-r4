@@ -6,13 +6,16 @@ import init, { Adapter } from "../dist/adapter.js";
 
 const root = new URL("../", import.meta.url);
 await init({ module_or_path: readFileSync(new URL("../dist/adapter_bg.wasm", import.meta.url)) });
-const adapter = new Adapter(
-  new Map(
-    ["vocab/fhir-code-systems.ttl", "vocab/fhir-vital-signs.ttl", "vocab/fhir-acmg-classifications.ttl"]
-      .concat(readdirSync(new URL("tables/", root)).map((name) => `tables/${name}`))
-      .map((name) => [name, readFileSync(new URL(name, root), "utf8")]),
-  ),
-);
+
+// The files the module says it is made from, each under its path: a path ending `/` is a folder.
+export function adapterFiles() {
+  const names = Adapter.files().flatMap((path) =>
+    path.endsWith("/") ? readdirSync(new URL(path, root)).map((name) => path + name) : [path],
+  );
+  return new Map(names.map((name) => [name, readFileSync(new URL(name, root), "utf8")]));
+}
+
+const adapter = new Adapter(adapterFiles());
 
 // The names the graph is read by. The longest namespace is tried first.
 const NAMED = {
@@ -23,13 +26,8 @@ const NAMED = {
   "http://www.w3.org/ns/oa#": "oa:",
   "http://www.w3.org/1999/02/22-rdf-syntax-ns#": "rdf:",
   "https://ns.cascadeprotocol.org/bridge/v1-draft#": "bridge:",
-  "http://sparql.xyz/facade-x/data/": "xyz:",
-  "http://www.w3.org/ns/shacl#": "sh:",
-  "http://www.w3.org/2004/02/skos/core#": "skos:",
-  "http://rdfs.org/ns/void#": "void:",
   "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#": "fhirr4:",
   "http://purl.org/dc/terms/": "dcterms:",
-  "http://sparql.xyz/facade-x/ns/": "fx:",
   "http://xmlns.com/foaf/0.1/": "foaf:",
   "http://www.w3.org/ns/org#": "org:",
   "http://purl.obolibrary.org/obo/": "obo:",
@@ -73,9 +71,10 @@ function nodes(ntriples) {
   return bySubject;
 }
 
-function run(document, envelope, facts) {
+function run(document, facts, notCarried = false) {
   const bytes = new TextEncoder().encode(typeof document === "string" ? document : JSON.stringify(document));
-  const conversion = adapter.convert(bytes, facts && readFileSync(new URL(facts, root), "utf8"));
+  const said = facts && readFileSync(new URL(facts, root), "utf8");
+  const conversion = adapter.convert(bytes, said, undefined, notCarried);
   const made = nodes(new TextDecoder().decode(conversion.graph));
   const get = (id) => made.get(id) ?? {};
   const arrivals = [...made.values()].filter((node) => node["bridge:arrivedAs"]);
@@ -92,8 +91,8 @@ function run(document, envelope, facts) {
 // - `node(term)`: the node a term of the version points at, in the shape of `version`.
 // - `document`: `{ attributedTo, associations }`, what the document says of who wrote it.
 // `facts` is a path in the adapter.
-export function convert(document, { at = "", envelope, facts } = {}) {
-  const { conversion, get, arrivals, placeOf } = run(document, envelope, facts);
+export function convert(document, { at = "", facts } = {}) {
+  const { conversion, get, arrivals, placeOf } = run(document, facts);
   const here = arrivals.filter((node) => placeOf(node) === at);
   const places = () => arrivals.map((node) => JSON.stringify(placeOf(node))).join(", ") || "none";
   if (here.length === 0) {
@@ -117,7 +116,6 @@ export function convert(document, { at = "", envelope, facts } = {}) {
     absent,
     notes: notesAt(conversion, placeOf(arrival)),
     node,
-    detected: true,
     document: documentOf(get, arrival),
   };
 }
@@ -133,12 +131,19 @@ function documentOf(get, arrival) {
 
 // What the adapter reported about the resource at `at` when it made no record of it, as `notes`
 // of `convert`. It throws where the adapter did make a record there.
-export function reportedWithoutRecord(document, { at = "", envelope, facts } = {}) {
-  const { conversion, arrivals, placeOf } = run(document, envelope, facts);
+export function reportedWithoutRecord(document, { at = "", facts } = {}) {
+  const { conversion, arrivals, placeOf } = run(document, facts);
   if (arrivals.some((node) => placeOf(node) === at)) {
     throw new Error(`the adapter made a record of the document at "${at}": use convert`);
   }
   return notesAt(conversion, at);
+}
+
+// The places of `document` that nothing carries, as { place: { count, first } }: what each is called,
+// how many values stand there, and the JSON Pointer of the first.
+export function notCarried(document, { facts } = {}) {
+  const { conversion } = run(document, facts, true);
+  return Object.fromEntries(conversion.notCarried.map(({ place, count, first }) => [place, { count, first }]));
 }
 
 // A note raised twice at one place keeps both values, as a sorted list; a note raised once is its value.

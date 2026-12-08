@@ -1,5 +1,5 @@
-// How each field of a FHIR DiagnosticReport is mapped, and each field of the Attachment its presentedForm
-// holds: a test for each line of vocab/fhir-carried.txt, its name starting with that line. `source` is
+// How each field of a FHIR DiagnosticReport is carried, and each field of the Attachment its presentedForm
+// holds: a test for each field, its name starting with the field. `source` is
 // converted once; a test that needs the document to differ converts a copy with that one place changed.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -421,7 +421,7 @@ test("Attachment/data of a second text attachment is not carried, and is reporte
   assert.deepEqual(two.notes["/presentedForm/1/data"], { "fhirr4:textAttachmentNotCarried": "text/plain" });
 });
 
-// Beyond the list: what the mapping chooses, and what it reports.
+// What the adapter chooses, and what it reports.
 
 test("DiagnosticReport/effectivePeriod/end is not carried", () => {
   const withoutTime = change(source, "effectiveDateTime", undefined);
