@@ -12,9 +12,6 @@
 # stands.
 #
 # A resource given as a string is JSON, so that a number keeps the digits it was written with.
-#
-# Not here, because the converter gets it wrong: a number written with an exponent. The JSON
-# library rewrites `1.5e3` as `1.5e+3` as it reads, so such a number is not kept as written.
 
 - name: a quantity is a node named value, the number as written and as a canonical decimal
   row: { rule: lab-value }
@@ -145,3 +142,12 @@
 - name: a result with no value has no kind
   row: { rule: lab-value }
   given: { status: final }
+
+- name: a number written with an exponent is worked out, and kept as written
+  row: { rule: lab-value }
+  given: '{ "valueQuantity": { "value": 6.20E3 } }'
+  writes:
+    - version cascade:resultValueKind cascade:QuantityResultValue
+    - version cascade:resultQuantity version#value
+    - version#value cascade:decimalValue "6200"^^xsd:decimal
+    - version#value cascade:writtenValue "6.20E3"
