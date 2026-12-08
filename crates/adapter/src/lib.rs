@@ -26,7 +26,8 @@ const VITAL_SIGNS: &str = "vocab/fhir-vital-signs.ttl";
 pub(crate) const FROM_SERVER: &str =
     "https://ns.cascadeprotocol.org/cascade#RecordFromServerNamingRule";
 const FORMAT_VERSION: &str = "https://ns.cascadeprotocol.org/cascade#sourceFormatVersion";
-const CONTAINED: &str = "https://ns.cascadeprotocol.org/cascade#ContainedRecordNamingRule";
+pub(crate) const CONTAINED: &str =
+    "https://ns.cascadeprotocol.org/cascade#ContainedRecordNamingRule";
 
 pub struct FhirR4 {
     tables: Vec<Table>,
@@ -131,7 +132,7 @@ impl FhirR4 {
     }
 }
 
-fn text<'d>(of: &'d Value, name: &str) -> Option<&'d str> {
+pub(crate) fn text<'d>(of: &'d Value, name: &str) -> Option<&'d str> {
     of.get(name).and_then(Value::as_str)
 }
 
@@ -146,7 +147,7 @@ struct Top<'d> {
 
 /// The resources a resource contains, each with its step from it. FHIR writes them as a list; a
 /// source that writes them as an object is read by its member names.
-fn contained(resource: &Value) -> Vec<(String, &Value)> {
+pub(crate) fn contained(resource: &Value) -> Vec<(String, &Value)> {
     match resource.get("contained") {
         Some(Value::Array(list)) => list
             .iter()
@@ -158,6 +159,68 @@ fn contained(resource: &Value) -> Vec<(String, &Value)> {
             .map(|(name, held)| (format!("/contained/{name}"), held))
             .collect(),
         _ => Vec::new(),
+    }
+}
+
+/// The server and id a top resource is named by: where the caller says which server the
+/// document came from, the resource has an id, its entry's `fullUrl` is not a `urn:uuid:`, and
+/// no other top resource has its type and id.
+pub(crate) fn served<'a>(
+    source: &'a Source,
+    index: &Index,
+    selector: &str,
+    envelope: &Value,
+    resource: &'a Value,
+) -> Option<(&'a str, &'a str)> {
+    let resource_type = text(resource, "resourceType")?;
+    source
+        .facts
+        .server()
+        .zip(text(resource, "id"))
+        .filter(|(_, id)| {
+            !text(envelope, "fullUrl").is_some_and(|url| url.starts_with("urn:uuid:"))
+                && index
+                    .of_type_and_id(resource_type, id)
+                    .all(|held| held.selector == selector)
+        })
+}
+
+/// The name of a top resource's record: by its server, else by where it stands.
+pub(crate) fn top_name(
+    source: &Source,
+    index: &Index,
+    selector: &str,
+    envelope: &Value,
+    resource: &Value,
+) -> String {
+    match served(source, index, selector, envelope, resource) {
+        Some((server, id)) => record_name(
+            FROM_SERVER,
+            &[
+                server,
+                text(resource, "resourceType").unwrap_or_default(),
+                id,
+            ],
+        ),
+        None => record_name(FROM_DOCUMENT, &[source.name, selector]),
+    }
+}
+
+/// The version of itself a resource states: its `meta.versionId`, else its `meta.lastUpdated`.
+pub(crate) fn source_version(resource: &Value) -> &str {
+    let meta = resource.get("meta");
+    meta.and_then(|meta| text(meta, "versionId"))
+        .filter(|version| !version.is_empty())
+        .or_else(|| meta.and_then(|meta| text(meta, "lastUpdated")))
+        .unwrap_or_default()
+}
+
+/// The top resource a record is, or is contained in.
+pub(crate) fn top_of<'d>(record: &Record<'d>) -> &'d Value {
+    if record.step.starts_with("/resource") {
+        record.envelope.get("resource").unwrap_or(record.envelope)
+    } else {
+        record.envelope
     }
 }
 
@@ -226,21 +289,12 @@ impl Adapter for FhirR4 {
                 });
             }
         }
-        let server = source.facts.server();
         for top in tops {
             let Some(resource_type) = text(top.resource, "resourceType") else {
                 continue;
             };
-            let served = server.zip(text(top.resource, "id")).filter(|(_, id)| {
-                !text(top.envelope, "fullUrl").is_some_and(|url| url.starts_with("urn:uuid:"))
-                    && index
-                        .of_type_and_id(resource_type, id)
-                        .all(|held| held.selector == top.selector)
-            });
-            let name = || match served {
-                Some((server, id)) => record_name(FROM_SERVER, &[server, resource_type, id]),
-                None => record_name(FROM_DOCUMENT, &[source.name, &top.selector]),
-            };
+            let served = served(source, &index, &top.selector, top.envelope, top.resource);
+            let name = || top_name(source, &index, &top.selector, top.envelope, top.resource);
             let address = served.map(|(server, id)| format!("{server}/{resource_type}/{id}"));
             for (inside, held) in contained(top.resource) {
                 let Some(table) = self.table_of(held, not_built) else {
@@ -248,12 +302,7 @@ impl Adapter for FhirR4 {
                 };
                 let step = format!("{}{inside}", top.step);
                 let place = format!("{}{step}", top.selector);
-                let meta = top.resource.get("meta");
-                let version = meta
-                    .and_then(|meta| text(meta, "versionId"))
-                    .filter(|version| !version.is_empty())
-                    .or_else(|| meta.and_then(|meta| text(meta, "lastUpdated")))
-                    .unwrap_or_default();
+                let version = source_version(top.resource);
                 let id = text(held, "id");
                 records.push(Record {
                     table,

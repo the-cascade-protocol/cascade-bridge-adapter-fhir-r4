@@ -1,6 +1,8 @@
 //! The rules FHIR alone needs.
 
-use crate::{FROM_DOCUMENT, FROM_SERVER};
+use crate::{
+    contained, source_version, text, top_name, top_of, CONTAINED, FROM_DOCUMENT, FROM_SERVER,
+};
 use cascade_convert::rules::{as_text, items, member};
 use cascade_convert::term::{self, Term};
 use cascade_convert::{literal, record_name, Ctx, Make, Out, Params, Rule};
@@ -25,6 +27,8 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "first-category-in-system" => FirstCategoryInSystem::make,
         "patient-reference" => PatientReference::make,
         "patient-name" => PatientName::make,
+        "most-severe" => MostSevere::make,
+        "record-reference" => RecordReference::make,
         other => return crate::observation::named(other),
     })
 }
@@ -305,6 +309,181 @@ impl Rule for PatientName {
                     ),
                 }
             }
+        }
+    }
+}
+
+/// **most-severe.** One severity of the reactions is carried: the most severe, `severe` over
+/// `moderate` over `mild` over any other word, and the first of those as severe. Each other
+/// reaction's severity is refused at the severity, holding it.
+struct MostSevere {
+    predicate: String,
+    gap: String,
+}
+
+impl MostSevere {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(MostSevere {
+            predicate: row.predicate()?,
+            gap: row.gap()?,
+        }))
+    }
+}
+
+impl Rule for MostSevere {
+    fn apply<'t>(&'t self, reactions: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        let rank = |severity: &Value| match severity.as_str() {
+            Some("severe") => 3,
+            Some("moderate") => 2,
+            Some("mild") => 1,
+            _ => 0,
+        };
+        let severities: Vec<(usize, &Value)> = items(Some(reactions))
+            .iter()
+            .enumerate()
+            .filter_map(|(place, reaction)| Some((place, member(reaction, "severity")?)))
+            .collect();
+        let most = severities.iter().map(|(_, severity)| rank(severity)).max();
+        let carried = severities
+            .iter()
+            .find(|(_, severity)| Some(rank(severity)) == most)
+            .map(|(place, _)| *place);
+        for (place, severity) in severities {
+            let Some(written) = literal(severity) else {
+                continue;
+            };
+            if Some(place) == carried {
+                out.write(&self.predicate, written);
+            } else {
+                out.refuse(
+                    &self.gap,
+                    &format!("{pointer}/{place}/severity"),
+                    Some(written),
+                );
+            }
+        }
+    }
+}
+
+static TYPE_AND_ID: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^([A-Za-z]+)/([A-Za-z0-9.-]{1,64})$").expect("a regular expression")
+});
+static RESTFUL: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^([A-Za-z][A-Za-z0-9+.-]*://.+)/[A-Za-z]+/[A-Za-z0-9.-]{1,64}$")
+        .expect("a regular expression")
+});
+
+/// **record-reference.** The record a reference names, of the row's `type`, as that record is
+/// named.
+///
+/// - `#` and an id names the resource of that id the record's top resource contains.
+/// - A `urn:uuid:` names the one entry held under it.
+/// - `<type>/<id>`, written alone or after the server's base, names that record on the server
+///   the caller says the document came from, unless the reference stands in an entry held
+///   under a `urn:uuid:` and is written alone, or the document holds that id under a
+///   `urn:uuid:` or twice.
+/// - With no server, `<type>/<id>` from an entry whose `fullUrl` is a RESTful URL names the one
+///   entry held under that URL's base and the reference.
+/// - `/_history/<version>` at the end is not read.
+///
+/// Any other reference names none and is refused at the reference, holding it.
+struct RecordReference {
+    predicate: String,
+    target: String,
+    gap: String,
+}
+
+impl RecordReference {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(RecordReference {
+            predicate: row.predicate()?,
+            target: row.text("type")?,
+            gap: row.gap()?,
+        }))
+    }
+
+    fn named(&self, written: &str, ctx: &Ctx) -> Option<String> {
+        let record = ctx.record;
+        let top = top_of(record);
+        let in_document = |selector: &str| record_name(FROM_DOCUMENT, &[ctx.source.name, selector]);
+        if let Some(id) = written.strip_prefix('#') {
+            return contained(top)
+                .iter()
+                .any(|(_, held)| {
+                    text(held, "resourceType") == Some(self.target.as_str())
+                        && text(held, "id") == Some(id)
+                })
+                .then(|| {
+                    let name = top_name(
+                        ctx.source,
+                        ctx.index,
+                        &record.selector,
+                        record.envelope,
+                        top,
+                    );
+                    record_name(CONTAINED, &[&name, source_version(top), id])
+                });
+        }
+        if written.starts_with("urn:uuid:") {
+            let mut held = ctx.index.at_url(written);
+            return match (held.next(), held.next()) {
+                (Some(one), None) if one.resource_type == self.target => {
+                    Some(in_document(&one.selector))
+                }
+                _ => None,
+            };
+        }
+        let server = ctx.source.facts.server();
+        let unversioned = HISTORY.replace(written, "");
+        let after_server = server.and_then(|server| {
+            unversioned
+                .strip_prefix(server)
+                .and_then(|rest| rest.strip_prefix('/'))
+        });
+        let relative = after_server.unwrap_or(&unversioned);
+        let id = TYPE_AND_ID
+            .captures(relative)
+            .filter(|parts| parts[1] == self.target)
+            .map(|parts| parts.get(2).map_or("", |id| id.as_str()))?;
+        let own_url = text(record.envelope, "fullUrl").unwrap_or_default();
+        match server {
+            None => {
+                let base = RESTFUL.captures(own_url)?;
+                let sibling = format!("{}/{relative}", &base[1]);
+                let mut held = ctx.index.at_url(&sibling);
+                match (held.next(), held.next()) {
+                    (Some(one), None) if one.resource_type == self.target => {
+                        Some(in_document(&one.selector))
+                    }
+                    _ => None,
+                }
+            }
+            Some(server) => {
+                if after_server.is_none() && own_url.starts_with("urn:uuid:") {
+                    return None;
+                }
+                let held: Vec<_> = ctx.index.of_type_and_id(&self.target, id).collect();
+                let under_urn = held
+                    .iter()
+                    .any(|held| held.url.is_some_and(|url| url.starts_with("urn:uuid:")));
+                let twice = held
+                    .iter()
+                    .any(|one| held.iter().any(|other| other.selector != one.selector));
+                (!under_urn && !twice)
+                    .then(|| record_name(FROM_SERVER, &[server, &self.target, id]))
+            }
+        }
+    }
+}
+
+impl Rule for RecordReference {
+    fn apply<'t>(&'t self, value: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let Some(written) = value.as_str() else {
+            return;
+        };
+        match self.named(written, ctx) {
+            Some(name) => out.write(&self.predicate, term::iri(name)),
+            None => out.refuse(&self.gap, pointer, Some(term::text(written))),
         }
     }
 }

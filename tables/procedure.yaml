@@ -1,0 +1,20 @@
+kind: Procedure
+from: { resourceType: Procedure }
+becomes: cascade:MedicalProcedure
+
+rows:
+  - { path: $.code, predicate: cascade:procedureName, rule: label }
+  - { path: "$.code.coding[*]", predicate: cascade:procedureCode, rule: coding,
+      with: { other: cascade:procedureCodeInOtherSystem } }
+  - { path: $.code, predicate: cascade:procedureCode, rule: absent-reason }
+  - { path: "$.reasonCode[*].coding[*]", predicate: cascade:reasonCode, rule: coding,
+      with: { other: cascade:reasonCodeInOtherSystem, reasons: fhirr4:absentReasonNotCarried } }
+  - { path: [$.performedDateTime, $.performedPeriod.start], predicate: cascade:procedureDate, rule: date }
+  - { path: $._performedDateTime, predicate: cascade:procedureDate, rule: absent-reason,
+      with: { beside: performedDateTime } }
+  - { path: $.performedPeriod.start, rule: not-carried, with: { beside: performedDateTime },
+      gap: fhirr4:performedPeriodStartBesideDate }
+  - { path: $.performedPeriod.end, rule: not-carried, gap: fhirr4:procedurePerformedPeriodEndNotCarried }
+  - { path: $.status, predicate: cascade:workflowStatus, rule: text }
+  - { path: "$.reasonReference[*].reference", predicate: cascade:reasonCondition, rule: record-reference,
+      with: { type: Condition }, gap: fhirr4:reasonConditionNotNamed }
