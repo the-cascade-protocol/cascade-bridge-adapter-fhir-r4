@@ -33,8 +33,6 @@ const UNIT_OUTSIDE_UCUM: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#labResultUnitCodeOutsideUcum";
 const VALUE_CODE_REFUSED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#labResultValueCode";
-/// The comparators of a FHIR R4 Quantity.
-
 pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
         "lab-value" => LabValue::make,
@@ -385,67 +383,77 @@ impl Rule for LabValue {
             );
         }
 
-        for (place, coding) in codings(resource, "valueCodeableConcept").iter().enumerate() {
-            let Some(code) = member(coding, "code").and_then(as_text) else {
-                continue;
-            };
-            let system = member(coding, "system")
-                .and_then(Value::as_str)
-                .filter(|system| [SNOMED, LOINC].contains(system));
-            match system.and_then(|system| ctx.codes.code_iri(system, &code)) {
-                Some(code) => out.write(VALUE_CODE, term::iri(code)),
-                None => out.refuse(
-                    VALUE_CODE_REFUSED,
-                    &format!("{pointer}/valueCodeableConcept/coding/{place}/code"),
-                    Some(term::text(code)),
-                ),
-            }
-        }
+        write_codes(resource, pointer, ctx, out);
+        write_numbers(&numbers, refused, pointer, out);
+    }
+}
 
-        for number in &numbers {
-            let decimal = number.written.as_deref().and_then(read_decimal);
-            let comparator = number.comparator();
-            let unit_code = member(number.quantity, "code");
-            let ucum = quantity::ucum(number.quantity);
-            if let (false, Some(written), Some(decimal)) = (refused, &number.written, &decimal) {
-                out.write_on(
-                    Subject::Version,
-                    number.link,
-                    Object::Node(number.role.to_owned()),
-                );
-                quantity::write(
-                    number.role,
-                    number.quantity,
-                    written,
-                    decimal,
-                    comparator.as_deref(),
-                    out,
-                );
-            }
-            let Some(place) = number.place else {
-                continue;
+/// A coded value's codes: SNOMED CT's and LOINC's as IRIs, any other refused at the code.
+fn write_codes(resource: &Value, pointer: &str, ctx: &Ctx, out: &mut Out) {
+    for (place, coding) in codings(resource, "valueCodeableConcept").iter().enumerate() {
+        let Some(code) = member(coding, "code").and_then(as_text) else {
+            continue;
+        };
+        let system = member(coding, "system")
+            .and_then(Value::as_str)
+            .filter(|system| [SNOMED, LOINC].contains(system));
+        match system.and_then(|system| ctx.codes.code_iri(system, &code)) {
+            Some(code) => out.write(VALUE_CODE, term::iri(code)),
+            None => out.refuse(
+                VALUE_CODE_REFUSED,
+                &format!("{pointer}/valueCodeableConcept/coding/{place}/code"),
+                Some(term::text(code)),
+            ),
+        }
+    }
+}
+
+/// Each number of a value: its node where the value is read, and what is wrong with it where
+/// it stands.
+fn write_numbers(numbers: &[Number], refused: bool, pointer: &str, out: &mut Out) {
+    for number in numbers {
+        let decimal = number.written.as_deref().and_then(read_decimal);
+        let comparator = number.comparator();
+        let unit_code = member(number.quantity, "code");
+        let ucum = quantity::ucum(number.quantity);
+        if let (false, Some(written), Some(decimal)) = (refused, &number.written, &decimal) {
+            out.write_on(
+                Subject::Version,
+                number.link,
+                Object::Node(number.role.to_owned()),
+            );
+            quantity::write(
+                number.role,
+                number.quantity,
+                written,
+                decimal,
+                comparator.as_deref(),
+                out,
+            );
+        }
+        let Some(place) = number.place else {
+            continue;
+        };
+        if let (Some(written), None) = (&number.written, &decimal) {
+            let held = Some(term::text(written.as_str()));
+            out.refuse(NUMBER_REFUSED, &format!("{pointer}{place}/value"), held);
+        }
+        if let (Some(code), None) = (unit_code, ucum) {
+            out.refuse(
+                UNIT_OUTSIDE_UCUM,
+                &format!("{pointer}{place}/code"),
+                literal(code),
+            );
+        }
+        if let Some(comparator) = &comparator {
+            let gap = if number.bound {
+                Some(BOUND_WITH_COMPARATOR)
+            } else {
+                (!COMPARATORS.contains(&comparator.as_str())).then_some(NUMBER_REFUSED)
             };
-            if let (Some(written), None) = (&number.written, &decimal) {
-                let held = Some(term::text(written.as_str()));
-                out.refuse(NUMBER_REFUSED, &format!("{pointer}{place}/value"), held);
-            }
-            if let (Some(code), None) = (unit_code, ucum) {
-                out.refuse(
-                    UNIT_OUTSIDE_UCUM,
-                    &format!("{pointer}{place}/code"),
-                    literal(code),
-                );
-            }
-            if let Some(comparator) = &comparator {
-                let gap = if number.bound {
-                    Some(BOUND_WITH_COMPARATOR)
-                } else {
-                    (!COMPARATORS.contains(&comparator.as_str())).then_some(NUMBER_REFUSED)
-                };
-                if let Some(gap) = gap {
-                    let held = Some(term::text(comparator.as_str()));
-                    out.refuse(gap, &format!("{pointer}{place}/comparator"), held);
-                }
+            if let Some(gap) = gap {
+                let held = Some(term::text(comparator.as_str()));
+                out.refuse(gap, &format!("{pointer}{place}/comparator"), held);
             }
         }
     }
@@ -547,44 +555,56 @@ impl Rule for ReferenceRange {
                 }
             });
             for (side, role, link) in SIDES {
-                let Some(quantity) = member(range, side) else {
-                    continue;
-                };
-                let number = written(Some(quantity));
-                let decimal = number.as_deref().and_then(read_decimal);
-                let comparator = member(quantity, "comparator");
-                let unit_code = member(quantity, "code");
-                let ucum = quantity::ucum(quantity);
-                if let Some(number) = number.as_deref().filter(|_| !is_typed && !bounds_are_text) {
-                    let held = Some(term::text(number));
-                    out.refuse(RANGE_REPEATED, &format!("{at}/{side}/value"), held);
-                }
-                if let (true, None, Some(number), Some(decimal)) =
-                    (is_typed && bounds_read, comparator, &number, &decimal)
-                {
-                    out.write_on(Subject::Version, link, Object::Node(role.to_owned()));
-                    quantity::write(role, quantity, number, decimal, None, out);
-                }
-                if let (Some(number), None) = (&number, &decimal) {
-                    let held = Some(term::text(number.as_str()));
-                    out.refuse(NUMBER_REFUSED, &format!("{at}/{side}/value"), held);
-                }
-                if let (Some(code), None) = (unit_code, ucum) {
-                    out.refuse(
-                        UNIT_OUTSIDE_UCUM,
-                        &format!("{at}/{side}/code"),
-                        literal(code),
-                    );
-                }
-                if let Some(comparator) = comparator {
-                    out.refuse(
-                        BOUND_WITH_COMPARATOR,
-                        &format!("{at}/{side}/comparator"),
-                        literal(comparator),
-                    );
+                if let Some(quantity) = member(range, side) {
+                    let carried = is_typed && bounds_read;
+                    let repeated = !is_typed && !bounds_are_text;
+                    write_bound(quantity, &at, (side, role, link), carried, repeated, out);
                 }
             }
         }
+    }
+}
+
+/// One bound of a reference range: its node where the range's bounds are carried, and what is
+/// refused of it where it stands. `repeated` says the range is one whose bounds are not read.
+fn write_bound(
+    quantity: &Value,
+    at: &str,
+    (side, role, link): (&str, &'static str, &'static str),
+    carried: bool,
+    repeated: bool,
+    out: &mut Out,
+) {
+    let number = quantity::written(quantity);
+    let decimal = number.as_deref().and_then(read_decimal);
+    let comparator = member(quantity, "comparator");
+    let unit_code = member(quantity, "code");
+    let ucum = quantity::ucum(quantity);
+    if let Some(number) = number.as_deref().filter(|_| repeated) {
+        let held = Some(term::text(number));
+        out.refuse(RANGE_REPEATED, &format!("{at}/{side}/value"), held);
+    }
+    if let (true, None, Some(number), Some(decimal)) = (carried, comparator, &number, &decimal) {
+        out.write_on(Subject::Version, link, Object::Node(role.to_owned()));
+        quantity::write(role, quantity, number, decimal, None, out);
+    }
+    if let (Some(number), None) = (&number, &decimal) {
+        let held = Some(term::text(number.as_str()));
+        out.refuse(NUMBER_REFUSED, &format!("{at}/{side}/value"), held);
+    }
+    if let (Some(code), None) = (unit_code, ucum) {
+        out.refuse(
+            UNIT_OUTSIDE_UCUM,
+            &format!("{at}/{side}/code"),
+            literal(code),
+        );
+    }
+    if let Some(comparator) = comparator {
+        out.refuse(
+            BOUND_WITH_COMPARATOR,
+            &format!("{at}/{side}/comparator"),
+            literal(comparator),
+        );
     }
 }
 

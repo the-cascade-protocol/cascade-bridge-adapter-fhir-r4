@@ -561,7 +561,6 @@ impl Rule for Dosages {
         for (place, dosage) in items(Some(dosages)).iter().enumerate() {
             let node = format!("dosage-{}", place + 1);
             let at = format!("{pointer}/{place}");
-            let on = || Subject::Node(node.clone());
             out.write_on(
                 Subject::Version,
                 STRUCTURED_DOSAGE,
@@ -574,152 +573,175 @@ impl Rule for Dosages {
                 }
             }
             let repeat = member(dosage, "timing").and_then(|timing| member(timing, "repeat"));
-            let of_repeat = |name: &str| repeat.and_then(|repeat| member(repeat, name));
-            if let Some(frequency) = of_repeat("frequency") {
-                let read = as_text(frequency).and_then(|written| read_whole_number(&written, 1));
-                match read {
-                    Some(number) => out.write_on(on(), REPEAT_FREQUENCY, number),
-                    None => out.refuse(
-                        NUMBER_NOT_CARRIED,
-                        &format!("{at}/timing/repeat/frequency"),
-                        literal(frequency),
-                    ),
+            write_repeat(repeat, &node, &at, out);
+            write_bounds(repeat, &node, &at, out);
+            write_routes(dosage, &node, &at, ctx, out);
+            write_doses(dosage, &node, &at, out);
+        }
+    }
+}
+
+/// A dosage's repeat: how often, over what period, in which unit of time.
+fn write_repeat(repeat: Option<&Value>, node: &str, at: &str, out: &mut Out) {
+    let on = || Subject::Node(node.to_owned());
+    let of_repeat = |name: &str| repeat.and_then(|repeat| member(repeat, name));
+    if let Some(frequency) = of_repeat("frequency") {
+        let read = as_text(frequency).and_then(|written| read_whole_number(&written, 1));
+        match read {
+            Some(number) => out.write_on(on(), REPEAT_FREQUENCY, number),
+            None => out.refuse(
+                NUMBER_NOT_CARRIED,
+                &format!("{at}/timing/repeat/frequency"),
+                literal(frequency),
+            ),
+        }
+    }
+    if let Some(period) = of_repeat("period") {
+        match as_text(period).and_then(|written| read_decimal(&written)) {
+            Some(number) => {
+                out.write_on(on(), REPEAT_PERIOD, term::typed(number, XSD_DECIMAL));
+            }
+            None => out.refuse(
+                NUMBER_NOT_CARRIED,
+                &format!("{at}/timing/repeat/period"),
+                literal(period),
+            ),
+        }
+    }
+    if let Some(unit) = of_repeat("periodUnit") {
+        match unit.as_str().filter(|unit| TIME_UNITS.contains(unit)) {
+            Some(unit) => out.write_on(on(), REPEAT_PERIOD_UNIT, term::text(unit)),
+            None => out.refuse(
+                PERIOD_UNIT_NOT_CARRIED,
+                &format!("{at}/timing/repeat/periodUnit"),
+                literal(unit),
+            ),
+        }
+    }
+}
+
+/// The start and end of a dosage's bounds period.
+fn write_bounds(repeat: Option<&Value>, node: &str, at: &str, out: &mut Out) {
+    let on = || Subject::Node(node.to_owned());
+    let of_repeat = |name: &str| repeat.and_then(|repeat| member(repeat, name));
+    for (side, property) in [("start", BOUNDS_START), ("end", BOUNDS_END)] {
+        let Some(when) = of_repeat("boundsPeriod").and_then(|bounds| member(bounds, side)) else {
+            continue;
+        };
+        match when.as_str().and_then(read_date) {
+            Some((read, padded)) => {
+                out.write_on(on(), property, read);
+                if padded {
+                    let kept = format!("{node}-padded-{}", &property[CASCADE.len()..]);
+                    out.write_on(on(), PADDED_DATE_TIME, Object::Node(kept.clone()));
+                    let kept = || Subject::Node(kept.clone());
+                    out.write_on(kept(), PADDED_DATE_TIME_PROPERTY, term::iri(property));
+                    out.write_on(
+                        kept(),
+                        TIME_AS_WRITTEN,
+                        term::text(when.as_str().unwrap_or_default()),
+                    );
                 }
             }
-            if let Some(period) = of_repeat("period") {
-                match as_text(period).and_then(|written| read_decimal(&written)) {
-                    Some(number) => {
-                        out.write_on(on(), REPEAT_PERIOD, term::typed(number, XSD_DECIMAL));
-                    }
-                    None => out.refuse(
-                        NUMBER_NOT_CARRIED,
-                        &format!("{at}/timing/repeat/period"),
-                        literal(period),
-                    ),
+            None => {
+                if let Some(written) = literal(when) {
+                    let place = format!("{at}/timing/repeat/boundsPeriod/{side}");
+                    out.refuse(DATE_NOT_CARRIED, &place, Some(written));
                 }
-            }
-            if let Some(unit) = of_repeat("periodUnit") {
-                match unit.as_str().filter(|unit| TIME_UNITS.contains(unit)) {
-                    Some(unit) => out.write_on(on(), REPEAT_PERIOD_UNIT, term::text(unit)),
-                    None => out.refuse(
-                        PERIOD_UNIT_NOT_CARRIED,
-                        &format!("{at}/timing/repeat/periodUnit"),
-                        literal(unit),
-                    ),
-                }
-            }
-            for (side, property) in [("start", BOUNDS_START), ("end", BOUNDS_END)] {
-                let Some(when) = of_repeat("boundsPeriod").and_then(|bounds| member(bounds, side))
-                else {
-                    continue;
-                };
-                match when.as_str().and_then(read_date) {
-                    Some((read, padded)) => {
-                        out.write_on(on(), property, read);
-                        if padded {
-                            let kept = format!("{node}-padded-{}", &property[CASCADE.len()..]);
-                            out.write_on(on(), PADDED_DATE_TIME, Object::Node(kept.clone()));
-                            let kept = || Subject::Node(kept.clone());
-                            out.write_on(kept(), PADDED_DATE_TIME_PROPERTY, term::iri(property));
-                            out.write_on(
-                                kept(),
-                                TIME_AS_WRITTEN,
-                                term::text(when.as_str().unwrap_or_default()),
-                            );
-                        }
-                    }
-                    None => {
-                        if let Some(written) = literal(when) {
-                            let place = format!("{at}/timing/repeat/boundsPeriod/{side}");
-                            out.refuse(DATE_NOT_CARRIED, &place, Some(written));
-                        }
-                    }
-                }
-            }
-            let routes = items(member(dosage, "route").and_then(|route| member(route, "coding")));
-            for (nth, coding) in routes.iter().enumerate() {
-                let (system_written, code_written) =
-                    (member(coding, "system"), member(coding, "code"));
-                if system_written.is_none() && code_written.is_none() {
-                    continue;
-                }
-                let system = system_written
-                    .and_then(Value::as_str)
-                    .and_then(|system| ctx.codes.read(system));
-                let code = code_written.and_then(as_text).unwrap_or_default();
-                let code = code.trim();
-                let coding_at = format!("{at}/route/coding/{nth}");
-                match &system {
-                    Some(system) if !code.is_empty() => {
-                        let iri = ctx
-                            .codes
-                            .code_iri(system, code)
-                            .filter(|_| system == SNOMED);
-                        match iri {
-                            Some(iri) => out.write_on(on(), ROUTE_CODE, term::iri(iri)),
-                            None => out.write_on(
-                                on(),
-                                ROUTE_CODE_IN_OTHER_SYSTEM,
-                                term::typed(code, system.clone()),
-                            ),
-                        }
-                    }
-                    _ => {
-                        let at_code = system_written.is_none()
-                            || (system.is_some() && code_written.is_some());
-                        let part = if at_code { "code" } else { "system" };
-                        out.refuse(
-                            CODING_NOT_CARRIED,
-                            &format!("{coding_at}/{part}"),
-                            member(coding, part).and_then(literal),
-                        );
-                        if !at_code && !code.is_empty() {
-                            out.refuse(
-                                CODING_NOT_CARRIED,
-                                &format!("{coding_at}/code"),
-                                code_written.and_then(literal),
-                            );
-                        }
-                    }
-                }
-            }
-            let mut first = true;
-            for (nth, rate) in items(member(dosage, "doseAndRate")).iter().enumerate() {
-                let Some(quantity) = member(rate, "doseQuantity") else {
-                    continue;
-                };
-                let dose_at = format!("{at}/doseAndRate/{nth}/doseQuantity");
-                let of = |name: &str| member(quantity, name);
-                let read = quantity::written(quantity)
-                    .and_then(|written| Some((read_decimal(&written)?, written)));
-                match read.filter(|_| first && of("comparator").is_none()) {
-                    Some((canonical, written)) => {
-                        let dose = format!("{node}-dose-quantity");
-                        out.write_on(on(), DOSE_QUANTITY, Object::Node(dose.clone()));
-                        quantity::write(&dose, quantity, &written, &canonical, None, out);
-                        let in_ucum = of("system").and_then(Value::as_str) == Some(UCUM);
-                        if let Some(code) = of("code").filter(|_| !in_ucum) {
-                            out.refuse(
-                                DOSE_UNIT_OUTSIDE_UCUM,
-                                &format!("{dose_at}/code"),
-                                literal(code),
-                            );
-                        }
-                    }
-                    None => {
-                        let order: [&str; 5] = if first {
-                            ["comparator", "value", "code", "unit", "system"]
-                        } else {
-                            ["value", "code", "unit", "comparator", "system"]
-                        };
-                        if let Some(holding) = order.iter().find_map(|name| of(name)) {
-                            out.refuse(DOSE_QUANTITY_NOT_CARRIED, &dose_at, literal(holding));
-                        }
-                    }
-                }
-                first = false;
             }
         }
+    }
+}
+
+/// Every code of a dosage's route.
+fn write_routes(dosage: &Value, node: &str, at: &str, ctx: &Ctx, out: &mut Out) {
+    let on = || Subject::Node(node.to_owned());
+    let routes = items(member(dosage, "route").and_then(|route| member(route, "coding")));
+    for (nth, coding) in routes.iter().enumerate() {
+        let (system_written, code_written) = (member(coding, "system"), member(coding, "code"));
+        if system_written.is_none() && code_written.is_none() {
+            continue;
+        }
+        let system = system_written
+            .and_then(Value::as_str)
+            .and_then(|system| ctx.codes.read(system));
+        let code = code_written.and_then(as_text).unwrap_or_default();
+        let code = code.trim();
+        let coding_at = format!("{at}/route/coding/{nth}");
+        match &system {
+            Some(system) if !code.is_empty() => {
+                let iri = ctx
+                    .codes
+                    .code_iri(system, code)
+                    .filter(|_| system == SNOMED);
+                match iri {
+                    Some(iri) => out.write_on(on(), ROUTE_CODE, term::iri(iri)),
+                    None => out.write_on(
+                        on(),
+                        ROUTE_CODE_IN_OTHER_SYSTEM,
+                        term::typed(code, system.clone()),
+                    ),
+                }
+            }
+            _ => {
+                let at_code =
+                    system_written.is_none() || (system.is_some() && code_written.is_some());
+                let part = if at_code { "code" } else { "system" };
+                out.refuse(
+                    CODING_NOT_CARRIED,
+                    &format!("{coding_at}/{part}"),
+                    member(coding, part).and_then(literal),
+                );
+                if !at_code && !code.is_empty() {
+                    out.refuse(
+                        CODING_NOT_CARRIED,
+                        &format!("{coding_at}/code"),
+                        code_written.and_then(literal),
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// A dosage's first dose quantity; each other, and one not carried, is refused.
+fn write_doses(dosage: &Value, node: &str, at: &str, out: &mut Out) {
+    let on = || Subject::Node(node.to_owned());
+    let mut first = true;
+    for (nth, rate) in items(member(dosage, "doseAndRate")).iter().enumerate() {
+        let Some(quantity) = member(rate, "doseQuantity") else {
+            continue;
+        };
+        let dose_at = format!("{at}/doseAndRate/{nth}/doseQuantity");
+        let of = |name: &str| member(quantity, name);
+        let read = quantity::written(quantity)
+            .and_then(|written| Some((read_decimal(&written)?, written)));
+        match read.filter(|_| first && of("comparator").is_none()) {
+            Some((canonical, written)) => {
+                let dose = format!("{node}-dose-quantity");
+                out.write_on(on(), DOSE_QUANTITY, Object::Node(dose.clone()));
+                quantity::write(&dose, quantity, &written, &canonical, None, out);
+                let in_ucum = of("system").and_then(Value::as_str) == Some(UCUM);
+                if let Some(code) = of("code").filter(|_| !in_ucum) {
+                    out.refuse(
+                        DOSE_UNIT_OUTSIDE_UCUM,
+                        &format!("{dose_at}/code"),
+                        literal(code),
+                    );
+                }
+            }
+            None => {
+                let order: [&str; 5] = if first {
+                    ["comparator", "value", "code", "unit", "system"]
+                } else {
+                    ["value", "code", "unit", "comparator", "system"]
+                };
+                if let Some(holding) = order.iter().find_map(|name| of(name)) {
+                    out.refuse(DOSE_QUANTITY_NOT_CARRIED, &dose_at, literal(holding));
+                }
+            }
+        }
+        first = false;
     }
 }
 

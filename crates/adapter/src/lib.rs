@@ -161,6 +161,46 @@ impl FhirR4 {
         self.kinds.get(&(resource_type.to_owned(), when)).copied()
     }
 
+    /// The records among the resources a top resource contains. `name` is the top resource's
+    /// name and `address` where its source serves it.
+    fn contained_records<'d>(
+        &self,
+        top: &Top<'d>,
+        name: &dyn Fn() -> String,
+        address: Option<&str>,
+        source: &Source,
+        organizations: &organization::Standings,
+        records: &mut Vec<Record<'d>>,
+    ) {
+        for (inside, held) in contained(top.resource) {
+            let step = format!("{}{inside}", top.step);
+            let place = format!("{}{step}", top.selector);
+            let Some(table) = self.table_of(held, &place, organizations) else {
+                continue;
+            };
+            let organization = organizations.name(&place);
+            let version = source_version(top.resource);
+            let id = text(held, "id");
+            records.push(Record {
+                table,
+                name: self.named(table, || match (organization, id) {
+                    (Some(organization), _) => organization.to_owned(),
+                    (None, Some(id)) => record_name(CONTAINED, &[&name(), version, id]),
+                    (None, None) => record_name(FROM_DOCUMENT, &[source.name, &place]),
+                }),
+                selector: top.selector.clone(),
+                step,
+                envelope: top.envelope,
+                resource: held,
+                place,
+                address: address
+                    .zip(id)
+                    .filter(|_| organization.is_none())
+                    .map(|(address, id)| format!("{address}#{id}")),
+            });
+        }
+    }
+
     /// A kind that is no record needs no name.
     fn named(&self, table: usize, name: impl FnOnce() -> String) -> String {
         if self.tables[table].class.is_some() {
@@ -229,6 +269,39 @@ struct Top<'d> {
     step: &'static str,
     envelope: &'d Value,
     resource: &'d Value,
+}
+
+/// The entries of a Bundle.
+fn entries(document: &Value) -> &[Value] {
+    match document.get("entry") {
+        Some(Value::Array(entries)) => entries,
+        _ => &[],
+    }
+}
+
+/// The resources at the top of a document: each entry's of a Bundle, or the one resource a
+/// document of any other type is.
+fn tops(document: &Value) -> Vec<Top<'_>> {
+    if text(document, "resourceType") != Some("Bundle") {
+        return vec![Top {
+            selector: String::new(),
+            step: "",
+            envelope: document,
+            resource: document,
+        }];
+    }
+    entries(document)
+        .iter()
+        .enumerate()
+        .filter_map(|(place, entry)| {
+            Some(Top {
+                selector: format!("/entry/{place}"),
+                step: "/resource",
+                envelope: entry,
+                resource: entry.get("resource")?,
+            })
+        })
+        .collect()
 }
 
 /// The resources a resource contains, each with its step from it. FHIR writes them as a list; a
@@ -366,31 +439,7 @@ impl Adapter for FhirR4 {
             }));
             return (records, index);
         }
-        let tops: Vec<Top> = if text(document, "resourceType") == Some("Bundle") {
-            let entries = match document.get("entry") {
-                Some(Value::Array(entries)) => entries.as_slice(),
-                _ => &[],
-            };
-            entries
-                .iter()
-                .enumerate()
-                .filter_map(|(place, entry)| {
-                    Some(Top {
-                        selector: format!("/entry/{place}"),
-                        step: "/resource",
-                        envelope: entry,
-                        resource: entry.get("resource")?,
-                    })
-                })
-                .collect()
-        } else {
-            vec![Top {
-                selector: String::new(),
-                step: "",
-                envelope: document,
-                resource: document,
-            }]
-        };
+        let tops = tops(document);
         let mut medications = medication::Medications::default();
         let mut organizations = organization::Organizations::default();
         for top in &tops {
@@ -419,34 +468,14 @@ impl Adapter for FhirR4 {
             let served = served(source, &index, &top.selector, top.envelope, top.resource);
             let name = || top_name(source, &index, &top.selector, top.envelope, top.resource);
             let address = served.map(|(server, id)| format!("{server}/{resource_type}/{id}"));
-            for (inside, held) in contained(top.resource) {
-                let step = format!("{}{inside}", top.step);
-                let place = format!("{}{step}", top.selector);
-                let Some(table) = self.table_of(held, &place, organizations) else {
-                    continue;
-                };
-                let organization = organizations.name(&place);
-                let version = source_version(top.resource);
-                let id = text(held, "id");
-                records.push(Record {
-                    table,
-                    name: self.named(table, || match (organization, id) {
-                        (Some(organization), _) => organization.to_owned(),
-                        (None, Some(id)) => record_name(CONTAINED, &[&name(), version, id]),
-                        (None, None) => record_name(FROM_DOCUMENT, &[source.name, &place]),
-                    }),
-                    selector: top.selector.clone(),
-                    step,
-                    envelope: top.envelope,
-                    resource: held,
-                    place,
-                    address: address
-                        .as_ref()
-                        .zip(id)
-                        .filter(|_| organization.is_none())
-                        .map(|(address, id)| format!("{address}#{id}")),
-                });
-            }
+            self.contained_records(
+                &top,
+                &name,
+                address.as_deref(),
+                source,
+                organizations,
+                &mut records,
+            );
             let place = format!("{}{}", top.selector, top.step);
             if let Some(table) = self.table_of(top.resource, &place, organizations) {
                 let organization = organizations.name(&place).map(str::to_owned);
@@ -507,10 +536,7 @@ impl Adapter for FhirR4 {
         if text(document, "resourceType") != Some("Bundle") {
             return resource(document, "");
         }
-        let entries = match document.get("entry") {
-            Some(Value::Array(entries)) => entries.as_slice(),
-            _ => &[],
-        };
+        let entries = entries(document);
         for (place, entry) in entries.iter().enumerate() {
             if let Some(held) = entry.get("resource") {
                 resource(held, &format!("/entry/{place}/resource"));

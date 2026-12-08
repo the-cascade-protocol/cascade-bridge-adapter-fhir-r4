@@ -147,6 +147,21 @@ pub(crate) struct Organizations<'d> {
     references: Vec<Reference>,
 }
 
+/// A reference that names one Organization: which, and the role it names it in.
+type Naming = (usize, Option<&'static str>);
+
+/// The roles the references name some of the Organizations in.
+fn roles_of(naming: &[Naming], among: &dyn Fn(usize) -> bool) -> Vec<&'static str> {
+    let mut roles: Vec<&'static str> = naming
+        .iter()
+        .filter(|(at, _)| among(*at))
+        .filter_map(|(_, role)| *role)
+        .collect();
+    roles.sort_unstable();
+    roles.dedup();
+    roles
+}
+
 /// What each Organization of the document is, by its place, and the name of the record each
 /// reference to one names, by what the reference says and the resource it is read within.
 #[derive(Default)]
@@ -243,24 +258,55 @@ impl<'d> Organizations<'d> {
         }
     }
 
+    /// What each of the Organizations a document names by one identifier is: the one a
+    /// custodian names, else the first, gives the record's version, and each other is a
+    /// duplicate of it.
+    fn settle_named(
+        &self,
+        system: &str,
+        value: &str,
+        members: &[usize],
+        naming: &[Naming],
+        names: &mut HashMap<usize, String>,
+        standing: &mut HashMap<String, Standing>,
+    ) {
+        let kept = *members
+            .iter()
+            .min_by_key(|at| {
+                let custodian = naming
+                    .iter()
+                    .any(|(named, role)| named == *at && *role == Some(CUSTODIAN));
+                (!custodian, &self.found[**at].rank, &self.found[**at].place)
+            })
+            .expect("a group has a member");
+        let carried = content(self.found[kept].resource);
+        for at in members {
+            let found = &self.found[*at];
+            names.insert(*at, record_name(ORGANIZATION_NAMING, &[system, value]));
+            let is = if *at == kept {
+                Standing::Named {
+                    name: record_name(ORGANIZATION_NAMING, &[system, value]),
+                    roles: roles_of(naming, &|named| members.contains(&named)),
+                }
+            } else {
+                Standing::Duplicate {
+                    system: system.to_owned(),
+                    value: value.to_owned(),
+                    more: !content(found.resource).is_subset(&carried),
+                }
+            };
+            standing.insert(found.place.clone(), is);
+        }
+    }
+
     /// Works out what each Organization is, once every top resource is read.
     pub(crate) fn settle(&self, server: Option<&str>) -> Standings {
         // Each reference that names one Organization, with the role it names it in.
-        let naming: Vec<(usize, Option<&'static str>)> = self
+        let naming: Vec<Naming> = self
             .references
             .iter()
             .filter_map(|reference| Some((self.resolved(reference)?, reference.role)))
             .collect();
-        let roles_of = |among: &dyn Fn(usize) -> bool| {
-            let mut roles: Vec<&'static str> = naming
-                .iter()
-                .filter(|(at, _)| among(*at))
-                .filter_map(|(_, role)| *role)
-                .collect();
-            roles.sort_unstable();
-            roles.dedup();
-            roles
-        };
         let from_server = |found: &Found<'d>| -> Option<(String, &'d str)> {
             let id = text(found.resource, "id")?;
             let served =
@@ -286,7 +332,7 @@ impl<'d> Organizations<'d> {
                 } else {
                     Standing::FromServer {
                         name,
-                        roles: roles_of(&|named| named == at),
+                        roles: roles_of(&naming, &|named| named == at),
                     }
                 };
                 standing.insert(found.place.clone(), is);
@@ -297,34 +343,14 @@ impl<'d> Organizations<'d> {
             }
         }
         for ((system, value), members) in named {
-            // The version is read from the one a custodian names, else from the first.
-            let kept = *members
-                .iter()
-                .min_by_key(|at| {
-                    let custodian = naming
-                        .iter()
-                        .any(|(named, role)| named == *at && *role == Some(CUSTODIAN));
-                    (!custodian, &self.found[**at].rank, &self.found[**at].place)
-                })
-                .expect("a group has a member");
-            let carried = content(self.found[kept].resource);
-            for at in &members {
-                let found = &self.found[*at];
-                names.insert(*at, record_name(ORGANIZATION_NAMING, &[&system, &value]));
-                let is = if *at == kept {
-                    Standing::Named {
-                        name: record_name(ORGANIZATION_NAMING, &[&system, &value]),
-                        roles: roles_of(&|named| members.contains(&named)),
-                    }
-                } else {
-                    Standing::Duplicate {
-                        system: system.clone(),
-                        value: value.clone(),
-                        more: !content(found.resource).is_subset(&carried),
-                    }
-                };
-                standing.insert(found.place.clone(), is);
-            }
+            self.settle_named(
+                &system,
+                &value,
+                &members,
+                &naming,
+                &mut names,
+                &mut standing,
+            );
         }
         let named = self
             .references
