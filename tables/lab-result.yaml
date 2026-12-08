@@ -25,4 +25,5 @@ rows:
   - { path: $.referenceRange, rule: not-built, with: { what: a lab result's reference ranges } }
   - { path: $.identifier, rule: not-built, with: { what: a lab result's identifiers } }
   - { path: $.dataAbsentReason, rule: not-built, with: { what: a lab result's dataAbsentReason } }
-  - { path: $._effectiveDateTime, rule: not-built, with: { what: a reason a date is absent } }
+  - { path: $._effectiveDateTime, predicate: cascade:resultClinicallyRelevantTime, rule: absent-reason,
+      with: { beside: effectiveDateTime effectivePeriod } }

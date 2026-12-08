@@ -5,6 +5,7 @@ kind: all
 gaps:
   date: fhirr4:dateNotCarried
   instant: fhirr4:dateNotCarried
+  day: fhirr4:dateNotCarried
   coding: fhirr4:codingNotCarried
   absent-reason: fhirr4:absentReasonNotCarried
 

@@ -11,7 +11,8 @@ use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
-const PREFIXES: [(&str, &str); 4] = [
+const PREFIXES: [(&str, &str); 5] = [
+    ("foaf", "http://xmlns.com/foaf/0.1/"),
     ("cascade", "https://ns.cascadeprotocol.org/cascade#"),
     ("pav", "http://purl.org/pav/"),
     ("prov", "http://www.w3.org/ns/prov#"),

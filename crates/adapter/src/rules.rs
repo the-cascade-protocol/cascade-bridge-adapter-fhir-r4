@@ -1,7 +1,7 @@
 //! The rules FHIR alone needs.
 
 use crate::{FROM_DOCUMENT, FROM_SERVER};
-use cascade_convert::rules::{items, member};
+use cascade_convert::rules::{as_text, items, member};
 use cascade_convert::term::{self, Term};
 use cascade_convert::{literal, record_name, Ctx, Make, Out, Params, Rule};
 use regex::Regex;
@@ -24,6 +24,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
         "first-category-in-system" => FirstCategoryInSystem::make,
         "patient-reference" => PatientReference::make,
+        "patient-name" => PatientName::make,
         other => return crate::observation::named(other),
     })
 }
@@ -226,6 +227,84 @@ impl Rule for PatientReference {
         }
         if server.is_none() && TO_A_SERVER.is_match(reference) {
             out.refuse(WITHOUT_SERVER, pointer, holding());
+        }
+    }
+}
+
+const NAME_REPEATED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#patientNameRepeated";
+const FAMILY_NAME: &str = "http://xmlns.com/foaf/0.1/familyName";
+const GIVEN_NAME: &str = "http://xmlns.com/foaf/0.1/givenName";
+const NAME: &str = "http://xmlns.com/foaf/0.1/name";
+
+/// **patient-name.** One name is carried: the first whose `use` is `official`, else the first,
+/// among the names that say anything. Its family is `foaf:familyName`, its first given name
+/// `foaf:givenName`, its text `foaf:name`. A later given name is refused at itself; every other
+/// name that says anything is refused whole, holding its text, else its family.
+struct PatientName;
+
+impl PatientName {
+    fn make(_: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(PatientName))
+    }
+}
+
+/// A member's text where it is more than white space.
+fn said<'v>(value: Option<&'v Value>) -> Option<&'v Value> {
+    value.filter(|value| as_text(value).is_some_and(|text| !text.trim().is_empty()))
+}
+
+fn givens(name: &Value) -> impl Iterator<Item = (usize, &Value)> {
+    items(member(name, "given"))
+        .iter()
+        .enumerate()
+        .filter(|(_, given)| said(Some(given)).is_some())
+}
+
+impl Rule for PatientName {
+    fn apply<'t>(&'t self, names: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        let names = items(Some(names));
+        let says_anything = |name: &Value| {
+            said(member(name, "family")).is_some()
+                || said(member(name, "text")).is_some()
+                || givens(name).next().is_some()
+        };
+        let official =
+            |name: &Value| member(name, "use").and_then(Value::as_str) == Some("official");
+        let saying = || {
+            names
+                .iter()
+                .enumerate()
+                .filter(|(_, name)| says_anything(name))
+        };
+        let carried = saying()
+            .find(|(_, name)| official(name))
+            .or_else(|| saying().next())
+            .map(|(place, _)| place);
+        for (place, name) in saying() {
+            if Some(place) != carried {
+                let holding = member(name, "text")
+                    .or_else(|| member(name, "family"))
+                    .and_then(literal);
+                out.refuse(NAME_REPEATED, &format!("{pointer}/{place}"), holding);
+                continue;
+            }
+            if let Some(family) = said(member(name, "family")).and_then(literal) {
+                out.write(FAMILY_NAME, family);
+            }
+            if let Some(text) = said(member(name, "text")).and_then(literal) {
+                out.write(NAME, text);
+            }
+            for (nth, (given_place, given)) in givens(name).enumerate() {
+                match (nth, literal(given)) {
+                    (0, Some(given)) => out.write(GIVEN_NAME, given),
+                    (_, holding) => out.refuse(
+                        NAME_REPEATED,
+                        &format!("{pointer}/{place}/given/{given_place}"),
+                        holding,
+                    ),
+                }
+            }
         }
     }
 }

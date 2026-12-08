@@ -17,20 +17,32 @@ const adapter = new FhirR4(
   ),
 );
 
-// The names the graph is read by, the longest namespace first.
-const PREFIXES = Object.entries({
-  "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#": "fhirr4:",
+// The names the graph is read by: these, and each prefix a query of the SPARQL adapter declares,
+// which is what the tests were written against. The longest namespace is tried first.
+const NAMED = {
   "https://ns.cascadeprotocol.org/cascade#": "cascade:",
   "http://www.w3.org/2001/XMLSchema#": "xsd:",
   "http://www.w3.org/ns/prov#": "prov:",
   "http://purl.org/pav/": "pav:",
   "http://www.w3.org/ns/oa#": "oa:",
   "http://www.w3.org/1999/02/22-rdf-syntax-ns#": "rdf:",
-  "http://www.w3.org/2000/01/rdf-schema#": "rdfs:",
-  "http://www.w3.org/2004/02/skos/core#": "skos:",
-  "http://purl.org/dc/terms/": "dct:",
   "https://ns.cascadeprotocol.org/bridge/v1-draft#": "bridge:",
-}).sort(([a], [b]) => b.length - a.length);
+};
+
+function declared() {
+  const taken = new Set(Object.values(NAMED));
+  const found = {};
+  const queries = new URL("in/sparql/", root);
+  for (const name of readdirSync(queries).filter((name) => name.endsWith(".rq")).sort()) {
+    const query = readFileSync(new URL(name, queries), "utf8");
+    for (const [, prefix, iri] of query.matchAll(/^PREFIX\s+([A-Za-z][\w.-]*:)\s*<([^>]*)>/gim)) {
+      if (!taken.has(prefix)) found[iri] ??= prefix;
+    }
+  }
+  return found;
+}
+
+const PREFIXES = Object.entries({ ...declared(), ...NAMED }).sort(([a], [b]) => b.length - a.length);
 
 function short(iri) {
   for (const [namespace, prefix] of PREFIXES) {
