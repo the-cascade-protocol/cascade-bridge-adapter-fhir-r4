@@ -29,7 +29,9 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "patient-name" => PatientName::make,
         "most-severe" => MostSevere::make,
         "record-reference" => RecordReference::make,
-        other => return crate::observation::named(other),
+        other => {
+            return crate::observation::named(other).or_else(|| crate::medication::named(other))
+        }
     })
 }
 

@@ -1,0 +1,17 @@
+kind: MedicationDispense
+from: { resourceType: MedicationDispense }
+becomes: cascade:MedicationDispense
+
+rows:
+  - { rule: medication, with: { kind: dispense } }
+  - { path: $.status, predicate: cascade:workflowStatus, rule: text }
+  - { path: $.whenPrepared, predicate: cascade:dispensePreparedTime, rule: date }
+  - { path: $._whenPrepared, predicate: cascade:dispensePreparedTime, rule: absent-reason, with: { beside: whenPrepared } }
+  - { path: $.whenHandedOver, predicate: cascade:dispenseHandedOverTime, rule: date }
+  - { path: $._whenHandedOver, predicate: cascade:dispenseHandedOverTime, rule: absent-reason, with: { beside: whenHandedOver } }
+  - { path: $.quantity, predicate: cascade:dispenseQuantity, rule: dispensed-quantity,
+      with: { node: dispense-quantity }, gap: fhirr4:medicationDispenseQuantityNotCarried }
+  - { path: $.daysSupply, predicate: cascade:dispenseDaysSupply, rule: dispensed-quantity,
+      with: { node: dispense-days-supply, unit: time }, gap: fhirr4:dispenseDaysSupplyNotCarried }
+  - { path: "$.authorizingPrescription[*].reference", predicate: cascade:authorizingPrescription, rule: record-reference,
+      with: { type: MedicationRequest }, gap: fhirr4:authorizingPrescriptionNotNamed }

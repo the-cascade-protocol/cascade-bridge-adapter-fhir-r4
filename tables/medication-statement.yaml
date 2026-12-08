@@ -1,0 +1,20 @@
+kind: MedicationStatement
+from: { resourceType: MedicationStatement }
+becomes: cascade:PrescribedOrReportedMedication
+
+rows:
+  - { rule: medication, with: { kind: statement } }
+  - { path: $.status, predicate: cascade:workflowStatus, rule: text }
+  - { path: [$.effectiveDateTime, $.effectivePeriod.start], predicate: cascade:medicationUseStartDate, rule: date }
+  - { path: $.effectivePeriod.start, rule: not-a-date, gap: fhirr4:dateNotCarried }
+  - { path: $.effectivePeriod.end, predicate: cascade:medicationUseEndDate, rule: date }
+  - { path: $.authoredOn, predicate: cascade:prescriptionWrittenDate, rule: date }
+  - { path: $._effectiveDateTime, predicate: cascade:medicationUseStartDate, rule: absent-reason,
+      with: { beside: effectiveDateTime effectivePeriod } }
+  - { path: $.courseOfTherapyType.coding, rule: course-of-therapy }
+  - { path: $.dispenseRequest.numberOfRepeatsAllowed, predicate: cascade:numberOfRepeatsAllowed, rule: whole-number,
+      gap: fhirr4:medicationNumberNotCarried }
+  - { path: $.dispenseRequest.validityPeriod.start, predicate: cascade:dispenseRequestValidityPeriodStart, rule: date }
+  - { path: $.dispenseRequest.validityPeriod.end, predicate: cascade:dispenseRequestValidityPeriodEnd, rule: date }
+  - { path: $.dispenseRequest.expectedSupplyDuration, rule: expected-supply-duration }
+  - { path: $.dosage, rule: dosages }

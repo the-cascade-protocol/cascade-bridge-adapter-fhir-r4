@@ -1,6 +1,7 @@
 //! The FHIR R4 adapter: its tables, which resources of a document are records, and the rules FHIR
 //! alone needs.
 
+mod medication;
 mod observation;
 mod rules;
 
@@ -279,6 +280,7 @@ impl Adapter for FhirR4 {
                 resource: document,
             }]
         };
+        let mut medications = medication::Medications::default();
         for top in &tops {
             if let Some(resource_type) = text(top.resource, "resourceType") {
                 index.hold(Held {
@@ -286,9 +288,12 @@ impl Adapter for FhirR4 {
                     resource_type,
                     id: text(top.resource, "id"),
                     url: text(top.envelope, "fullUrl"),
+                    resource: Some(top.resource),
                 });
             }
+            medications.read(&top.selector, top.envelope, top.resource);
         }
+        index.keep(medications);
         for top in tops {
             let Some(resource_type) = text(top.resource, "resourceType") else {
                 continue;
