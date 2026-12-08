@@ -9,7 +9,7 @@ import { change, convert, reportedWithoutRecord } from "./small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./document-reference.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
-const { version, record, arrival, notes, node } = convert(source, { facts });
+const { version, record, notes, node } = convert(source, { facts });
 const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
 const LOINC = "http://loinc.org";
 const ONLY_ONE_ORGANIZATION = "fhirr4:performerCarriedOnlyAsOneOrganizationRecord";
@@ -29,21 +29,6 @@ const formatted = (system, code) => {
   const attachment = { contentType: "text/plain", data: base64("A") };
   return change(source, "content", [{ attachment, format: { system, code } }]);
 };
-
-test("DocumentReference/id is the record's sourceRecordId, and the end of its sourceUrl", () => {
-  assert.deepEqual(record["cascade:sourceRecordId"], [source.id]);
-  assert.deepEqual(record["cascade:sourceUrl"], [`${SERVER}/DocumentReference/${source.id}`]);
-});
-
-test("DocumentReference/id names the record: another id, another record; the same id, other content, the same", () => {
-  assert.notEqual(convert(change(source, "id", "another"), { facts }).record.id, record.id);
-  assert.equal(convert(change(source, "description", "Other visit"), { facts }).record.id, record.id);
-});
-
-test("DocumentReference/meta: versionId and lastUpdated are the arrival's pav:version and pav:lastUpdateOn", () => {
-  assert.deepEqual(arrival["pav:version"], [source.meta.versionId]);
-  assert.deepEqual(arrival["pav:lastUpdateOn"], [`${source.meta.lastUpdated}^^xsd:dateTime`]);
-});
 
 test("DocumentReference/text/div is narrativeText when no attachment carries the text, without its markup", () => {
   const unattached = convert(change(source, "content", undefined));
@@ -117,11 +102,6 @@ test("DocumentReference/type/coding/display is noteOrDocumentTypeName when there
 
 test("DocumentReference/type/text is noteOrDocumentTypeName", () => {
   assert.deepEqual(version["cascade:noteOrDocumentTypeName"], [source.type.text]);
-});
-
-test("DocumentReference/subject/reference links the document to that patient's record", () => {
-  const patient = convert({ resourceType: "Patient", id: "pat-visit" }, { facts });
-  assert.deepEqual(version["cascade:patient"], [patient.record.id]);
 });
 
 test("DocumentReference/subject/reference to a Group links nothing and is reported at the reference", () => {

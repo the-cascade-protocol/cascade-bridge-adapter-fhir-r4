@@ -8,8 +8,7 @@ import { change, convert } from "./small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./medication-statement.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
-const { version, record, arrival, notes } = convert(source, { facts });
-const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
+const { version, record, notes } = convert(source, { facts });
 const RXNORM = "http://www.nlm.nih.gov/research/umls/rxnorm";
 const SNOMED = "http://snomed.info/sct";
 const UCUM = "http://unitsofmeasure.org";
@@ -36,21 +35,6 @@ function doseOf(document) {
   const dosage = made.node(made.version["cascade:structuredDosage"]);
   return made.node(dosage["cascade:dosageDoseQuantity"]);
 }
-
-test("MedicationStatement/id is the record's sourceRecordId, and the end of its sourceUrl", () => {
-  assert.deepEqual(record["cascade:sourceRecordId"], [source.id]);
-  assert.deepEqual(record["cascade:sourceUrl"], [`${SERVER}/MedicationStatement/${source.id}`]);
-});
-
-test("MedicationStatement/id names the record: another id, another record; the same id, the same", () => {
-  assert.notEqual(convert(change(source, "id", "another"), { facts }).record.id, record.id);
-  assert.equal(convert(change(source, "status", "stopped"), { facts }).record.id, record.id);
-});
-
-test("MedicationStatement/meta: versionId and lastUpdated are the arrival's pav:version and pav:lastUpdateOn", () => {
-  assert.deepEqual(arrival["pav:version"], [source.meta.versionId]);
-  assert.deepEqual(arrival["pav:lastUpdateOn"], [`${source.meta.lastUpdated}^^xsd:dateTime`]);
-});
 
 test("MedicationStatement/status is workflowStatus", () => {
   assert.deepEqual(version["cascade:workflowStatus"], [source.status]);
@@ -103,11 +87,6 @@ test("MedicationStatement/medicationReference/display is drugName when no Medica
   const unnamed = change(source, "medicationCodeableConcept", undefined);
   const referring = change(unnamed, "medicationReference", { reference: "Medication/m9", display: "Painkiller" });
   assert.deepEqual(convert(referring).version["cascade:drugName"], ["Painkiller"]);
-});
-
-test("MedicationStatement/subject/reference links the statement to that patient's record", () => {
-  const patient = convert({ resourceType: "Patient", id: "pat-conformance-1" }, { facts });
-  assert.deepEqual(version["cascade:patient"], [patient.record.id]);
 });
 
 test("MedicationStatement/effectiveDateTime is medicationUseStartDate", () => {

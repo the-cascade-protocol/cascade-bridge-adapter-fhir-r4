@@ -8,7 +8,7 @@ import { change, convert } from "./small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./diagnostic-report.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
-const { version, record, arrival, notes, node } = convert(source, { facts });
+const { version, record, notes, node } = convert(source, { facts });
 const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
 const LOINC = "http://loinc.org";
 const V2_0074 = "http://terminology.hl7.org/CodeSystem/v2-0074";
@@ -39,21 +39,6 @@ const observation = (id, code) => ({
   status: "final",
   category: [{ coding: [laboratory] }],
   code: { coding: [{ system: LOINC, code }] },
-});
-
-test("DiagnosticReport/id is the record's sourceRecordId, and the end of its sourceUrl", () => {
-  assert.deepEqual(record["cascade:sourceRecordId"], [source.id]);
-  assert.deepEqual(record["cascade:sourceUrl"], [`${SERVER}/DiagnosticReport/${source.id}`]);
-});
-
-test("DiagnosticReport/id names the record: another id, another record; the same id, other content, the same", () => {
-  assert.notEqual(convert(change(source, "id", "another"), { facts }).record.id, record.id);
-  assert.equal(convert(change(source, "conclusion", "Normal"), { facts }).record.id, record.id);
-});
-
-test("DiagnosticReport/meta: versionId and lastUpdated are the arrival's pav:version and pav:lastUpdateOn", () => {
-  assert.deepEqual(arrival["pav:version"], [source.meta.versionId]);
-  assert.deepEqual(arrival["pav:lastUpdateOn"], [`${source.meta.lastUpdated}^^xsd:dateTime`]);
 });
 
 test("DiagnosticReport/text/div is narrativeText when no attachment carries the text, without its markup", () => {
@@ -130,11 +115,6 @@ test("DiagnosticReport/code/coding/display is the second coding's when the first
 
 test("DiagnosticReport/code/text is reportName", () => {
   assert.deepEqual(version["cascade:reportName"], [source.code.text]);
-});
-
-test("DiagnosticReport/subject/reference links the report to that patient's record", () => {
-  const patient = convert({ resourceType: "Patient", id: "pat-b12" }, { facts });
-  assert.deepEqual(version["cascade:patient"], [patient.record.id]);
 });
 
 test("DiagnosticReport/subject/reference to a Group links nothing and is reported at the reference", () => {

@@ -1,6 +1,9 @@
 // How each field of a FHIR Condition is carried: a test for each field,
 // its name starting with the field. `source` is converted once; a test that needs the document to
 // differ converts a copy with that one place changed.
+//
+// The rows every kind of record has are tested here, once, for every kind: `id`, `meta` and
+// `subject/reference`. `patient/reference` is tested with AllergyIntolerance.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";

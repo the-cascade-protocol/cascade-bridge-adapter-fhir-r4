@@ -8,26 +8,10 @@ import { change, convert } from "./small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./immunization.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
-const { version, record, arrival } = convert(source, { facts });
-const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
+const { version, record } = convert(source, { facts });
 const CVX = "http://hl7.org/fhir/sid/cvx";
 const ABSENT_REASON = { url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: "unknown" };
 const UNKNOWN = "https://ns.cascadeprotocol.org/codes/data-absent-reason/unknown";
-
-test("Immunization/id is the record's sourceRecordId, and the end of its sourceUrl", () => {
-  assert.deepEqual(record["cascade:sourceRecordId"], [source.id]);
-  assert.deepEqual(record["cascade:sourceUrl"], [`${SERVER}/Immunization/${source.id}`]);
-});
-
-test("Immunization/id names the record: another id, another record; the same id, other content, the same", () => {
-  assert.notEqual(convert(change(source, "id", "another"), { facts }).record.id, record.id);
-  assert.equal(convert(change(source, "lotNumber", "Z1"), { facts }).record.id, record.id);
-});
-
-test("Immunization/meta: versionId and lastUpdated are the arrival's pav:version and pav:lastUpdateOn", () => {
-  assert.deepEqual(arrival["pav:version"], [source.meta.versionId]);
-  assert.deepEqual(arrival["pav:lastUpdateOn"], [`${source.meta.lastUpdated}^^xsd:dateTime`]);
-});
 
 test("Immunization/status is workflowStatus", () => {
   assert.deepEqual(version["cascade:workflowStatus"], [source.status]);
@@ -58,11 +42,6 @@ test("Immunization/vaccineCode/coding/display is vaccineName when there is no te
 
 test("Immunization/vaccineCode/text is vaccineName", () => {
   assert.deepEqual(version["cascade:vaccineName"], [source.vaccineCode.text]);
-});
-
-test("Immunization/patient/reference links the vaccination to that patient's record", () => {
-  const patient = convert({ resourceType: "Patient", id: source.patient.reference.split("/")[1] }, { facts });
-  assert.deepEqual(version["cascade:patient"], [patient.record.id]);
 });
 
 test("Immunization/patient/reference to a Group, in a Bundle entry: no link, reported at the entry", () => {

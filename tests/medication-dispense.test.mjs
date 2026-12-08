@@ -8,7 +8,7 @@ import { change, convert } from "./small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./medication-dispense.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
-const { version, record, arrival, notes } = convert(source, { facts });
+const { version, record, notes } = convert(source, { facts });
 const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
 const RXNORM = "http://www.nlm.nih.gov/research/umls/rxnorm";
 const NDC = "http://hl7.org/fhir/sid/ndc";
@@ -25,21 +25,6 @@ function daysSupplyOf(document) {
   const made = convert(document);
   return made.node(made.version["cascade:dispenseDaysSupply"]);
 }
-
-test("MedicationDispense/id is the record's sourceRecordId, and the end of its sourceUrl", () => {
-  assert.deepEqual(record["cascade:sourceRecordId"], [source.id]);
-  assert.deepEqual(record["cascade:sourceUrl"], [`${SERVER}/MedicationDispense/${source.id}`]);
-});
-
-test("MedicationDispense/id names the record: another id, another record; the same id, the same", () => {
-  assert.notEqual(convert(change(source, "id", "another"), { facts }).record.id, record.id);
-  assert.equal(convert(change(source, "status", "in-progress"), { facts }).record.id, record.id);
-});
-
-test("MedicationDispense/meta: versionId and lastUpdated are the arrival's pav:version and pav:lastUpdateOn", () => {
-  assert.deepEqual(arrival["pav:version"], [source.meta.versionId]);
-  assert.deepEqual(arrival["pav:lastUpdateOn"], [`${source.meta.lastUpdated}^^xsd:dateTime`]);
-});
 
 test("MedicationDispense/status is workflowStatus", () => {
   assert.deepEqual(version["cascade:workflowStatus"], [source.status]);
@@ -89,11 +74,6 @@ test("MedicationDispense/medicationReference/display is drugName when no Medicat
   const unnamed = change(source, "medicationCodeableConcept", undefined);
   const referring = change(unnamed, "medicationReference", { reference: "Medication/m9", display: "Statin" });
   assert.deepEqual(convert(referring).version["cascade:drugName"], ["Statin"]);
-});
-
-test("MedicationDispense/subject/reference links the dispense to that patient's record", () => {
-  const patient = convert({ resourceType: "Patient", id: "pat-conformance-1" }, { facts });
-  assert.deepEqual(version["cascade:patient"], [patient.record.id]);
 });
 
 test("MedicationDispense/authorizingPrescription/reference is the record of the request it names", () => {
