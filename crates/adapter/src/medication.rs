@@ -2,7 +2,9 @@
 //! of them names by reference.
 
 use crate::{contained, text, top_of};
-use cascade_convert::rules::{as_text, items, member, read_date, read_decimal, read_whole_number};
+use cascade_convert::rules::{
+    as_text, items, member, ndc_digits, read_date, read_decimal, read_whole_number,
+};
 use cascade_convert::term::{self, Term};
 use cascade_convert::{literal, Ctx, Held, Index, Make, Object, Out, Params, Reads, Rule, Subject};
 use regex::Regex;
@@ -203,26 +205,6 @@ fn label(concept: Option<&Value>) -> Option<Term> {
             .iter()
             .find_map(|coding| member(coding, "display").and_then(literal))
     })
-}
-
-/// FHIR's NDC, the 10-digit label code in one of its three segmentings, or 11 digits, as
-/// Cascade's 11 digits.
-fn ndc_digits(code: &str) -> Option<String> {
-    let digits = |text: &str| text.bytes().all(|byte| byte.is_ascii_digit());
-    let parts: Vec<&str> = code.split('-').collect();
-    match parts.as_slice() {
-        [whole] if whole.len() == 11 && digits(whole) => Some((*whole).to_owned()),
-        [labeler, product, package] if digits(labeler) && digits(product) && digits(package) => {
-            match (labeler.len(), product.len(), package.len()) {
-                (5, 4, 2) => Some(format!("{labeler}{product}{package}")),
-                (4, 4, 2) => Some(format!("0{labeler}{product}{package}")),
-                (5, 3, 2) => Some(format!("{labeler}0{product}{package}")),
-                (5, 4, 1) => Some(format!("{labeler}{product}0{package}")),
-                _ => None,
-            }
-        }
-        _ => None,
-    }
 }
 
 /// What a coding of a drug's code is read as.

@@ -1,14 +1,11 @@
-// What the adapter's small tests in tests/ call, on the module crates/wasm/build.sh builds:
+// What the adapter's small tests in tests/ call, on the module crates/wasm/build.sh builds into dist/:
 // `convert` runs the adapter over one document and gives back what it made as plain objects;
 // `change` copies a document with one place set or removed.
-//
-// The tests name the helper of the Bridge the SPARQL adapter runs on. To run them on this one:
-//   node --test --import ./crates/wasm/small-tests-here.mjs tests/
 import { readFileSync, readdirSync } from "node:fs";
-import init, { Adapter } from "../../dist/adapter.js";
+import init, { Adapter } from "../dist/adapter.js";
 
-const root = new URL("../../", import.meta.url);
-await init({ module_or_path: readFileSync(new URL("../../dist/adapter_bg.wasm", import.meta.url)) });
+const root = new URL("../", import.meta.url);
+await init({ module_or_path: readFileSync(new URL("../dist/adapter_bg.wasm", import.meta.url)) });
 const adapter = new Adapter(
   new Map(
     ["vocab/fhir-code-systems.ttl", "vocab/fhir-vital-signs.ttl", "vocab/fhir-acmg-classifications.ttl"]
@@ -17,8 +14,7 @@ const adapter = new Adapter(
   ),
 );
 
-// The names the graph is read by: these, and each prefix a query of the SPARQL adapter declares,
-// which is what the tests were written against. The longest namespace is tried first.
+// The names the graph is read by. The longest namespace is tried first.
 const NAMED = {
   "https://ns.cascadeprotocol.org/cascade#": "cascade:",
   "http://www.w3.org/2001/XMLSchema#": "xsd:",
@@ -27,22 +23,19 @@ const NAMED = {
   "http://www.w3.org/ns/oa#": "oa:",
   "http://www.w3.org/1999/02/22-rdf-syntax-ns#": "rdf:",
   "https://ns.cascadeprotocol.org/bridge/v1-draft#": "bridge:",
+  "http://sparql.xyz/facade-x/data/": "xyz:",
+  "http://www.w3.org/ns/shacl#": "sh:",
+  "http://www.w3.org/2004/02/skos/core#": "skos:",
+  "http://rdfs.org/ns/void#": "void:",
+  "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#": "fhirr4:",
+  "http://purl.org/dc/terms/": "dcterms:",
+  "http://sparql.xyz/facade-x/ns/": "fx:",
+  "http://xmlns.com/foaf/0.1/": "foaf:",
+  "http://www.w3.org/ns/org#": "org:",
+  "http://purl.obolibrary.org/obo/": "obo:",
 };
 
-function declared() {
-  const taken = new Set(Object.values(NAMED));
-  const found = {};
-  const queries = new URL("in/sparql/", root);
-  for (const name of readdirSync(queries).filter((name) => name.endsWith(".rq")).sort()) {
-    const query = readFileSync(new URL(name, queries), "utf8");
-    for (const [, prefix, iri] of query.matchAll(/^PREFIX\s+([A-Za-z][\w.-]*:)\s*<([^>]*)>/gim)) {
-      if (!taken.has(prefix)) found[iri] ??= prefix;
-    }
-  }
-  return found;
-}
-
-const PREFIXES = Object.entries({ ...declared(), ...NAMED }).sort(([a], [b]) => b.length - a.length);
+const PREFIXES = Object.entries(NAMED).sort(([a], [b]) => b.length - a.length);
 
 function short(iri) {
   for (const [namespace, prefix] of PREFIXES) {

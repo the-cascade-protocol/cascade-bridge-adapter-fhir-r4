@@ -4,14 +4,13 @@
 
 - `skos:closeMatch` where the code and the term do not mean the same thing.
 - **A row is transcribed, never invented.** Adding one, removing one or changing
-  what a code maps to changes what this adapter carries; the crate's
-  `schema:isBasedOn` for the file says where the rows came from, usually the
+  what a code maps to changes what this adapter carries; `../SOURCES.md` says where the rows came from, usually the
   HL7 value set the element is bound to.
 
 ## A gap is a kind of problem, never an instance of one
 
-`fhir-gaps.ttl` is the scheme the crate names as `bridge:gapScheme`, and the
-only place a findings query may take a body from.
+`fhir-gaps.ttl` is this adapter's scheme of gaps, and the
+only place a rule may take a finding's gap from.
 
 - A `skos:prefLabel` says what the source carries and that nothing carries it
   across. It names no value read from a record, no id, no date, no list and no

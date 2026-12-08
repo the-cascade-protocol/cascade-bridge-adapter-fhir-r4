@@ -1,10 +1,10 @@
-// How each field of a FHIR Procedure is mapped: a test for each line of vocab/fhir-carried.txt,
-// its name starting with that line. `source` is converted once; a test that needs the document to
+// How each field of a FHIR Procedure is mapped: a test for each field,
+// its name starting with the field. `source` is converted once; a test that needs the document to
 // differ converts a copy with that one place changed.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { change, convert } from "./small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./procedure.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";

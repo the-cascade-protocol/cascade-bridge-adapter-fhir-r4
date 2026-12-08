@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert, reportedWithoutRecord } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { change, convert, reportedWithoutRecord } from "./small-tests.mjs";
 
 const variantSource = JSON.parse(readFileSync(new URL("./observation-variant.json", import.meta.url), "utf8"));
 const implicationSource = JSON.parse(

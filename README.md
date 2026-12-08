@@ -1,13 +1,11 @@
 # cascade-bridge-adapter-fhir-r4
 
-[![compatibility](https://github.com/the-cascade-protocol/cascade-bridge-adapter-fhir-r4/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/the-cascade-protocol/cascade-bridge-adapter-fhir-r4/actions/workflows/validate.yml?query=branch%3Amain)
+[![adapter](https://github.com/the-cascade-protocol/cascade-bridge-adapter-fhir-r4/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/the-cascade-protocol/cascade-bridge-adapter-fhir-r4/actions/workflows/validate.yml?query=branch%3Amain)
 
-The **Cascade Bridge Adapter** for FHIR R4 JSON: the package of data a
-**Cascade Bridge** runs to turn FHIR R4 resources, alone or in a Bundle, into
-Cascade records. Import-only.
+The **Cascade adapter** for FHIR R4 JSON: it turns FHIR R4 resources, alone or in a Bundle, into Cascade records. Import-only.
 
-Its contract is the
-[Cascade Bridge Specification](https://github.com/the-cascade-protocol/cascade-bridge-spec);
+An adapter is tables and the rules its format alone needs, built with the converter,
+[cascade-bridge-rs](https://github.com/the-cascade-protocol/cascade-bridge-rs), into one WebAssembly module:
 [its crosswalk and what it drops](https://reference.cascadeprotocol.org/adapters/fhir-r4/).
 
 ## The source format
@@ -15,7 +13,7 @@ Its contract is the
 Read from `hl7.org/fhir/R4/` on 2026-09-27: [JSON Representation of Resources](https://hl7.org/fhir/R4/json.html),
 [Bundle](https://hl7.org/fhir/R4/bundle.html) and [Resource References](https://hl7.org/fhir/R4/references.html).
 FHIR is HL7's, published under CC0. The media type is `application/fhir+json`. What each mapping carries is the list in
-`vocab/fhir-carried.txt`, the small tests in `tests/` and the comments of the queries in `in/sparql/`.
+`vocab/fhir-carried.txt`, the small tests in `tests/` and the tables in `tables/`.
 
 - **Version.** R4 is 4.0.1; DSTU2 (1.0.2) and every other version are out of scope. A FHIR JSON resource does not state its
   version; a container may: Apple Health's `export.xml` gives each FHIR file a `<ClinicalRecord>` with
@@ -40,16 +38,16 @@ FHIR is HL7's, published under CC0. The media type is `application/fhir+json`. W
 ## Layout
 
 ```
-ro-crate-metadata.json   the adapter manifest (RO-Crate 1.2)
-compatibility.json       the Bridges that must pass this adapter
-schema/                  HL7's R4 JSON Schema, byte for byte
-in/sparql/               the detect rule, the document table, the mappings and the findings queries
-vocab/                   this adapter's own namespace: its gap scheme, the list of fields it carries and its lookup tables
-fixtures/                the test manifest and the inputs and facts its cases read
+tables/                  a table for each kind of record: each row a path in the source, a predicate and a rule
+crates/adapter/          the rules FHIR alone needs, and which parts of a document are records
+crates/wasm/             the module a JavaScript host loads, and build.sh, which builds it into dist/
+vectors/                 what each of this adapter's rules is given and what it must write
+schema/                  HL7's schema, byte for byte, for the check a caller may ask for
+vocab/                   this adapter's own namespace: its gap scheme, the list of what it carries and its lookup tables
 tests/                   the small tests, a file for each kind of record, each test naming one carried field
-views/                   one SELECT for each kind of record, over a Bridge's graph; no Bridge runs them
-bench/                   the large inputs the performance workflow converts, and its manifest
-.github/workflows/       runs the specification's checks, then the small tests
+fixtures/facts/          facts a caller supplies with a document, for the tests
+SOURCES.md               where each file copied or transcribed from HL7 came from
+check.sh                 the whole check: format, lints, the Rust tests, the module and the small tests
 ```
 
 ## Licence

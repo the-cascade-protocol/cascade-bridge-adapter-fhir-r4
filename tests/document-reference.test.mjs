@@ -1,11 +1,11 @@
-// How each field of a FHIR DocumentReference is mapped: a test for each line of vocab/fhir-carried.txt,
-// its name starting with that line. `source` is converted once; a test that needs the document to
+// How each field of a FHIR DocumentReference is mapped: a test for each field,
+// its name starting with the field. `source` is converted once; a test that needs the document to
 // differ converts a copy with that one place changed. The Attachment fields are tested in
 // diagnostic-report.test.mjs, which holds them too.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert, reportedWithoutRecord } from "../../cascade-bridge-rs/hosts/node/small-tests.mjs";
+import { change, convert, reportedWithoutRecord } from "./small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./document-reference.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";

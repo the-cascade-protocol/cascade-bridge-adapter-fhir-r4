@@ -1,35 +1,32 @@
 # cascade-bridge-adapter-fhir-r4 — Agent Context
 
-The contract is the **Cascade Bridge Specification**, [cascade-bridge-spec](https://github.com/the-cascade-protocol/cascade-bridge-spec).
-Dependencies point one way: an adapter knows about the specification, and the
-specification knows nothing about any adapter.
+The adapter for FHIR R4 JSON: tables, and the rules the format alone needs, built with the converter
+[cascade-bridge-rs](https://github.com/the-cascade-protocol/cascade-bridge-rs) into one module.
+
 ## The rules
 
 - **A table first; code only for what a table cannot say.** A kind of record is a table in
   `tables/`: each row a path, a predicate and a rule by name. A rule the converter's shared ones
   do not cover is Rust in `crates/adapter`, with its vectors in `vectors/` written from the
-  rule's sentence. The converter itself is `crates/convert` of cascade-bridge-rs and knows
-  nothing of FHIR.
-- **The SPARQL mappings stay until the tables pass their tests.** `in/`, the crate and
-  `tests/<kind>.test.mjs` are today's adapter. The same tests run on the table converter
-  through `crates/wasm/small-tests-here.mjs`.
-- **A change that carries a field adds its line to `vocab/fhir-carried.txt` and a small test whose name
-  starts with that line; `compatibility.json` names the engines and the runtime that must pass the adapter, and CI runs
-  those.**
-- **No copy of the specification.** The `bridge:` vocabulary and its SHACL shapes
-  live in `cascade-bridge-spec`. To change one, change it there.
+  rule's sentence. A rule another adapter needs too belongs in the converter.
+- **A change that carries a field adds its line to `vocab/fhir-carried.txt` and a small test in
+  `tests/` whose name starts with that line.** The test's expected answer is written from the
+  rule, never from what the module gave.
 - **No Cascade terms are minted here.** The terms this adapter writes are
-  [cascade-vocabulary](https://github.com/the-cascade-protocol/cascade-vocabulary)'s, the
-  repository the crate's `bridge:cascadeVocabularyRepository` names. A value with no term
-  there goes in the adapter's own namespace (`vocab/`) or is reported as a
+  [cascade-vocabulary](https://github.com/the-cascade-protocol/cascade-vocabulary)'s. A value
+  with no term there goes in the adapter's own namespace (`vocab/`) or is reported as a
   finding; a missing term is added in that repository.
+- **The source schema is HL7's, byte for byte**, and the check against it is the library's:
+  what it says, at the place it says it. No rule here restates the schema.
+- **Every dependency is pinned exactly**, and `Cargo.lock` is committed.
 
 ## Conventions
 
-- Conventional commits: `feat(adapter): ...`, `docs: ...`, `fix(fixtures): ...`.
+- `sh check.sh` is the whole check, and what CI runs.
+- Conventional commits: `feat(adapter): ...`, `docs: ...`, `fix(tables): ...`.
 - Impersonal: findings and decisions, not promises by a person.
-- **Say it once.** A fact in the crate, the vocabulary or the specification is
-  linked, never restated: two statements of one contract can disagree, and have.
+- **Say it once.** A fact in a table, the vocabulary or the converter is linked, never restated.
 - **No archaeology.** What a file used to be, and what changed in a move, is
   git's job. Not a header, not a comment.
-- Every fact copied from HL7 or a sibling repository names its source and date.
+- Every fact copied from HL7 or a sibling repository names its source and date, in
+  [`SOURCES.md`](SOURCES.md) where it is a file.

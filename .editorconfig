@@ -12,9 +12,7 @@ indent_size = 2
 [*.md]
 trim_trailing_whitespace = false
 
-# An editor must not touch a byte of a copied file, or its checksum in
-# ro-crate-metadata.json stops being true. Copied and written-here files share
-# schema/ and fixtures/in/, so it touches none of them.
-[{schema/*,fixtures/in/*}]
+# An editor must not touch a byte of a copied file, or its checksum in SOURCES.md stops being true.
+[schema/**]
 insert_final_newline = false
 trim_trailing_whitespace = false
