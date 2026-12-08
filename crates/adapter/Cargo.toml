@@ -8,5 +8,6 @@ repository.workspace = true
 
 [dependencies]
 cascade-convert = { workspace = true }
+nanohtml2text = "=0.3.0"
 regex = "=1.13.2"
 serde_json = { version = "=1.0.151", features = ["arbitrary_precision"] }

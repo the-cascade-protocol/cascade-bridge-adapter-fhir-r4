@@ -37,51 +37,17 @@ const NARRATIVE: &str = "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft
 
 static TEXT_TYPE: LazyLock<Regex> =
     LazyLock::new(|| regex(r"(?i)^[ \t\n\r]*text/(html|plain)[ \t\n\r]*(;.*)?$"));
-static BLANK_MARKUP: LazyLock<Regex> =
-    LazyLock::new(|| regex(r"<[^>]*>|&nbsp;|&#160;|&#[xX][aA]0;"));
-static BLOCK_TAG: LazyLock<Regex> = LazyLock::new(|| {
-    regex(
-        r"(?i)<[ \t\n\r]*/?[ \t\n\r]*(p|div|br|li|tr|td|th|h[1-6]|table|thead|tbody|tfoot|ul|ol|dl|dt|dd|pre|blockquote|caption)([ \t\n\r/][^>]*)?>",
-    )
-});
-static TAG: LazyLock<Regex> = LazyLock::new(|| regex(r"<[^>]*>"));
-static REFERENCES: LazyLock<[(Regex, &str); 7]> = LazyLock::new(|| {
-    [
-        (regex(r"&lt;|&#60;|&#[xX]3[cC];"), "<"),
-        (regex(r"&gt;|&#62;|&#[xX]3[eE];"), ">"),
-        (regex(r"&quot;|&#34;|&#[xX]22;"), "\""),
-        (regex(r"&apos;|&#39;|&#[xX]27;"), "'"),
-        (regex(r"&nbsp;|&#160;|&#[xX][aA]0;"), " "),
-        (regex(r"&#8212;|&#[xX]2014;"), "\u{2014}"),
-        (regex(r"&#8211;|&#[xX]2013;"), "\u{2013}"),
-    ]
-});
-static AMPERSAND: LazyLock<Regex> = LazyLock::new(|| regex(r"&amp;|&#38;|&#[xX]26;"));
-static SPACES: LazyLock<Regex> = LazyLock::new(|| regex("[ \t\r\u{a0}]+"));
-static AROUND_BREAK: LazyLock<Regex> = LazyLock::new(|| regex(" ?\n ?"));
-static BREAKS: LazyLock<Regex> = LazyLock::new(|| regex("\n+"));
-static ENDS: LazyLock<Regex> = LazyLock::new(|| regex("^\n|\n$|^ | $"));
-
 fn is_blank(text: &str) -> bool {
     text.chars().all(|character| SPACE.contains(&character))
 }
 
-/// HTML as text: a tag of a block, a line or a cell breaks the line and any other tag goes; the
-/// five entities of XML, `&nbsp;`, and the numeric references of those characters, of the
-/// no-break space and of the en and em dashes are read; each line's runs of white space become
-/// one space, and empty lines go.
-pub(crate) fn without_markup(html: &str) -> String {
-    let broken = BLOCK_TAG.replace_all(html, "&#10;");
-    let mut text = TAG.replace_all(&broken, "").into_owned();
-    for (reference, character) in REFERENCES.iter() {
-        text = reference.replace_all(&text, *character).into_owned();
-    }
-    let text = text.replace("&#10;", "\n");
-    let text = AMPERSAND.replace_all(&text, "&");
-    let text = SPACES.replace_all(&text, " ");
-    let text = AROUND_BREAK.replace_all(&text, "\n");
-    let text = BREAKS.replace_all(&text, "\n");
-    ENDS.replace_all(&text, "").into_owned()
+/// HTML as text, as the nanohtml2text library reads it: the tag of a line break, a list item
+/// or a table's row or cell breaks the line, and a block's leaves an empty line; a link is
+/// followed by its address and an image is its alternative text; a script and a style go with
+/// what they hold, and every other tag goes; character references are read, and each run of
+/// white space becomes one space. White space at either end goes.
+fn without_markup(html: &str) -> String {
+    nanohtml2text::html2text(html).trim().to_owned()
 }
 
 /// An attachment's text, where it is text to read: `text/plain` or `text/html` data, base64 of
@@ -98,7 +64,7 @@ fn text_of(attachment: &Value) -> Option<(String, bool)> {
 
 fn holds_text((text, html): &(String, bool)) -> bool {
     if *html {
-        !is_blank(&BLANK_MARKUP.replace_all(text, ""))
+        !without_markup(text).is_empty()
     } else {
         !is_blank(text)
     }

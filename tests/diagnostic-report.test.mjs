@@ -402,10 +402,10 @@ test("Attachment/data of type text/plain is not held by the attachment's node", 
   assert.deepEqual(Object.keys(textAttachment).sort(), ["cascade:attachmentContentType", "id"]);
 });
 
-test("Attachment/data of type text/html is narrativeText without its markup, a block of it on its own line", () => {
+test("Attachment/data of type text/html is narrativeText without its markup, an empty line between its paragraphs", () => {
   const html = base64("<div><p>Low &amp; <b>flat</b></p><p>Repeat</p></div>");
   const converted = convert(presenting({ contentType: "text/html", data: html }));
-  assert.deepEqual(converted.version["cascade:narrativeText"], ["Low & flat\nRepeat"]);
+  assert.deepEqual(converted.version["cascade:narrativeText"], ["Low & flat\r\n\r\nRepeat"]);
 });
 
 test("Attachment/data of any other type is not carried, and is reported at the data with its content type", () => {
@@ -482,12 +482,12 @@ test("DiagnosticReport/issued with fractions of a second is reportIssuedTime as 
   assert.deepEqual(fractional.version["cascade:reportIssuedTime"], ["2026-08-14T10:00:00.25Z^^xsd:dateTime"]);
 });
 
-test("DiagnosticReport/text/div: a block tag breaks the line, and other tags go", () => {
-  assert.deepEqual(narrated("<p>B12<br/>in 3 months</p><b>Low</b>"), ["B12\nin 3 months\nLow"]);
+test("DiagnosticReport/text/div: a br breaks the line, a paragraph ends with an empty line, and other tags go", () => {
+  assert.deepEqual(narrated("<p>B12<br/>in 3 months</p><b>Low</b>"), ["B12\r\nin 3 months\r\n\r\nLow"]);
 });
 
 test("DiagnosticReport/text/div: a table's rows and cells each break the line", () => {
-  assert.deepEqual(narrated("<table><tr><td>B12</td><td>150 pg/mL</td></tr></table>"), ["B12\n150 pg/mL"]);
+  assert.deepEqual(narrated("<table><tr><td>B12</td><td>150 pg/mL</td></tr></table>"), ["B12\r\n150 pg/mL"]);
 });
 
 test("DiagnosticReport/text/div: the entities &lt; &gt; &amp; &quot; &apos; are read", () => {
@@ -499,11 +499,11 @@ test("DiagnosticReport/text/div: the numeric entity &#39; is read as an apostrop
 });
 
 test("DiagnosticReport/text/div: the numeric entities &#160; and &#8211; and the hex &#x2014; are read", () => {
-  assert.deepEqual(narrated("B12&#160;low &#8211; repeat &#x2014; again"), ["B12 low – repeat — again"]);
+  assert.deepEqual(narrated("B12&#160;low &#8211; repeat &#x2014; again"), ["B12\u00a0low – repeat — again"]);
 });
 
-test("DiagnosticReport/text/div: &nbsp; is read as a space", () => {
-  assert.deepEqual(narrated("B12&nbsp;low"), ["B12 low"]);
+test("DiagnosticReport/text/div: &nbsp; is read as a no-break space", () => {
+  assert.deepEqual(narrated("B12&nbsp;low"), ["B12\u00a0low"]);
 });
 
 test("Attachment/data of text/plain is kept as written, trimmed; one of only white space is passed over", () => {
