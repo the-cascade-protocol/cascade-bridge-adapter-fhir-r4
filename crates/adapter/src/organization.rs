@@ -5,7 +5,8 @@
 //! the performer of a Diagnostic Implication. It is then named by an identifier, never by its
 //! id, which only the document gives it.
 
-use crate::{contained, report::organization_name, text};
+use crate::reference::{self, Written};
+use crate::{contained, regex, report::organization_name, text};
 use cascade_convert::rules::{items, member};
 use cascade_convert::term;
 use cascade_convert::{record_name, Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
@@ -33,11 +34,6 @@ const GENOMICS: &str = "http://hl7.org/fhir/uv/genomics-reporting/CodeSystem/tbd
 const CUSTODIAN: &str = "https://ns.cascadeprotocol.org/cascade#CustodianRole";
 const AUTHOR: &str = "https://ns.cascadeprotocol.org/cascade#AuthorRole";
 
-fn regex(pattern: &str) -> Regex {
-    Regex::new(pattern).expect("a regular expression")
-}
-
-static HISTORY: LazyLock<Regex> = LazyLock::new(|| regex(r"/_history/[A-Za-z0-9.-]{1,64}$"));
 static OID: LazyLock<Regex> = LazyLock::new(|| regex(r"^urn:oid:[0-2](\.(0|[1-9][0-9]*))+$"));
 static UUID: LazyLock<Regex> = LazyLock::new(|| {
     regex(r"^urn:uuid:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
@@ -230,7 +226,7 @@ impl<'d> Organizations<'d> {
         let Some(written) = text(reference, "reference") else {
             return;
         };
-        let target = HISTORY.replace(written, "").into_owned();
+        let target = reference::unversioned(written).to_owned();
         let scope = if target.starts_with('#') {
             container.to_owned()
         } else {
@@ -246,16 +242,17 @@ impl<'d> Organizations<'d> {
     /// The one Organization a reference names: by `#` and its id within the resource holding
     /// it, an entry by its `fullUrl`, or by its type and id.
     fn resolved(&self, reference: &Reference) -> Option<usize> {
+        let written = reference::read(&reference.target);
         let mut holding = self.found.iter().enumerate().filter(|(_, found)| {
             let id = text(found.resource, "id");
-            if found.is_contained {
-                found.container == reference.scope
-                    && id.is_some_and(|id| reference.target.strip_prefix('#') == Some(id))
-            } else {
-                reference.scope.is_empty()
-                    && (id.is_some_and(|id| {
-                        reference.target.strip_prefix("Organization/") == Some(id)
-                    }) || found.url == Some(reference.target.as_str()))
+            match &written {
+                Written::Contained(named) => {
+                    found.is_contained && found.container == reference.scope && id == Some(*named)
+                }
+                Written::Typed(typed) if typed.base.is_none() && typed.kind == "Organization" => {
+                    !found.is_contained && id == Some(typed.id)
+                }
+                _ => !found.is_contained && found.url == Some(reference.target.as_str()),
             }
         });
         match (holding.next(), holding.next()) {

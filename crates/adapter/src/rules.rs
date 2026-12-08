@@ -1,8 +1,7 @@
 //! The rules FHIR alone needs.
 
-use crate::{
-    contained, source_version, text, top_name, top_of, CONTAINED, FROM_DOCUMENT, FROM_SERVER,
-};
+use crate::reference::{self, Server, Written};
+use crate::{regex, text, FROM_DOCUMENT, FROM_SERVER};
 use cascade_convert::rules::{as_text, items, member};
 use cascade_convert::term::{self, Term};
 use cascade_convert::{literal, record_name, Ctx, Make, Out, Params, Reads, Rule};
@@ -104,62 +103,6 @@ impl Rule for FirstCategoryInSystem {
     }
 }
 
-static HISTORY: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"/_history/[A-Za-z0-9.-]{1,64}$").expect("a regular expression"));
-static RELATIVE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^Patient/[A-Za-z0-9.-]{1,64}$").expect("a regular expression"));
-static ABSOLUTE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^[A-Za-z][A-Za-z0-9+.-]*://[^/]+(/.*)?/Patient/[A-Za-z0-9.-]{1,64}$")
-        .expect("a regular expression")
-});
-static BEFORE_PATIENT: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"/+Patient/[A-Za-z0-9.-]{1,64}$").expect("a regular expression"));
-static BASE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(
-        r"^([A-Za-z][A-Za-z0-9+.-]*)://([A-Za-z0-9._~!$&'()*+,;=-]+|\[[0-9A-Fa-f:.]+\])(?::([0-9]*))?((?:/[A-Za-z0-9._~!$&'()*+,;=:@-]*)*)$",
-    )
-    .expect("a regular expression")
-});
-
-/// The server a reference's base names: scheme and host in lower case, a default port and a
-/// port's leading zeros dropped, the path as written. None for a base that is more than scheme,
-/// host, port and a path of plain segments, has a dot segment, a bracketed host that is no IPv6
-/// address, or a port above 65535.
-pub(crate) fn server_of(base: &str) -> Option<String> {
-    let parts = BASE.captures(base)?;
-    let (scheme, host, path) = (parts[1].to_lowercase(), parts[2].to_lowercase(), &parts[4]);
-    if path
-        .split('/')
-        .any(|segment| segment == "." || segment == "..")
-    {
-        return None;
-    }
-    if let Some(address) = host.strip_prefix('[') {
-        address
-            .trim_end_matches(']')
-            .parse::<std::net::Ipv6Addr>()
-            .ok()?;
-    }
-    let port = parts.get(3).map_or("", |port| port.as_str());
-    let significant = port.trim_start_matches('0');
-    if significant.len() > 5 || significant.parse::<u32>().is_ok_and(|port| port > 65535) {
-        return None;
-    }
-    let port = match (port, significant) {
-        ("", _) => String::new(),
-        (_, "") => ":0".to_owned(),
-        (_, "443") if scheme == "https" => String::new(),
-        (_, "80") if scheme == "http" => String::new(),
-        (_, port) => format!(":{port}"),
-    };
-    Some(format!("{scheme}://{host}{port}{path}"))
-}
-
-static TO_A_SERVER: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^[A-Z][A-Za-z]+/[A-Za-z0-9.-]{1,64}(/_history/[A-Za-z0-9.-]{1,64})?$")
-        .expect("a regular expression")
-});
-
 /// **patient-reference.** The patient a version is about, named as that Patient's record is
 /// named.
 ///
@@ -168,8 +111,9 @@ static TO_A_SERVER: LazyLock<Regex> = LazyLock::new(|| {
 ///   from. FHIR gives it no meaning where the record's own entry, or a Patient of that id, is
 ///   held under a `urn:uuid:`.
 /// - An absolute URL ending `/Patient/<id>` names the Patient of that id on the server before
-///   it: scheme and host in lower case, a default port dropped. A base that carries userinfo, a
-///   query, an encoding or a dot segment is refused.
+///   it, as every Bridge writes a server's base: scheme and host in lower case, a default port
+///   dropped, dot segments resolved. A base that carries userinfo, a query or a fragment is
+///   refused.
 /// - `/_history/<version>` after any of them is not read.
 ///
 /// What names no Patient is refused at the reference, holding it. A reference relative to a
@@ -192,57 +136,38 @@ impl Rule for PatientReference {
             return;
         };
         let holding = || Some(term::text(reference));
-        let server = ctx.source.facts.server();
-        if reference.starts_with("urn:uuid:") {
-            let mut patients = ctx
-                .index
-                .at_url(reference)
-                .filter(|held| held.resource_type == "Patient");
-            match (patients.next(), patients.next()) {
-                (Some(patient), None) => {
-                    let name = record_name(FROM_DOCUMENT, &[ctx.source.name, &patient.selector]);
+        let written = reference::read(reference);
+        let alone = matches!(&written, Written::Typed(typed) if typed.base.is_none());
+        match written {
+            Written::Urn(urn) => {
+                let mut patients = ctx
+                    .index
+                    .at_url(urn)
+                    .filter(|held| held.resource_type == "Patient");
+                match (patients.next(), patients.next()) {
+                    (Some(patient), None) => {
+                        let name =
+                            record_name(FROM_DOCUMENT, &[ctx.source.name, &patient.selector]);
+                        out.write(&self.predicate, term::iri(name));
+                    }
+                    _ if ctx.index.at_url(urn).next().is_some() => {
+                        out.refuse(NOT_TO_A_PATIENT, pointer, holding())
+                    }
+                    _ => out.refuse(NOT_HELD, pointer, holding()),
+                }
+            }
+            Written::Typed(typed) if typed.kind == "Patient" => match typed.server(ctx) {
+                Server::Named(server) => {
+                    let name = record_name(FROM_SERVER, &[&server, "Patient", typed.id]);
                     out.write(&self.predicate, term::iri(name));
                 }
-                _ if ctx.index.at_url(reference).next().is_some() => {
-                    out.refuse(NOT_TO_A_PATIENT, pointer, holding())
-                }
-                _ => out.refuse(NOT_HELD, pointer, holding()),
-            }
-        } else {
-            let unversioned = HISTORY.replace(reference, "");
-            let relative = RELATIVE.is_match(&unversioned);
-            let id = unversioned.rsplit('/').next().unwrap_or_default();
-            let own_url = member(ctx.record.envelope, "fullUrl")
-                .and_then(Value::as_str)
-                .unwrap_or_default();
-            let undefined = relative
-                && (own_url.starts_with("urn:uuid:")
-                    || ctx
-                        .index
-                        .of_type_and_id("Patient", id)
-                        .any(|held| held.url.is_some_and(|url| url.starts_with("urn:uuid:"))));
-            let server = if undefined {
-                out.refuse(RELATIVE_UNDEFINED, pointer, holding());
-                None
-            } else if relative {
-                server.map(str::to_owned)
-            } else if ABSOLUTE.is_match(&unversioned) {
-                let base = BEFORE_PATIENT.replace(&unversioned, "");
-                let read = server_of(&base);
-                if read.is_none() {
-                    out.refuse(BASE_REFUSED, pointer, holding());
-                }
-                read
-            } else {
-                out.refuse(NOT_TO_A_PATIENT, pointer, holding());
-                None
-            };
-            if let Some(server) = server {
-                let name = record_name(FROM_SERVER, &[&server, "Patient", id]);
-                out.write(&self.predicate, term::iri(name));
-            }
+                Server::Undefined => out.refuse(RELATIVE_UNDEFINED, pointer, holding()),
+                Server::BaseRefused => out.refuse(BASE_REFUSED, pointer, holding()),
+                Server::Unknown => {}
+            },
+            _ => out.refuse(NOT_TO_A_PATIENT, pointer, holding()),
         }
-        if server.is_none() && TO_A_SERVER.is_match(reference) {
+        if alone && ctx.source.facts.server().is_none() {
             out.refuse(WITHOUT_SERVER, pointer, holding());
         }
     }
@@ -386,28 +311,9 @@ impl Rule for MostSevere {
     }
 }
 
-static TYPE_AND_ID: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^([A-Za-z]+)/([A-Za-z0-9.-]{1,64})$").expect("a regular expression")
-});
-static RESTFUL: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^([A-Za-z][A-Za-z0-9+.-]*://.+)/[A-Za-z]+/[A-Za-z0-9.-]{1,64}$")
-        .expect("a regular expression")
-});
-
-/// **record-reference.** The record a reference names, of the row's `type`, as that record is
-/// named.
-///
-/// - `#` and an id names the resource of that id the record's top resource contains.
-/// - A `urn:uuid:` names the one entry held under it.
-/// - `<type>/<id>`, written alone or after the server's base, names that record on the server
-///   the caller says the document came from, unless the reference stands in an entry held
-///   under a `urn:uuid:` and is written alone, or the document holds that id under a
-///   `urn:uuid:` or twice.
-/// - With no server, `<type>/<id>` from an entry whose `fullUrl` is a RESTful URL names the one
-///   entry held under that URL's base and the reference.
-/// - `/_history/<version>` at the end is not read.
-///
-/// Any other reference names none and is refused at the reference, holding it.
+/// **record-reference.** The record a reference names, of the row's `type`, as
+/// [`reference::record`] names it. Any other reference names none and is refused at the
+/// reference, holding it.
 struct RecordReference {
     predicate: String,
     target: String,
@@ -422,79 +328,6 @@ impl RecordReference {
             gap: row.gap()?,
         }))
     }
-
-    fn named(&self, written: &str, ctx: &Ctx) -> Option<String> {
-        let record = ctx.record;
-        let top = top_of(record);
-        let in_document = |selector: &str| record_name(FROM_DOCUMENT, &[ctx.source.name, selector]);
-        if let Some(id) = written.strip_prefix('#') {
-            return contained(top)
-                .iter()
-                .any(|(_, held)| {
-                    text(held, "resourceType") == Some(self.target.as_str())
-                        && text(held, "id") == Some(id)
-                })
-                .then(|| {
-                    let name = top_name(
-                        ctx.source,
-                        ctx.index,
-                        &record.selector,
-                        record.envelope,
-                        top,
-                    );
-                    record_name(CONTAINED, &[&name, source_version(top), id])
-                });
-        }
-        if written.starts_with("urn:uuid:") {
-            let mut held = ctx.index.at_url(written);
-            return match (held.next(), held.next()) {
-                (Some(one), None) if one.resource_type == self.target => {
-                    Some(in_document(&one.selector))
-                }
-                _ => None,
-            };
-        }
-        let server = ctx.source.facts.server();
-        let unversioned = HISTORY.replace(written, "");
-        let after_server = server.and_then(|server| {
-            unversioned
-                .strip_prefix(server)
-                .and_then(|rest| rest.strip_prefix('/'))
-        });
-        let relative = after_server.unwrap_or(&unversioned);
-        let id = TYPE_AND_ID
-            .captures(relative)
-            .filter(|parts| parts[1] == self.target)
-            .map(|parts| parts.get(2).map_or("", |id| id.as_str()))?;
-        let own_url = text(record.envelope, "fullUrl").unwrap_or_default();
-        match server {
-            None => {
-                let base = RESTFUL.captures(own_url)?;
-                let sibling = format!("{}/{relative}", &base[1]);
-                let mut held = ctx.index.at_url(&sibling);
-                match (held.next(), held.next()) {
-                    (Some(one), None) if one.resource_type == self.target => {
-                        Some(in_document(&one.selector))
-                    }
-                    _ => None,
-                }
-            }
-            Some(server) => {
-                if after_server.is_none() && own_url.starts_with("urn:uuid:") {
-                    return None;
-                }
-                let held: Vec<_> = ctx.index.of_type_and_id(&self.target, id).collect();
-                let under_urn = held
-                    .iter()
-                    .any(|held| held.url.is_some_and(|url| url.starts_with("urn:uuid:")));
-                let twice = held
-                    .iter()
-                    .any(|one| held.iter().any(|other| other.selector != one.selector));
-                (!under_urn && !twice)
-                    .then(|| record_name(FROM_SERVER, &[server, &self.target, id]))
-            }
-        }
-    }
 }
 
 impl Rule for RecordReference {
@@ -502,7 +335,7 @@ impl Rule for RecordReference {
         let Some(written) = value.as_str() else {
             return;
         };
-        match self.named(written, ctx) {
+        match reference::record(written, &self.target, &|_| true, ctx) {
             Some(name) => out.write(&self.predicate, term::iri(name)),
             None => out.refuse(&self.gap, pointer, Some(term::text(written))),
         }
@@ -511,8 +344,7 @@ impl Rule for RecordReference {
 
 const NPI_OID: &str = "urn:oid:2.16.840.1.113883.4.6";
 const NPI: &str = "http://hl7.org/fhir/sid/us-npi";
-static ABSOLUTE_URI: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^[A-Za-z][A-Za-z0-9+.-]*:").expect("a regular expression"));
+static ABSOLUTE_URI: LazyLock<Regex> = LazyLock::new(|| regex(r"^[A-Za-z][A-Za-z0-9+.-]*:"));
 
 /// A text beginning `prefix`, in any case, with the prefix in lower case.
 fn folded_prefix(text: &str, prefix: &str) -> Option<String> {

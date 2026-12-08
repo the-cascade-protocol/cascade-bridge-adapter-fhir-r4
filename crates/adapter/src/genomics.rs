@@ -2,8 +2,8 @@
 //! state, and what an interpretation says of a variant.
 
 use crate::organization::Standings;
-use crate::rules::server_of;
-use crate::{text, FROM_DOCUMENT, FROM_SERVER};
+use crate::reference::{self, Server, Written};
+use crate::{regex, text, FROM_DOCUMENT, FROM_SERVER};
 use cascade_convert::rules::{items, member, read_date};
 use cascade_convert::term;
 use cascade_convert::{literal, record_name, Ctx, Make, Out, Params, Reads, Rule};
@@ -78,10 +78,6 @@ terms! { "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#":
 const ATTRIBUTED_TO: &str = "http://www.w3.org/ns/prov#wasAttributedTo";
 const XSD_DATE: &str = "http://www.w3.org/2001/XMLSchema#date";
 const SPACE: [char; 4] = [' ', '\t', '\n', '\r'];
-
-fn regex(pattern: &str) -> Regex {
-    Regex::new(pattern).expect("a regular expression")
-}
 
 fn codings<'v>(of: &'v Value, concept: &str) -> &'v [Value] {
     items(member(of, concept).and_then(|concept| member(concept, "coding")))
@@ -557,14 +553,6 @@ impl Rule for InterpretationDate {
     }
 }
 
-static HISTORY: LazyLock<Regex> = LazyLock::new(|| regex(r"/_history/[A-Za-z0-9.-]{1,64}$"));
-static RELATIVE: LazyLock<Regex> = LazyLock::new(|| regex(r"^Observation/([A-Za-z0-9.-]{1,64})$"));
-static ABSOLUTE: LazyLock<Regex> = LazyLock::new(|| {
-    regex(r"^[A-Za-z][A-Za-z0-9+.-]*://[^/]+(/.*)?/Observation/([A-Za-z0-9.-]{1,64})$")
-});
-static BEFORE_OBSERVATION: LazyLock<Regex> =
-    LazyLock::new(|| regex(r"/+Observation/[A-Za-z0-9.-]{1,64}$"));
-
 /// What a `derivedFrom` reference names.
 enum Target {
     /// A variant's record, by its name.
@@ -604,47 +592,31 @@ impl SubjectVariant {
                     .resource
                     .is_some_and(|resource| kind(resource) == Some("variant"))
         };
-        if written.starts_with("urn:uuid:") {
-            let mut held = ctx.index.at_url(written);
-            return match (held.next(), held.next()) {
-                (Some(one), None) if is_variant(one) => Target::Variant(record_name(
+        match reference::read(written) {
+            Written::Urn(urn) => match reference::entry(ctx, urn) {
+                Some(one) if is_variant(one) => Target::Variant(record_name(
                     FROM_DOCUMENT,
                     &[ctx.source.name, &one.selector],
                 )),
                 _ => Target::Other,
-            };
-        }
-        let bare = HISTORY.replace(written, "");
-        let server = ctx.source.facts.server();
-        let (on, id) = if let Some(parts) = RELATIVE.captures(&bare) {
-            let id = parts.get(1).map_or("", |id| id.as_str());
-            let own_url = text(ctx.record.envelope, "fullUrl").unwrap_or_default();
-            let under_urn = ctx
-                .index
-                .of_type_and_id("Observation", id)
-                .any(|held| held.url.is_some_and(|url| url.starts_with("urn:uuid:")));
-            if own_url.starts_with("urn:uuid:") || under_urn {
-                return Target::Other;
+            },
+            Written::Typed(typed) if typed.kind == "Observation" => {
+                let Server::Named(on) = typed.server(ctx) else {
+                    return Target::Other;
+                };
+                let own = ctx.source.facts.server() == Some(on.as_str());
+                let mut held = ctx
+                    .index
+                    .of_type_and_id("Observation", typed.id)
+                    .filter(|_| own)
+                    .peekable();
+                if held.peek().is_some() && !held.any(is_variant) {
+                    return Target::Other;
+                }
+                Target::Variant(record_name(FROM_SERVER, &[&on, "Observation", typed.id]))
             }
-            (server.map(str::to_owned), id)
-        } else if let Some(parts) = ABSOLUTE.captures(&bare) {
-            let base = BEFORE_OBSERVATION.replace(&bare, "");
-            (server_of(&base), parts.get(2).map_or("", |id| id.as_str()))
-        } else {
-            return Target::Unread;
-        };
-        let Some(on) = on else {
-            return Target::Other;
-        };
-        let held: Vec<_> = ctx
-            .index
-            .of_type_and_id("Observation", id)
-            .filter(|_| server == Some(on.as_str()))
-            .collect();
-        if !held.is_empty() && !held.iter().any(|held| is_variant(held)) {
-            return Target::Other;
+            _ => Target::Unread,
         }
-        Target::Variant(record_name(FROM_SERVER, &[&on, "Observation", id]))
     }
 }
 
@@ -743,7 +715,7 @@ impl Rule for InterpretingLab {
             .enumerate()
             .filter_map(|(place, performer)| {
                 let written = text(performer, "reference")?;
-                let target = HISTORY.replace(written, "");
+                let target = reference::unversioned(written);
                 let scope = if target.starts_with('#') {
                     container.as_str()
                 } else {

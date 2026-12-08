@@ -1,16 +1,14 @@
 //! The rules of a medication: a request, a statement of use, a dispense, and the Medication one
 //! of them names by reference.
 
-use crate::{contained, text, top_of};
+use crate::{contained, reference, text, top_of};
 use cascade_convert::rules::{
     as_text, items, member, ndc_digits, read_date, read_decimal, read_whole_number,
 };
 use cascade_convert::term::{self, Term};
 use cascade_convert::{literal, Ctx, Held, Index, Make, Object, Out, Params, Reads, Rule, Subject};
-use regex::Regex;
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
-use std::sync::LazyLock;
 
 const CASCADE: &str = "https://ns.cascadeprotocol.org/cascade#";
 const RXNORM: &str = "http://www.nlm.nih.gov/research/umls/rxnorm";
@@ -104,9 +102,6 @@ pub(crate) fn named(name: &str) -> Option<Make> {
     })
 }
 
-static HISTORY: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"/_history/[A-Za-z0-9.-]{1,64}$").expect("a regular expression"));
-
 /// Which Medication a reference names, worked out once for the whole document: each top-level
 /// Medication under each key a reference could name it by (`Medication/<id>` and its entry's
 /// `fullUrl`), and every reference to a Medication the document makes.
@@ -146,7 +141,7 @@ impl Medications {
             let Some(written) = reference(referrer) else {
                 continue;
             };
-            let target = HISTORY.replace(written, "").into_owned();
+            let target = reference::unversioned(written).to_owned();
             if target.starts_with('#') {
                 self.named_within.insert((selector.to_owned(), target));
             } else {
@@ -184,7 +179,7 @@ fn contained_of<'d>(top: &'d Value, id: &str) -> Vec<&'d Value> {
 /// The Medication a reference names: by `#` and its id, the one the record's top resource
 /// contains; else the one the document holds under the reference, a version of it left off.
 fn resolved<'d>(written: &str, ctx: &Ctx<'d>) -> Option<&'d Value> {
-    let target = HISTORY.replace(written, "");
+    let target = reference::unversioned(written);
     if let Some(id) = target.strip_prefix('#') {
         return match contained_of(top_of(ctx.record), id).as_slice() {
             [one] => Some(one),
@@ -193,7 +188,7 @@ fn resolved<'d>(written: &str, ctx: &Ctx<'d>) -> Option<&'d Value> {
     }
     ctx.index
         .kept::<Medications>()?
-        .one(&target, ctx.index)?
+        .one(target, ctx.index)?
         .resource
 }
 

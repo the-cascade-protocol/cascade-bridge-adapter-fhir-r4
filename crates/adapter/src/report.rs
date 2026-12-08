@@ -1,10 +1,8 @@
 //! What a diagnostic report and a note or document hold: their attachments and text, the results
 //! a report names, and the organization one is attributed to.
 
-use crate::{
-    contained, observation, source_version, text, top_name, top_of, CONTAINED, FROM_DOCUMENT,
-    FROM_SERVER,
-};
+use crate::reference::{self, Written};
+use crate::{observation, regex, text};
 use cascade_convert::rules::{items, member, names_text, text_from_base64};
 use cascade_convert::term;
 use cascade_convert::{literal, record_name, Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
@@ -36,10 +34,6 @@ const DATA_NOT_READ: &str =
 const TEXT_NOT_CARRIED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#textAttachmentNotCarried";
 const NARRATIVE: &str = "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#narrative";
-
-fn regex(pattern: &str) -> Regex {
-    Regex::new(pattern).expect("a regular expression")
-}
 
 static TEXT_TYPE: LazyLock<Regex> =
     LazyLock::new(|| regex(r"(?i)^[ \t\n\r]*text/(html|plain)[ \t\n\r]*(;.*)?$"));
@@ -249,48 +243,10 @@ impl Rule for NarrativeText {
     }
 }
 
-static HISTORY: LazyLock<Regex> = LazyLock::new(|| regex(r"/_history/[A-Za-z0-9.-]{1,64}$"));
-static OBSERVATION: LazyLock<Regex> =
-    LazyLock::new(|| regex(r"^Observation/([A-Za-z0-9.-]{1,64})$"));
-static ORGANIZATION: LazyLock<Regex> =
-    LazyLock::new(|| regex(r"^Organization/([A-Za-z0-9.-]{1,64})$"));
-
-/// A reference without a version at its end, and without the server's base where it begins
-/// with it; and whether it began with it.
-fn relative(written: &str, server: Option<&str>) -> (String, bool) {
-    let unversioned = HISTORY.replace(written, "");
-    let after = server.and_then(|server| {
-        unversioned
-            .strip_prefix(server)
-            .and_then(|rest| rest.strip_prefix('/'))
-    });
-    match after {
-        Some(after) => (after.to_owned(), true),
-        None => (unversioned.into_owned(), false),
-    }
-}
-
-/// Whether the document holds a resource of this type and id under a `urn:uuid:`, or twice.
-fn held_under_urn_or_twice(ctx: &Ctx, kind: &str, id: &str) -> bool {
-    let held: Vec<_> = ctx.index.of_type_and_id(kind, id).collect();
-    held.len() > 1
-        || held
-            .iter()
-            .any(|held| held.url.is_some_and(|url| url.starts_with("urn:uuid:")))
-}
-
-/// **report-result.** The record of the Observation a report's result names.
-///
-/// - `#` and an id names the Observation of that id the record's top resource contains.
-/// - A `urn:uuid:` names the one entry held under it.
-/// - `Observation/<id>`, written after the server's base, or alone from an entry not held under
-///   a `urn:uuid:`, names that record on the server the caller says the document came from,
-///   whether or not the document holds it, unless it holds that id under a `urn:uuid:` or twice.
-/// - `/_history/<version>` at the end is not read.
-///
-/// An Observation the document holds is named only where it is a record: never a panel, a vital
-/// sign or another Observation that is none. Any other result names none and is refused at the
-/// reference, holding it.
+/// **report-result.** The record of the Observation a report's result names, as
+/// [`reference::record`] names it. An Observation the document holds is named only where it is
+/// a record: never a panel, a vital sign or another Observation that is none. Any other result
+/// names none and is refused at the reference, holding it.
 struct ReportResult {
     predicate: String,
     gap: String,
@@ -303,53 +259,6 @@ impl ReportResult {
             gap: row.gap()?,
         }))
     }
-
-    fn named(&self, written: &str, ctx: &Ctx) -> Option<String> {
-        let record = ctx.record;
-        let top = top_of(record);
-        let is_record = |resource: &Value| {
-            text(resource, "resourceType") == Some("Observation")
-                && observation::is_record(resource, ctx.codes)
-        };
-        if let Some(id) = written.strip_prefix('#') {
-            let (_, held) = contained(top)
-                .into_iter()
-                .find(|(_, held)| text(held, "id") == Some(id))?;
-            return is_record(held).then(|| {
-                let name = top_name(
-                    ctx.source,
-                    ctx.index,
-                    &record.selector,
-                    record.envelope,
-                    top,
-                );
-                record_name(CONTAINED, &[&name, source_version(top), id])
-            });
-        }
-        if written.starts_with("urn:uuid:") {
-            let mut held = ctx.index.at_url(written);
-            return match (held.next(), held.next()) {
-                (Some(one), None) if one.resource.is_some_and(is_record) => Some(record_name(
-                    FROM_DOCUMENT,
-                    &[ctx.source.name, &one.selector],
-                )),
-                _ => None,
-            };
-        }
-        let server = ctx.source.facts.server()?;
-        let (relative, absolute) = relative(written, Some(server));
-        let own_url = text(record.envelope, "fullUrl").unwrap_or_default();
-        if !absolute && own_url.starts_with("urn:uuid:") {
-            return None;
-        }
-        let id = &OBSERVATION.captures(&relative)?[1];
-        let all_records = ctx
-            .index
-            .of_type_and_id("Observation", id)
-            .all(|held| held.resource.is_some_and(is_record));
-        (all_records && !held_under_urn_or_twice(ctx, "Observation", id))
-            .then(|| record_name(FROM_SERVER, &[server, "Observation", id]))
-    }
 }
 
 impl Rule for ReportResult {
@@ -357,7 +266,8 @@ impl Rule for ReportResult {
         let Some(written) = value.as_str() else {
             return;
         };
-        match self.named(written, ctx) {
+        let is_record = |resource: &Value| observation::is_record(resource, ctx.codes);
+        match reference::record(written, "Observation", &is_record, ctx) {
             Some(name) => out.write(&self.predicate, term::iri(name)),
             None => out.refuse(&self.gap, pointer, Some(term::text(written))),
         }
@@ -401,11 +311,11 @@ impl Rule for OrganizationReference {
             .enumerate()
             .filter_map(|(place, item)| Some((place, text(item, "reference")?)))
             .collect();
-        let id_of = |written: &str| {
-            let (relative, _) = relative(written, server);
-            ORGANIZATION
-                .captures(&relative)
-                .map(|parts| parts[1].to_owned())
+        let id_of = |written: &str| match reference::read(written) {
+            Written::Typed(typed) if typed.kind == "Organization" && typed.of(server) => {
+                Some(typed.id.to_owned())
+            }
+            _ => None,
         };
         let mut ids: Vec<String> = references
             .iter()
@@ -413,11 +323,10 @@ impl Rule for OrganizationReference {
             .collect();
         ids.sort();
         ids.dedup();
-        let own_url = text(ctx.record.envelope, "fullUrl").unwrap_or_default();
         let attributed = match (server, ids.as_slice()) {
             (Some(server), [id])
-                if !own_url.starts_with("urn:uuid:")
-                    && !held_under_urn_or_twice(ctx, "Organization", id) =>
+                if !reference::from_urn_entry(ctx)
+                    && !reference::held_another_way(ctx, "Organization", id) =>
             {
                 Some((server, id.as_str()))
             }

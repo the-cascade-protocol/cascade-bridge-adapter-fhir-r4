@@ -93,8 +93,8 @@
   findings:
     - { at: /subject/reference, gap: fhirr4:referenceBaseRefused, holding: '"https://user:secret@shop.example/r4/Patient/p1"' }
 
-- name: an absolute URL whose base has a dot segment is refused
+- name: an absolute URL's dot segments are resolved
   row: { path: $.subject.reference, predicate: ex:patient, rule: patient-reference }
   given: { subject: { reference: "https://shop.example/a/../r4/Patient/p1" } }
-  findings:
-    - { at: /subject/reference, gap: fhirr4:referenceBaseRefused, holding: '"https://shop.example/a/../r4/Patient/p1"' }
+  writes:
+    - version ex:patient <urn:uuid:0ea7e2af-046b-87d5-904d-8e2e440c1fe6>

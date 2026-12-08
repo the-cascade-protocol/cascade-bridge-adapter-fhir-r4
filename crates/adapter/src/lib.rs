@@ -5,6 +5,7 @@ mod genomics;
 mod medication;
 mod observation;
 mod organization;
+mod reference;
 mod report;
 mod rules;
 
@@ -180,6 +181,10 @@ pub(crate) fn other_versions<'a>(source: &Source<'a>) -> impl Iterator<Item = &'
         .facts
         .of_the_document(FORMAT_VERSION)
         .filter(|stated| !stated.starts_with("4.0."))
+}
+
+pub(crate) fn regex(pattern: &str) -> regex::Regex {
+    regex::Regex::new(pattern).expect("a regular expression")
 }
 
 pub(crate) fn text<'d>(of: &'d Value, name: &str) -> Option<&'d str> {
