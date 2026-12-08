@@ -22,7 +22,7 @@ The adapter for FHIR R4 JSON: tables, and the rules the format alone needs, buil
 
 ## Conventions
 
-- `sh check.sh` is the whole check, and what CI runs.
+- `sh adapter.sh check` is the whole check, and what CI runs.
 - Conventional commits: `feat(adapter): ...`, `docs: ...`, `fix(tables): ...`.
 - Impersonal: findings and decisions, not promises by a person.
 - **Say it once.** A fact in a table, the vocabulary or the converter is linked, never restated.

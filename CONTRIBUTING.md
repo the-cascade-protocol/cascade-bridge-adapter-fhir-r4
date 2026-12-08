@@ -13,23 +13,23 @@ You need git, Node.js 24 or newer, and Rust through `rustup`; [`rust-toolchain.t
 Rust version, its components and the WebAssembly target.
 
 ```sh
-sh check.sh
+sh adapter.sh check
 ```
 
-It checks the format and the lints, runs the Rust tests, builds the module into `dist/` and runs the small tests on it.
+It checks the format and the lints, runs the Rust tests, builds the module into `dist/` and runs the small tests on it, and holds the native program and the module to one graph for one document.
 Its first run downloads the `wasm-bindgen` and `wasm-opt` releases the build is pinned to, each held to its checksum.
 
 To try a change to the converter with the adapter, check
 [cascade-bridge-rs](https://github.com/the-cascade-protocol/cascade-bridge-rs) out and name its crate:
 
 ```sh
-CONVERTER=../cascade-bridge-rs/crates/convert sh check.sh
+CONVERTER=../cascade-bridge-rs sh adapter.sh check
 ```
 
 ## Small tests
 
 [`tests/`](tests/) holds a file for each kind of record, such as
-[`tests/allergy-intolerance.test.mjs`](tests/allergy-intolerance.test.mjs). They run on the module `sh crates/wasm/build.sh --fast` builds: `node --test tests/*.test.mjs`, or
+[`tests/allergy-intolerance.test.mjs`](tests/allergy-intolerance.test.mjs). They run on the module `sh adapter.sh build --fast` builds: `node --test tests/*.test.mjs`, or
 `node --test --test-name-pattern=criticality tests/*.test.mjs` for the tests whose names hold `criticality`.
 
 A test's name starts with the field, as `AllergyIntolerance/criticality`, and then says what it
@@ -51,7 +51,7 @@ Rules for the tests of the next kind of record:
 
 ## What a pull request must pass
 
-`adapter`, which runs `sh check.sh`, and `ready-to-merge`. The job names are required status checks, so do not rename
+`adapter`, which runs `sh adapter.sh check`, and `ready-to-merge`. The job names are required status checks, so do not rename
 a job in a pull request.
 
 ## A change that spans two repositories
