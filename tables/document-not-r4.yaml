@@ -1,0 +1,5 @@
+# A document its caller says is of a FHIR version other than R4 holds no record.
+kind: DocumentNotR4
+
+rows:
+  - { rule: other-fhir-version, gap: fhirr4:documentNotR4 }

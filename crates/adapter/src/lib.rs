@@ -168,6 +168,20 @@ impl FhirR4 {
     }
 }
 
+/// The kind a document of another FHIR version is: no record, and one finding.
+const NOT_R4: &str = "DocumentNotR4";
+
+/// Kept for a document of another FHIR version: nothing in it is read.
+struct NotR4;
+
+/// Each FHIR version the caller says the document is of that is not R4.
+pub(crate) fn other_versions<'a>(source: &Source<'a>) -> impl Iterator<Item = &'a str> + 'a {
+    source
+        .facts
+        .of_the_document(FORMAT_VERSION)
+        .filter(|stated| !stated.starts_with("4.0."))
+}
+
 pub(crate) fn text<'d>(of: &'d Value, name: &str) -> Option<&'d str> {
     of.get(name).and_then(Value::as_str)
 }
@@ -291,7 +305,8 @@ impl Adapter for FhirR4 {
     /// contained resource that has an id is named by its container's name and source version; one
     /// without, by where it stands.
     ///
-    /// A document its caller says is of another FHIR version than 4.0 has no records.
+    /// A document its caller says is of another FHIR version than 4.0 has no records: the
+    /// document itself is of a kind that is none, whose row reports it.
     fn records<'d>(
         &self,
         document: &'d Value,
@@ -300,11 +315,19 @@ impl Adapter for FhirR4 {
     ) -> (Vec<Record<'d>>, Index<'d>) {
         let mut index = Index::default();
         let mut records = Vec::new();
-        if source
-            .facts
-            .of_the_document(FORMAT_VERSION)
-            .any(|stated| !stated.starts_with("4.0."))
-        {
+        if other_versions(source).next().is_some() {
+            index.keep(NotR4);
+            let table = self.tables.iter().position(|table| table.kind == NOT_R4);
+            records.extend(table.map(|table| Record {
+                table,
+                name: String::new(),
+                selector: String::new(),
+                step: String::new(),
+                envelope: document,
+                resource: document,
+                place: String::new(),
+                address: None,
+            }));
             return (records, index);
         }
         let tops: Vec<Top> = if text(document, "resourceType") == Some("Bundle") {
@@ -431,6 +454,9 @@ impl Adapter for FhirR4 {
         index: &Index,
         found: &mut dyn FnMut(&str, &str),
     ) {
+        if index.kept::<NotR4>().is_some() {
+            return;
+        }
         let no_organizations = organization::Standings::default();
         let organizations = index
             .kept::<organization::Standings>()

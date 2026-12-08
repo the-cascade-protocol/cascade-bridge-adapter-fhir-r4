@@ -31,6 +31,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "record-reference" => RecordReference::make,
         "business-identifier" => BusinessIdentifier::make,
         "repeated-id" => RepeatedId::make,
+        "other-fhir-version" => OtherFhirVersion::make,
         other => {
             return crate::observation::named(other)
                 .or_else(|| crate::medication::named(other))
@@ -629,6 +630,30 @@ impl Rule for RepeatedId {
             if ctx.index.at_url(url).any(elsewhere) {
                 out.refuse_beside(ID_REPEATED, "/fullUrl", Some(term::text(url)));
             }
+        }
+    }
+}
+
+/// **other-fhir-version.** Nothing is written; the document is reported under the row's gap,
+/// holding each FHIR version its caller says it is of that is not R4.
+struct OtherFhirVersion {
+    gap: String,
+}
+
+impl OtherFhirVersion {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(OtherFhirVersion { gap: row.gap()? }))
+    }
+}
+
+impl Rule for OtherFhirVersion {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Nothing
+    }
+
+    fn apply<'t>(&'t self, _: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        for stated in crate::other_versions(ctx.source) {
+            out.refuse(&self.gap, pointer, Some(term::text(stated)));
         }
     }
 }
