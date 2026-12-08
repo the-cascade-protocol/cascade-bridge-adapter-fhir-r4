@@ -18,7 +18,7 @@ rows:
   - { path: $.status, predicate: cascade:workflowStatus, rule: text }
   - { path: "$.note[*].text", predicate: cascade:addedNoteText, rule: text }
   - { path: $.issued, rule: not-carried, gap: fhirr4:issuedNotCarried }
-  - { path: "$.performer[*].reference", rule: not-carried, gap: fhirr4:performerCarriedOnlyAsOneOrganizationRecord }
+  - { path: $.performer, rule: organization-reference }
   - { path: "$.component[*].code.coding[*].code", rule: not-carried, gap: fhirr4:observationComponentDataNotCarried }
   - { path: "$.component[*].valueCodeableConcept.coding[*].code", rule: not-carried, gap: fhirr4:observationComponentDataNotCarried }
   - { path: "$.component[*].valueCodeableConcept.coding[*].display", rule: not-carried, gap: fhirr4:observationComponentDataNotCarried }

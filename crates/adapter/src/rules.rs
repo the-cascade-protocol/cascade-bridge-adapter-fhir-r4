@@ -32,7 +32,10 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "business-identifier" => BusinessIdentifier::make,
         "repeated-id" => RepeatedId::make,
         other => {
-            return crate::observation::named(other).or_else(|| crate::medication::named(other))
+            return crate::observation::named(other)
+                .or_else(|| crate::medication::named(other))
+                .or_else(|| crate::report::named(other))
+                .or_else(|| crate::organization::named(other))
         }
     })
 }

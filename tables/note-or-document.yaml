@@ -1,0 +1,24 @@
+kind: NoteOrDocument
+from: { resourceType: DocumentReference, when: note }
+becomes: cascade:ClinicalNoteOrDocument
+
+rows:
+  - { path: $.type, predicate: cascade:noteOrDocumentTypeName, rule: label }
+  - { path: "$.type.coding[*]", predicate: cascade:noteOrDocumentTypeCode, rule: coding,
+      with: { iris: "http://loinc.org", other: cascade:noteOrDocumentTypeCodeInOtherSystem, reasons: as-codes } }
+  - { path: $.description, predicate: cascade:noteOrDocumentTitle, rule: said }
+  - { path: $.masterIdentifier, predicate: cascade:noteOrDocumentMasterIdentifier, rule: business-identifier }
+  - { path: $.docStatus, predicate: cascade:noteOrDocumentContentStatus, rule: said }
+  - { path: $.status, predicate: cascade:workflowStatus, rule: text }
+  - { path: $.date, predicate: cascade:noteOrDocumentDate, rule: date }
+  - { path: $._date, predicate: cascade:noteOrDocumentDate, rule: absent-reason, with: { beside: date } }
+  - { path: "$.identifier[*]", rule: not-carried, with: { holding: value }, gap: fhirr4:businessIdentifierNotCarried }
+  - { path: "$.category[*]", rule: first-code-or-text, gap: fhirr4:noteCategoryContextAndCustodianNotCarried }
+  - { path: $.custodian, rule: not-carried, with: { holding: reference display },
+      gap: fhirr4:noteCategoryContextAndCustodianNotCarried }
+  - { path: $.context, rule: context-part, gap: fhirr4:noteCategoryContextAndCustodianNotCarried }
+  - { path: [$.context.period.start], rule: not-carried, gap: fhirr4:noteCategoryContextAndCustodianNotCarried }
+  - { path: [$.context.period.end], rule: not-carried, gap: fhirr4:noteCategoryContextAndCustodianNotCarried }
+  - { path: $.author, rule: organization-reference }
+  - { rule: attachments, with: { list: content, within: attachment } }
+  - { rule: narrative-text, with: { list: content, within: attachment } }

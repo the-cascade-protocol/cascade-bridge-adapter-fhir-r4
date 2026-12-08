@@ -3,6 +3,8 @@
 
 mod medication;
 mod observation;
+mod organization;
+mod report;
 mod rules;
 
 use cascade_convert::{
@@ -12,7 +14,9 @@ use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
-const PREFIXES: [(&str, &str); 6] = [
+const PREFIXES: [(&str, &str); 8] = [
+    ("org", "http://www.w3.org/ns/org#"),
+    ("obo", "http://purl.obolibrary.org/obo/"),
     ("dct", "http://purl.org/dc/terms/"),
     ("foaf", "http://xmlns.com/foaf/0.1/"),
     ("cascade", "https://ns.cascadeprotocol.org/cascade#"),
@@ -107,7 +111,13 @@ impl FhirR4 {
     }
 
     /// The table of a resource's kind. An Observation is one of several kinds.
-    fn table_of(&self, resource: &Value, not_built: &mut BTreeMap<String, usize>) -> Option<usize> {
+    fn table_of(
+        &self,
+        resource: &Value,
+        place: &str,
+        organizations: &organization::Standings,
+        not_built: &mut BTreeMap<String, usize>,
+    ) -> Option<usize> {
         let resource_type = text(resource, "resourceType")?;
         let when = match resource_type {
             "Observation" => match observation::kind(resource, &self.codes) {
@@ -119,6 +129,15 @@ impl FhirR4 {
                     return None;
                 }
             },
+            "Organization" => Some(organizations.kind(place).to_owned()),
+            "DocumentReference" => Some(
+                if report::is_note(resource) {
+                    "note"
+                } else {
+                    "ccda-document"
+                }
+                .to_owned(),
+            ),
             _ => None,
         };
         self.kinds.get(&(resource_type.to_owned(), when)).copied()
@@ -282,6 +301,7 @@ impl Adapter for FhirR4 {
             }]
         };
         let mut medications = medication::Medications::default();
+        let mut organizations = organization::Organizations::default();
         for top in &tops {
             if let Some(resource_type) = text(top.resource, "resourceType") {
                 index.hold(Held {
@@ -293,8 +313,14 @@ impl Adapter for FhirR4 {
                 });
             }
             medications.read(&top.selector, top.envelope, top.resource);
+            organizations.read(&top.selector, top.step, top.envelope, top.resource);
         }
+        index.keep(organizations.settle(source.facts.server()));
         index.keep(medications);
+        let no_organizations = organization::Standings::default();
+        let organizations = index
+            .kept::<organization::Standings>()
+            .unwrap_or(&no_organizations);
         for top in tops {
             let Some(resource_type) = text(top.resource, "resourceType") else {
                 continue;
@@ -303,18 +329,20 @@ impl Adapter for FhirR4 {
             let name = || top_name(source, &index, &top.selector, top.envelope, top.resource);
             let address = served.map(|(server, id)| format!("{server}/{resource_type}/{id}"));
             for (inside, held) in contained(top.resource) {
-                let Some(table) = self.table_of(held, not_built) else {
-                    continue;
-                };
                 let step = format!("{}{inside}", top.step);
                 let place = format!("{}{step}", top.selector);
+                let Some(table) = self.table_of(held, &place, organizations, not_built) else {
+                    continue;
+                };
+                let organization = organizations.name(&place);
                 let version = source_version(top.resource);
                 let id = text(held, "id");
                 records.push(Record {
                     table,
-                    name: self.named(table, || match id {
-                        Some(id) => record_name(CONTAINED, &[&name(), version, id]),
-                        None => record_name(FROM_DOCUMENT, &[source.name, &place]),
+                    name: self.named(table, || match (organization, id) {
+                        (Some(organization), _) => organization.to_owned(),
+                        (None, Some(id)) => record_name(CONTAINED, &[&name(), version, id]),
+                        (None, None) => record_name(FROM_DOCUMENT, &[source.name, &place]),
                     }),
                     selector: top.selector.clone(),
                     step,
@@ -324,13 +352,16 @@ impl Adapter for FhirR4 {
                     address: address
                         .as_ref()
                         .zip(id)
+                        .filter(|_| organization.is_none())
                         .map(|(address, id)| format!("{address}#{id}")),
                 });
             }
-            if let Some(table) = self.table_of(top.resource, not_built) {
+            let place = format!("{}{}", top.selector, top.step);
+            if let Some(table) = self.table_of(top.resource, &place, organizations, not_built) {
+                let organization = organizations.name(&place).map(str::to_owned);
                 records.push(Record {
                     table,
-                    name: self.named(table, name),
+                    name: self.named(table, || organization.unwrap_or_else(name)),
                     place: top.selector.clone(),
                     selector: top.selector,
                     step: top.step.to_owned(),

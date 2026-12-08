@@ -1,0 +1,10 @@
+kind: OrganizationADocumentNames
+from: { resourceType: Organization, when: named }
+becomes: cascade:Organization
+alone: true
+
+rows:
+  - { path: $.name, predicate: foaf:name, rule: said }
+  - { path: "$.identifier[*]", predicate: org:identifier, rule: organization-identifier }
+  - { path: "$.address[*]", predicate: cascade:organizationAddress, rule: postal-address }
+  - { rule: document-roles }

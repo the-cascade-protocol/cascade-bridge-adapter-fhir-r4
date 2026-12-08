@@ -107,6 +107,11 @@ pub(crate) fn kind(resource: &Value, codes: &CodeSystems) -> Option<&'static str
     })
 }
 
+/// Whether an Observation is a record: a lab result, or a Variant or Diagnostic Implication.
+pub(crate) fn is_record(resource: &Value, codes: &CodeSystems) -> bool {
+    kind(resource, codes) != Some("not-a-lab-result")
+}
+
 /// **why-not-a-lab-result.** An Observation that is no lab result is reported, at the resource,
 /// once for each thing that decided it: the code of each category coding, and the text of a
 /// category with no coding, where it has categories and none is laboratory; with no category,
