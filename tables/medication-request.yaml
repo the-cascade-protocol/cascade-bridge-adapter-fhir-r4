@@ -5,9 +5,6 @@ becomes: cascade:PrescribedOrReportedMedication
 rows:
   - { rule: medication, with: { kind: request } }
   - { path: $.status, predicate: cascade:workflowStatus, rule: text }
-  - { path: [$.effectiveDateTime, $.effectivePeriod.start], predicate: cascade:medicationUseStartDate, rule: date }
-  - { path: $.effectivePeriod.start, rule: not-a-date, gap: fhirr4:dateNotCarried }
-  - { path: $.effectivePeriod.end, predicate: cascade:medicationUseEndDate, rule: date }
   - { path: $.authoredOn, predicate: cascade:prescriptionWrittenDate, rule: date }
   - { path: $._authoredOn, predicate: cascade:prescriptionWrittenDate, rule: absent-reason, with: { beside: authoredOn } }
   - { path: $.courseOfTherapyType.coding, rule: course-of-therapy }

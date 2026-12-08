@@ -136,6 +136,34 @@ test("MedicationStatement/effectivePeriod/end is medicationUseEndDate", () => {
   assert.deepEqual(version["cascade:medicationUseEndDate"], ["2026-03-20^^xsd:date"]);
 });
 
+test("MedicationStatement/reasonCode/coding/code is a reasonCode: the code's term in its system's table", () => {
+  const coded = convert(change(source, "reasonCode", [{ coding: [{ system: SNOMED, code: "30989003" }] }]), { facts });
+  assert.deepEqual(coded.version["cascade:reasonCode"], ["http://snomed.info/id/30989003"]);
+});
+
+test("MedicationStatement/reasonCode/coding/system: a code of a system with no IRI form is a reasonCodeInOtherSystem", () => {
+  const other = "http://example.org/reasons";
+  const coded = convert(change(source, "reasonCode", [{ coding: [{ system: other, code: "R1" }] }]), { facts });
+  assert.deepEqual(coded.version["cascade:reasonCodeInOtherSystem"], [`R1^^${other}`]);
+});
+
+test("MedicationStatement/reasonReference/reference is reasonCondition, the record of the Condition its Bundle holds", () => {
+  const base = "https://fhir.example.org/r4";
+  const statement = change(source, "reasonReference", [{ reference: "Condition/c1" }]);
+  const bundle = { resourceType: "Bundle", type: "collection", entry: [
+    { fullUrl: `${base}/MedicationStatement/${source.id}`, resource: statement },
+    { fullUrl: `${base}/Condition/c1`, resource: { resourceType: "Condition", id: "c1", subject: source.subject } },
+  ] };
+  const condition = convert(bundle, { at: "/entry/1" });
+  assert.deepEqual(convert(bundle, { at: "/entry/0" }).version["cascade:reasonCondition"], [condition.record.id]);
+});
+
+test("MedicationStatement/reasonReference/reference to no Condition is not carried, and is reported holding it", () => {
+  const reasoned = convert(change(source, "reasonReference", [{ reference: "Observation/o1" }]), { facts });
+  assert.equal(reasoned.version["cascade:reasonCondition"], undefined);
+  assert.deepEqual(reasoned.notes["/reasonReference/0/reference"], { "fhirr4:reasonConditionNotNamed": "Observation/o1" });
+});
+
 test("MedicationStatement/dosage is a structuredDosage for each dosage", () => {
   assert.equal(version["cascade:structuredDosage"].length, 2);
 });

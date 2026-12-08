@@ -11,7 +11,7 @@ rows:
       with: { other: cascade:reasonCodeInOtherSystem, reasons: fhirr4:absentReasonNotCarried } }
   - { path: [$.performedDateTime, $.performedPeriod.start], predicate: cascade:procedureDate, rule: date }
   - { path: $._performedDateTime, predicate: cascade:procedureDate, rule: absent-reason,
-      with: { beside: performedDateTime } }
+      with: { beside: performedDateTime performedPeriod } }
   - { path: $.performedPeriod.start, rule: not-carried, with: { beside: performedDateTime },
       gap: fhirr4:performedPeriodStartBesideDate }
   - { path: $.performedPeriod.end, rule: not-carried, gap: fhirr4:procedurePerformedPeriodEndNotCarried }

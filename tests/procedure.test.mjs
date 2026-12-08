@@ -124,6 +124,14 @@ test("Procedure/_performedDateTime/extension: a data-absent-reason says why ther
   assert.deepEqual(unknown.absent, { "cascade:procedureDate": UNKNOWN });
 });
 
+test("Procedure/_performedDateTime/extension beside a performedPeriod is reported, not carried", () => {
+  const withReason = change(performedOver({ start: "2026-02-17" }), "_performedDateTime", { extension: [ABSENT_REASON] });
+  const written = convert(withReason);
+  assert.deepEqual(written.absent, {});
+  const reported = { "fhirr4:absentReasonNotCarried": "unknown" };
+  assert.deepEqual(written.notes["/_performedDateTime/extension/0/valueCode"], reported);
+});
+
 test("Procedure/performedPeriod/start is procedureDate when there is no performedDateTime", () => {
   const period = convert(performedOver({ start: "2026-02-17T08:00Z", end: "2026-02-17T09:10Z" }));
   assert.deepEqual(period.version["cascade:procedureDate"], ["2026-02-17T08:00:00Z^^xsd:dateTime"]);
