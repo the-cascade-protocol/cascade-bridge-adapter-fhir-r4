@@ -24,6 +24,12 @@ test("What tells a resource's kind is carried, and what stands beside it is not"
   assert.deepEqual(left, { "Observation/category/coding/display": { count: 1, first: "/category/0/coding/0/display" } });
 });
 
+test("What tells that an Observation is a Variant is carried: its code, not the code's display", () => {
+  const code = { coding: [{ system: "http://loinc.org", code: "69548-6", display: "Genetic variant assessment" }] };
+  const left = notCarried({ resourceType: "Observation", id: "v1", code });
+  assert.deepEqual(left, { "Observation/code/coding/display": { count: 1, first: "/code/coding/0/display" } });
+});
+
 test("An extension nothing reads is not carried, by its URL", () => {
   const reviewed = { url: "http://example.org/reviewed", valueBoolean: true };
   const left = notCarried({ resourceType: "Condition", id: "c1", extension: [reviewed] });

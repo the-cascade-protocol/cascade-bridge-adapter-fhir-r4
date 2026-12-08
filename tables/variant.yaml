@@ -3,6 +3,7 @@
 kind: Variant
 from: { resourceType: Observation, when: variant }
 becomes: cascade:GeneticVariantFinding
+told_by: [code/coding/system, code/coding/code, valueCodeableConcept/coding/system, valueCodeableConcept/coding/code]
 
 rows:
   - { path: $.status, predicate: cascade:workflowStatus, rule: text }

@@ -2,6 +2,7 @@
 kind: VariantInterpretation
 from: { resourceType: Observation, when: interpretation }
 becomes: cascade:VariantInterpretation
+told_by: [code/coding/system, code/coding/code]
 
 rows:
   - { path: $.status, predicate: cascade:workflowStatus, rule: text }
