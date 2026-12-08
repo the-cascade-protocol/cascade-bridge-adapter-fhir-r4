@@ -17,7 +17,7 @@ sh check.sh
 ```
 
 It checks the format and the lints, runs the Rust tests, builds the module into `dist/` and runs the small tests on it.
-Its first run installs `wasm-bindgen-cli` with `cargo install`, which needs the network and is slow.
+Its first run downloads the `wasm-bindgen` and `wasm-opt` releases the build is pinned to, each held to its checksum.
 
 To try a change to the converter with the adapter, check
 [cascade-bridge-rs](https://github.com/the-cascade-protocol/cascade-bridge-rs) out and name its crate:
@@ -29,10 +29,10 @@ CONVERTER=../cascade-bridge-rs/crates/convert sh check.sh
 ## Small tests
 
 [`tests/`](tests/) holds a file for each kind of record, such as
-[`tests/allergy-intolerance.test.mjs`](tests/allergy-intolerance.test.mjs). They run on the module `sh crates/wasm/build.sh --fast` builds: `node --test`, or
-`node --test --test-name-pattern=criticality` for the tests whose names hold `criticality`.
+[`tests/allergy-intolerance.test.mjs`](tests/allergy-intolerance.test.mjs). They run on the module `sh crates/wasm/build.sh --fast` builds: `node --test tests/*.test.mjs`, or
+`node --test --test-name-pattern=criticality tests/*.test.mjs` for the tests whose names hold `criticality`.
 
-A test's name starts with the field's line of [`vocab/fhir-carried.txt`](vocab/fhir-carried.txt) and then says what it
+A test's name starts with the field, as `AllergyIntolerance/criticality`, and then says what it
 becomes. `convert` converts a document and `change` copies one with a place set, or removed where the value is
 `undefined`. `convert` gives `version`, `record`, `arrival`, `absent` and `notes`, and `{ at: "/entry/0" }` names a record inside a
 Bundle; the comments of

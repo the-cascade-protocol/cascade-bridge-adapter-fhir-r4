@@ -12,13 +12,13 @@ An adapter is tables and the rules its format alone needs, built with the conver
 
 Read from `hl7.org/fhir/R4/` on 2026-09-27: [JSON Representation of Resources](https://hl7.org/fhir/R4/json.html),
 [Bundle](https://hl7.org/fhir/R4/bundle.html) and [Resource References](https://hl7.org/fhir/R4/references.html).
-FHIR is HL7's, published under CC0. The media type is `application/fhir+json`. What each mapping carries is the list in
-`vocab/fhir-carried.txt`, the small tests in `tests/` and the tables in `tables/`.
+FHIR is HL7's, published under CC0. The media type is `application/fhir+json`. What the adapter carries is in the tables in
+`tables/`, and the small tests in `tests/` say what each field becomes.
 
 - **Version.** R4 is 4.0.1; DSTU2 (1.0.2) and every other version are out of scope. A FHIR JSON resource does not state its
   version; a container may: Apple Health's `export.xml` gives each FHIR file a `<ClinicalRecord>` with
   `fhirVersion="1.0.2"` or `"4.0.1"` (read from cascade-cli's reader and its test fixture on 2026-09-26, not from a real
-  export). A document stated to be of another version yields a finding and no record.
+  export). A document its caller says is of another version yields one finding, holding the version, and no record.
 - **Envelopes.** A resource arrives alone or as an entry of a Bundle. An entry holds the resource under `resource` and
   usually its `fullUrl`: an absolute URL on the server, or a `urn:uuid:` when the resource has no server address yet,
   which a reference elsewhere in the Bundle may name. The record is the entry, so the `fullUrl` stays with its resource.
@@ -40,12 +40,14 @@ FHIR is HL7's, published under CC0. The media type is `application/fhir+json`. W
 ```
 tables/                  a table for each kind of record: each row a path in the source, a predicate and a rule
 crates/adapter/          the rules FHIR alone needs, and which parts of a document are records
+crates/cli/              the adapter as a command, for a run outside a JavaScript host
 crates/wasm/             the module a JavaScript host loads, and build.sh, which builds it into dist/
-vectors/                 what each of this adapter's rules is given and what it must write
+vectors/                 for a rule that reads only what its row gives it: what it is given and what it must write
 schema/                  HL7's schema, byte for byte, for the check a caller may ask for
-vocab/                   this adapter's own namespace: its gap scheme, the list of what it carries and its lookup tables
+vocab/                   this adapter's own namespace: its gap scheme and its lookup tables
 tests/                   the small tests, a file for each kind of record, each test naming one carried field
 fixtures/facts/          facts a caller supplies with a document, for the tests
+bench/                   the documents the runtime times the adapter on
 SOURCES.md               where each file copied or transcribed from HL7 came from
 check.sh                 the whole check: format, lints, the Rust tests, the module and the small tests
 ```

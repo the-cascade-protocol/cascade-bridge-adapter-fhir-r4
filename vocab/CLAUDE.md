@@ -10,7 +10,8 @@
 ## A gap is a kind of problem, never an instance of one
 
 `fhir-gaps.ttl` is this adapter's scheme of gaps, and the
-only place a rule may take a finding's gap from.
+only place a table or a rule may take a finding's gap from:
+`../tests/gaps.test.mjs` holds each gap they name to it.
 
 - A `skos:prefLabel` says what the source carries and that nothing carries it
   across. It names no value read from a record, no id, no date, no list and no
@@ -21,8 +22,6 @@ only place a rule may take a finding's gap from.
   both; where one sentence covers both, they open one gap between them.
 - Every `skos:broader` names a concept of the specification's `bridge:gapKinds`.
   Adding a kind is a change to [cascade-bridge-spec](https://github.com/the-cascade-protocol/cascade-bridge-spec).
-- A gap whose sentence proposed two `bridge:closedBy` terms names neither until
-  the rule is split.
 
 A gap whose findings are not `sh:Info` carries its own `sh:resultSeverity`,
 and no rule reporting it writes one: severity belongs to the kind of problem
