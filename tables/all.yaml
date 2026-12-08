@@ -16,3 +16,4 @@ rows:
   - { path: $.meta.lastUpdated,  predicate: pav:lastUpdateOn,       rule: instant, on: arrival }
   - { path: $.subject.reference, predicate: cascade:patient,        rule: patient-reference }
   - { path: $.patient.reference, predicate: cascade:patient,        rule: patient-reference }
+  - { rule: repeated-id }

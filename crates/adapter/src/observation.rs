@@ -48,6 +48,8 @@ const COMPARATORS: [&str; 4] = ["<", "<=", ">=", ">"];
 pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
         "lab-value" => LabValue::make,
+        "reference-range" => ReferenceRange::make,
+        "lab-absent-reason" => LabAbsentReason::make,
         "why-not-a-lab-result" => WhyNotALabResult::make,
         _ => return None,
     })
@@ -472,6 +474,225 @@ impl Rule for LabValue {
                     let held = Some(term::text(comparator.as_str()));
                     out.refuse(gap, &format!("{pointer}{place}/comparator"), held);
                 }
+            }
+        }
+    }
+}
+
+const RANGE_MEANING: &str = "http://terminology.hl7.org/CodeSystem/referencerange-meaning";
+const RANGE_TEXT: &str = "https://ns.cascadeprotocol.org/cascade#referenceRangeText";
+const REFERENCE_LOW: &str = "https://ns.cascadeprotocol.org/cascade#referenceRangeLow";
+const REFERENCE_HIGH: &str = "https://ns.cascadeprotocol.org/cascade#referenceRangeHigh";
+const RANGE_REPEATED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#labResultRangeRepeated";
+
+/// **reference-range.** A lab result's reference ranges.
+///
+/// - The text is the first range's text; where it has none, its bounds as the source wrote
+///   them, `low-high`, `>=low` or `<=high`, and the unit of the low bound, else of the high. A
+///   later range's text is refused at the text.
+/// - The bounds carried are those of one range: the one whose type is `normal` where no other
+///   is, or the only range. Each is a quantity node, `reference-low` and `reference-high`,
+///   and neither is written where either holds a number that is no decimal, or a comparator.
+/// - A bound of any other range is refused at its number, unless the range is the first and
+///   has no text, its bounds then being its text.
+/// - Of every bound: a number that is no decimal is refused at the number, a comparator at the
+///   comparator, and a unit code outside UCUM at the code.
+struct ReferenceRange;
+
+impl ReferenceRange {
+    fn make(_: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(ReferenceRange))
+    }
+}
+
+impl Rule for ReferenceRange {
+    fn apply<'t>(&'t self, ranges: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        let ranges = items(Some(ranges));
+        let normal = |range: &Value| {
+            items(member(range, "type").and_then(|kind| member(kind, "coding")))
+                .iter()
+                .any(|coding| is(coding, RANGE_MEANING, "normal"))
+        };
+        let normals = ranges.iter().filter(|range| normal(range)).count();
+        let typed = |range: &Value| {
+            if normal(range) {
+                normals == 1
+            } else {
+                ranges.len() == 1
+            }
+        };
+        let written = |quantity: Option<&Value>| {
+            quantity
+                .and_then(|quantity| member(quantity, "value"))
+                .and_then(as_text)
+        };
+        const SIDES: [(&str, &str, &str); 2] = [
+            ("low", "reference-low", REFERENCE_LOW),
+            ("high", "reference-high", REFERENCE_HIGH),
+        ];
+
+        if let Some(first) = ranges.first() {
+            let (low, high) = (member(first, "low"), member(first, "high"));
+            let text = member(first, "text").and_then(literal).or_else(|| {
+                let bounds = match (written(low), written(high)) {
+                    (Some(low), Some(high)) => format!("{low}-{high}"),
+                    (Some(low), None) => format!(">={low}"),
+                    (None, Some(high)) => format!("<={high}"),
+                    (None, None) => return None,
+                };
+                let unit = |of: Option<&Value>| {
+                    written(of)
+                        .and(of)
+                        .and_then(|quantity| member(quantity, "unit"))
+                        .and_then(as_text)
+                };
+                Some(term::text(match unit(low).or_else(|| unit(high)) {
+                    Some(unit) => format!("{bounds} {unit}"),
+                    None => bounds,
+                }))
+            });
+            if let Some(text) = text {
+                out.write(RANGE_TEXT, text);
+            }
+        }
+
+        for (place, range) in ranges.iter().enumerate() {
+            let at = format!("{pointer}/{place}");
+            if place > 0 {
+                if let Some(text) = member(range, "text") {
+                    out.refuse(RANGE_REPEATED, &format!("{at}/text"), literal(text));
+                }
+            }
+            let is_typed = typed(range);
+            let bounds_are_text = place == 0 && member(range, "text").is_none();
+            let bounds_read = SIDES.iter().all(|(side, _, _)| {
+                let quantity = member(range, side);
+                match written(quantity) {
+                    Some(number) => {
+                        read_decimal(&number).is_some()
+                            && quantity
+                                .is_none_or(|quantity| member(quantity, "comparator").is_none())
+                    }
+                    None => true,
+                }
+            });
+            for (side, role, link) in SIDES {
+                let Some(quantity) = member(range, side) else {
+                    continue;
+                };
+                let number = written(Some(quantity));
+                let decimal = number.as_deref().and_then(read_decimal);
+                let comparator = member(quantity, "comparator");
+                let unit_code = member(quantity, "code");
+                let ucum = unit_code.filter(|_| in_system(quantity, UCUM));
+                if let Some(number) = number.as_deref().filter(|_| !is_typed && !bounds_are_text) {
+                    let held = Some(term::text(number));
+                    out.refuse(RANGE_REPEATED, &format!("{at}/{side}/value"), held);
+                }
+                if let (true, None, Some(decimal)) = (is_typed && bounds_read, comparator, &decimal)
+                {
+                    let node = || Subject::Node(role.to_owned());
+                    out.write_on(Subject::Version, link, Object::Node(role.to_owned()));
+                    out.write_on(
+                        node(),
+                        DECIMAL_VALUE,
+                        term::typed(decimal.as_str(), XSD_DECIMAL),
+                    );
+                    if let Some(number) = &number {
+                        out.write_on(node(), WRITTEN_VALUE, term::text(number.as_str()));
+                    }
+                    if let Some(unit) = ucum.and_then(literal) {
+                        out.write_on(node(), UCUM_UNIT, unit);
+                    }
+                    if let Some(unit) = member(quantity, "unit").and_then(literal) {
+                        out.write_on(node(), UNIT_TEXT, unit);
+                    }
+                }
+                if let (Some(number), None) = (&number, &decimal) {
+                    let held = Some(term::text(number.as_str()));
+                    out.refuse(NUMBER_REFUSED, &format!("{at}/{side}/value"), held);
+                }
+                if let (Some(code), None) = (unit_code, ucum) {
+                    out.refuse(
+                        UNIT_OUTSIDE_UCUM,
+                        &format!("{at}/{side}/code"),
+                        literal(code),
+                    );
+                }
+                if let Some(comparator) = comparator {
+                    out.refuse(
+                        BOUND_WITH_COMPARATOR,
+                        &format!("{at}/{side}/comparator"),
+                        literal(comparator),
+                    );
+                }
+            }
+        }
+    }
+}
+
+const VALUES: [&str; 11] = [
+    "valueQuantity",
+    "valueRatio",
+    "valueRange",
+    "valueCodeableConcept",
+    "valueString",
+    "valueInteger",
+    "valueBoolean",
+    "valueTime",
+    "valueDateTime",
+    "valuePeriod",
+    "valueSampledData",
+];
+const VALUE_ABSENT_FOR_REASON: &str = "https://ns.cascadeprotocol.org/cascade#valueAbsentForReason";
+const ABSENT_VALUE_PROPERTY: &str = "https://ns.cascadeprotocol.org/cascade#absentValueProperty";
+const ABSENT_REASON_CODE: &str = "https://ns.cascadeprotocol.org/cascade#absentReasonCode";
+const REASON_NOT_CARRIED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#absentReasonNotCarried";
+
+/// **lab-absent-reason.** A lab result's `dataAbsentReason` stands for its value, of whatever
+/// kind: each coding whose code its system defines as a reason a value is absent is why the
+/// result's value kind is absent. A coding of another system, a code its system does not
+/// define, and any coding beside a value the result states, is refused at the coding, holding
+/// its code.
+struct LabAbsentReason;
+
+impl LabAbsentReason {
+    fn make(_: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(LabAbsentReason))
+    }
+}
+
+impl Rule for LabAbsentReason {
+    fn apply<'t>(&'t self, codings: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        const NODE: &str = "absent-resultValueKind";
+        let with_value = VALUES
+            .iter()
+            .any(|name| member(ctx.record.resource, name).is_some());
+        for (place, coding) in items(Some(codings)).iter().enumerate() {
+            let code = member(coding, "code");
+            let reason = member(coding, "system")
+                .and_then(Value::as_str)
+                .zip(code.and_then(as_text))
+                .and_then(|(system, code)| ctx.codes.code_iri(system, &code))
+                .filter(|reason| !with_value && ctx.codes.is_absent_reason(reason));
+            match reason {
+                Some(reason) => {
+                    let node = || Subject::Node(NODE.to_owned());
+                    out.write_on(
+                        Subject::Version,
+                        VALUE_ABSENT_FOR_REASON,
+                        Object::Node(NODE.to_owned()),
+                    );
+                    out.write_on(node(), ABSENT_VALUE_PROPERTY, term::iri(KIND));
+                    out.write_on(node(), ABSENT_REASON_CODE, term::iri(reason));
+                }
+                None => out.refuse(
+                    REASON_NOT_CARRIED,
+                    &format!("{pointer}/{place}"),
+                    code.and_then(literal),
+                ),
             }
         }
     }

@@ -22,8 +22,8 @@ rows:
   - { path: "$.component[*].code.coding[*].code", rule: not-carried, gap: fhirr4:observationComponentDataNotCarried }
   - { path: "$.component[*].valueCodeableConcept.coding[*].code", rule: not-carried, gap: fhirr4:observationComponentDataNotCarried }
   - { path: "$.component[*].valueCodeableConcept.coding[*].display", rule: not-carried, gap: fhirr4:observationComponentDataNotCarried }
-  - { path: $.referenceRange, rule: not-built, with: { what: a lab result's reference ranges } }
-  - { path: $.identifier, rule: not-built, with: { what: a lab result's identifiers } }
-  - { path: $.dataAbsentReason, rule: not-built, with: { what: a lab result's dataAbsentReason } }
+  - { path: $.referenceRange, rule: reference-range }
+  - { path: "$.identifier[*]", predicate: dct:identifier, rule: business-identifier }
+  - { path: $.dataAbsentReason.coding, rule: lab-absent-reason }
   - { path: $._effectiveDateTime, predicate: cascade:resultClinicallyRelevantTime, rule: absent-reason,
       with: { beside: effectiveDateTime effectivePeriod } }

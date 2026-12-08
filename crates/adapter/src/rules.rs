@@ -29,6 +29,8 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "patient-name" => PatientName::make,
         "most-severe" => MostSevere::make,
         "record-reference" => RecordReference::make,
+        "business-identifier" => BusinessIdentifier::make,
+        "repeated-id" => RepeatedId::make,
         other => {
             return crate::observation::named(other).or_else(|| crate::medication::named(other))
         }
@@ -486,6 +488,127 @@ impl Rule for RecordReference {
         match self.named(written, ctx) {
             Some(name) => out.write(&self.predicate, term::iri(name)),
             None => out.refuse(&self.gap, pointer, Some(term::text(written))),
+        }
+    }
+}
+
+const NPI_OID: &str = "urn:oid:2.16.840.1.113883.4.6";
+const NPI: &str = "http://hl7.org/fhir/sid/us-npi";
+static ABSOLUTE_URI: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[A-Za-z][A-Za-z0-9+.-]*:").expect("a regular expression"));
+
+/// A text beginning `prefix`, in any case, with the prefix in lower case.
+fn folded_prefix(text: &str, prefix: &str) -> Option<String> {
+    let head = text.get(..prefix.len())?;
+    head.eq_ignore_ascii_case(prefix)
+        .then(|| format!("{prefix}{}", &text[prefix.len()..]))
+}
+
+/// An identifier's system as the datatype its value is typed by: `urn:oid:` in lower case, a
+/// `urn:uuid:` wholly so, and the NPI's OID as the NPI's URI.
+pub(crate) fn identifier_type(system: &str) -> String {
+    let folded = folded_prefix(system, "urn:oid:")
+        .or_else(|| folded_prefix(system, "urn:uuid:").map(|uuid| uuid.to_lowercase()))
+        .unwrap_or_else(|| system.to_owned());
+    if folded == NPI_OID {
+        NPI.to_owned()
+    } else {
+        folded
+    }
+}
+
+/// **business-identifier.** An identifier with a value, as the value typed by its system: a
+/// `urn:oid:` system in lower case, a `urn:uuid:` one wholly so, and the NPI's OID as the NPI's
+/// URI. A value of the system `urn:ietf:rfc:3986` that is a `urn:uuid:` is in lower case, and
+/// one that is a `urn:oid:` has that in lower case. With no system, or one that is no absolute
+/// URI, the value is a plain string; a system no IRI may be gives nothing.
+struct BusinessIdentifier {
+    predicate: String,
+}
+
+impl BusinessIdentifier {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(BusinessIdentifier {
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for BusinessIdentifier {
+    fn apply<'t>(&'t self, identifier: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        let Some(value) = member(identifier, "value")
+            .and_then(Value::as_str)
+            .filter(|value| !value.is_empty())
+        else {
+            return;
+        };
+        let system = member(identifier, "system")
+            .and_then(Value::as_str)
+            .filter(|system| ABSOLUTE_URI.is_match(system));
+        let Some(system) = system else {
+            out.write(&self.predicate, term::text(value));
+            return;
+        };
+        let text = if system == "urn:ietf:rfc:3986" {
+            folded_prefix(value, "urn:uuid:")
+                .map(|uuid| uuid.to_lowercase())
+                .or_else(|| folded_prefix(value, "urn:oid:"))
+                .unwrap_or_else(|| value.to_owned())
+        } else {
+            value.to_owned()
+        };
+        let datatype = identifier_type(system);
+        if term::is_iri(&datatype) {
+            out.write(&self.predicate, term::typed(text, datatype));
+        }
+    }
+}
+
+const ID_REPEATED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#resourceIdRepeated";
+
+const REPORTED_WHEN_REPEATED: [&str; 10] = [
+    "AllergyIntolerance",
+    "Condition",
+    "Immunization",
+    "Procedure",
+    "Patient",
+    "MedicationRequest",
+    "MedicationStatement",
+    "MedicationDispense",
+    "Observation",
+    "Organization",
+];
+
+/// **repeated-id.** A top resource whose type and id another top resource has is reported at
+/// its id, and one whose entry's `urn:uuid:` `fullUrl` another entry has, at the `fullUrl`.
+struct RepeatedId;
+
+impl RepeatedId {
+    fn make(_: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(RepeatedId))
+    }
+}
+
+impl Rule for RepeatedId {
+    fn apply<'t>(&'t self, resource: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let record = ctx.record;
+        let kind = text(resource, "resourceType").unwrap_or_default();
+        if record.step.contains("/contained/") || !REPORTED_WHEN_REPEATED.contains(&kind) {
+            return;
+        }
+        let elsewhere = |held: &cascade_convert::Held| held.selector != record.selector;
+        if let (Some(kind), Some(id)) = (text(resource, "resourceType"), text(resource, "id")) {
+            if ctx.index.of_type_and_id(kind, id).any(elsewhere) {
+                out.refuse(ID_REPEATED, &format!("{pointer}/id"), Some(term::text(id)));
+            }
+        }
+        if let Some(url) =
+            text(record.envelope, "fullUrl").filter(|url| url.starts_with("urn:uuid:"))
+        {
+            if ctx.index.at_url(url).any(elsewhere) {
+                out.refuse_beside(ID_REPEATED, "/fullUrl", Some(term::text(url)));
+            }
         }
     }
 }
