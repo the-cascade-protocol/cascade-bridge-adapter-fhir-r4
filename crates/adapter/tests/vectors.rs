@@ -1,4 +1,4 @@
-//! Each rule FHIR alone needs passes its vectors, and the adapter's tables load.
+//! Every file of `vectors/` is run: each holds the vectors of the rule it is named for.
 
 use cascade_adapter_fhir_r4::FhirR4;
 use cascade_convert::{vectors, Adapter};
@@ -19,15 +19,16 @@ const PREFIXES: [(&str, &str); 5] = [
 fn each_rule_of_the_adapter_passes_its_vectors() {
     let here = Path::new(env!("CARGO_MANIFEST_DIR"));
     let adapter = FhirR4::load(&here.join("../..")).unwrap();
+    let mut files: Vec<_> = std::fs::read_dir(here.join("../../vectors"))
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    files.sort();
+    assert!(!files.is_empty(), "vectors/ holds no file");
     let mut failures = Vec::new();
-    for rule in [
-        "first-category-in-system",
-        "patient-reference",
-        "lab-value",
-        "why-not-a-lab-result",
-    ] {
-        let yaml = std::fs::read_to_string(here.join("../../vectors").join(format!("{rule}.yaml")))
-            .unwrap();
+    for file in files {
+        let rule = file.file_stem().unwrap().to_str().unwrap().to_owned();
+        let yaml = std::fs::read_to_string(&file).unwrap();
         let (ran, failed) = vectors::run(
             &yaml,
             &PREFIXES,
