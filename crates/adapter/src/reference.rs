@@ -32,9 +32,16 @@ pub(crate) struct Typed<'a> {
     pub(crate) base: Option<&'a str>,
 }
 
-/// The server a `<type>/<id>` names its resource on.
+/// The server a `<type>/<id>` names its resource on. A reference names a resource on one
+/// server only: the one the caller says the document came from. The vocabulary's rules name a
+/// record by the server its document came from and say nothing of a reference to another, so
+/// no rule here names a record on another.
 pub(crate) enum Server {
+    /// The caller's own server: written alone, or after its base.
     Named(String),
+    /// Written after the base of a server that is not the caller's, or where the caller names
+    /// none.
+    Another,
     /// Written alone, where FHIR gives that no meaning: from an entry held under a `urn:uuid:`,
     /// or to a resource the document holds under one.
     Undefined,
@@ -79,18 +86,23 @@ pub(crate) fn from_urn_entry(ctx: &Ctx) -> bool {
 /// Whether the document holds a resource of this type and id under a `urn:uuid:`.
 pub(crate) fn held_under_urn(ctx: &Ctx, kind: &str, id: &str) -> bool {
     ctx.index
-        .of_type_and_id(kind, id)
-        .any(|held| held.url.is_some_and(|url| url.starts_with("urn:uuid:")))
+        .under(&key(kind, id))
+        .any(|held| held.under.iter().any(|key| key.starts_with("urn:uuid:")))
 }
 
 /// Whether the document holds a resource of this type and id under a `urn:uuid:`, or twice.
 pub(crate) fn held_another_way(ctx: &Ctx, kind: &str, id: &str) -> bool {
-    held_under_urn(ctx, kind, id) || ctx.index.of_type_and_id(kind, id).count() > 1
+    held_under_urn(ctx, kind, id) || ctx.index.under(&key(kind, id)).count() > 1
+}
+
+/// What a resource of a type and an id is held under in the document's index.
+pub(crate) fn key(kind: &str, id: &str) -> String {
+    format!("{kind}/{id}")
 }
 
 /// The one entry the document holds under a URL.
 pub(crate) fn entry<'a>(ctx: &Ctx<'a>, url: &str) -> Option<&'a Held<'a>> {
-    let mut held = ctx.index.at_url(url);
+    let mut held = ctx.index.under(url);
     match (held.next(), held.next()) {
         (Some(one), None) => Some(one),
         _ => None,
@@ -98,16 +110,21 @@ pub(crate) fn entry<'a>(ctx: &Ctx<'a>, url: &str) -> Option<&'a Held<'a>> {
 }
 
 impl Typed<'_> {
-    /// The server the reference names its resource on: the one written before the type, as
-    /// every Bridge writes a server's base; written alone, the one the caller says the document
-    /// came from.
+    /// The server the reference names its resource on: the one the caller says the document
+    /// came from, where the reference is written alone or after that server's base, as every
+    /// Bridge writes a server's base.
     pub(crate) fn server(&self, ctx: &Ctx) -> Server {
+        let own = ctx.source.facts.server();
         match self.base {
-            Some(base) => normalised_base_url(base).map_or(Server::BaseRefused, Server::Named),
+            Some(base) => match normalised_base_url(base) {
+                Err(_) => Server::BaseRefused,
+                Ok(base) if own == Some(base.as_str()) => Server::Named(base),
+                Ok(_) => Server::Another,
+            },
             None if from_urn_entry(ctx) || held_under_urn(ctx, self.kind, self.id) => {
                 Server::Undefined
             }
-            None => match ctx.source.facts.server() {
+            None => match own {
                 Some(server) => Server::Named(server.to_owned()),
                 None => Server::Unknown,
             },
@@ -118,10 +135,8 @@ impl Typed<'_> {
     /// does not hold another way: written alone from an entry not held under a
     /// `urn:uuid:`, or after that server's base, and the document holds that type and id
     /// neither under a `urn:uuid:` nor twice.
-    pub(crate) fn on(&self, server: &str, ctx: &Ctx) -> bool {
-        self.of(Some(server))
-            && !(self.base.is_none() && from_urn_entry(ctx))
-            && !held_another_way(ctx, self.kind, self.id)
+    pub(crate) fn on(&self, ctx: &Ctx) -> bool {
+        matches!(self.server(ctx), Server::Named(_)) && !held_another_way(ctx, self.kind, self.id)
     }
 
     /// Whether the reference is written alone, or after this server's base.
@@ -165,7 +180,7 @@ pub(crate) fn record(
 ) -> Option<String> {
     let of_kind = |resource: &Value| text(resource, "resourceType") == Some(kind) && is(resource);
     let in_document = |held: &Held| {
-        (held.resource_type == kind && held.resource.is_none_or(is))
+        (held.kind == kind && held.value.is_none_or(is))
             .then(|| record_name(FROM_DOCUMENT, &[ctx.source.name, &held.selector]))
     };
     match read(written) {
@@ -178,9 +193,9 @@ pub(crate) fn record(
             Some(server) => {
                 let all_records = ctx
                     .index
-                    .of_type_and_id(kind, typed.id)
-                    .all(|held| held.resource.is_none_or(is));
-                (typed.on(server, ctx) && all_records)
+                    .under(&key(kind, typed.id))
+                    .all(|held| held.value.is_none_or(is));
+                (typed.on(ctx) && all_records)
                     .then(|| record_name(crate::FROM_SERVER, &[server, kind, typed.id]))
             }
             None => {

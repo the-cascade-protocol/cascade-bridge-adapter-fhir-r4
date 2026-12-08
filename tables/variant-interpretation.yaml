@@ -1,6 +1,6 @@
 # A Diagnostic Implication of the Genomics Reporting IG: what a lab says a variant means.
 kind: VariantInterpretation
-from: { resourceType: Observation, when: interpretation }
+from: { type: Observation, when: interpretation }
 becomes: cascade:VariantInterpretation
 told_by: [code/coding/system, code/coding/code]
 

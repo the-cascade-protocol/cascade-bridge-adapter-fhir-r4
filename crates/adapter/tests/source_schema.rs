@@ -9,7 +9,6 @@ use cascade_adapter_fhir_r4::{FhirR4, SCHEMA};
 use cascade_convert::schema::RULE_BROKEN;
 use cascade_convert::{convert_asking, Asked};
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
 use std::path::Path;
 
 fn folder() -> std::path::PathBuf {
@@ -18,7 +17,7 @@ fn folder() -> std::path::PathBuf {
 
 /// Where the schema's check found something in a Bundle of one resource, each place once.
 fn broken(resource: Value, source_schema: bool) -> Vec<String> {
-    let adapter = FhirR4::load(&folder()).unwrap();
+    let adapter = cascade_convert::load::<FhirR4>(&folder()).unwrap();
     let bundle = json!({ "resourceType": "Bundle", "entry": [{ "resource": resource }] });
     let asked = Asked {
         source_schema,
@@ -58,22 +57,7 @@ fn not_asked_for_the_check_is_not_made() {
 
 #[test]
 fn an_adapter_made_without_the_schema_converts_and_refuses_the_check() {
-    let mut files = BTreeMap::new();
-    let mut names = vec![
-        "vocab/fhir-code-systems.ttl".to_owned(),
-        "vocab/fhir-vital-signs.ttl".to_owned(),
-        "vocab/fhir-acmg-classifications.ttl".to_owned(),
-    ];
-    for entry in std::fs::read_dir(folder().join("tables")).unwrap() {
-        names.push(format!(
-            "tables/{}",
-            entry.unwrap().file_name().to_str().unwrap()
-        ));
-    }
-    for name in names {
-        let text = std::fs::read_to_string(folder().join(&name)).unwrap();
-        files.insert(name, text);
-    }
+    let files = cascade_convert::package::files::<FhirR4>(&folder(), false).unwrap();
     assert!(!files.contains_key(SCHEMA));
     let adapter = FhirR4::from_files(&files).unwrap();
     let document =

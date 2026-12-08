@@ -1,0 +1,13 @@
+# An Organization that is a record: one from a server, named by its server and id, or one a
+# document names, named by its identifier, which has none of the rows every kind has.
+kind: Organization
+from:
+  - { type: Organization, when: from-server }
+  - { type: Organization, when: named, alone: true }
+becomes: cascade:Organization
+
+rows:
+  - { path: $.name, predicate: foaf:name, rule: said }
+  - { path: "$.identifier[*]", predicate: org:identifier, rule: business-identifier }
+  - { path: "$.address[*]", predicate: cascade:organizationAddress, rule: postal-address }
+  - { rule: document-roles }

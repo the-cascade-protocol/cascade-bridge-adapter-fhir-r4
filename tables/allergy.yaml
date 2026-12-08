@@ -1,5 +1,5 @@
 kind: Allergy
-from: { resourceType: AllergyIntolerance }
+from: { type: AllergyIntolerance }
 becomes: cascade:AllergyOrIntolerance
 
 rows:

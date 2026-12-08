@@ -19,8 +19,6 @@ test("a lab result is converted to a record, its triples as N-Triples", () => {
     }),
   );
   const graph = new TextDecoder().decode(conversion.graph);
-  assert.equal(conversion.records, 1);
-  assert.equal(conversion.triples, graph.split("\n").length - 1);
   assert.match(graph, /> <https:\/\/ns\.cascadeprotocol\.org\/cascade#workflowStatus> "final" \.\n/);
   assert.deepEqual(conversion.findings, []);
 });

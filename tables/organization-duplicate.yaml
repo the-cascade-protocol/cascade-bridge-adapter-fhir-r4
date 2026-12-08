@@ -1,6 +1,6 @@
 # An Organization whose record another Organization of the document gives the version of.
 kind: OrganizationAnotherGivesTheVersionOf
-from: { resourceType: Organization, when: duplicate }
+from: { type: Organization, when: duplicate }
 
 rows:
   - { rule: duplicate-organization }

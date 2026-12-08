@@ -10,7 +10,7 @@
   row: { path: $.subject.reference, predicate: ex:patient, rule: patient-reference }
   given: { subject: { reference: urn:uuid:11111111-1111-4111-8111-111111111111 } }
   held:
-    - { at: /entry/1, type: Patient, id: p1, url: urn:uuid:11111111-1111-4111-8111-111111111111 }
+    - { at: /entry/1, kind: Patient, under: ["Patient/p1", "urn:uuid:11111111-1111-4111-8111-111111111111"] }
   writes:
     - version ex:patient <urn:uuid:2556f5dc-a9a7-8595-ace6-e37e03799b44>
 
@@ -18,7 +18,7 @@
   row: { path: $.subject.reference, predicate: ex:patient, rule: patient-reference }
   given: { subject: { reference: urn:uuid:11111111-1111-4111-8111-111111111111 } }
   held:
-    - { at: /entry/1, type: Group, id: g1, url: urn:uuid:11111111-1111-4111-8111-111111111111 }
+    - { at: /entry/1, kind: Group, under: ["Group/g1", "urn:uuid:11111111-1111-4111-8111-111111111111"] }
   findings:
     - { at: /subject/reference, gap: fhirr4:referenceNotToAPatient, holding: '"urn:uuid:11111111-1111-4111-8111-111111111111"' }
 
@@ -26,8 +26,8 @@
   row: { path: $.subject.reference, predicate: ex:patient, rule: patient-reference }
   given: { subject: { reference: urn:uuid:11111111-1111-4111-8111-111111111111 } }
   held:
-    - { at: /entry/1, type: Patient, id: p1, url: urn:uuid:11111111-1111-4111-8111-111111111111 }
-    - { at: /entry/2, type: Patient, id: p2, url: urn:uuid:11111111-1111-4111-8111-111111111111 }
+    - { at: /entry/1, kind: Patient, under: ["Patient/p1", "urn:uuid:11111111-1111-4111-8111-111111111111"] }
+    - { at: /entry/2, kind: Patient, under: ["Patient/p2", "urn:uuid:11111111-1111-4111-8111-111111111111"] }
   findings:
     - { at: /subject/reference, gap: fhirr4:referenceNotToAPatient, holding: '"urn:uuid:11111111-1111-4111-8111-111111111111"' }
 
@@ -74,16 +74,30 @@
   findings:
     - { at: /subject/reference, gap: fhirr4:referenceWithoutServer, holding: '"Patient/p1"' }
 
-- name: an absolute URL names the Patient on the server before it, whatever server the document came from
+- name: an absolute URL after the base of the server the document came from names the Patient there
   row: { path: $.subject.reference, predicate: ex:patient, rule: patient-reference }
-  given: { subject: { reference: "HTTPS://Other.Example:8443/fhir/Patient/p1" } }
+  given: { subject: { reference: "HTTPS://Shop.Example/r4/Patient/p1" } }
   facts: '<https://ns.cascadeprotocol.org/bridge/v1-draft#thisDocument> <https://ns.cascadeprotocol.org/cascade#serverBaseUrl> "https://shop.example/r4" .'
   writes:
-    - version ex:patient <urn:uuid:ef481f56-b6ca-83cf-9fdf-b741d5a16946>
+    - version ex:patient <urn:uuid:0ea7e2af-046b-87d5-904d-8e2e440c1fe6>
+
+- name: an absolute URL on another server names none and is reported
+  row: { path: $.subject.reference, predicate: ex:patient, rule: patient-reference }
+  given: { subject: { reference: "https://other.example:8443/fhir/Patient/p1" } }
+  facts: '<https://ns.cascadeprotocol.org/bridge/v1-draft#thisDocument> <https://ns.cascadeprotocol.org/cascade#serverBaseUrl> "https://shop.example/r4" .'
+  findings:
+    - { at: /subject/reference, gap: fhirr4:referenceToAnotherServer, holding: '"https://other.example:8443/fhir/Patient/p1"' }
+
+- name: an absolute URL in a document from no known server names none and is reported
+  row: { path: $.subject.reference, predicate: ex:patient, rule: patient-reference }
+  given: { subject: { reference: "https://shop.example/r4/Patient/p1" } }
+  findings:
+    - { at: /subject/reference, gap: fhirr4:referenceToAnotherServer, holding: '"https://shop.example/r4/Patient/p1"' }
 
 - name: an absolute URL's default port is dropped
   row: { path: $.subject.reference, predicate: ex:patient, rule: patient-reference }
   given: { subject: { reference: "https://shop.example:443/r4/Patient/p1" } }
+  facts: '<https://ns.cascadeprotocol.org/bridge/v1-draft#thisDocument> <https://ns.cascadeprotocol.org/cascade#serverBaseUrl> "https://shop.example/r4" .'
   writes:
     - version ex:patient <urn:uuid:0ea7e2af-046b-87d5-904d-8e2e440c1fe6>
 
@@ -96,5 +110,6 @@
 - name: an absolute URL's dot segments are resolved
   row: { path: $.subject.reference, predicate: ex:patient, rule: patient-reference }
   given: { subject: { reference: "https://shop.example/a/../r4/Patient/p1" } }
+  facts: '<https://ns.cascadeprotocol.org/bridge/v1-draft#thisDocument> <https://ns.cascadeprotocol.org/cascade#serverBaseUrl> "https://shop.example/r4" .'
   writes:
     - version ex:patient <urn:uuid:0ea7e2af-046b-87d5-904d-8e2e440c1fe6>

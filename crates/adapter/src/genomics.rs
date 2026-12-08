@@ -3,11 +3,12 @@
 
 use crate::organization::Standings;
 use crate::reference::{self, Server, Written};
+use crate::values::read_date;
 use crate::{
     codings, first_code, is, regex, text, ATTRIBUTED_TO, FROM_DOCUMENT, FROM_SERVER, GENOMICS,
     LOINC, SPACE,
 };
-use cascade_convert::rules::{items, member, read_date};
+use cascade_convert::rules::{items, member};
 use cascade_convert::term;
 use cascade_convert::{literal, record_name, Ctx, Make, Out, Params, Reads, Rule};
 use regex::Regex;
@@ -20,7 +21,6 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "variant-components" => VariantComponents::make,
         "variant-not-present" => VariantNotPresent::make,
         "components-not-read" => ComponentsNotRead::make,
-        "first-extension-code" => FirstExtensionCode::make,
         "acmg-classification" => Classification::make,
         "interpretation-date" => InterpretationDate::make,
         "subject-variant" => SubjectVariant::make,
@@ -352,7 +352,7 @@ fn acmg<'a>(coding: &Value, ctx: &'a Ctx) -> Option<&'a str> {
     if text(coding, "system") != Some(LOINC) {
         return None;
     }
-    let key = text(coding, "code")?.trim_matches(SPACE).to_lowercase();
+    let key = cascade_convert::rules::label(text(coding, "code")?);
     ctx.codes.mapped(ACMG, &key)
 }
 
@@ -414,28 +414,6 @@ impl Rule for ComponentsNotRead {
                 }
             }
         }
-    }
-}
-
-/// **first-extension-code.** Nothing is written; an element's extensions are reported under
-/// the row's gap at the element, holding the `valueCode` of its first extension.
-struct FirstExtensionCode {
-    gap: String,
-}
-
-impl FirstExtensionCode {
-    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        Ok(Box::new(FirstExtensionCode { gap: row.gap()? }))
-    }
-}
-
-impl Rule for FirstExtensionCode {
-    fn apply<'t>(&'t self, element: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        let held = items(member(element, "extension"))
-            .first()
-            .and_then(|extension| member(extension, "valueCode"))
-            .and_then(literal);
-        out.refuse(&self.gap, pointer, held);
     }
 }
 
@@ -573,9 +551,9 @@ impl SubjectVariant {
 
     fn target(written: &str, ctx: &Ctx) -> Target {
         let is_variant = |held: &cascade_convert::Held| {
-            held.resource_type == "Observation"
+            held.kind == "Observation"
                 && held
-                    .resource
+                    .value
                     .is_some_and(|resource| kind(resource) == Some("variant"))
         };
         match reference::read(written) {
@@ -590,11 +568,9 @@ impl SubjectVariant {
                 let Server::Named(on) = typed.server(ctx) else {
                     return Target::Other;
                 };
-                let own = ctx.source.facts.server() == Some(on.as_str());
                 let mut held = ctx
                     .index
-                    .of_type_and_id("Observation", typed.id)
-                    .filter(|_| own)
+                    .under(&crate::reference::key("Observation", typed.id))
                     .peekable();
                 if held.peek().is_some() && !held.any(is_variant) {
                     return Target::Other;

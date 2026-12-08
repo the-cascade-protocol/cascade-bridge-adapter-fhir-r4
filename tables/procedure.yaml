@@ -1,5 +1,5 @@
 kind: Procedure
-from: { resourceType: Procedure }
+from: { type: Procedure }
 becomes: cascade:MedicalProcedure
 
 rows:

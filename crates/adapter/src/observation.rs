@@ -106,6 +106,10 @@ impl WhyNotALabResult {
 }
 
 impl Rule for WhyNotALabResult {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Nothing
+    }
+
     fn apply<'t>(&'t self, resource: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let categories = member(resource, "category");
         let laboratory = is_laboratory(resource);

@@ -1,9 +1,0 @@
-kind: OrganizationFromServer
-from: { resourceType: Organization, when: from-server }
-becomes: cascade:Organization
-
-rows:
-  - { path: $.name, predicate: foaf:name, rule: said }
-  - { path: "$.identifier[*]", predicate: org:identifier, rule: business-identifier }
-  - { path: "$.address[*]", predicate: cascade:organizationAddress, rule: postal-address }
-  - { rule: document-roles }

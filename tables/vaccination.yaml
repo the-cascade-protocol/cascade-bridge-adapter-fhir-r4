@@ -1,5 +1,5 @@
 kind: Vaccination
-from: { resourceType: Immunization }
+from: { type: Immunization }
 becomes: cascade:Vaccination
 
 rows:

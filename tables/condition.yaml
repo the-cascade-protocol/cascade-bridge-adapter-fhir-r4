@@ -1,5 +1,5 @@
 kind: Condition
-from: { resourceType: Condition }
+from: { type: Condition }
 becomes: cascade:ProblemOrDiagnosis
 
 rows:

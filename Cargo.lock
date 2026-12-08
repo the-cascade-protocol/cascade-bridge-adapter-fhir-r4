@@ -125,7 +125,9 @@ name = "cascade-adapter-fhir-r4"
 version = "0.1.0"
 dependencies = [
  "cascade-convert",
+ "jsonschema",
  "nanohtml2text",
+ "oxsdatatypes",
  "regex",
  "serde_json",
 ]
@@ -153,11 +155,10 @@ dependencies = [
 [[package]]
 name = "cascade-convert"
 version = "0.1.0"
-source = "git+https://github.com/the-cascade-protocol/cascade-bridge-rs?rev=ba46e55f4dde02c1c5088d40dfabe4dd1e570ade#ba46e55f4dde02c1c5088d40dfabe4dd1e570ade"
+source = "git+https://github.com/the-cascade-protocol/cascade-bridge-rs?rev=9f0a7e7a5f0cd401030a8a52ef7b8eac14631b88#9f0a7e7a5f0cd401030a8a52ef7b8eac14631b88"
 dependencies = [
  "base64 0.22.1",
  "getrandom",
- "jsonschema",
  "oxrdf",
  "oxsdatatypes",
  "oxttl",

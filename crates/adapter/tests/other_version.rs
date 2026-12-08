@@ -12,7 +12,9 @@ const NOT_R4: &str = "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#do
 
 /// A Bundle of one Condition, converted for a caller who says which FHIR version it is of.
 fn stated(version: &str) -> Converted {
-    let adapter = FhirR4::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
+    let adapter =
+        cascade_convert::load::<FhirR4>(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+            .unwrap();
     let bundle = json!({ "resourceType": "Bundle", "entry": [{ "resource": { "resourceType": "Condition" } }] });
     let turtle = format!(
         "<https://ns.cascadeprotocol.org/bridge/v1-draft#thisDocument> <https://ns.cascadeprotocol.org/cascade#sourceFormatVersion> \"{version}\" ."

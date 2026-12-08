@@ -1,5 +1,5 @@
 kind: Patient
-from: { resourceType: Patient }
+from: { type: Patient }
 becomes: cascade:PatientProfile
 
 rows:

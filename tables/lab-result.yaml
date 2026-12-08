@@ -1,5 +1,5 @@
 kind: LabResult
-from: { resourceType: Observation, when: lab-result }
+from: { type: Observation, when: lab-result }
 becomes: cascade:LaboratoryTestResult
 told_by: [category/coding/system, category/coding/code]
 
@@ -20,9 +20,6 @@ rows:
   - { path: "$.note[*].text", predicate: cascade:addedNoteText, rule: text }
   - { path: $.issued, rule: not-carried, gap: fhirr4:issuedNotCarried }
   - { path: $.performer, rule: organization-reference }
-  - { path: "$.component[*].code.coding[*].code", rule: not-carried, gap: fhirr4:observationComponentDataNotCarried }
-  - { path: "$.component[*].valueCodeableConcept.coding[*].code", rule: not-carried, gap: fhirr4:observationComponentDataNotCarried }
-  - { path: "$.component[*].valueCodeableConcept.coding[*].display", rule: not-carried, gap: fhirr4:observationComponentDataNotCarried }
   - { path: $.referenceRange, rule: reference-range }
   - { path: "$.identifier[*]", predicate: dct:identifier, rule: business-identifier }
   - { path: $.dataAbsentReason.coding, rule: lab-absent-reason }

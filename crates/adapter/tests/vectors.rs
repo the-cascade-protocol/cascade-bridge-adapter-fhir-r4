@@ -18,30 +18,40 @@ const PREFIXES: [(&str, &str); 5] = [
 #[test]
 fn each_rule_of_the_adapter_passes_its_vectors() {
     let here = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let adapter = FhirR4::load(&here.join("../..")).unwrap();
-    let mut files: Vec<_> = std::fs::read_dir(here.join("../../vectors"))
-        .unwrap()
-        .map(|entry| entry.unwrap().path())
-        .collect();
-    files.sort();
-    assert!(!files.is_empty(), "vectors/ holds no file");
+    let adapter = cascade_convert::load::<FhirR4>(&here.join("../..")).unwrap();
+    let types = cascade_convert::CodeSystems::from_turtle(
+        &std::fs::read_to_string(here.join("../../vectors/types/code-systems.ttl")).unwrap(),
+        "urn:example:systems",
+        "urn:example:reasons",
+    )
+    .unwrap();
     let mut failures = Vec::new();
-    for file in files {
-        let rule = file.file_stem().unwrap().to_str().unwrap().to_owned();
-        let yaml = std::fs::read_to_string(&file).unwrap();
-        let (ran, failed) = vectors::run(
-            &yaml,
-            &PREFIXES,
-            &cascade_adapter_fhir_r4::rule,
-            adapter.codes(),
-        )
-        .unwrap_or_else(|error| panic!("{rule}: {error}"));
-        assert!(ran > 0, "{rule} has no vector");
-        failures.extend(
-            failed
-                .into_iter()
-                .map(|failure| format!("{rule}: {failure}")),
-        );
+    // The rules that read FHIR's data types are run on code systems made for their vectors;
+    // every other rule on the adapter's own.
+    for (folder, codes) in [("vectors", adapter.codes()), ("vectors/types", &types)] {
+        let mut files: Vec<_> = std::fs::read_dir(here.join("../..").join(folder))
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .filter(|path| {
+                path.extension()
+                    .is_some_and(|extension| extension == "yaml")
+            })
+            .collect();
+        files.sort();
+        assert!(!files.is_empty(), "{folder}/ holds no file");
+        for file in files {
+            let rule = file.file_stem().unwrap().to_str().unwrap().to_owned();
+            let yaml = std::fs::read_to_string(&file).unwrap();
+            let (ran, failed) =
+                vectors::run(&yaml, &PREFIXES, &cascade_adapter_fhir_r4::rule, codes)
+                    .unwrap_or_else(|error| panic!("{rule}: {error}"));
+            assert!(ran > 0, "{rule} has no vector");
+            failures.extend(
+                failed
+                    .into_iter()
+                    .map(|failure| format!("{rule}: {failure}")),
+            );
+        }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n\n"));
 }

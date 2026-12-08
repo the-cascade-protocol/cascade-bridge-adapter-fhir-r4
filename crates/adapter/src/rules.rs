@@ -18,6 +18,8 @@ const RELATIVE_UNDEFINED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#referenceRelativeUndefined";
 const BASE_REFUSED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#referenceBaseRefused";
+const ANOTHER_SERVER: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#referenceToAnotherServer";
 const WITHOUT_SERVER: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#referenceWithoutServer";
 
@@ -140,17 +142,14 @@ impl Rule for PatientReference {
         let alone = matches!(&written, Written::Typed(typed) if typed.base.is_none());
         match written {
             Written::Urn(urn) => {
-                let mut patients = ctx
-                    .index
-                    .at_url(urn)
-                    .filter(|held| held.resource_type == "Patient");
+                let mut patients = ctx.index.under(urn).filter(|held| held.kind == "Patient");
                 match (patients.next(), patients.next()) {
                     (Some(patient), None) => {
                         let name =
                             record_name(FROM_DOCUMENT, &[ctx.source.name, &patient.selector]);
                         out.write(&self.predicate, term::iri(name));
                     }
-                    _ if ctx.index.at_url(urn).next().is_some() => {
+                    _ if ctx.index.under(urn).next().is_some() => {
                         out.refuse(NOT_TO_A_PATIENT, pointer, holding())
                     }
                     _ => out.refuse(NOT_HELD, pointer, holding()),
@@ -161,6 +160,7 @@ impl Rule for PatientReference {
                     let name = record_name(FROM_SERVER, &[&server, "Patient", typed.id]);
                     out.write(&self.predicate, term::iri(name));
                 }
+                Server::Another => out.refuse(ANOTHER_SERVER, pointer, holding()),
                 Server::Undefined => out.refuse(RELATIVE_UNDEFINED, pointer, holding()),
                 Server::BaseRefused => out.refuse(BASE_REFUSED, pointer, holding()),
                 Server::Unknown => {}
@@ -450,14 +450,18 @@ impl Rule for RepeatedId {
         }
         let elsewhere = |held: &cascade_convert::Held| held.selector != record.selector;
         if let (Some(kind), Some(id)) = (text(resource, "resourceType"), text(resource, "id")) {
-            if ctx.index.of_type_and_id(kind, id).any(elsewhere) {
+            if ctx
+                .index
+                .under(&crate::reference::key(kind, id))
+                .any(elsewhere)
+            {
                 out.refuse(ID_REPEATED, &format!("{pointer}/id"), Some(term::text(id)));
             }
         }
         if let Some(url) =
             text(record.envelope, "fullUrl").filter(|url| url.starts_with("urn:uuid:"))
         {
-            if ctx.index.at_url(url).any(elsewhere) {
+            if ctx.index.under(url).any(elsewhere) {
                 out.refuse_beside(ID_REPEATED, "/fullUrl", Some(term::text(url)));
             }
         }

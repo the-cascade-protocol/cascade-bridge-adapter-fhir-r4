@@ -9,16 +9,16 @@ mod quantity;
 mod reference;
 mod report;
 mod rules;
+mod schema;
+mod values;
 
 use cascade_convert::rules::{items, member};
-use cascade_convert::schema::JsonSchema;
 use cascade_convert::{
-    exact_matches, notations, record_name, Adapter, CodeSystems, Finding, Held, Index, Record,
-    Release, Source, Table,
+    record_name, Adapter, CodeSystems, Finding, Held, Index, Record, Release, Scheme, Source, Table,
 };
+use schema::JsonSchema;
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
-use std::path::Path;
 use std::sync::OnceLock;
 
 const PREFIXES: [(&str, &str); 8] = [
@@ -58,38 +58,31 @@ pub struct FhirR4 {
 
 /// A rule by its name: one of the adapter's own, else a shared one.
 pub fn rule(name: &str) -> Option<cascade_convert::Make> {
-    rules::named(name).or_else(|| cascade_convert::rules::shared(name))
+    rules::named(name)
+        .or_else(|| values::named(name))
+        .or_else(|| cascade_convert::rules::shared(name))
+}
+
+impl cascade_convert::Packaged for FhirR4 {
+    const MEDIA_TYPE: &'static str = "application/fhir+json";
+    const PROGRAM: &'static str = "cascade-fhir-r4";
+
+    fn files() -> Vec<String> {
+        ["tables/", CODE_SYSTEMS, VITAL_SIGNS, ACMG]
+            .map(str::to_owned)
+            .into()
+    }
+
+    fn schema_files() -> Vec<String> {
+        vec![SCHEMA.to_owned()]
+    }
+
+    fn from_files(files: &BTreeMap<String, String>) -> Result<Self, String> {
+        Self::from_files(files)
+    }
 }
 
 impl FhirR4 {
-    /// Reads the adapter from its folder: the tables in `tables/`, the three vocabulary files
-    /// they are read with, and the source schema where the folder has it.
-    pub fn load(folder: &Path) -> Result<Self, String> {
-        let mut files = BTreeMap::new();
-        let mut read = |name: String| {
-            let path = folder.join(&name);
-            let text = std::fs::read_to_string(&path)
-                .map_err(|error| format!("{}: {error}", path.display()))?;
-            files.insert(name, text);
-            Ok::<(), String>(())
-        };
-        read(CODE_SYSTEMS.to_owned())?;
-        read(VITAL_SIGNS.to_owned())?;
-        read(ACMG.to_owned())?;
-        if folder.join(SCHEMA).is_file() {
-            read(SCHEMA.to_owned())?;
-        }
-        let tables = folder.join("tables");
-        let listed =
-            std::fs::read_dir(&tables).map_err(|error| format!("{}: {error}", tables.display()))?;
-        for name in listed.filter_map(|entry| entry.ok()?.file_name().into_string().ok()) {
-            if name.ends_with(".yaml") {
-                read(format!("tables/{name}"))?;
-            }
-        }
-        Self::from_files(&files)
-    }
-
     /// Makes the adapter from its files, each under its path from the adapter's folder:
     /// `vocab/fhir-code-systems.ttl`, `vocab/fhir-vital-signs.ttl`,
     /// `vocab/fhir-acmg-classifications.ttl`, and one `tables/<kind>.yaml`
@@ -107,11 +100,11 @@ impl FhirR4 {
         )?;
         codes.list(
             observation::VITAL_SIGNS,
-            notations(read(VITAL_SIGNS)?, &format!("{GAPS}vitalSigns"))?,
+            Scheme::read(read(VITAL_SIGNS)?, &format!("{GAPS}vitalSigns"))?.notations(),
         );
         codes.map(
             genomics::ACMG,
-            exact_matches(read(ACMG)?, &format!("{GAPS}acmgClassifications"))?,
+            Scheme::read(read(ACMG)?, &format!("{GAPS}acmgClassifications"))?.exact_matches(),
         );
         let schema = files
             .get(SCHEMA)
@@ -125,8 +118,9 @@ impl FhirR4 {
         let kinds = tables
             .iter()
             .enumerate()
+            .filter(|(_, table)| table.kind != "all")
             .filter_map(|(place, table)| {
-                Some(((table.resource_type.clone()?, table.when.clone()), place))
+                Some(((table.source_type.clone()?, table.when.clone()), place))
             })
             .collect();
         Ok(FhirR4 {
@@ -232,8 +226,6 @@ pub(crate) const GENOMICS: &str =
     "http://hl7.org/fhir/uv/genomics-reporting/CodeSystem/tbd-codes-cs";
 pub(crate) const XSD_DECIMAL: &str = "http://www.w3.org/2001/XMLSchema#decimal";
 pub(crate) const ATTRIBUTED_TO: &str = "http://www.w3.org/ns/prov#wasAttributedTo";
-pub(crate) const ORGANIZATION_NAMING: &str =
-    "https://ns.cascadeprotocol.org/cascade#OrganizationNamingRule";
 /// The comparators a Quantity may carry.
 pub(crate) const COMPARATORS: [&str; 4] = ["<", "<=", ">=", ">"];
 /// The whitespace FHIR's string rules name.
@@ -339,7 +331,7 @@ pub(crate) fn served<'a>(
         .filter(|(_, id)| {
             !text(envelope, "fullUrl").is_some_and(|url| url.starts_with("urn:uuid:"))
                 && index
-                    .of_type_and_id(resource_type, id)
+                    .under(&crate::reference::key(resource_type, id))
                     .all(|held| held.selector == selector)
         })
 }
@@ -416,12 +408,7 @@ impl Adapter for FhirR4 {
     ///
     /// A document its caller says is of another FHIR version than 4.0 has no records: the
     /// document itself is of a kind that is none, whose row reports it.
-    fn records<'d>(
-        &self,
-        document: &'d Value,
-        source: &Source,
-        _not_built: &mut BTreeMap<String, usize>,
-    ) -> (Vec<Record<'d>>, Index<'d>) {
+    fn records<'d>(&self, document: &'d Value, source: &Source) -> (Vec<Record<'d>>, Index<'d>) {
         let mut index = Index::default();
         let mut records = Vec::new();
         if other_versions(source).next().is_some() {
@@ -444,12 +431,13 @@ impl Adapter for FhirR4 {
         let mut organizations = organization::Organizations::default();
         for top in &tops {
             if let Some(resource_type) = text(top.resource, "resourceType") {
+                let typed = text(top.resource, "id").map(|id| reference::key(resource_type, id));
+                let url = text(top.envelope, "fullUrl").map(str::to_owned);
                 index.hold(Held {
                     selector: top.selector.clone(),
-                    resource_type,
-                    id: text(top.resource, "id"),
-                    url: text(top.envelope, "fullUrl"),
-                    resource: Some(top.resource),
+                    kind: resource_type,
+                    value: Some(top.resource),
+                    under: typed.into_iter().chain(url).collect(),
                 });
             }
             medications.read(&top.selector, top.envelope, top.resource);

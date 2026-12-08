@@ -7,12 +7,13 @@
 
 use crate::reference::{self, Written};
 use crate::rules::{carried_identifier, identifier_type, NPI, NPI_OID, RFC_3986};
-use crate::{
-    contained, genomics, regex, report::organization_name, text, ATTRIBUTED_TO, ORGANIZATION_NAMING,
+use crate::{contained, genomics, regex, text};
+use cascade_convert::organization::{
+    document_roles, duplicates, named_by_identifier, named_on_server, AUTHOR_ROLE, CUSTODIAN_ROLE,
 };
 use cascade_convert::rules::{items, member};
 use cascade_convert::term;
-use cascade_convert::{record_name, Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
+use cascade_convert::{Ctx, Make, Out, Params, Reads, Rule};
 use regex::Regex;
 use serde_json::Value;
 use std::collections::{BTreeSet, HashMap};
@@ -26,9 +27,6 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         _ => return None,
     })
 }
-
-const CUSTODIAN: &str = "https://ns.cascadeprotocol.org/cascade#CustodianRole";
-const AUTHOR: &str = "https://ns.cascadeprotocol.org/cascade#AuthorRole";
 
 static OID: LazyLock<Regex> = LazyLock::new(|| regex(r"^urn:oid:[0-2](\.(0|[1-9][0-9]*))+$"));
 static UUID: LazyLock<Regex> = LazyLock::new(|| {
@@ -203,10 +201,10 @@ impl<'d> Organizations<'d> {
                     if !is_contained && (step.is_empty() || selector == "/entry/0") =>
                 {
                     if let Some(custodian) = member(held, "custodian") {
-                        self.refer(custodian, &container, Some(CUSTODIAN));
+                        self.refer(custodian, &container, Some(CUSTODIAN_ROLE));
                     }
                     for author in items(member(held, "author")) {
-                        self.refer(author, &container, Some(AUTHOR));
+                        self.refer(author, &container, Some(AUTHOR_ROLE));
                     }
                 }
                 Some("Observation") if genomics::kind(held) == Some("interpretation") => {
@@ -270,29 +268,35 @@ impl<'d> Organizations<'d> {
         names: &mut HashMap<usize, String>,
         standing: &mut HashMap<String, Standing>,
     ) {
-        let kept = *members
+        let elements: Vec<_> = members
             .iter()
-            .min_by_key(|at| {
+            .map(|at| {
                 let custodian = naming
                     .iter()
-                    .any(|(named, role)| named == *at && *role == Some(CUSTODIAN));
-                (!custodian, &self.found[**at].rank, &self.found[**at].place)
+                    .any(|(named, role)| named == at && *role == Some(CUSTODIAN_ROLE));
+                let found = &self.found[*at];
+                (
+                    (!custodian, &found.rank, &found.place),
+                    content(found.resource),
+                )
             })
-            .expect("a group has a member");
-        let carried = content(self.found[kept].resource);
-        for at in members {
+            .collect();
+        let Some((kept, holding_more)) = duplicates(&elements) else {
+            return;
+        };
+        for (place, at) in members.iter().enumerate() {
             let found = &self.found[*at];
-            names.insert(*at, record_name(ORGANIZATION_NAMING, &[system, value]));
-            let is = if *at == kept {
+            names.insert(*at, named_by_identifier(system, value));
+            let is = if place == kept {
                 Standing::Named {
-                    name: record_name(ORGANIZATION_NAMING, &[system, value]),
+                    name: named_by_identifier(system, value),
                     roles: roles_of(naming, &|named| members.contains(&named)),
                 }
             } else {
                 Standing::Duplicate {
                     system: system.to_owned(),
                     value: value.to_owned(),
-                    more: !content(found.resource).is_subset(&carried),
+                    more: holding_more.contains(&place),
                 }
             };
             standing.insert(found.place.clone(), is);
@@ -325,7 +329,7 @@ impl<'d> Organizations<'d> {
                         && other.place != found.place
                         && text(other.resource, "id") == Some(id)
                 });
-                let name = organization_name(&server, id);
+                let name = named_on_server(&server, id);
                 names.insert(at, name.clone());
                 let is = if repeated {
                     Standing::Repeated
@@ -435,11 +439,6 @@ impl Rule for PostalAddress {
     }
 }
 
-const GENERATED_BY: &str = "http://www.w3.org/ns/prov#wasGeneratedBy";
-const ASSOCIATION: &str = "http://www.w3.org/ns/prov#qualifiedAssociation";
-const AGENT: &str = "http://www.w3.org/ns/prov#agent";
-const HAD_ROLE: &str = "http://www.w3.org/ns/prov#hadRole";
-
 /// **document-roles.** For each role a document's Composition names the Organization in, its
 /// custodian or an author: the role on an association of an act that generated the document,
 /// and the record as what the document was attributed to.
@@ -457,25 +456,7 @@ impl Rule for DocumentRoles {
             Some(Standing::FromServer { roles, .. } | Standing::Named { roles, .. }) => roles,
             _ => return,
         };
-        let record = || term::iri(ctx.record.name.as_str());
-        for role in roles {
-            let local = role.rsplit('#').next().unwrap_or(role);
-            let writing = format!("writing as {local}");
-            let association = format!("association as {local}");
-            out.write_on(Subject::Document, ATTRIBUTED_TO, record());
-            out.write_on(
-                Subject::Document,
-                GENERATED_BY,
-                Object::Unnamed(writing.clone()),
-            );
-            out.write_on(
-                Subject::Unnamed(writing),
-                ASSOCIATION,
-                Object::Unnamed(association.clone()),
-            );
-            out.write_on(Subject::Unnamed(association.clone()), AGENT, record());
-            out.write_on(Subject::Unnamed(association), HAD_ROLE, term::iri(*role));
-        }
+        document_roles(&ctx.record.name, roles, out);
     }
 }
 

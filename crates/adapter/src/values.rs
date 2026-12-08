@@ -1,0 +1,635 @@
+//! The rules that read FHIR's own data types: a date, an instant, a coding, a CodeableConcept,
+//! a Quantity, and the reason a value is absent. Each is a name, one sentence and its vectors.
+
+use cascade_convert::rules::{as_text, items, member, SPACE};
+use cascade_convert::term::{self, Term};
+use cascade_convert::{literal, write, Ctx, Make, Out, Params, Reads, Rule};
+use oxsdatatypes::DateTime;
+use regex::Regex;
+use serde_json::Value;
+use std::str::FromStr;
+use std::sync::LazyLock;
+
+const XSD: &str = "http://www.w3.org/2001/XMLSchema#";
+const DATA_ABSENT_REASON: &str = "http://terminology.hl7.org/CodeSystem/data-absent-reason";
+const NULL_FLAVOR: &str = "http://terminology.hl7.org/CodeSystem/v3-NullFlavor";
+const DATA_ABSENT_REASON_EXTENSION: &str =
+    "http://hl7.org/fhir/StructureDefinition/data-absent-reason";
+
+pub(crate) fn named(name: &str) -> Option<Make> {
+    Some(match name {
+        "amount-and-unit" => AmountAndUnit::make,
+        "iri-in-systems" => IriInSystems::make,
+        "coding-not-carried" => CodingNotCarried::make,
+        "label" => Label::make,
+        "date" => Date::make,
+        "day" => Day::make,
+        "not-a-date" => NotADate::make,
+        "instant" => Instant::make,
+        "coding" => Coding::make,
+        "code-in-system" => CodeInSystem::make,
+        "absent-reason" => AbsentReason::make,
+        _ => return None,
+    })
+}
+
+/// A coding's system as it is read and its code without the blanks around it, where it has both.
+fn read_coding(coding: &Value, ctx: &Ctx) -> (Option<String>, Option<String>) {
+    let system = member(coding, "system")
+        .and_then(as_text)
+        .and_then(|written| ctx.codes.read(&written));
+    let code = member(coding, "code").and_then(as_text).and_then(|code| {
+        let code = code.trim_matches(SPACE);
+        (!code.is_empty()).then(|| code.to_owned())
+    });
+    (system, code)
+}
+
+fn is_absence(system: &str) -> bool {
+    system == DATA_ABSENT_REASON || system == NULL_FLAVOR
+}
+
+/// **amount-and-unit.** A Quantity as text: its value, then a space and its unit where it has
+/// one. One with no value writes nothing.
+struct AmountAndUnit {
+    predicate: String,
+}
+
+impl AmountAndUnit {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(AmountAndUnit {
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for AmountAndUnit {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&["value", "unit"])
+    }
+
+    fn apply<'t>(&'t self, value: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        let Some(amount) = member(value, "value").and_then(as_text) else {
+            return;
+        };
+        let text = match member(value, "unit").and_then(as_text) {
+            Some(unit) => format!("{amount} {unit}"),
+            None => amount,
+        };
+        out.write(&self.predicate, term::text(text));
+    }
+}
+
+/// **iri-in-systems.** A coding in one of the row's `systems`, written exactly, as its code's
+/// IRI. A code in any other system, or in none, is refused at the code under the row's
+/// `outside`, and a coding with a system and no code at its system under the row's `no-code`,
+/// where the row names them.
+struct IriInSystems {
+    predicate: String,
+    systems: Vec<String>,
+    outside: Option<String>,
+    no_code: Option<String>,
+}
+
+impl IriInSystems {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(IriInSystems {
+            predicate: row.predicate()?,
+            systems: row
+                .text("systems")?
+                .split_whitespace()
+                .map(str::to_owned)
+                .collect(),
+            outside: row.optional_iri("outside"),
+            no_code: row.optional_iri("no-code"),
+        }))
+    }
+}
+
+impl Rule for IriInSystems {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&["system", "code"])
+    }
+
+    fn apply<'t>(&'t self, value: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let system = member(value, "system");
+        let Some(code) = member(value, "code") else {
+            if let (Some(system), Some(gap)) = (system, &self.no_code) {
+                out.refuse(gap, &format!("{pointer}/system"), literal(system));
+            }
+            return;
+        };
+        let read = system
+            .and_then(Value::as_str)
+            .filter(|system| self.systems.iter().any(|one| one == system))
+            .zip(as_text(code))
+            .and_then(|(system, code)| ctx.codes.code_iri(system, code.trim()));
+        match (read, &self.outside) {
+            (Some(code), _) => out.write(&self.predicate, term::iri(code)),
+            (None, Some(gap)) => out.refuse(gap, &format!("{pointer}/code"), literal(code)),
+            (None, None) => {}
+        }
+    }
+}
+
+/// **coding-not-carried.** Nothing is written; a coding is reported at its code, holding it,
+/// else at its system.
+struct CodingNotCarried {
+    gap: String,
+}
+
+impl CodingNotCarried {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(CodingNotCarried { gap: row.gap()? }))
+    }
+}
+
+impl Rule for CodingNotCarried {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Nothing
+    }
+
+    fn apply<'t>(&'t self, value: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        for name in ["code", "system"] {
+            if let Some(held) = member(value, name) {
+                out.refuse(&self.gap, &format!("{pointer}/{name}"), literal(held));
+                return;
+            }
+        }
+    }
+}
+
+/// **label.** A CodeableConcept's text, else the display of its first coding that has one; an
+/// empty one is no label.
+struct Label {
+    predicate: String,
+}
+
+impl Label {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(Label {
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for Label {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&["text", "coding/display"])
+    }
+
+    fn apply<'t>(&'t self, value: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        let label = member(value, "text").or_else(|| {
+            items(member(value, "coding"))
+                .iter()
+                .find_map(|coding| member(coding, "display"))
+        });
+        if let Some(label) = label.filter(|label| label.as_str() != Some("")) {
+            if let Some(label) = literal(label) {
+                out.write(&self.predicate, label);
+            }
+        }
+    }
+}
+
+static DATE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(([0-9]{3}[1-9]|[0-9]{2}[1-9]0|[0-9][1-9]00|[1-9]000)(-(0[1-9]|1[0-2])|-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00)))?)?|([0-9]{2}(0[48]|[2468][048]|[13579][26])|(0[48]|[2468][048]|[13579][26])00)-02-29(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00)))?)$")
+        .expect("a regular expression")
+});
+
+/// A FHIR date or dateTime as a value typed by how precisely it was written, and whether a time
+/// written to the minute was padded to the second. A time is written in its canonical form.
+pub(crate) fn read_date(written: &str) -> Option<(Term, bool)> {
+    if !DATE.is_match(written) {
+        return None;
+    }
+    let of = |datatype: &str| term::typed(written, format!("{XSD}{datatype}"));
+    Some(match written.len() {
+        4 => (of("gYear"), false),
+        7 => (of("gYearMonth"), false),
+        10 => (of("date"), false),
+        _ => {
+            let padded = written.as_bytes()[16] != b':';
+            let read = if padded {
+                format!("{}:00{}", &written[..16], &written[16..])
+            } else {
+                written.to_owned()
+            };
+            let canonical = DateTime::from_str(&read).ok()?.to_string();
+            (term::typed(canonical, format!("{XSD}dateTime")), padded)
+        }
+    })
+}
+
+/// **date.** A FHIR date or dateTime as a value typed by how precisely it was written; a time
+/// without seconds is padded and what was written is kept; anything else is refused.
+struct Date {
+    predicate: String,
+    gap: String,
+}
+
+impl Date {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(Date {
+            predicate: row.predicate()?,
+            gap: row.gap()?,
+        }))
+    }
+}
+
+impl Rule for Date {
+    fn apply<'t>(&'t self, value: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        match value.as_str().and_then(read_date) {
+            Some((read, padded)) => {
+                out.write(&self.predicate, read);
+                if padded {
+                    let written = value.as_str().unwrap_or_default();
+                    write::padded_time(&self.predicate, written, out);
+                }
+            }
+            None => {
+                if let Some(written) = literal(value) {
+                    out.refuse(&self.gap, pointer, Some(written));
+                }
+            }
+        }
+    }
+}
+
+/// **day.** A FHIR date: a year, a year and month, or a day. A value with a time, or that is no
+/// date, is refused.
+struct Day {
+    predicate: String,
+    gap: String,
+}
+
+impl Day {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(Day {
+            predicate: row.predicate()?,
+            gap: row.gap()?,
+        }))
+    }
+}
+
+impl Rule for Day {
+    fn apply<'t>(&'t self, value: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        let read = value
+            .as_str()
+            .filter(|written| written.len() <= 10)
+            .and_then(read_date);
+        match read {
+            Some((read, _)) => out.write(&self.predicate, read),
+            None => {
+                if let Some(written) = literal(value) {
+                    out.refuse(&self.gap, pointer, Some(written));
+                }
+            }
+        }
+    }
+}
+
+/// **not-a-date.** Nothing is written; a value that is no FHIR date or dateTime is refused.
+struct NotADate {
+    gap: String,
+}
+
+impl NotADate {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(NotADate { gap: row.gap()? }))
+    }
+}
+
+impl Rule for NotADate {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Nothing
+    }
+
+    fn apply<'t>(&'t self, value: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        if value.as_str().and_then(read_date).is_none() {
+            if let Some(written) = literal(value) {
+                out.refuse(&self.gap, pointer, Some(written));
+            }
+        }
+    }
+}
+
+/// **instant.** A FHIR instant as an `xsd:dateTime`, its fraction and offset as written; with
+/// `form: canonical`, in its canonical form. A value that holds no time to the second is
+/// refused.
+struct Instant {
+    predicate: String,
+    canonical: bool,
+    gap: String,
+}
+
+impl Instant {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        let form = row.optional("form");
+        if form.as_deref().is_some_and(|form| form != "canonical") {
+            return Err("`form` is canonical, or is left out".to_owned());
+        }
+        Ok(Box::new(Instant {
+            predicate: row.predicate()?,
+            canonical: form.is_some(),
+            gap: row.gap()?,
+        }))
+    }
+}
+
+impl Rule for Instant {
+    fn apply<'t>(&'t self, value: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        match value
+            .as_str()
+            .filter(|written| written.len() > 10)
+            .and_then(|written| Some((written, read_date(written)?)))
+        {
+            Some((_, (read, false))) if self.canonical => out.write(&self.predicate, read),
+            Some((written, (_, false))) => {
+                out.write(
+                    &self.predicate,
+                    term::typed(written, format!("{XSD}dateTime")),
+                );
+            }
+            _ => {
+                if let Some(written) = literal(value) {
+                    out.refuse(&self.gap, pointer, Some(written));
+                }
+            }
+        }
+    }
+}
+
+/// **coding.** A coding as an IRI where its system has an IRI form, else as a literal typed by its
+/// system on the row's `other` predicate. One with no system, or a code of blanks, is refused at
+/// its code; one with no code, at its system; one whose system is no absolute URI, at its system
+/// and at its code. A coding that says why a value is absent is not a code.
+///
+/// A row may narrow this. With `iris`, only the systems it lists are written as IRIs. With no
+/// `other`, a code in a system that is not written as an IRI is refused at its code. With
+/// `reasons: as-codes`, a coding that says why a value is absent is read as any other; with
+/// `reasons` a gap, it is refused at its code under that gap.
+struct Coding {
+    predicate: String,
+    iris: Option<Vec<String>>,
+    other: Option<String>,
+    reasons_are_codes: bool,
+    /// The gap a coding that says why a value is absent is refused under.
+    reasons_refused: Option<String>,
+    gap: String,
+}
+
+impl Coding {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        let reasons = row.optional_iri("reasons");
+        let reasons_are_codes = reasons.as_deref() == Some("as-codes");
+        Ok(Box::new(Coding {
+            predicate: row.predicate()?,
+            iris: row
+                .optional("iris")
+                .map(|systems| systems.split_whitespace().map(str::to_owned).collect()),
+            other: row.optional_iri("other"),
+            reasons_are_codes,
+            reasons_refused: reasons.filter(|_| !reasons_are_codes),
+            gap: row.gap()?,
+        }))
+    }
+}
+
+impl Rule for Coding {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&["system", "code"])
+    }
+
+    fn apply<'t>(&'t self, value: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let system = member(value, "system");
+        let code = member(value, "code");
+        let (read, code_read) = read_coding(value, ctx);
+        if let (Some(system), Some(code)) = (&read, &code_read) {
+            if is_absence(system) && !self.reasons_are_codes {
+                if let Some(gap) = &self.reasons_refused {
+                    let code = member(value, "code").and_then(literal);
+                    out.refuse(gap, &format!("{pointer}/code"), code);
+                }
+                return;
+            }
+            let as_iri = self
+                .iris
+                .as_ref()
+                .is_none_or(|systems| systems.contains(system));
+            match (
+                ctx.codes.code_iri(system, code).filter(|_| as_iri),
+                &self.other,
+            ) {
+                (Some(code), _) => out.write(&self.predicate, term::iri(code)),
+                (None, Some(other)) => out.write(other, term::typed(code.clone(), system.clone())),
+                (None, None) => out.refuse(
+                    &self.gap,
+                    &format!("{pointer}/code"),
+                    member(value, "code").and_then(literal),
+                ),
+            }
+            return;
+        }
+        if system.is_none() && code.is_none() {
+            return;
+        }
+        if system.is_none() || (read.is_some() && code.is_some()) {
+            out.refuse(
+                &self.gap,
+                &format!("{pointer}/code"),
+                code.and_then(literal),
+            );
+        } else {
+            out.refuse(
+                &self.gap,
+                &format!("{pointer}/system"),
+                system.and_then(literal),
+            );
+            if code_read.is_some() {
+                out.refuse(
+                    &self.gap,
+                    &format!("{pointer}/code"),
+                    code.and_then(literal),
+                );
+            }
+        }
+    }
+}
+
+/// **code-in-system.** The code of a coding of the row's system; a code of another system, or of
+/// none, is refused.
+struct CodeInSystem {
+    predicate: String,
+    system: String,
+    gap: String,
+}
+
+impl CodeInSystem {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(CodeInSystem {
+            predicate: row.predicate()?,
+            system: row.text("system")?,
+            gap: row.gap()?,
+        }))
+    }
+}
+
+impl Rule for CodeInSystem {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&["system", "code"])
+    }
+
+    fn apply<'t>(&'t self, value: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        let Some(code) = member(value, "code").and_then(literal) else {
+            return;
+        };
+        if member(value, "system").and_then(Value::as_str) == Some(self.system.as_str()) {
+            out.write(&self.predicate, code);
+        } else {
+            out.refuse(&self.gap, &format!("{pointer}/code"), Some(code));
+        }
+    }
+}
+
+/// **absent-reason.** Why the row's predicate has no value: a data-absent-reason or NullFlavor
+/// code its system defines, read only where the concept has no other coding; else refused.
+/// With `beside`, the names of the members that would hold the value, a reason is also refused
+/// where the resource has one of them.
+struct AbsentReason {
+    /// The members of the resource that hold the value the reason stands for.
+    beside: Vec<String>,
+    /// The property whose value is absent.
+    property: String,
+    gap: String,
+}
+
+impl AbsentReason {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(AbsentReason {
+            property: row.predicate()?,
+            beside: row
+                .optional("beside")
+                .map(|names| names.split_whitespace().map(str::to_owned).collect())
+                .unwrap_or_default(),
+            gap: row.gap()?,
+        }))
+    }
+
+    /// Writes the reason where it is one and the concept holds no value beside it.
+    fn carried<'t>(
+        &'t self,
+        system: &str,
+        code: &str,
+        with_value: bool,
+        ctx: &Ctx,
+        out: &mut Out<'_, 't>,
+    ) -> bool {
+        match ctx.codes.code_iri(system, code) {
+            Some(reason) if !with_value && ctx.codes.is_absent_reason(&reason) => {
+                write::absent_reason(&self.property, &reason, out);
+                true
+            }
+            _ => false,
+        }
+    }
+}
+
+impl Rule for AbsentReason {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&["extension", "coding/system", "coding/code"])
+    }
+
+    fn apply<'t>(&'t self, value: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let codings = items(member(value, "coding"));
+        let both = |coding: &Value| match read_coding(coding, ctx) {
+            (Some(system), Some(code)) => Some((system, code)),
+            _ => None,
+        };
+        let with_value = codings
+            .iter()
+            .filter_map(both)
+            .any(|(system, _)| !is_absence(&system))
+            || self
+                .beside
+                .iter()
+                .any(|name| member(ctx.record.resource, name).is_some());
+        for (place, coding) in codings.iter().enumerate() {
+            let Some((system, code)) = both(coding).filter(|(system, _)| is_absence(system)) else {
+                continue;
+            };
+            if !self.carried(&system, &code, with_value, ctx, out) {
+                out.refuse(
+                    &self.gap,
+                    &format!("{pointer}/coding/{place}/code"),
+                    Some(term::text(code)),
+                );
+                out.refuse(
+                    &self.gap,
+                    &format!("{pointer}/coding/{place}/system"),
+                    member(coding, "system").and_then(literal),
+                );
+            }
+        }
+        for (place, extension) in items(member(value, "extension")).iter().enumerate() {
+            if member(extension, "url").and_then(Value::as_str)
+                != Some(DATA_ABSENT_REASON_EXTENSION)
+            {
+                continue;
+            }
+            let Some(code) = member(extension, "valueCode") else {
+                continue;
+            };
+            let carried = as_text(code)
+                .is_some_and(|code| self.carried(DATA_ABSENT_REASON, &code, with_value, ctx, out));
+            if !carried {
+                out.refuse(
+                    &self.gap,
+                    &format!("{pointer}/extension/{place}/valueCode"),
+                    literal(code),
+                );
+            }
+        }
+    }
+}
+
+/// Whether a media type names the type `text`, with no `charset` parameter other than UTF-8.
+pub(crate) fn names_text(media_type: &str) -> bool {
+    let utf_8 = |charset: &str| {
+        let value = charset.trim_matches(SPACE);
+        let unquoted = match value.strip_prefix('"') {
+            Some(inside) => inside.strip_suffix('"'),
+            None => Some(value),
+        };
+        unquoted.is_some_and(|charset| charset.eq_ignore_ascii_case("utf-8"))
+    };
+    let mut parts = media_type.split(';');
+    let essence = parts.next().unwrap_or_default().trim_matches(SPACE);
+    essence
+        .split_once('/')
+        .is_some_and(|(kind, _)| kind.eq_ignore_ascii_case("text"))
+        && parts.all(|parameter| match parameter.split_once('=') {
+            Some((name, value)) if name.trim_matches(SPACE).eq_ignore_ascii_case("charset") => {
+                utf_8(value)
+            }
+            _ => true,
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::names_text;
+
+    #[test]
+    fn a_media_type_names_text_unless_its_charset_is_not_utf_8() {
+        for (media_type, text) in [
+            ("text/plain", true),
+            (" TEXT/html ; charset=\"UTF-8\"", true),
+            ("text/plain; charset=iso-8859-1", false),
+            ("text/plain; charset=\"utf-8", false),
+            ("application/pdf", false),
+        ] {
+            assert_eq!(names_text(media_type), text, "{media_type}");
+        }
+    }
+}

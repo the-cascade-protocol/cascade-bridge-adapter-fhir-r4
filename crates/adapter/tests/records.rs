@@ -21,7 +21,9 @@ const A_CONDITION: &str =
 
 /// The document's name, and the records of its entries that are Conditions.
 fn conditions(entries: Value) -> (String, Vec<String>) {
-    let adapter = FhirR4::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
+    let adapter =
+        cascade_convert::load::<FhirR4>(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+            .unwrap();
     let bundle = json!({ "resourceType": "Bundle", "entry": entries }).to_string();
     let converted = convert(bundle.as_bytes(), &adapter, None).unwrap();
     let records = converted
@@ -98,7 +100,9 @@ fn a_contained_resource_with_no_id_is_named_by_its_own_place() {
 
 #[test]
 fn a_container_arrives_at_its_entry_and_what_it_contains_at_its_own_place_in_it() {
-    let adapter = FhirR4::load(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap();
+    let adapter =
+        cascade_convert::load::<FhirR4>(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."))
+            .unwrap();
     let bundle = json!({ "resourceType": "Bundle", "entry": [
         { "resource": { "resourceType": "Basic" } },
         { "resource": { "resourceType": "Condition", "contained": [{ "resourceType": "Condition", "id": "c1" }] } },

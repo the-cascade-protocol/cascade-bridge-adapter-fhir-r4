@@ -1,5 +1,5 @@
 kind: MedicationRequest
-from: { resourceType: MedicationRequest }
+from: { type: MedicationRequest }
 becomes: cascade:PrescribedOrReportedMedication
 
 rows:

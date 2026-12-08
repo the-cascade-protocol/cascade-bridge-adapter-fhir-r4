@@ -1,0 +1,12 @@
+# The rows of every Observation whose components are not carried: a lab result's, and those of
+# one that is no record.
+kind: all
+from:
+  - { type: Observation, when: lab-result }
+  - { type: Observation, when: not-a-lab-result }
+  - { type: Observation, when: variant-not-present }
+
+rows:
+  - { path: "$.component[*].code.coding[*].code", rule: not-carried, gap: fhirr4:observationComponentDataNotCarried }
+  - { path: "$.component[*].valueCodeableConcept.coding[*].code", rule: not-carried, gap: fhirr4:observationComponentDataNotCarried }
+  - { path: "$.component[*].valueCodeableConcept.coding[*].display", rule: not-carried, gap: fhirr4:observationComponentDataNotCarried }

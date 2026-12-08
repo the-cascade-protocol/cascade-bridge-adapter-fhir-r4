@@ -1,5 +1,5 @@
 kind: DiagnosticReport
-from: { resourceType: DiagnosticReport }
+from: { type: DiagnosticReport }
 becomes: cascade:DiagnosticReport
 
 rows:

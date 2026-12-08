@@ -1,5 +1,5 @@
 kind: MedicationDispense
-from: { resourceType: MedicationDispense }
+from: { type: MedicationDispense }
 becomes: cascade:MedicationDispense
 
 rows:

@@ -1,10 +1,9 @@
 //! The rules of a medication: a request, a statement of use, a dispense, and the Medication one
 //! of them names by reference.
 
+use crate::values::read_date;
 use crate::{contained, quantity, reference, text, top_of, COMPARATORS, SNOMED, UCUM, XSD_DECIMAL};
-use cascade_convert::rules::{
-    as_text, items, member, ndc_digits, read_date, read_decimal, read_whole_number,
-};
+use cascade_convert::rules::{as_text, items, member, ndc_digits, read_decimal, read_whole_number};
 use cascade_convert::term::{self, Term};
 use cascade_convert::{literal, Ctx, Held, Index, Make, Object, Out, Params, Reads, Rule, Subject};
 use serde_json::Value;
@@ -182,7 +181,7 @@ fn resolved<'d>(written: &str, ctx: &Ctx<'d>) -> Option<&'d Value> {
     ctx.index
         .kept::<Medications>()?
         .one(target, ctx.index)?
-        .resource
+        .value
 }
 
 /// A label: a concept's text, else the display of its first coding that has one.

@@ -1,7 +1,7 @@
 # An Organization that is from no server and that no document names, or that has no identifier
 # to be named by, is no record.
 kind: OrganizationNotRead
-from: { resourceType: Organization, when: not-read }
+from: { type: Organization, when: not-read }
 
 rows:
   - { rule: not-carried, with: { holding: resourceType }, gap: fhirr4:resourceTypeNotMapped }

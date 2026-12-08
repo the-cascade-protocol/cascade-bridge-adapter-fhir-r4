@@ -1,7 +1,7 @@
 # A Variant of the Genomics Reporting IG: an Observation coded LOINC 69548-6 whose value is
 # Present, or that has no value.
 kind: Variant
-from: { resourceType: Observation, when: variant }
+from: { type: Observation, when: variant }
 becomes: cascade:GeneticVariantFinding
 told_by: [code/coding/system, code/coding/code, valueCodeableConcept/coding/system, valueCodeableConcept/coding/code]
 
@@ -12,12 +12,12 @@ rows:
   - { path: $.effectiveDateTime, rule: not-carried, gap: fhirr4:variantTimeNotCarried }
   - { path: $.effectiveInstant, rule: not-carried, gap: fhirr4:variantTimeNotCarried }
   - { path: $.effectivePeriod.start, rule: not-carried, gap: fhirr4:variantTimeNotCarried }
-  - { path: $._effectiveDateTime, rule: first-extension-code, gap: fhirr4:variantTimeNotCarried }
+  - { path: $._effectiveDateTime, rule: not-carried, with: { holding: extension/0/valueCode }, gap: fhirr4:variantTimeNotCarried }
   - { path: $.issued, rule: not-carried, gap: fhirr4:issuedNotCarried }
   - { path: "$.identifier[*]", rule: not-carried, with: { holding: value }, gap: fhirr4:businessIdentifierNotCarried }
   - { path: "$.performer[*]", rule: not-carried, with: { holding: reference },
       gap: fhirr4:performerCarriedOnlyAsOneOrganizationRecord }
   - { path: "$.derivedFrom[*]", rule: not-carried, with: { holding: reference }, gap: fhirr4:derivedFromNotCarried }
-  - { path: "$.interpretation[*]", rule: first-code-or-text, with: { text: no },
+  - { path: "$.interpretation[*]", rule: not-carried, with: { holding: coding/0/code },
       gap: fhirr4:labResultInterpretationNotCarried }
-  - { path: $.dataAbsentReason, rule: first-code-or-text, with: { text: no }, gap: fhirr4:absentReasonNotCarried }
+  - { path: $.dataAbsentReason, rule: not-carried, with: { holding: coding/0/code }, gap: fhirr4:absentReasonNotCarried }

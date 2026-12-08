@@ -2,10 +2,11 @@
 //! a report names, and the organization one is attributed to.
 
 use crate::reference::{self, Written};
-use crate::{first_code, observation, regex, text, ATTRIBUTED_TO, ORGANIZATION_NAMING, SPACE};
-use cascade_convert::rules::{items, member, names_text, text_from_base64};
+use crate::values::names_text;
+use crate::{first_code, observation, regex, text, ATTRIBUTED_TO, SPACE};
+use cascade_convert::rules::{items, member, text_from_base64};
 use cascade_convert::term;
-use cascade_convert::{literal, record_name, Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
+use cascade_convert::{literal, Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
 use regex::Regex;
 use serde_json::Value;
 use std::sync::LazyLock;
@@ -17,7 +18,6 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "report-result" => ReportResult::make,
         "organization-reference" => OrganizationReference::make,
         "not-a-note" => NotANote::make,
-        "first-code-or-text" => FirstCodeOrText::make,
         "context-part" => ContextPart::make,
         _ => return None,
     })
@@ -241,11 +241,6 @@ impl Rule for ReportResult {
 const ONLY_ONE_ORGANIZATION: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#performerCarriedOnlyAsOneOrganizationRecord";
 
-/// The name of the record of an Organization on a server.
-pub(crate) fn organization_name(server: &str, id: &str) -> String {
-    record_name(ORGANIZATION_NAMING, &[server, "Organization", id])
-}
-
 /// **organization-reference.** A record from a server is attributed to the one organization the
 /// references of a list name: the record of that Organization on its server, whether or not the
 /// document holds it, by `Organization/<id>` written alone or after the server's base, a
@@ -295,7 +290,10 @@ impl Rule for OrganizationReference {
             _ => None,
         };
         if let Some((server, id)) = attributed {
-            out.write(ATTRIBUTED_TO, term::iri(organization_name(server, id)));
+            out.write(
+                ATTRIBUTED_TO,
+                term::iri(cascade_convert::organization::named_on_server(server, id)),
+            );
         }
         for (place, written) in references {
             let names = attributed.is_some_and(|(_, id)| id_of(written).as_deref() == Some(id));
@@ -363,29 +361,6 @@ impl Rule for NotANote {
     }
 }
 
-/// **first-code-or-text.** Nothing is written; a CodeableConcept is reported under the row's
-/// gap, holding the code of its first coding, else its text; with `text: no`, never its text.
-struct FirstCodeOrText {
-    gap: String,
-    or_text: bool,
-}
-
-impl FirstCodeOrText {
-    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        Ok(Box::new(FirstCodeOrText {
-            or_text: row.optional("text").as_deref() != Some("no"),
-            gap: row.gap()?,
-        }))
-    }
-}
-
-impl Rule for FirstCodeOrText {
-    fn apply<'t>(&'t self, concept: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        let held = first_code(concept).or_else(|| member(concept, "text").filter(|_| self.or_text));
-        out.refuse(&self.gap, pointer, held.and_then(literal));
-    }
-}
-
 /// **context-part.** Nothing is written; each member of a note's context but its period is
 /// reported under the row's gap at the member, holding its reference, else its first item's,
 /// else the code of its first coding, else of its first item's first coding.
@@ -400,6 +375,10 @@ impl ContextPart {
 }
 
 impl Rule for ContextPart {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Nothing
+    }
+
     fn apply<'t>(&'t self, context: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         let Some(members) = context.as_object() else {
             return;
