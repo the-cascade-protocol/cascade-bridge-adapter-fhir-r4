@@ -8,13 +8,15 @@ mod organization;
 mod report;
 mod rules;
 
+use cascade_convert::schema::JsonSchema;
 use cascade_convert::{
-    exact_matches, notations, record_name, Adapter, CodeSystems, Held, Index, Record, Release,
-    Source, Table,
+    exact_matches, notations, record_name, Adapter, CodeSystems, Finding, Held, Index, Record,
+    Release, Source, Table,
 };
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
+use std::sync::OnceLock;
 
 const PREFIXES: [(&str, &str); 8] = [
     ("org", "http://www.w3.org/ns/org#"),
@@ -32,6 +34,9 @@ pub(crate) const FROM_DOCUMENT: &str =
 const CODE_SYSTEMS: &str = "vocab/fhir-code-systems.ttl";
 const VITAL_SIGNS: &str = "vocab/fhir-vital-signs.ttl";
 const ACMG: &str = "vocab/fhir-acmg-classifications.ttl";
+/// HL7's JSON Schema for FHIR R4. The adapter converts without it; it is read only for a
+/// caller who asks for a document to be checked against it.
+pub const SCHEMA: &str = "schema/fhir.schema.json";
 pub(crate) const FROM_SERVER: &str =
     "https://ns.cascadeprotocol.org/cascade#RecordFromServerNamingRule";
 const FORMAT_VERSION: &str = "https://ns.cascadeprotocol.org/cascade#sourceFormatVersion";
@@ -43,6 +48,9 @@ pub struct FhirR4 {
     codes: CodeSystems,
     /// The table of each `resourceType`, and of each kind the adapter tells apart within one.
     kinds: HashMap<(String, Option<String>), usize>,
+    /// The source schema's text where the adapter was given it, and the schema read from it,
+    /// the first time a document is checked.
+    schema: Option<(String, OnceLock<Result<JsonSchema, String>>)>,
 }
 
 /// A rule by its name: one of the adapter's own, else a shared one.
@@ -51,8 +59,8 @@ pub fn rule(name: &str) -> Option<cascade_convert::Make> {
 }
 
 impl FhirR4 {
-    /// Reads the adapter from its folder: the tables in `tables/`, and the three vocabulary files
-    /// they are read with.
+    /// Reads the adapter from its folder: the tables in `tables/`, the three vocabulary files
+    /// they are read with, and the source schema where the folder has it.
     pub fn load(folder: &Path) -> Result<Self, String> {
         let mut files = BTreeMap::new();
         let mut read = |name: String| {
@@ -65,6 +73,9 @@ impl FhirR4 {
         read(CODE_SYSTEMS.to_owned())?;
         read(VITAL_SIGNS.to_owned())?;
         read(ACMG.to_owned())?;
+        if folder.join(SCHEMA).is_file() {
+            read(SCHEMA.to_owned())?;
+        }
         let tables = folder.join("tables");
         let listed =
             std::fs::read_dir(&tables).map_err(|error| format!("{}: {error}", tables.display()))?;
@@ -79,7 +90,7 @@ impl FhirR4 {
     /// Makes the adapter from its files, each under its path from the adapter's folder:
     /// `vocab/fhir-code-systems.ttl`, `vocab/fhir-vital-signs.ttl`,
     /// `vocab/fhir-acmg-classifications.ttl`, and one `tables/<kind>.yaml`
-    /// per kind of record.
+    /// per kind of record. `schema/fhir.schema.json` may be among them, or not.
     pub fn from_files(files: &BTreeMap<String, String>) -> Result<Self, String> {
         let read = |name: &str| {
             files
@@ -99,6 +110,9 @@ impl FhirR4 {
             genomics::ACMG,
             exact_matches(read(ACMG)?, &format!("{GAPS}acmgClassifications"))?,
         );
+        let schema = files
+            .get(SCHEMA)
+            .map(|text| (text.clone(), OnceLock::new()));
         let files: Vec<String> = files
             .iter()
             .filter(|(name, _)| name.starts_with("tables/") && name.ends_with(".yaml"))
@@ -116,6 +130,7 @@ impl FhirR4 {
             tables,
             codes,
             kinds,
+            schema,
         })
     }
 
@@ -246,6 +261,23 @@ pub(crate) fn top_of<'d>(record: &Record<'d>) -> &'d Value {
 }
 
 impl Adapter for FhirR4 {
+    /// Each record's resource is held to the schema's definition of its `resourceType`.
+    fn broken_schema_rules(
+        &self,
+        _: &[u8],
+        _: &Value,
+        records: &[Record],
+    ) -> Result<Vec<Finding>, String> {
+        let (text, read) = self
+            .schema
+            .as_ref()
+            .ok_or_else(|| format!("the adapter was made without {SCHEMA}"))?;
+        read.get_or_init(|| JsonSchema::read(text))
+            .as_ref()
+            .map_err(Clone::clone)?
+            .findings(records, "resourceType")
+    }
+
     fn accepts(&self, document: &Value) -> bool {
         text(document, "resourceType").is_some()
     }

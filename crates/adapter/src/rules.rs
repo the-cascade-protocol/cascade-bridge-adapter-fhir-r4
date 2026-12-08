@@ -266,7 +266,7 @@ impl PatientName {
 }
 
 /// A member's text where it is more than white space.
-fn said<'v>(value: Option<&'v Value>) -> Option<&'v Value> {
+fn said(value: Option<&Value>) -> Option<&Value> {
     value.filter(|value| as_text(value).is_some_and(|text| !text.trim().is_empty()))
 }
 

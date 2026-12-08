@@ -10,7 +10,7 @@ use std::time::Instant;
 static ALLOCATOR: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
 const USAGE: &str =
-    "usage: cascade-fhir-r4 <adapter folder> <document> [--facts <file.ttl>] [--out <file.nt>] [--findings <file.tsv>] [--not-carried <file.tsv>]";
+    "usage: cascade-fhir-r4 <adapter folder> <document> [--facts <file.ttl>] [--out <file.nt>] [--findings <file.tsv>] [--not-carried <file.tsv>] [--source-schema]";
 
 fn run(arguments: &[String]) -> Result<(), String> {
     let [folder, document, options @ ..] = arguments else {
@@ -37,6 +37,7 @@ fn run(arguments: &[String]) -> Result<(), String> {
     });
     let asked = Asked {
         not_carried: option("--not-carried").is_some(),
+        source_schema: options.iter().any(|given| given == "--source-schema"),
     };
     let converted = convert_asking(&bytes, &adapter, supplied, asked)?;
 

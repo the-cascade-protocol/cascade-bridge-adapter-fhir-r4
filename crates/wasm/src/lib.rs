@@ -79,6 +79,13 @@ impl FhirR4 {
         .into()
     }
 
+    /// The files a caller also gives the adapter to have a document checked against the
+    /// schema of its format. An adapter made without them converts as well, and checks nothing.
+    #[wasm_bindgen(js_name = schemaFiles)]
+    pub fn schema_files() -> Vec<String> {
+        vec![cascade_adapter_fhir_r4::SCHEMA.to_owned()]
+    }
+
     /// Makes the adapter from its files, each file's text under its name.
     #[wasm_bindgen(constructor)]
     pub fn new(files: Files) -> Result<FhirR4, JsError> {
@@ -112,7 +119,8 @@ impl FhirR4 {
 
     /// Converts one document. `facts` is what the caller says of it beside its octets, as Turtle
     /// about `bridge:thisDocument` and `bridge:thisImport`, read against `facts_iri`.
-    /// `not_carried` asks for the places of the document nothing carries.
+    /// `not_carried` asks for the places of the document nothing carries. `source_schema` asks
+    /// for the rules of the format's schema that the document breaks, as findings.
     ///
     /// A failure is thrown as an `Error` named `BridgeError` whose `kind` is `document` where
     /// the adapter does not read the document, and `facts` otherwise.
@@ -122,6 +130,7 @@ impl FhirR4 {
         facts: Option<String>,
         facts_iri: Option<String>,
         not_carried: Option<bool>,
+        source_schema: Option<bool>,
     ) -> Result<Conversion, JsValue> {
         let supplied = facts.as_deref().map(|turtle| Supplied {
             iri: facts_iri.as_deref().unwrap_or("urn:cascade:facts"),
@@ -129,6 +138,7 @@ impl FhirR4 {
         });
         let asked = Asked {
             not_carried: not_carried.unwrap_or(false),
+            source_schema: source_schema.unwrap_or(false),
         };
         let converted = convert_asking(document, &self.0, supplied, asked).map_err(|why| {
             let error = js_sys::Error::new(&why);
