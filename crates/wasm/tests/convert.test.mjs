@@ -2,10 +2,10 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
-import init, { FhirR4 } from "../dist/cascade_fhir_r4.js";
+import init, { Adapter } from "../../../dist/adapter.js";
 
 const here = (path) => new URL(path, import.meta.url);
-await init({ module_or_path: readFileSync(here("../dist/cascade_fhir_r4_bg.wasm")) });
+await init({ module_or_path: readFileSync(here("../../../dist/adapter_bg.wasm")) });
 
 const adapter = here("../../../");
 const files = new Map(
@@ -19,7 +19,7 @@ const laboratory = [
 ];
 
 test("a lab result is converted to a record, its triples as N-Triples", () => {
-  const conversion = new FhirR4(files).convert(
+  const conversion = new Adapter(files).convert(
     bytes({
       resourceType: "Bundle",
       entry: [{ resource: { resourceType: "Observation", category: laboratory, status: "final" } }],
@@ -33,7 +33,7 @@ test("a lab result is converted to a record, its triples as N-Triples", () => {
 });
 
 test("what a row refuses is a finding: its gap, its record and where in it, and the value", () => {
-  const conversion = new FhirR4(files).convert(
+  const conversion = new Adapter(files).convert(
     bytes({
       resourceType: "Bundle",
       entry: [{ resource: { resourceType: "Observation", category: laboratory, issued: "2019-03-05T10:00:00Z" } }],
@@ -52,9 +52,9 @@ test("what a row refuses is a finding: its gap, its record and where in it, and 
 test("an adapter without one of its files is refused, naming the file", () => {
   const without = new Map(files);
   without.delete("vocab/fhir-vital-signs.ttl");
-  assert.throws(() => new FhirR4(without), /fhir-vital-signs\.ttl/);
+  assert.throws(() => new Adapter(without), /fhir-vital-signs\.ttl/);
 });
 
 test("a document that is not JSON is refused", () => {
-  assert.throws(() => new FhirR4(files).convert(new TextEncoder().encode("{")), /not JSON/);
+  assert.throws(() => new Adapter(files).convert(new TextEncoder().encode("{")), /not JSON/);
 });

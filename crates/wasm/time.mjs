@@ -1,7 +1,7 @@
 // Converts one document several times with the built module and prints each stage's seconds.
 // usage: node crates/wasm/time.mjs <document> [runs]
 import { readFileSync, readdirSync } from "node:fs";
-import init, { FhirR4 } from "./dist/cascade_fhir_r4.js";
+import init, { Adapter } from "../../dist/adapter.js";
 
 const [document, runs = "4"] = process.argv.slice(2);
 if (!document) {
@@ -9,7 +9,7 @@ if (!document) {
   process.exit(2);
 }
 const here = (path) => new URL(path, import.meta.url);
-await init({ module_or_path: readFileSync(here("./dist/cascade_fhir_r4_bg.wasm")) });
+await init({ module_or_path: readFileSync(here("../../dist/adapter_bg.wasm")) });
 const adapter = here("../../");
 const files = new Map(
   ["vocab/fhir-code-systems.ttl", "vocab/fhir-vital-signs.ttl", "vocab/fhir-acmg-classifications.ttl"]
@@ -17,7 +17,7 @@ const files = new Map(
     .map((name) => [name, readFileSync(new URL(name, adapter), "utf8")]),
 );
 let clock = performance.now();
-const adapter = new FhirR4(files);
+const adapter = new Adapter(files);
 console.log(`${((performance.now() - clock) / 1000).toFixed(3)} s  load the adapter`);
 const bytes = readFileSync(document);
 for (let run = 0; run < Number(runs); run++) {

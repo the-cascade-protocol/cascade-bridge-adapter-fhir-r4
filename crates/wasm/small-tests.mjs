@@ -5,11 +5,11 @@
 // The tests name the helper of the Bridge the SPARQL adapter runs on. To run them on this one:
 //   node --test --import ./crates/wasm/small-tests-here.mjs tests/
 import { readFileSync, readdirSync } from "node:fs";
-import init, { FhirR4 } from "./dist/cascade_fhir_r4.js";
+import init, { Adapter } from "../../dist/adapter.js";
 
 const root = new URL("../../", import.meta.url);
-await init({ module_or_path: readFileSync(new URL("./dist/cascade_fhir_r4_bg.wasm", import.meta.url)) });
-const adapter = new FhirR4(
+await init({ module_or_path: readFileSync(new URL("../../dist/adapter_bg.wasm", import.meta.url)) });
+const adapter = new Adapter(
   new Map(
     ["vocab/fhir-code-systems.ttl", "vocab/fhir-vital-signs.ttl", "vocab/fhir-acmg-classifications.ttl"]
       .concat(readdirSync(new URL("tables/", root)).map((name) => `tables/${name}`))

@@ -3,7 +3,7 @@
 #[cfg(target_arch = "wasm32")]
 mod allocator;
 
-use cascade_convert::{convert, Supplied};
+use cascade_convert::{accepts, convert, Supplied};
 use js_sys::{Array, Map, Object, Reflect, Uint8Array};
 use std::collections::BTreeMap;
 use wasm_bindgen::prelude::*;
@@ -49,12 +49,31 @@ fn set(object: &Object, name: &str, value: impl Into<JsValue>) {
     Reflect::set(object, &name.into(), &value.into()).expect("a plain object takes any member");
 }
 
-/// The FHIR R4 adapter.
-#[wasm_bindgen]
+/// The FHIR R4 adapter, under the name every adapter's module gives its own.
+#[wasm_bindgen(js_name = Adapter)]
 pub struct FhirR4(cascade_adapter_fhir_r4::FhirR4);
 
-#[wasm_bindgen]
+#[wasm_bindgen(js_class = Adapter)]
 impl FhirR4 {
+    /// The media type of the documents the adapter reads.
+    #[wasm_bindgen(js_name = mediaType)]
+    pub fn media_type() -> String {
+        "application/fhir+json".to_owned()
+    }
+
+    /// The files of the adapter's repository it is made from: each a path, or a folder, ending
+    /// `/`, for every file in it.
+    pub fn files() -> Vec<String> {
+        [
+            "tables/",
+            "vocab/fhir-code-systems.ttl",
+            "vocab/fhir-vital-signs.ttl",
+            "vocab/fhir-acmg-classifications.ttl",
+        ]
+        .map(str::to_owned)
+        .into()
+    }
+
     /// Makes the adapter from its files, each file's text under its name.
     #[wasm_bindgen(constructor)]
     pub fn new(files: Files) -> Result<FhirR4, JsError> {
@@ -81,14 +100,37 @@ impl FhirR4 {
             .map_err(failed)
     }
 
+    /// Whether the adapter reads a document.
+    pub fn accepts(&self, document: &[u8]) -> bool {
+        accepts(document, &self.0)
+    }
+
     /// Converts one document. `facts` is what the caller says of it beside its octets, as Turtle
-    /// about `bridge:thisDocument` and `bridge:thisImport`.
-    pub fn convert(&self, document: &[u8], facts: Option<String>) -> Result<Conversion, JsError> {
+    /// about `bridge:thisDocument` and `bridge:thisImport`, read against `facts_iri`.
+    ///
+    /// A failure is thrown as an `Error` named `BridgeError` whose `kind` is `document` where
+    /// the adapter does not read the document, and `facts` otherwise.
+    pub fn convert(
+        &self,
+        document: &[u8],
+        facts: Option<String>,
+        facts_iri: Option<String>,
+    ) -> Result<Conversion, JsValue> {
         let supplied = facts.as_deref().map(|turtle| Supplied {
-            iri: "urn:cascade:facts",
+            iri: facts_iri.as_deref().unwrap_or("urn:cascade:facts"),
             turtle,
         });
-        let converted = convert(document, &self.0, supplied).map_err(failed)?;
+        let converted = convert(document, &self.0, supplied).map_err(|why| {
+            let error = js_sys::Error::new(&why);
+            error.set_name("BridgeError");
+            let kind = if accepts(document, &self.0) {
+                "facts"
+            } else {
+                "document"
+            };
+            set(&error, "kind", kind);
+            JsValue::from(error)
+        })?;
         let findings = Array::new();
         for finding in &converted.findings {
             let row = Object::new();
