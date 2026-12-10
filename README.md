@@ -8,6 +8,8 @@ An adapter is tables and the rules its format alone needs, built with the conver
 [cascade-bridge-rs](https://github.com/the-cascade-protocol/cascade-bridge-rs), into one WebAssembly module:
 [its crosswalk and what it drops](https://reference.cascadeprotocol.org/adapters/fhir-r4/).
 
+[The Cascade hub](https://reference.cascadeprotocol.org/) says where to go for each thing, and lists every repository.
+
 ## The source format
 
 Read from `hl7.org/fhir/R4/` on 2026-09-27: [JSON Representation of Resources](https://hl7.org/fhir/R4/json.html),
