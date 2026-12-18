@@ -18,3 +18,5 @@ rows:
       with: { other: cascade:reasonCodeInOtherSystem, reasons: fhirr4:absentReasonNotCarried } }
   - { path: "$.reasonReference[*].reference", predicate: cascade:reasonCondition, rule: record-reference,
       with: { type: Condition }, gap: fhirr4:reasonConditionNotNamed }
+  - { path: $.priorPrescription.reference, predicate: cascade:priorPrescription, rule: record-reference,
+      with: { type: MedicationRequest }, gap: fhirr4:priorPrescriptionNotNamed }
