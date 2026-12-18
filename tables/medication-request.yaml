@@ -13,6 +13,8 @@ rows:
   - { path: $.dispenseRequest.validityPeriod.start, predicate: cascade:dispenseRequestValidityPeriodStart, rule: date }
   - { path: $.dispenseRequest.validityPeriod.end, predicate: cascade:dispenseRequestValidityPeriodEnd, rule: date }
   - { path: $.dispenseRequest.expectedSupplyDuration, rule: expected-supply-duration }
+  - { path: $.dispenseRequest.quantity, predicate: cascade:dispenseRequestQuantity, rule: dispensed-quantity,
+      with: { node: dispense-request-quantity }, gap: fhirr4:dispenseRequestQuantityNotCarried }
   - { path: $.dosageInstruction, rule: dosages }
   - { path: "$.reasonCode[*].coding[*]", predicate: cascade:reasonCode, rule: coding,
       with: { other: cascade:reasonCodeInOtherSystem, reasons: fhirr4:absentReasonNotCarried } }

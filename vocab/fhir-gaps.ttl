@@ -293,6 +293,12 @@ fhirr4:expectedSupplyDurationBound a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
+fhirr4:dispenseRequestQuantityNotCarried a skos:Concept ;
+  skos:prefLabel "A prescription's quantity to dispense is not carried at all, its number, unit and code with it: its number is absent, in no decimal form or outside the range a decimal is carried in, or it states a comparator, which FHIR's SimpleQuantity forbids."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:valueNotMapped ;
+  sh:resultSeverity sh:Warning .
+
 fhirr4:courseOfTherapyTypeNotMapped a skos:Concept ;
   skos:prefLabel "A prescription's course of therapy is a coding in a system other than FHIR's medicationrequest-course-of-therapy, a coding with no code, a code that system does not define, or a second coding in that system (a course holds one, the first), so it is not carried."@en ;
   skos:inScheme fhirr4:gaps ;
@@ -306,7 +312,7 @@ fhirr4:doseQuantityNotCarried a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:doseUnitCodeOutsideUcum a skos:Concept ;
-  skos:prefLabel "A dose quantity, or the quantity a MedicationDispense supplies, carries a unit code in a system other than UCUM, or in none, which is not carried as a UCUM unit; its unit text is."@en ;
+  skos:prefLabel "A dose quantity, the quantity a MedicationDispense supplies, or the quantity a MedicationRequest asks to dispense, carries a unit code in a system other than UCUM, or in none, which is not carried as a UCUM unit; its unit text is."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 

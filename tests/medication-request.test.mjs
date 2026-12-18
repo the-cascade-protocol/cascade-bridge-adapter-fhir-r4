@@ -22,6 +22,7 @@ const DOSE = "dosageInstruction[0].doseAndRate[0].doseQuantity";
 const DURATION = "dispenseRequest.expectedSupplyDuration";
 const DURATION_NOTE = "/dispenseRequest/expectedSupplyDuration";
 const DURATION_NOT_CARRIED = "fhirr4:expectedSupplyDurationNotCarried";
+const FILL = "dispenseRequest.quantity";
 const DATE_NOT_CARRIED = "fhirr4:dateNotCarried";
 const DOSE_NOTE ="/dosageInstruction/0/doseAndRate/0/doseQuantity";
 const RXNORM_AND_NDC_CODINGS = [
@@ -52,6 +53,10 @@ function doseOf(document) {
 function durationOf(document) {
   const made = convert(document);
   return made.node(made.version["cascade:expectedSupplyDuration"]);
+}
+function fillOf(document) {
+  const made = convert(document);
+  return made.node(made.version["cascade:dispenseRequestQuantity"]);
 }
 
 test("MedicationRequest/status is workflowStatus", () => {
@@ -206,6 +211,40 @@ test("MedicationRequest/dispenseRequest/expectedSupplyDuration/system other than
 
 test("MedicationRequest/dispenseRequest/expectedSupplyDuration/code is ucumUnit, one of UCUM's seven of time", () => {
   assert.deepEqual(durationOf(source)["cascade:ucumUnit"], ["d"]);
+});
+
+test("MedicationRequest/dispenseRequest/quantity is dispenseRequestQuantity, a node of the version", () => {
+  const [fill] = version["cascade:dispenseRequestQuantity"];
+  assert.match(fill, /#dispense-request-quantity$/);
+  assert.equal(notes["/dispenseRequest/quantity"], undefined);
+});
+
+test("MedicationRequest/dispenseRequest/quantity/value is the decimalValue and the writtenValue", () => {
+  const fill = fillOf(change(source, `${FILL}.value`, "030.50"));
+  assert.deepEqual([fill["cascade:decimalValue"], fill["cascade:writtenValue"]], [["30.5^^xsd:decimal"], ["030.50"]]);
+});
+
+test("MedicationRequest/dispenseRequest/quantity/unit is the quantity's unitText", () => {
+  assert.deepEqual(fillOf(source)["cascade:unitText"], ["tablet"]);
+});
+
+test("MedicationRequest/dispenseRequest/quantity/code is the quantity's ucumUnit, where its system is UCUM's", () => {
+  assert.deepEqual(fillOf(source)["cascade:ucumUnit"], ["{tbl}"]);
+  const other = convert(change(source, `${FILL}.system`, "http://example.org/units"), { facts });
+  assert.equal(other.node(other.version["cascade:dispenseRequestQuantity"])["cascade:ucumUnit"], undefined);
+  assert.deepEqual(other.notes["/dispenseRequest/quantity/code"], { "fhirr4:doseUnitCodeOutsideUcum": "{tbl}" });
+});
+
+test("MedicationRequest/dispenseRequest/quantity with a comparator is not carried, and is reported holding it", () => {
+  const bounded = convert(change(source, `${FILL}.comparator`, ">="), { facts });
+  assert.equal(bounded.version["cascade:dispenseRequestQuantity"], undefined);
+  assert.deepEqual(bounded.notes["/dispenseRequest/quantity"], { "fhirr4:dispenseRequestQuantityNotCarried": ">=" });
+});
+
+test("MedicationRequest/dispenseRequest/quantity with no value is not carried, and is reported holding its code", () => {
+  const valueless = convert(change(source, `${FILL}.value`, undefined), { facts });
+  assert.equal(valueless.version["cascade:dispenseRequestQuantity"], undefined);
+  assert.deepEqual(valueless.notes["/dispenseRequest/quantity"], { "fhirr4:dispenseRequestQuantityNotCarried": "{tbl}" });
 });
 
 test("MedicationRequest/reasonReference/reference is reasonCondition, the record of the Condition its Bundle holds", () => {

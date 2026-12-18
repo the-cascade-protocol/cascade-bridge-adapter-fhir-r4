@@ -65,6 +65,12 @@
   "dispenseRequest": {
     "validityPeriod": { "start": "2026-03-02", "end": "2026-09-02" },
     "numberOfRepeatsAllowed": 5,
+    "quantity": {
+      "value": 30,
+      "unit": "tablet",
+      "system": "http://unitsofmeasure.org",
+      "code": "{tbl}"
+    },
     "expectedSupplyDuration": {
       "value": 30,
       "unit": "days",
