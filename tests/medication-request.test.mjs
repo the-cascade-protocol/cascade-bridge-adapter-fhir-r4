@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert } from "./small-tests.mjs";
+import { change, convert, notCarried } from "./small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./medication-request.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
@@ -223,6 +223,33 @@ test("MedicationRequest/reasonReference/reference to no Condition is not carried
   const reasoned = convert(change(source, "reasonReference", [{ reference: "Observation/o1" }]), { facts });
   assert.equal(reasoned.version["cascade:reasonCondition"], undefined);
   assert.deepEqual(reasoned.notes["/reasonReference/0/reference"], { "fhirr4:reasonConditionNotNamed": "Observation/o1" });
+});
+
+test("MedicationRequest/priorPrescription/reference is priorPrescription, the record of the earlier request", () => {
+  const base = "https://fhir.example.org/r4";
+  const renewal = change(source, "priorPrescription", { reference: "MedicationRequest/mr-earlier" });
+  const earlier = { ...source, id: "mr-earlier" };
+  const bundle = { resourceType: "Bundle", type: "collection", entry: [
+    { fullUrl: `${base}/MedicationRequest/${source.id}`, resource: renewal },
+    { fullUrl: `${base}/MedicationRequest/mr-earlier`, resource: earlier },
+  ] };
+  const prior = convert(bundle, { at: "/entry/1" });
+  assert.deepEqual(convert(bundle, { at: "/entry/0" }).version["cascade:priorPrescription"], [prior.record.id]);
+});
+
+test("MedicationRequest/priorPrescription/reference to no MedicationRequest is not carried, and is reported", () => {
+  const renewal = convert(change(source, "priorPrescription", { reference: "Observation/o1" }), { facts });
+  assert.equal(renewal.version["cascade:priorPrescription"], undefined);
+  const note = renewal.notes["/priorPrescription/reference"];
+  assert.deepEqual(note, { "fhirr4:priorPrescriptionNotNamed": "Observation/o1" });
+});
+
+test("MedicationRequest/priorPrescription/reference is carried, and its display is not", () => {
+  const renewal = change(source, "priorPrescription", { reference: "MedicationRequest/mr-earlier", display: "Earlier" });
+  const left = notCarried(renewal);
+  assert.equal(left["MedicationRequest/priorPrescription/reference"], undefined);
+  const display = { count: 1, first: "/priorPrescription/display" };
+  assert.deepEqual(left["MedicationRequest/priorPrescription/display"], display);
 });
 
 test("MedicationRequest/reasonCode/coding/system: a code of a system with no IRI form is a reasonCodeInOtherSystem", () => {
