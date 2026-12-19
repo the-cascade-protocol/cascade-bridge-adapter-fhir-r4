@@ -102,6 +102,15 @@
   findings:
     - { at: /subject/reference, gap: fhirr4:referenceWithoutServer, holding: '"Patient/p1"' }
 
+- name: Patient and an id, where the document holds one Patient of that id with no fullUrl and another under a fullUrl, names neither
+  row: { path: $.subject.reference, predicate: ex:patient, rule: patient-reference }
+  given: { subject: { reference: Patient/p1 } }
+  held:
+    - { at: /entry/1, kind: Patient, under: ["Patient/p1"] }
+    - { at: /entry/2, kind: Patient, under: ["Patient/p1", "https://shop.example/r4/Patient/p1"] }
+  findings:
+    - { at: /subject/reference, gap: fhirr4:referenceWithoutServer, holding: '"Patient/p1"' }
+
 - name: Patient and an id, from an entry that has a fullUrl, names no Patient where no server is named
   row: { path: $.subject.reference, predicate: ex:patient, rule: patient-reference }
   given: { subject: { reference: Patient/p1 } }

@@ -127,6 +127,33 @@ test("Bundle/entry/fullUrl: an absolute Patient URL, with no server known, links
   assert.deepEqual(unplaced.notes["/resource/patient/reference"], { "fhirr4:referenceToAnotherServer": first });
 });
 
+const URL_HELD = "https://hospital.example/fhir/Patient/pat-1";
+const sameIdUnderUrl = (document) => {
+  const entries = [...document.entry, { fullUrl: URL_HELD, resource: { resourceType: "Patient", id: "pat-1" } }];
+  return { ...document, entry: entries };
+};
+
+test("Bundle/entry/fullUrl: a Patient/id reference, with no server known, links nothing where another Patient of that id is held under a fullUrl", () => {
+  const document = sameIdUnderUrl(bareWhere("Patient/pat-1"));
+  const unplaced = convert(document, { at: "/entry/2" });
+  assert.equal(unplaced.version["cascade:patient"], undefined);
+  assert.deepEqual(unplaced.notes["/resource/patient/reference"], { "fhirr4:referenceWithoutServer": "Patient/pat-1" });
+});
+
+test("Bundle/entry/fullUrl: an absolute Patient URL, with no server known, links nothing where one Patient of that id is held under that URL and another with no fullUrl", () => {
+  const document = sameIdUnderUrl(bareWhere(URL_HELD));
+  const unplaced = convert(document, { at: "/entry/2" });
+  assert.equal(unplaced.version["cascade:patient"], undefined);
+  assert.deepEqual(unplaced.notes["/resource/patient/reference"], { "fhirr4:referenceToAnotherServer": URL_HELD });
+});
+
+test("Bundle/entry/fullUrl: an absolute Patient URL, with no server known, links nothing beside a Patient URL that reads as no id", () => {
+  const unread = `https://clinic.example/fhir/Patient/${"a".repeat(65)}`;
+  const mixed = change(bareWhere(URL_HELD), "entry[1].resource.patient.reference", unread);
+  const unplaced = convert(mixed, { at: "/entry/2" });
+  assert.equal(unplaced.version["cascade:patient"], undefined);
+});
+
 test("Bundle/entry/fullUrl: an absolute Patient URL, with no server known, links nothing where no Patient of that id is held", () => {
   const unplaced = convert(bareWhere("https://hospital.example/fhir/Patient/nobody"), { at: "/entry/2" });
   assert.equal(unplaced.version["cascade:patient"], undefined);

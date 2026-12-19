@@ -115,13 +115,13 @@ impl Rule for FirstCategoryInSystem {
 ///   from. FHIR gives it no meaning where the record's own entry, or a Patient of that id, is
 ///   held under a `urn:uuid:`. Where the caller names no server, written alone from an entry
 ///   with no `fullUrl`, it names the one Patient the document holds with that id and no
-///   `fullUrl`; none or two held, it names none.
+///   `fullUrl`; none held, or the id held more than once under any keys, it names none.
 /// - An absolute URL ending `/Patient/<id>` names the Patient of that id on the server before
 ///   it, as every Bridge writes a server's base: scheme and host in lower case, a default port
 ///   dropped, dot segments resolved. A base that carries userinfo, a query or a fragment is
 ///   refused. Where the caller names no server, it names the one Patient the document holds
-///   with that id and no `fullUrl`, provided every absolute Patient reference of the document
-///   is written after that one base; otherwise it names none.
+///   with that id and no `fullUrl`, provided the document holds that id once and every absolute
+///   Patient reference of the document is written after that one base; otherwise it names none.
 /// - `/_history/<version>` after any of them is not read.
 ///
 /// What names no Patient is refused at the reference, holding it. A reference relative to a

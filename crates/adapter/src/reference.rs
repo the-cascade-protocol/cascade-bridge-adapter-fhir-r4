@@ -96,9 +96,13 @@ pub(crate) fn held_another_way(ctx: &Ctx, kind: &str, id: &str) -> bool {
     held_under_urn(ctx, kind, id) || ctx.index.under(&key(kind, id)).count() > 1
 }
 
-/// The one resource of this type and id the document holds with no `fullUrl`.
+/// The one resource of this type and id the document holds, and it with no `fullUrl`: none where
+/// the document holds that type and id more than once, under any keys.
 pub(crate) fn held_without_url<'a>(ctx: &Ctx<'a>, kind: &str, id: &str) -> Option<&'a Held<'a>> {
     let key = key(kind, id);
+    if ctx.index.under(&key).count() > 1 {
+        return None;
+    }
     let mut held = ctx
         .index
         .under(&key)
@@ -109,7 +113,8 @@ pub(crate) fn held_without_url<'a>(ctx: &Ctx<'a>, kind: &str, id: &str) -> Optio
     }
 }
 
-/// The servers the document's absolute references to a Patient are written after.
+/// The servers the document's absolute references to a Patient are written after; a reference
+/// with `/Patient/` in it that is read as no Patient's refuses them all.
 #[derive(Default)]
 pub(crate) struct PatientBases {
     bases: BTreeSet<String>,
@@ -140,18 +145,24 @@ impl PatientBases {
     }
 
     fn note(&mut self, written: &str) {
-        if let Written::Typed(Typed {
-            kind: "Patient",
-            base: Some(base),
-            ..
-        }) = read(written)
-        {
-            match normalised_base_url(base) {
+        match read(written) {
+            Written::Typed(Typed {
+                kind: "Patient",
+                base: Some(base),
+                ..
+            }) => match normalised_base_url(base) {
                 Ok(base) => {
                     self.bases.insert(base);
                 }
                 Err(_) => self.refused = true,
-            }
+            },
+            Written::Typed(Typed {
+                kind: "Patient", ..
+            })
+            | Written::Contained(_)
+            | Written::Urn(_) => {}
+            // A reference that names a Patient by a path this reading cannot take apart.
+            _ => self.refused |= written.contains("/Patient/"),
         }
     }
 
