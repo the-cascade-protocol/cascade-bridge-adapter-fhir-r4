@@ -115,7 +115,13 @@ impl Rule for FirstCategoryInSystem {
 ///   from. FHIR gives it no meaning where the record's own entry, or a Patient of that id, is
 ///   held under a `urn:uuid:`. Where the caller names no server, written alone from an entry
 ///   with no `fullUrl`, it names the one Patient the document holds with that id and no
-///   `fullUrl`; none held, or the id held more than once under any keys, it names none.
+///   `fullUrl`; the id held more than once under any keys, it names none. Where the document
+///   holds no Patient of that id and names no server, in a `fullUrl` or a reference, it names the
+///   document's stand-in patient for that id: the record RecordFromDocumentNamingRule names from
+///   the document and `Patient/<id>`, standing where a selector stands. No selector is written
+///   so (each is empty or starts with `/`), so the stand-in is no record the document holds, and
+///   every record of the document that refers to that id links the one stand-in. The vocabulary's
+///   vector `record-from-document-stand-in-patient` (cascade-vocabulary#792) states that naming.
 /// - An absolute URL ending `/Patient/<id>` names the Patient of that id on the server before
 ///   it, as every Bridge writes a server's base: scheme and host in lower case, a default port
 ///   dropped, dot segments resolved. A base that carries userinfo, a query or a fragment is
@@ -190,13 +196,17 @@ impl Rule for PatientReference {
                     }
                     Server::Undefined => out.refuse(RELATIVE_UNDEFINED, pointer, holding()),
                     Server::BaseRefused => out.refuse(BASE_REFUSED, pointer, holding()),
-                    Server::Unknown => {
-                        let from_entry_without_url = text(ctx.record.envelope, "fullUrl").is_none();
-                        if let Some(patient) = in_document().filter(|_| from_entry_without_url) {
+                    Server::Unknown if text(ctx.record.envelope, "fullUrl").is_none() => {
+                        let name = match in_document() {
+                            Some(patient) => Some(document_name(ctx, patient)),
+                            None => stand_in(ctx, typed.id),
+                        };
+                        if let Some(name) = name {
                             linked = true;
-                            out.write(&self.predicate, term::iri(document_name(ctx, patient)));
+                            out.write(&self.predicate, term::iri(name));
                         }
                     }
+                    Server::Unknown => {}
                 }
             }
             _ => out.refuse(NOT_TO_A_PATIENT, pointer, holding()),
@@ -205,6 +215,18 @@ impl Rule for PatientReference {
             out.refuse(WITHOUT_SERVER, pointer, holding());
         }
     }
+}
+
+/// The name of the document's stand-in patient for a Patient id: none where the document holds a
+/// Patient of that id, or names a server.
+fn stand_in(ctx: &Ctx, id: &str) -> Option<String> {
+    let key = reference::key("Patient", id);
+    let held = ctx.index.under(&key).next().is_some();
+    let server_named = ctx
+        .index
+        .kept::<PatientBases>()
+        .is_some_and(PatientBases::server_named);
+    (!held && !server_named).then(|| record_name(FROM_DOCUMENT, &[ctx.source.name, &key]))
 }
 
 /// The name of the record of a resource the document holds, by where it stands.
