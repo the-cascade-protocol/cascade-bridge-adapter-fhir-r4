@@ -4,6 +4,7 @@ use crate::{contained, source_version, text, top_name, top_of, CONTAINED, FROM_D
 use cascade_convert::{normalised_base_url, record_name, Ctx, Held};
 use regex::Regex;
 use serde_json::Value;
+use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
 static HISTORY: LazyLock<Regex> = LazyLock::new(|| crate::regex(r"/_history/[A-Za-z0-9.-]{1,64}$"));
@@ -93,6 +94,71 @@ pub(crate) fn held_under_urn(ctx: &Ctx, kind: &str, id: &str) -> bool {
 /// Whether the document holds a resource of this type and id under a `urn:uuid:`, or twice.
 pub(crate) fn held_another_way(ctx: &Ctx, kind: &str, id: &str) -> bool {
     held_under_urn(ctx, kind, id) || ctx.index.under(&key(kind, id)).count() > 1
+}
+
+/// The one resource of this type and id the document holds with no `fullUrl`.
+pub(crate) fn held_without_url<'a>(ctx: &Ctx<'a>, kind: &str, id: &str) -> Option<&'a Held<'a>> {
+    let key = key(kind, id);
+    let mut held = ctx
+        .index
+        .under(&key)
+        .filter(|held| held.kind == kind && held.under == [key.as_str()]);
+    match (held.next(), held.next()) {
+        (Some(one), None) => Some(one),
+        _ => None,
+    }
+}
+
+/// The servers the document's absolute references to a Patient are written after.
+#[derive(Default)]
+pub(crate) struct PatientBases {
+    bases: BTreeSet<String>,
+    refused: bool,
+}
+
+impl PatientBases {
+    /// Reads every `reference` of the document.
+    pub(crate) fn read(document: &Value) -> Self {
+        let mut bases = PatientBases::default();
+        bases.walk(document);
+        bases
+    }
+
+    fn walk(&mut self, value: &Value) {
+        match value {
+            Value::Object(members) => {
+                for (name, member) in members {
+                    match member.as_str() {
+                        Some(written) if name == "reference" => self.note(written),
+                        _ => self.walk(member),
+                    }
+                }
+            }
+            Value::Array(items) => items.iter().for_each(|item| self.walk(item)),
+            _ => {}
+        }
+    }
+
+    fn note(&mut self, written: &str) {
+        if let Written::Typed(Typed {
+            kind: "Patient",
+            base: Some(base),
+            ..
+        }) = read(written)
+        {
+            match normalised_base_url(base) {
+                Ok(base) => {
+                    self.bases.insert(base);
+                }
+                Err(_) => self.refused = true,
+            }
+        }
+    }
+
+    /// Whether every absolute Patient reference of the document is written after this base.
+    pub(crate) fn only(&self, base: &str) -> bool {
+        !self.refused && self.bases.len() == 1 && self.bases.contains(base)
+    }
 }
 
 /// What a resource of a type and an id is held under in the document's index.

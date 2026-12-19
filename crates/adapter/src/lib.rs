@@ -443,6 +443,7 @@ impl Adapter for FhirR4 {
             medications.read(&top.selector, top.envelope, top.resource);
             organizations.read(&top.selector, top.step, top.envelope, top.resource);
         }
+        index.keep(reference::PatientBases::read(document));
         index.keep(organizations.settle(source.facts.server()));
         index.keep(medications);
         let no_organizations = organization::Standings::default();

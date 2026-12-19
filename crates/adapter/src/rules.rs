@@ -1,10 +1,12 @@
 //! The rules FHIR alone needs.
 
-use crate::reference::{self, Server, Written};
+use crate::reference::{self, PatientBases, Server, Written};
 use crate::{regex, text, FROM_DOCUMENT, FROM_SERVER};
 use cascade_convert::rules::{as_text, items, member};
 use cascade_convert::term::{self, Term};
-use cascade_convert::{literal, record_name, Ctx, Make, Out, Params, Reads, Rule};
+use cascade_convert::{
+    literal, normalised_base_url, record_name, Ctx, Held, Make, Out, Params, Reads, Rule,
+};
 use regex::Regex;
 use serde_json::Value;
 use std::sync::LazyLock;
@@ -111,11 +113,15 @@ impl Rule for FirstCategoryInSystem {
 /// - A `urn:uuid:` names the one Patient this document holds under it, by where that stands.
 /// - `Patient/<id>` names the Patient of that id on the server the caller says the document came
 ///   from. FHIR gives it no meaning where the record's own entry, or a Patient of that id, is
-///   held under a `urn:uuid:`.
+///   held under a `urn:uuid:`. Where the caller names no server, written alone from an entry
+///   with no `fullUrl`, it names the one Patient the document holds with that id and no
+///   `fullUrl`; none or two held, it names none.
 /// - An absolute URL ending `/Patient/<id>` names the Patient of that id on the server before
 ///   it, as every Bridge writes a server's base: scheme and host in lower case, a default port
 ///   dropped, dot segments resolved. A base that carries userinfo, a query or a fragment is
-///   refused.
+///   refused. Where the caller names no server, it names the one Patient the document holds
+///   with that id and no `fullUrl`, provided every absolute Patient reference of the document
+///   is written after that one base; otherwise it names none.
 /// - `/_history/<version>` after any of them is not read.
 ///
 /// What names no Patient is refused at the reference, holding it. A reference relative to a
@@ -140,14 +146,13 @@ impl Rule for PatientReference {
         let holding = || Some(term::text(reference));
         let written = reference::read(reference);
         let alone = matches!(&written, Written::Typed(typed) if typed.base.is_none());
+        let mut linked = false;
         match written {
             Written::Urn(urn) => {
                 let mut patients = ctx.index.under(urn).filter(|held| held.kind == "Patient");
                 match (patients.next(), patients.next()) {
                     (Some(patient), None) => {
-                        let name =
-                            record_name(FROM_DOCUMENT, &[ctx.source.name, &patient.selector]);
-                        out.write(&self.predicate, term::iri(name));
+                        out.write(&self.predicate, term::iri(document_name(ctx, patient)));
                     }
                     _ if ctx.index.under(urn).next().is_some() => {
                         out.refuse(NOT_TO_A_PATIENT, pointer, holding())
@@ -155,22 +160,56 @@ impl Rule for PatientReference {
                     _ => out.refuse(NOT_HELD, pointer, holding()),
                 }
             }
-            Written::Typed(typed) if typed.kind == "Patient" => match typed.server(ctx) {
-                Server::Named(server) => {
-                    let name = record_name(FROM_SERVER, &[&server, "Patient", typed.id]);
-                    out.write(&self.predicate, term::iri(name));
+            Written::Typed(typed) if typed.kind == "Patient" => {
+                let in_document = || reference::held_without_url(ctx, "Patient", typed.id);
+                let no_server = ctx.source.facts.server().is_none();
+                match typed.server(ctx) {
+                    Server::Named(server) => {
+                        let name = record_name(FROM_SERVER, &[&server, "Patient", typed.id]);
+                        out.write(&self.predicate, term::iri(name));
+                    }
+                    Server::Another => {
+                        let patient = typed
+                            .base
+                            .and_then(|base| normalised_base_url(base).ok())
+                            .filter(|base| {
+                                no_server
+                                    && ctx
+                                        .index
+                                        .kept::<PatientBases>()
+                                        .is_some_and(|bases| bases.only(base))
+                            })
+                            .and_then(|_| in_document());
+                        match patient {
+                            Some(patient) => {
+                                linked = true;
+                                out.write(&self.predicate, term::iri(document_name(ctx, patient)));
+                            }
+                            None => out.refuse(ANOTHER_SERVER, pointer, holding()),
+                        }
+                    }
+                    Server::Undefined => out.refuse(RELATIVE_UNDEFINED, pointer, holding()),
+                    Server::BaseRefused => out.refuse(BASE_REFUSED, pointer, holding()),
+                    Server::Unknown => {
+                        let from_entry_without_url = text(ctx.record.envelope, "fullUrl").is_none();
+                        if let Some(patient) = in_document().filter(|_| from_entry_without_url) {
+                            linked = true;
+                            out.write(&self.predicate, term::iri(document_name(ctx, patient)));
+                        }
+                    }
                 }
-                Server::Another => out.refuse(ANOTHER_SERVER, pointer, holding()),
-                Server::Undefined => out.refuse(RELATIVE_UNDEFINED, pointer, holding()),
-                Server::BaseRefused => out.refuse(BASE_REFUSED, pointer, holding()),
-                Server::Unknown => {}
-            },
+            }
             _ => out.refuse(NOT_TO_A_PATIENT, pointer, holding()),
         }
-        if alone && ctx.source.facts.server().is_none() {
+        if alone && ctx.source.facts.server().is_none() && !linked {
             out.refuse(WITHOUT_SERVER, pointer, holding());
         }
     }
+}
+
+/// The name of the record of a resource the document holds, by where it stands.
+fn document_name(ctx: &Ctx, held: &Held) -> String {
+    record_name(FROM_DOCUMENT, &[ctx.source.name, &held.selector])
 }
 
 const NAME_REPEATED: &str =

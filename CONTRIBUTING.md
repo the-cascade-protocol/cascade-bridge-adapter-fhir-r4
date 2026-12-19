@@ -46,7 +46,8 @@ Rules for the tests of the next kind of record:
 4. A test that needs the shared document to have a shape (an order, a count) says so in an assert, or builds the shape with `change`.
 5. One `change` call a line, and never more than two nested.
 6. Pass `{ facts }` whenever a test reads the record, its `sourceUrl` or the patient link: without it there is no `sourceUrl`
-   and no patient link, and the conversion adds a `fhirr4:referenceWithoutServer` note.
+   and no patient link (unless the document holds the one Patient of that id with no `fullUrl`), and the conversion adds
+   a `fhirr4:referenceWithoutServer` note.
 7. Remove each row of a table in turn: every break must fail the tests named for it, and no others.
 
 ## What a pull request must pass

@@ -1,7 +1,10 @@
 # patient-reference: The patient a version is about, named as that Patient's record is named: the
 # one Patient this document holds under the reference's urn:uuid:. A reference that names no
 # Patient, names one this document does not hold, or is relative to a server where FHIR gives
-# that no meaning, is refused at the reference, holding it.
+# that no meaning, is refused at the reference, holding it. Where the document is from no known
+# server, `Patient/<id>` from an entry with no fullUrl names the one Patient it holds with that
+# id and no fullUrl. An absolute Patient URL does so too where every absolute Patient reference
+# of the document names one base; that reads the whole document, so tests/ covers it.
 #
 # The patient's name below is the vocabulary's RecordFromDocumentNamingRule for the document
 # ni:///sha-256;document and the selector /entry/1, worked out by hand.
@@ -68,9 +71,43 @@
   writes:
     - version ex:patient <urn:uuid:0ea7e2af-046b-87d5-904d-8e2e440c1fe6>
 
-- name: Patient and an id with no server named writes nothing and is reported as without a server
+- name: Patient and an id, from an entry with no fullUrl, names the one Patient the document holds with that id and no fullUrl
   row: { path: $.subject.reference, predicate: ex:patient, rule: patient-reference }
   given: { subject: { reference: Patient/p1 } }
+  held:
+    - { at: /entry/1, kind: Patient, under: ["Patient/p1"] }
+  writes:
+    - version ex:patient <urn:uuid:2556f5dc-a9a7-8595-ace6-e37e03799b44>
+
+- name: Patient and an id, where the document holds no Patient of that id and no server is named, writes nothing and is reported as without a server
+  row: { path: $.subject.reference, predicate: ex:patient, rule: patient-reference }
+  given: { subject: { reference: Patient/p1 } }
+  findings:
+    - { at: /subject/reference, gap: fhirr4:referenceWithoutServer, holding: '"Patient/p1"' }
+
+- name: Patient and an id, where the document holds two Patients of that id with no fullUrl, names neither
+  row: { path: $.subject.reference, predicate: ex:patient, rule: patient-reference }
+  given: { subject: { reference: Patient/p1 } }
+  held:
+    - { at: /entry/1, kind: Patient, under: ["Patient/p1"] }
+    - { at: /entry/2, kind: Patient, under: ["Patient/p1"] }
+  findings:
+    - { at: /subject/reference, gap: fhirr4:referenceWithoutServer, holding: '"Patient/p1"' }
+
+- name: Patient and an id names no Patient the document holds under a fullUrl
+  row: { path: $.subject.reference, predicate: ex:patient, rule: patient-reference }
+  given: { subject: { reference: Patient/p1 } }
+  held:
+    - { at: /entry/1, kind: Patient, under: ["Patient/p1", "https://shop.example/r4/Patient/p1"] }
+  findings:
+    - { at: /subject/reference, gap: fhirr4:referenceWithoutServer, holding: '"Patient/p1"' }
+
+- name: Patient and an id, from an entry that has a fullUrl, names no Patient where no server is named
+  row: { path: $.subject.reference, predicate: ex:patient, rule: patient-reference }
+  given: { subject: { reference: Patient/p1 } }
+  envelope: { fullUrl: https://shop.example/r4/Observation/o1 }
+  held:
+    - { at: /entry/1, kind: Patient, under: ["Patient/p1"] }
   findings:
     - { at: /subject/reference, gap: fhirr4:referenceWithoutServer, holding: '"Patient/p1"' }
 
@@ -88,7 +125,7 @@
   findings:
     - { at: /subject/reference, gap: fhirr4:referenceToAnotherServer, holding: '"https://other.example:8443/fhir/Patient/p1"' }
 
-- name: an absolute URL in a document from no known server names none and is reported
+- name: an absolute URL in a document from no known server, which holds no Patient of that id, names none and is reported
   row: { path: $.subject.reference, predicate: ex:patient, rule: patient-reference }
   given: { subject: { reference: "https://shop.example/r4/Patient/p1" } }
   findings:
