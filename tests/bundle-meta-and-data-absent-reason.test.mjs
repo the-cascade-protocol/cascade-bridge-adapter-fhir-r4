@@ -86,6 +86,81 @@ test("Bundle/entry/fullUrl: a Patient entry held under a server address is the o
   assert.deepEqual(named.version["cascade:patient"], [convert(held, { facts, at: "/entry/0" }).record.id]);
 });
 
+// A document from no known server, its entries without a fullUrl: a Patient and two AllergyIntolerances.
+const bare = [0, 1, 2].reduce((held, place) => change(held, `entry[${place}].fullUrl`, undefined), source);
+const bareWhere = (relative) => {
+  const patientIs = change(bare, "entry[1].resource.patient.reference", relative);
+  return change(patientIs, "entry[2].resource.patient.reference", relative);
+};
+// A record is named from its document, so the Patient is asked of the very document that refers to it.
+const patientOf = (document) => convert(document, { at: "/entry/0" }).record.id;
+
+test("Bundle/entry/fullUrl: a Patient/id reference, with no server known, links the one Patient held with that id and no fullUrl", () => {
+  const document = bareWhere("Patient/pat-1");
+  const unplaced = convert(document, { at: "/entry/2" });
+  assert.deepEqual(unplaced.version["cascade:patient"], [patientOf(document)]);
+  assert.equal(unplaced.notes["/resource/patient/reference"], undefined);
+});
+
+test("Bundle/entry/fullUrl: a Patient/id reference, with no server known, links nothing where two Patients of that id are held", () => {
+  const twice = change(bareWhere("Patient/pat-1"), "entry[1]", { resource: { resourceType: "Patient", id: "pat-1" } });
+  const unplaced = convert(twice, { at: "/entry/2" });
+  assert.equal(unplaced.version["cascade:patient"], undefined);
+  const note = { "fhirr4:referenceWithoutServer": "Patient/pat-1" };
+  assert.deepEqual(unplaced.notes["/resource/patient/reference"], note);
+});
+
+test("Bundle/entry/fullUrl: an absolute Patient URL, with no server known, links the one Patient held with that id", () => {
+  const url = "https://hospital.example/fhir/Patient/pat-1";
+  const document = bareWhere(url);
+  const unplaced = convert(document, { at: "/entry/2" });
+  assert.deepEqual(unplaced.version["cascade:patient"], [patientOf(document)]);
+  assert.equal(unplaced.notes["/resource/patient/reference"], undefined);
+});
+
+test("Bundle/entry/fullUrl: an absolute Patient URL, with no server known, links nothing where the document names two bases", () => {
+  const first = "https://hospital.example/fhir/Patient/pat-1";
+  const second = "https://clinic.example/fhir/Patient/pat-1";
+  const mixed = change(bareWhere(first), "entry[1].resource.patient.reference", second);
+  const unplaced = convert(mixed, { at: "/entry/2" });
+  assert.equal(unplaced.version["cascade:patient"], undefined);
+  assert.deepEqual(unplaced.notes["/resource/patient/reference"], { "fhirr4:referenceToAnotherServer": first });
+});
+
+const URL_HELD = "https://hospital.example/fhir/Patient/pat-1";
+const sameIdUnderUrl = (document) => {
+  const entries = [...document.entry, { fullUrl: URL_HELD, resource: { resourceType: "Patient", id: "pat-1" } }];
+  return { ...document, entry: entries };
+};
+
+test("Bundle/entry/fullUrl: a Patient/id reference, with no server known, links nothing where another Patient of that id is held under a fullUrl", () => {
+  const document = sameIdUnderUrl(bareWhere("Patient/pat-1"));
+  const unplaced = convert(document, { at: "/entry/2" });
+  assert.equal(unplaced.version["cascade:patient"], undefined);
+  assert.deepEqual(unplaced.notes["/resource/patient/reference"], { "fhirr4:referenceWithoutServer": "Patient/pat-1" });
+});
+
+test("Bundle/entry/fullUrl: an absolute Patient URL, with no server known, links nothing where one Patient of that id is held under that URL and another with no fullUrl", () => {
+  const document = sameIdUnderUrl(bareWhere(URL_HELD));
+  const unplaced = convert(document, { at: "/entry/2" });
+  assert.equal(unplaced.version["cascade:patient"], undefined);
+  assert.deepEqual(unplaced.notes["/resource/patient/reference"], { "fhirr4:referenceToAnotherServer": URL_HELD });
+});
+
+test("Bundle/entry/fullUrl: an absolute Patient URL, with no server known, links nothing beside a Patient URL that reads as no id", () => {
+  const unread = `https://clinic.example/fhir/Patient/${"a".repeat(65)}`;
+  const mixed = change(bareWhere(URL_HELD), "entry[1].resource.patient.reference", unread);
+  const unplaced = convert(mixed, { at: "/entry/2" });
+  assert.equal(unplaced.version["cascade:patient"], undefined);
+});
+
+test("Bundle/entry/fullUrl: an absolute Patient URL, with no server known, links nothing where no Patient of that id is held", () => {
+  const unplaced = convert(bareWhere("https://hospital.example/fhir/Patient/nobody"), { at: "/entry/2" });
+  assert.equal(unplaced.version["cascade:patient"], undefined);
+  const note = { "fhirr4:referenceToAnotherServer": "https://hospital.example/fhir/Patient/nobody" };
+  assert.deepEqual(unplaced.notes["/resource/patient/reference"], note);
+});
+
 test("Meta/versionId is the arrival's pav:version, as it is for any entry", () => {
   assert.deepEqual(patient.arrival["pav:version"], [source.entry[0].resource.meta.versionId]);
   assert.equal(urnAllergy.arrival["pav:version"], undefined);
