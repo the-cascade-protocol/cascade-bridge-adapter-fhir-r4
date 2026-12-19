@@ -120,7 +120,8 @@ impl Rule for FirstCategoryInSystem {
 ///   document's stand-in patient for that id: the record RecordFromDocumentNamingRule names from
 ///   the document and `Patient/<id>`, standing where a selector stands. No selector is written
 ///   so (each is empty or starts with `/`), so the stand-in is no record the document holds, and
-///   every record of the document that refers to that id links the one stand-in.
+///   every record of the document that refers to that id links the one stand-in. The vocabulary's
+///   vector `record-from-document-stand-in-patient` (cascade-vocabulary#792) states that naming.
 /// - An absolute URL ending `/Patient/<id>` names the Patient of that id on the server before
 ///   it, as every Bridge writes a server's base: scheme and host in lower case, a default port
 ///   dropped, dot segments resolved. A base that carries userinfo, a query or a fragment is

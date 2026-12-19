@@ -47,7 +47,8 @@ Rules for the tests of the next kind of record:
 5. One `change` call a line, and never more than two nested.
 6. Pass `{ facts }` whenever a test reads the record, its `sourceUrl` or the patient link: without it there is no `sourceUrl`,
    and the patient link is the document's own (the one Patient it holds with that id and no `fullUrl`, else, where it holds
-   none and names no server, a stand-in patient) or none, with a `fhirr4:referenceWithoutServer` note.
+   none and names no server, a stand-in patient, named as the vocabulary's `record-from-document-stand-in-patient`
+   vector states) or none, with a `fhirr4:referenceWithoutServer` note.
 7. Remove each row of a table in turn: every break must fail the tests named for it, and no others.
 
 ## What a pull request must pass

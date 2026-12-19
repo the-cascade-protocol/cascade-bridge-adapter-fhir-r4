@@ -169,7 +169,11 @@ function notesAt(conversion, at) {
 // DocumentNamingRule name and `Patient/<id>`, standing where a record's selector stands.
 export function standIn(document, id) {
   const bytes = typeof document === "string" ? document : JSON.stringify(document);
-  const name = `ni:///sha-256;${createHash("sha256").update(bytes).digest("base64url")}`;
+  return standInNamed(`ni:///sha-256;${createHash("sha256").update(bytes).digest("base64url")}`, id);
+}
+
+// The same, from the document's name: the vocabulary's vector record-from-document-stand-in-patient gives one.
+export function standInNamed(name, id) {
   const inputs = [
     "90c60849-c5ef-4ca6-bfb8-8662bd07d2b5",
     "https://ns.cascadeprotocol.org/cascade#RecordFromDocumentNamingRule",
