@@ -123,12 +123,6 @@ test("DiagnosticReport/subject/reference to a Group links nothing and is reporte
   assert.deepEqual(toGroup.notes["/subject/reference"], { "fhirr4:referenceNotToAPatient": "Group/g1" });
 });
 
-test("DiagnosticReport/subject/reference of Patient/<id>, from no known server, links nothing and is reported", () => {
-  const unplaced = convert(source);
-  assert.equal(unplaced.version["cascade:patient"], undefined);
-  assert.deepEqual(unplaced.notes["/subject/reference"], { "fhirr4:referenceWithoutServer": source.subject.reference });
-});
-
 test("DiagnosticReport/effectiveDateTime is reportEffectiveTime", () => {
   assert.deepEqual(version["cascade:reportEffectiveTime"], [`${source.effectiveDateTime}^^xsd:date`]);
 });

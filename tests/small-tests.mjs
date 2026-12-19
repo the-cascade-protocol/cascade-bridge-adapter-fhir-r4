@@ -1,6 +1,7 @@
 // What the adapter's small tests in tests/ call, on the module `sh adapter.sh build` builds into dist/:
 // `convert` runs the adapter over one document and gives back what it made as plain objects;
 // `change` copies a document with one place set or removed.
+import { createHash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import init, { Adapter } from "../dist/adapter.js";
 
@@ -161,6 +162,25 @@ function notesAt(conversion, at) {
     keep((notes[finding.at] ??= {}), short(finding.gap), value);
   }
   return notes;
+}
+
+// The stand-in patient a document's records link to where they refer to `Patient/<id>` and the document holds no
+// Patient of that id and names no server: the vocabulary's RecordFromDocumentNamingRule over the document's
+// DocumentNamingRule name and `Patient/<id>`, standing where a record's selector stands.
+export function standIn(document, id) {
+  const bytes = typeof document === "string" ? document : JSON.stringify(document);
+  const name = `ni:///sha-256;${createHash("sha256").update(bytes).digest("base64url")}`;
+  const inputs = [
+    "90c60849-c5ef-4ca6-bfb8-8662bd07d2b5",
+    "https://ns.cascadeprotocol.org/cascade#RecordFromDocumentNamingRule",
+    name,
+    `Patient/${id}`,
+  ].map((input) => input.replaceAll("%", "%25").replaceAll("|", "%7C"));
+  const hash = createHash("sha256").update(inputs.join("|")).digest().subarray(0, 16);
+  hash[6] = (hash[6] & 0x0f) | 0x80;
+  hash[8] = (hash[8] & 0x3f) | 0x80;
+  const hex = hash.toString("hex");
+  return `urn:uuid:${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
 // A copy of `document` with the place at `path` set to `value`, or removed where `value` is

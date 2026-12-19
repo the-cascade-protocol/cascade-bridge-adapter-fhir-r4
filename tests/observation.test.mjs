@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert, reportedWithoutRecord } from "./small-tests.mjs";
+import { change, convert, reportedWithoutRecord, standIn } from "./small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./observation.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
@@ -135,6 +135,13 @@ test("Observation/code/coding/display is testName when there is no code/text: th
 
 test("Observation/code/text is testName", () => {
   assert.deepEqual(version["cascade:testName"], [source.code.text]);
+});
+
+// An Apple Health clinical record is this shape: one resource a file, `Patient/<id>` relative, no Patient, no fullUrl.
+test("Observation/subject/reference of Patient/<id>, from no known server, with no Patient held, links a stand-in patient", () => {
+  const unplaced = convert(source);
+  assert.deepEqual(unplaced.version["cascade:patient"], [standIn(source, "pat-conformance-1")]);
+  assert.equal(unplaced.notes["/subject/reference"], undefined);
 });
 
 test("Observation/subject/reference to a Group: no link, reported", () => {
