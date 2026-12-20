@@ -193,12 +193,13 @@ impl Rule for Label {
 }
 
 static DATE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"^(([0-9]{3}[1-9]|[0-9]{2}[1-9]0|[0-9][1-9]00|[1-9]000)(-(0[1-9]|1[0-2])|-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00)))?)?|([0-9]{2}(0[48]|[2468][048]|[13579][26])|(0[48]|[2468][048]|[13579][26])00)-02-29(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00)))?)$")
+    Regex::new(r"^(([0-9]{3}[1-9]|[0-9]{2}[1-9]0|[0-9][1-9]00|[1-9]000)(-(0[1-9]|1[0-2])|-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-8]))(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00))?)?)?|([0-9]{2}(0[48]|[2468][048]|[13579][26])|(0[48]|[2468][048]|[13579][26])00)-02-29(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9]([.][0-9]+)?)?(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00))?)?)$")
         .expect("a regular expression")
 });
 
 /// A FHIR date or dateTime as a value typed by how precisely it was written, and whether a time
-/// written to the minute was padded to the second. A time is written in its canonical form.
+/// written to the minute was padded to the second. A time is written in its canonical form, with
+/// a zone only where one was written.
 pub(crate) fn read_date(written: &str) -> Option<(Term, bool)> {
     if !DATE.is_match(written) {
         return None;
@@ -209,7 +210,7 @@ pub(crate) fn read_date(written: &str) -> Option<(Term, bool)> {
         7 => (of("gYearMonth"), false),
         10 => (of("date"), false),
         _ => {
-            let padded = written.as_bytes()[16] != b':';
+            let padded = written.as_bytes().get(16) != Some(&b':');
             let read = if padded {
                 format!("{}:00{}", &written[..16], &written[16..])
             } else {
@@ -315,8 +316,8 @@ impl Rule for NotADate {
 }
 
 /// **instant.** A FHIR instant as an `xsd:dateTime`, its fraction and offset as written; with
-/// `form: canonical`, in its canonical form. A value that holds no time to the second is
-/// refused.
+/// `form: canonical`, in its canonical form. A time with no zone is kept as written, and no zone is
+/// invented. A value that holds no time to the second is refused.
 struct Instant {
     predicate: String,
     canonical: bool,

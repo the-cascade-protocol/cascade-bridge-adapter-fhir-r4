@@ -157,6 +157,13 @@ test("Observation/effectiveDateTime written to the minute keeps what was written
   assert.deepEqual(nodeOf(minute, "cascade:paddedDateTime")["cascade:timeAsWritten"], ["2026-04-14T08:05-04:00"]);
 });
 
+test("Observation/effectiveDateTime with a time and no offset keeps its time and day as written, with no zone invented", () => {
+  assert.deepEqual(changed("effectiveDateTime", "2025-03-04T23:30:00").version[TIME], ["2025-03-04T23:30:00^^xsd:dateTime"]);
+  const minute = changed("effectiveDateTime", "2025-03-04T09:30");
+  assert.deepEqual(minute.version[TIME], ["2025-03-04T09:30:00^^xsd:dateTime"]);
+  assert.deepEqual(nodeOf(minute, "cascade:paddedDateTime")["cascade:timeAsWritten"], ["2025-03-04T09:30"]);
+});
+
 test("Observation/effectiveDateTime that is no date is not carried, and is reported", () => {
   const impossible = changed("effectiveDateTime", "2026-02-30");
   assert.equal(impossible.version[TIME], undefined);
