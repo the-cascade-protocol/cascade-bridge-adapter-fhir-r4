@@ -1,5 +1,6 @@
 # instant: A FHIR instant as an xsd:dateTime, its fraction and offset as written; with
-# `form: canonical`, in its canonical form. A value that holds no time to the second is refused.
+# `form: canonical`, in its canonical form. A time with no zone is kept as written, and no zone is
+# invented. A value that holds no time to the second is refused.
 
 - name: an instant is an xsd:dateTime, its fraction and offset as written
   row: { path: $.meta.lastUpdated, predicate: ex:updated, rule: instant, gap: ex:notADate, on: arrival }
@@ -30,3 +31,15 @@
   given: { issued: "2019-03-05T10:20:30.327+00:00" }
   writes:
     - version ex:issued "2019-03-05T10:20:30.327Z"^^xsd:dateTime
+
+- name: a meta.lastUpdated with no zone is kept as written, and no zone is invented
+  row: { path: $.meta.lastUpdated, predicate: ex:updated, rule: instant, gap: ex:notADate, on: arrival }
+  given: { meta: { lastUpdated: "2019-03-05T23:20:30" } }
+  writes:
+    - arrival ex:updated "2019-03-05T23:20:30"^^xsd:dateTime
+
+- name: an issued with no zone is kept as written with form canonical, and no zone is invented
+  row: { path: $.issued, predicate: ex:issued, rule: instant, with: { form: canonical }, gap: ex:notADate }
+  given: { issued: "2019-03-05T23:20:30" }
+  writes:
+    - version ex:issued "2019-03-05T23:20:30"^^xsd:dateTime

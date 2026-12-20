@@ -315,17 +315,9 @@ impl Rule for NotADate {
     }
 }
 
-/// Whether a time ends in a zone: a `Z`, or an offset after the `T`.
-fn has_zone(written: &str) -> bool {
-    written.ends_with('Z')
-        || written
-            .get(11..)
-            .is_some_and(|after| after.contains(['+', '-']))
-}
-
 /// **instant.** A FHIR instant as an `xsd:dateTime`, its fraction and offset as written; with
-/// `form: canonical`, in its canonical form. A value that holds no time to the second, or no zone,
-/// is refused.
+/// `form: canonical`, in its canonical form. A time with no zone is kept as written, and no zone is
+/// invented. A value that holds no time to the second is refused.
 struct Instant {
     predicate: String,
     canonical: bool,
@@ -350,7 +342,7 @@ impl Rule for Instant {
     fn apply<'t>(&'t self, value: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         match value
             .as_str()
-            .filter(|written| written.len() > 10 && has_zone(written))
+            .filter(|written| written.len() > 10)
             .and_then(|written| Some((written, read_date(written)?)))
         {
             Some((_, (read, false))) if self.canonical => out.write(&self.predicate, read),

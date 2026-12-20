@@ -256,6 +256,11 @@ test("Observation/effectiveDateTime is the variantInterpretationDate where there
   assert.deepEqual(convert(unissued).version[DATE], ["2026-05-02^^xsd:date"]);
 });
 
+test("Observation/issued with a time and no zone is the variantInterpretationDate, its day as written", () => {
+  const zoneless = change(implicationSource, "issued", "2026-05-03T23:30:00");
+  assert.deepEqual(convert(zoneless).version[DATE], ["2026-05-03^^xsd:date"]);
+});
+
 test("Observation/effectivePeriod/start is the variantInterpretationDate where nothing else says it", () => {
   const unissued = change(change(implicationSource, "issued", undefined), "effectiveDateTime", undefined);
   const spanned = convert(change(unissued, "effectivePeriod", { start: "2026-05-01" }));

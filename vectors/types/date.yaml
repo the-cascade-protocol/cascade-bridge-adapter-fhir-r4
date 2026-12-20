@@ -66,3 +66,15 @@
   given: { onset: last spring }
   findings:
     - { at: /onset, gap: ex:notADate, holding: '"last spring"' }
+
+- name: an effectiveInstant with no zone is kept as written, and no zone is invented
+  row: { path: $.effectiveInstant, predicate: ex:effective, rule: date, gap: ex:notADate }
+  given: { effectiveInstant: "2019-03-05T23:20:30" }
+  writes:
+    - version ex:effective "2019-03-05T23:20:30"^^xsd:dateTime
+
+- name: a DocumentReference date with no zone is kept as written, and no zone is invented
+  row: { path: $.date, predicate: ex:documented, rule: date, gap: ex:notADate }
+  given: { date: "2019-03-05T23:20:30" }
+  writes:
+    - version ex:documented "2019-03-05T23:20:30"^^xsd:dateTime
