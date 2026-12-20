@@ -35,7 +35,7 @@ fhirr4:narrative a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:referenceWithoutServer a skos:Concept ;
-  skos:prefLabel "A resource references its patient relative to a server, in a document from no known server, and the reference names no one Patient the document holds, while the document holds a Patient of that id or names a server elsewhere, so it names no record, not even a stand-in patient, and nothing carries it."@en ;
+  skos:prefLabel "A resource references its patient relative to a server, in a document from no known server, and the reference names no one Patient the document holds, so it names no record and nothing carries it."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .

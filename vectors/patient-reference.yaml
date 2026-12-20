@@ -3,14 +3,11 @@
 # Patient, names one this document does not hold, or is relative to a server where FHIR gives
 # that no meaning, is refused at the reference, holding it. Where the document is from no known
 # server, `Patient/<id>` from an entry with no fullUrl names the one Patient it holds with that
-# id and no fullUrl, and where it holds no Patient of that id, the document's stand-in patient for
-# that id. An absolute Patient URL names the held Patient too where every absolute Patient
-# reference of the document names one base; that, and a document that names a server elsewhere,
-# reads the whole document, so tests/ covers it.
+# id and no fullUrl. An absolute Patient URL does so too where every absolute Patient reference
+# of the document names one base; that reads the whole document, so tests/ covers it.
 #
 # The patient's name below is the vocabulary's RecordFromDocumentNamingRule for the document
-# ni:///sha-256;document and the selector /entry/1, worked out by hand; the stand-in's is that
-# rule's for the same document and Patient/p1.
+# ni:///sha-256;document and the selector /entry/1, worked out by hand.
 
 - name: a urn:uuid the document holds one Patient under names that Patient's record
   row: { path: $.subject.reference, predicate: ex:patient, rule: patient-reference }
@@ -82,11 +79,11 @@
   writes:
     - version ex:patient <urn:uuid:2556f5dc-a9a7-8595-ace6-e37e03799b44>
 
-- name: Patient and an id, where the document holds no Patient of that id and names no server, names the stand-in patient of the document and that id
+- name: Patient and an id, where the document holds no Patient of that id and no server is named, writes nothing and is reported as without a server
   row: { path: $.subject.reference, predicate: ex:patient, rule: patient-reference }
   given: { subject: { reference: Patient/p1 } }
-  writes:
-    - version ex:patient <urn:uuid:464004db-21ce-801e-a941-27656f9c3ce8>
+  findings:
+    - { at: /subject/reference, gap: fhirr4:referenceWithoutServer, holding: '"Patient/p1"' }
 
 - name: Patient and an id, where the document holds two Patients of that id with no fullUrl, names neither
   row: { path: $.subject.reference, predicate: ex:patient, rule: patient-reference }

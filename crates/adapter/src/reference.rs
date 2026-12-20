@@ -114,18 +114,15 @@ pub(crate) fn held_without_url<'a>(ctx: &Ctx<'a>, kind: &str, id: &str) -> Optio
 }
 
 /// The servers the document's absolute references to a Patient are written after; a reference
-/// with `/Patient/` in it that is read as no Patient's refuses them all. And whether the document
-/// names a server anywhere: in an entry's `fullUrl` that is no `urn:`, or in any reference
-/// written after a scheme's `://`.
+/// with `/Patient/` in it that is read as no Patient's refuses them all.
 #[derive(Default)]
 pub(crate) struct PatientBases {
     bases: BTreeSet<String>,
     refused: bool,
-    server_named: bool,
 }
 
 impl PatientBases {
-    /// Reads every `reference` and `fullUrl` of the document.
+    /// Reads every `reference` of the document.
     pub(crate) fn read(document: &Value) -> Self {
         let mut bases = PatientBases::default();
         bases.walk(document);
@@ -138,9 +135,6 @@ impl PatientBases {
                 for (name, member) in members {
                     match member.as_str() {
                         Some(written) if name == "reference" => self.note(written),
-                        Some(url) if name == "fullUrl" => {
-                            self.server_named |= !url.starts_with("urn:");
-                        }
                         _ => self.walk(member),
                     }
                 }
@@ -151,7 +145,6 @@ impl PatientBases {
     }
 
     fn note(&mut self, written: &str) {
-        self.server_named |= written.contains("://");
         match read(written) {
             Written::Typed(Typed {
                 kind: "Patient",
@@ -176,11 +169,6 @@ impl PatientBases {
     /// Whether every absolute Patient reference of the document is written after this base.
     pub(crate) fn only(&self, base: &str) -> bool {
         !self.refused && self.bases.len() == 1 && self.bases.contains(base)
-    }
-
-    /// Whether the document names a server in a `fullUrl` or a reference.
-    pub(crate) fn server_named(&self) -> bool {
-        self.server_named
     }
 }
 
