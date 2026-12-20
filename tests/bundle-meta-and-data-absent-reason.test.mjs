@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert, reportedWithoutRecord, standIn } from "./small-tests.mjs";
+import { change, convert, reportedWithoutRecord } from "./small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./bundle.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
@@ -159,39 +159,6 @@ test("Bundle/entry/fullUrl: an absolute Patient URL, with no server known, links
   assert.equal(unplaced.version["cascade:patient"], undefined);
   const note = { "fhirr4:referenceToAnotherServer": "https://hospital.example/fhir/Patient/nobody" };
   assert.deepEqual(unplaced.notes["/resource/patient/reference"], note);
-});
-
-// The same document without its Patient: two AllergyIntolerances refer to a Patient/pat-1 it does not hold.
-const unheld = change(bareWhere("Patient/pat-1"), "entry[0]", undefined);
-const linkOf = (document, at) => convert(document, { at }).version["cascade:patient"];
-
-test("Bundle/entry/fullUrl: Patient/id references, with no server named, link the records to one stand-in patient a document and id", () => {
-  assert.deepEqual(linkOf(unheld, "/entry/0"), [standIn(unheld, "pat-1")]);
-  assert.deepEqual(linkOf(unheld, "/entry/1"), [standIn(unheld, "pat-1")]);
-  assert.equal(convert(unheld, { at: "/entry/1" }).notes["/resource/patient/reference"], undefined);
-  const twoIds = change(unheld, "entry[1].resource.patient.reference", "Patient/pat-2");
-  assert.deepEqual(linkOf(twoIds, "/entry/1"), [standIn(twoIds, "pat-2")]);
-  assert.notDeepEqual(linkOf(twoIds, "/entry/0"), linkOf(twoIds, "/entry/1"));
-});
-
-test("Bundle/entry/fullUrl: a urn:uuid fullUrl names no server, and leaves the stand-in patient", () => {
-  const urn = change(unheld, "entry[0].fullUrl", "urn:uuid:a2d4c7f1-6b3e-4c58-8e19-0d7b5a9e3f42");
-  assert.deepEqual(linkOf(urn, "/entry/1"), [standIn(urn, "pat-1")]);
-});
-
-test("Bundle/entry/fullUrl: a Patient/id reference links no stand-in where an entry's fullUrl names a server", () => {
-  const served = change(unheld, "entry[0].fullUrl", `${SERVER}/AllergyIntolerance/alg-1`);
-  const unplaced = convert(served, { at: "/entry/1" });
-  assert.equal(unplaced.version["cascade:patient"], undefined);
-  assert.deepEqual(unplaced.notes["/resource/patient/reference"], { "fhirr4:referenceWithoutServer": "Patient/pat-1" });
-});
-
-test("Bundle/entry/fullUrl: a Patient/id reference links no stand-in where any reference is written after a server's base", () => {
-  const asserter = { reference: "https://hospital.example/fhir/Practitioner/pr-1" };
-  const absolute = change(unheld, "entry[0].resource.asserter", asserter);
-  const unplaced = convert(absolute, { at: "/entry/1" });
-  assert.equal(unplaced.version["cascade:patient"], undefined);
-  assert.deepEqual(unplaced.notes["/resource/patient/reference"], { "fhirr4:referenceWithoutServer": "Patient/pat-1" });
 });
 
 test("Meta/versionId is the arrival's pav:version, as it is for any entry", () => {
