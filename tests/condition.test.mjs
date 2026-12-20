@@ -211,10 +211,9 @@ test("Condition/onsetDateTime written as an object, not a string, is not carried
   assert.equal(object.version["cascade:onsetDate"], undefined);
 });
 
-test("Condition/onsetDateTime with a time and no offset is not carried, and is reported", () => {
-  const unzoned = convert(change(source, "onsetDateTime", "2026-05-01T09:00"), { facts });
-  assert.equal(unzoned.version["cascade:onsetDate"], undefined);
-  assert.deepEqual(unzoned.notes["/onsetDateTime"], { "fhirr4:dateNotCarried": "2026-05-01T09:00" });
+test("Condition/onsetDateTime with a time and no offset is carried with no zone, as written", () => {
+  const unzoned = convert(change(source, "onsetDateTime", "2026-05-01T23:00:00"), { facts });
+  assert.deepEqual(unzoned.version["cascade:onsetDate"], ["2026-05-01T23:00:00^^xsd:dateTime"]);
 });
 
 test("Condition/onsetDateTime with an hour of 24, a minute of 61 or a second of 60 is not carried", () => {

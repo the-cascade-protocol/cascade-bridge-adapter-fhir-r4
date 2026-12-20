@@ -46,11 +46,20 @@
   findings:
     - { at: /onset, gap: ex:notADate, holding: '"2019-02-29"' }
 
-- name: a time with no zone is refused
+- name: a time with no zone is kept as written, and no zone is invented
   row: { path: $.onset, predicate: ex:onset, rule: date, gap: ex:notADate }
-  given: { onset: "2019-03-05T10:20:30" }
-  findings:
-    - { at: /onset, gap: ex:notADate, holding: '"2019-03-05T10:20:30"' }
+  given: { onset: "2019-03-05T23:20:30" }
+  writes:
+    - version ex:onset "2019-03-05T23:20:30"^^xsd:dateTime
+
+- name: a time with no zone written to the minute is padded, and a node keeps it as written
+  row: { path: $.onset, predicate: ex:onset, rule: date, gap: ex:notADate }
+  given: { onset: "2019-03-05T10:20" }
+  writes:
+    - version ex:onset "2019-03-05T10:20:00"^^xsd:dateTime
+    - version cascade:paddedDateTime version#padded-onset
+    - version#padded-onset cascade:paddedDateTimeProperty ex:onset
+    - version#padded-onset cascade:timeAsWritten "2019-03-05T10:20"
 
 - name: words are refused
   row: { path: $.onset, predicate: ex:onset, rule: date, gap: ex:notADate }
