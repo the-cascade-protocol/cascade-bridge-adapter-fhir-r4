@@ -126,7 +126,7 @@ fhirr4:statusCodeOutsideItsSystem a skos:Concept ;
   skos:broader bridge:valueNotMapped .
 
 fhirr4:allergyReactionSeverityRepeated a skos:Concept ;
-  skos:prefLabel "An allergy states a severity for more than one reaction, and an allergy has one severity: only the most severe its reactions state is carried."@en ;
+  skos:prefLabel "An allergy states a severity for a reaction that is not the one carried: an allergy has one severity, so only the most severe its reactions state is carried, and none where one is not mild, moderate or severe and no other is severe."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
