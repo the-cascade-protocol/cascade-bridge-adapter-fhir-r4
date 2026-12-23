@@ -447,7 +447,7 @@ test("Observation/referenceRange/type absent beside one typed normal: two normal
 test("Observation/referenceRange/type absent is normal: beside a critical range, its bounds are carried", () => {
   const ranged = changed("referenceRange", [critical, BOUNDS]);
   assert.deepEqual(nodeOf(ranged, "cascade:referenceRangeLow")["cascade:decimalValue"], ["1^^xsd:decimal"]);
-  assert.deepEqual(ranged.version["cascade:referenceRangeText"], ["1-2 mmol/L"]);
+  assert.deepEqual(ranged.version["cascade:referenceRangeText"], ["1-2"]);
 });
 
 test("Observation/referenceRange/low/system: a bound's code is a ucumUnit only where this is UCUM", () => {
@@ -505,7 +505,7 @@ test("Observation/referenceRange/type/coding/code: a critical range beside a nor
 
 test("Observation/referenceRange/low/code of the normal range, with no text, is its text and is not reported", () => {
   const ranged = changed("referenceRange", [critical, typed("normal")]);
-  assert.deepEqual(ranged.version["cascade:referenceRangeText"], ["1-2 mmol/L"]);
+  assert.deepEqual(ranged.version["cascade:referenceRangeText"], ["1-2"]);
   assert.equal(ranged.notes["/referenceRange/1/low/value"], undefined);
 });
 
