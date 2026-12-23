@@ -132,7 +132,7 @@ fhirr4:allergyReactionSeverityRepeated a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:labResultRangeRepeated a skos:Concept ;
-  skos:prefLabel "A lab result carries more than one reference range. Only the first range's text is carried (where it has none, its bounds as text), with the bounds of the one range typed normal if there is exactly one; this text or bound is not."@en ;
+  skos:prefLabel "A lab result carries more than one reference range. Only the one that is normal, typed normal or with no type, is carried, its text (where it has none, its bounds as text) and its bounds, and none where not exactly one is; this text or bound is not."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
