@@ -126,13 +126,13 @@ fhirr4:statusCodeOutsideItsSystem a skos:Concept ;
   skos:broader bridge:valueNotMapped .
 
 fhirr4:allergyReactionSeverityRepeated a skos:Concept ;
-  skos:prefLabel "An allergy states a severity for more than one reaction, and an allergy has one severity: only the most severe its reactions state is carried."@en ;
+  skos:prefLabel "An allergy states a severity for a reaction that is not the one carried: an allergy has one severity, so only the most severe its reactions state is carried, and none where one is not mild, moderate or severe and no other is severe."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:labResultRangeRepeated a skos:Concept ;
-  skos:prefLabel "A lab result carries more than one reference range. Only the first range's text is carried (where it has none, its bounds as text), with the bounds of the one range typed normal if there is exactly one; this text or bound is not."@en ;
+  skos:prefLabel "A lab result carries more than one reference range. Only the one that is normal, typed normal or with no type, is carried, its text (where it has none, its bounds as text) and its bounds, and none where not exactly one is; this text or bound is not."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .

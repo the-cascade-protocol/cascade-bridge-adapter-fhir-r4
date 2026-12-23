@@ -170,6 +170,27 @@ test("AllergyIntolerance/reaction/severity: a mild then a moderate reaction carr
   assert.deepEqual(swapped.notes["/reaction/1/severity"], { "fhirr4:allergyReactionSeverityRepeated": "mild" });
 });
 
+test("AllergyIntolerance/reaction/severity: a word that is not mild, moderate or severe holds back a lesser one, and is reported", () => {
+  const held = convert(change(change(source, "reaction[1].severity", "mild"), "reaction[2].severity", "life-threatening"), { facts });
+  assert.equal(held.version["cascade:allergySeverity"], undefined);
+  assert.deepEqual(held.notes["/reaction/1/severity"], { "fhirr4:allergyReactionSeverityRepeated": "mild" });
+  assert.deepEqual(held.notes["/reaction/2/severity"], { "fhirr4:allergyReactionSeverityRepeated": "life-threatening" });
+});
+
+test("AllergyIntolerance/reaction/severity: a lone word that is not mild, moderate or severe is not written, and is reported", () => {
+  for (const word of ["life-threatening", "Severe"]) {
+    const lone = convert(change(source, "reaction", [{ ...source.reaction[1], severity: word }]), { facts });
+    assert.equal(lone.version["cascade:allergySeverity"], undefined);
+    assert.deepEqual(lone.notes["/reaction/0/severity"], { "fhirr4:allergyReactionSeverityRepeated": word });
+  }
+});
+
+test("AllergyIntolerance/reaction/severity: severe is written beside a word that is not ranked, and that word is reported", () => {
+  const beside = convert(change(change(source, "reaction[1].severity", "severe"), "reaction[2].severity", "fatal"), { facts });
+  assert.deepEqual(beside.version["cascade:allergySeverity"], ["severe"]);
+  assert.deepEqual(beside.notes["/reaction/2/severity"], { "fhirr4:allergyReactionSeverityRepeated": "fatal" });
+});
+
 // Beyond the fields: what the vocabulary has no term for, reported at the place that holds it.
 
 test("AllergyIntolerance/reaction/note/authorString and AllergyIntolerance/reaction/note/time are not carried", () => {

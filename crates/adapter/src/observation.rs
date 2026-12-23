@@ -470,16 +470,17 @@ const REFERENCE_HIGH: &str = "https://ns.cascadeprotocol.org/cascade#referenceRa
 const RANGE_REPEATED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#labResultRangeRepeated";
 
-/// **reference-range.** A lab result's reference ranges.
+/// **reference-range.** A lab result's reference ranges, of which one is carried: the one that
+/// is normal where no other is, or the only range. A range is normal where its type is
+/// `normal`, or where it has no type: "If this element is not present then the normal range is
+/// assumed" (`Observation.referenceRange.type`). Of several with not exactly one normal, none is
+/// carried.
 ///
-/// - The text is the first range's text; where it has none, its bounds as the source wrote
-///   them, `low-high`, `>=low` or `<=high`, and the unit of the low bound, else of the high. A
-///   later range's text is refused at the text.
-/// - The bounds carried are those of one range: the one whose type is `normal` where no other
-///   is, or the only range. Each is a quantity node, `reference-low` and `reference-high`,
-///   and neither is written where either holds a number that is no decimal, or a comparator.
-/// - A bound of any other range is refused at its number, unless the range is the first and
-///   has no text, its bounds then being its text.
+/// - The text is the carried range's text; where it has none, its bounds as the source wrote
+///   them, `low-high`, `>=low` or `<=high`, and the unit of the low bound, else of the high.
+/// - Its bounds are quantity nodes, `reference-low` and `reference-high`, and neither is
+///   written where either holds a number that is no decimal, or a comparator.
+/// - Of any other range, the text is refused at the text and each bound at its number.
 /// - Of every bound: a number that is no decimal is refused at the number, a comparator at the
 ///   comparator, and a unit code outside UCUM at the code.
 struct ReferenceRange;
@@ -509,18 +510,19 @@ impl Rule for ReferenceRange {
 
     fn apply<'t>(&'t self, ranges: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         let ranges = items(Some(ranges));
-        let normal = |range: &Value| {
-            items(member(range, "type").and_then(|kind| member(kind, "coding")))
+        let normal = |range: &Value| match member(range, "type") {
+            None => true,
+            Some(kind) => items(member(kind, "coding"))
                 .iter()
-                .any(|coding| is(coding, RANGE_MEANING, "normal"))
+                .any(|coding| is(coding, RANGE_MEANING, "normal")),
         };
-        let normals = ranges.iter().filter(|range| normal(range)).count();
-        let typed = |range: &Value| {
-            if normal(range) {
-                normals == 1
-            } else {
-                ranges.len() == 1
-            }
+        let normals: Vec<usize> = (0..ranges.len())
+            .filter(|place| normal(&ranges[*place]))
+            .collect();
+        let carried = match (ranges.len(), normals.as_slice()) {
+            (1, _) => Some(0),
+            (_, [only]) => Some(*only),
+            _ => None,
         };
         let written = |quantity: Option<&Value>| quantity.and_then(quantity::written);
         const SIDES: [(&str, &str, &str); 2] = [
@@ -528,9 +530,9 @@ impl Rule for ReferenceRange {
             ("high", "reference-high", REFERENCE_HIGH),
         ];
 
-        if let Some(first) = ranges.first() {
-            let (low, high) = (member(first, "low"), member(first, "high"));
-            let text = member(first, "text")
+        if let Some(chosen) = carried.map(|place| &ranges[place]) {
+            let (low, high) = (member(chosen, "low"), member(chosen, "high"));
+            let text = member(chosen, "text")
                 .and_then(literal)
                 .or_else(|| quantity::bounds_as_written(low, high).map(term::text));
             if let Some(text) = text {
@@ -540,13 +542,12 @@ impl Rule for ReferenceRange {
 
         for (place, range) in ranges.iter().enumerate() {
             let at = format!("{pointer}/{place}");
-            if place > 0 {
+            let is_carried = carried == Some(place);
+            if !is_carried {
                 if let Some(text) = member(range, "text") {
                     out.refuse(RANGE_REPEATED, &format!("{at}/text"), literal(text));
                 }
             }
-            let is_typed = typed(range);
-            let bounds_are_text = place == 0 && member(range, "text").is_none();
             let bounds_read = SIDES.iter().all(|(side, _, _)| {
                 let quantity = member(range, side);
                 match written(quantity) {
@@ -560,9 +561,8 @@ impl Rule for ReferenceRange {
             });
             for (side, role, link) in SIDES {
                 if let Some(quantity) = member(range, side) {
-                    let carried = is_typed && bounds_read;
-                    let repeated = !is_typed && !bounds_are_text;
-                    write_bound(quantity, &at, (side, role, link), carried, repeated, out);
+                    let carry = is_carried && bounds_read;
+                    write_bound(quantity, &at, (side, role, link), carry, !is_carried, out);
                 }
             }
         }
