@@ -184,6 +184,13 @@ test("DocumentReference/content in either order gives one version", () => {
   assert.equal(reversed.version.id, version.id);
 });
 
+test("DocumentReference/content listing the same attachment twice is one attachment node, and no dosage merge is reported", () => {
+  const pdf = source.content[1];
+  const twice = convert(change(source, "content", [pdf, structuredClone(pdf)]), { facts });
+  assert.equal(twice.version["cascade:attachment"].length, 1);
+  for (const reported of Object.values(twice.notes)) assert.equal(Object.hasOwn(reported, "fhirr4:dosagesIdentical"), false);
+});
+
 test("DocumentReference/content/attachment/url with no data is reported at the url, with its content type", () => {
   assert.deepEqual(notes["/content/1/attachment/url"], { "fhirr4:attachmentDataNotRead": "application/pdf" });
 });

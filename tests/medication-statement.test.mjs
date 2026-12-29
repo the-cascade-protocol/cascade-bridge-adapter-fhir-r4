@@ -36,6 +36,15 @@ function doseOf(document) {
   return made.node(dosage["cascade:dosageDoseQuantity"]);
 }
 
+test("MedicationStatement/dosage in either order gives one version", () => {
+  const morning = { timing: { repeat: { frequency: 1, period: 1, periodUnit: "d" } } };
+  const twice = { timing: { repeat: { frequency: 2, period: 1, periodUnit: "d" } } };
+  const forward = convert(change(source, "dosage", [morning, twice]), { facts });
+  const backward = convert(change(source, "dosage", [twice, morning]), { facts });
+  assert.equal(forward.version["cascade:structuredDosage"].length, 2);
+  assert.equal(forward.version.id, backward.version.id);
+});
+
 test("MedicationStatement/status is workflowStatus", () => {
   assert.deepEqual(version["cascade:workflowStatus"], [source.status]);
 });
