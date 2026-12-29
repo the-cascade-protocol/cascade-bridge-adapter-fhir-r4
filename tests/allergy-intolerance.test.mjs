@@ -428,6 +428,13 @@ test("AllergyIntolerance/extension substanceExposureRisk at any other risk is re
   }
 });
 
+test("AllergyIntolerance/extension substanceExposureRisk with no substance says nothing is absent, and is reported", () => {
+  const bare = { url: EXPOSURE, extension: exposure("no-known-reaction-risk").extension.filter((part) => part.url !== "substance") };
+  const made = exposed(bare);
+  assert.deepEqual(allergenOf(made), [undefined, undefined, undefined]);
+  assert.deepEqual(made.notes["/extension/0"], { [RISK_REPORTED]: "no-known-reaction-risk" });
+});
+
 test("AllergyIntolerance/extension substanceExposureRisk beside a code, which it replaces: the code is read, the extension reported", () => {
   const made = convert(change(source, "extension", [exposure("no-known-reaction-risk")]), { facts });
   assert.equal(made.version["cascade:statedAbsent"], undefined);
