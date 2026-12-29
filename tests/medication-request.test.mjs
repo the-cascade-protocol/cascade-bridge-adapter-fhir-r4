@@ -187,12 +187,14 @@ test("MedicationRequest/dosageInstruction in either order gives one version", ()
   assert.deepEqual(forward.version["cascade:structuredDosage"], backward.version["cascade:structuredDosage"]);
 });
 
-test("MedicationRequest/dosageInstruction: no node's name holds the dosage's place", () => {
+test("MedicationRequest/dosageInstruction: a node's name is its link and a hash of what it holds, never its place", () => {
   const made = convert(source, { facts });
   const dosages = made.version["cascade:structuredDosage"];
   const doses = dosages.flatMap((dosage) => made.node(dosage)["cascade:dosageDoseQuantity"] ?? []);
-  assert.ok(doses.length > 0);
-  for (const name of [...dosages, ...doses]) assert.doesNotMatch(name, /dosage-\d/, name);
+  assert.equal(doses.length, 1);
+  const within = (name) => name.replace(`${made.version.id}#`, "");
+  for (const name of dosages) assert.match(within(name), /^structured-dosage-[A-Za-z0-9_-]{16}$/);
+  for (const name of doses) assert.match(within(name), /^structured-dosage-[A-Za-z0-9_-]{16}-dosage-dose-quantity-[A-Za-z0-9_-]{16}$/);
 });
 
 test("MedicationRequest/dosageInstruction of two dosages holding the same is one node, and the merge is reported at the second", () => {

@@ -767,7 +767,7 @@ fn write_doses(dosage: &Value, node: &str, at: &str, out: &mut Out) {
 }
 
 /// **expected-supply-duration.** A request's expected supply duration, a quantity node
-/// `expected-supply-duration`: only in one of UCUM's seven units of time, with a number, and
+/// keyed `expected-supply-duration`: only in one of UCUM's seven units of time, with a number, and
 /// with its comparator where it is one of R4's four. One that is none of these is refused at
 /// the duration, holding the value that stopped it. A comparator is also refused at the
 /// comparator, since no end can be read from a bound.

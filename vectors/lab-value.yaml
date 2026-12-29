@@ -1,6 +1,6 @@
 # lab-value: A result's value is of one of five kinds: a valueQuantity or a valueInteger is a
 # quantity, a valueRatio a ratio, a valueRange a range, each number a node of the version named
-# by its role; a valueCodeableConcept is coded, its SNOMED CT and LOINC codes as IRIs and its
+# by its link and its content; a valueCodeableConcept is coded, its SNOMED CT and LOINC codes as IRIs and its
 # text or first display as the value's text, a code in any other system refused; a valueString
 # is text.
 #
@@ -13,36 +13,36 @@
 #
 # A resource given as a string is JSON, so that a number keeps the digits it was written with.
 
-- name: a quantity is a node named value, the number as written and as a canonical decimal
+- name: a quantity is a node named by its link and content, the number as written and as a canonical decimal
   row: { rule: lab-value }
   given: '{ "valueQuantity": { "value": 5.50, "unit": "mmol/L", "system": "http://unitsofmeasure.org", "code": "mmol/L" } }'
   writes:
     - version cascade:resultValueKind cascade:QuantityResultValue
-    - version cascade:resultQuantity version#value
-    - version#value cascade:decimalValue "5.5"^^xsd:decimal
-    - version#value cascade:writtenValue "5.50"
-    - version#value cascade:ucumUnit "mmol/L"
-    - version#value cascade:unitText "mmol/L"
+    - version cascade:resultQuantity version#result-quantity-QmNLcrgBFiLoL9VK
+    - version#result-quantity-QmNLcrgBFiLoL9VK cascade:decimalValue "5.5"^^xsd:decimal
+    - version#result-quantity-QmNLcrgBFiLoL9VK cascade:writtenValue "5.50"
+    - version#result-quantity-QmNLcrgBFiLoL9VK cascade:ucumUnit "mmol/L"
+    - version#result-quantity-QmNLcrgBFiLoL9VK cascade:unitText "mmol/L"
 
 - name: one of FHIR's four comparators is carried on the node
   row: { rule: lab-value }
   given: { valueQuantity: { value: 5, comparator: "<" } }
   writes:
     - version cascade:resultValueKind cascade:QuantityResultValue
-    - version cascade:resultQuantity version#value
-    - version#value cascade:decimalValue "5"^^xsd:decimal
-    - version#value cascade:writtenValue "5"
-    - version#value cascade:quantityComparator "<"
+    - version cascade:resultQuantity version#result-quantity--OfghDq2TcFFFz4m
+    - version#result-quantity--OfghDq2TcFFFz4m cascade:decimalValue "5"^^xsd:decimal
+    - version#result-quantity--OfghDq2TcFFFz4m cascade:writtenValue "5"
+    - version#result-quantity--OfghDq2TcFFFz4m cascade:quantityComparator "<"
 
 - name: a unit code of another system is refused, and the unit's text is still carried
   row: { rule: lab-value }
   given: { valueQuantity: { value: 5, unit: tablets, system: http://example.org/units, code: tab } }
   writes:
     - version cascade:resultValueKind cascade:QuantityResultValue
-    - version cascade:resultQuantity version#value
-    - version#value cascade:decimalValue "5"^^xsd:decimal
-    - version#value cascade:writtenValue "5"
-    - version#value cascade:unitText "tablets"
+    - version cascade:resultQuantity version#result-quantity-AOOfCG8A_Nqif7ln
+    - version#result-quantity-AOOfCG8A_Nqif7ln cascade:decimalValue "5"^^xsd:decimal
+    - version#result-quantity-AOOfCG8A_Nqif7ln cascade:writtenValue "5"
+    - version#result-quantity-AOOfCG8A_Nqif7ln cascade:unitText "tablets"
   findings:
     - { at: /valueQuantity/code, gap: fhirr4:labResultUnitCodeOutsideUcum, holding: '"tab"' }
 
@@ -51,30 +51,30 @@
   given: { valueInteger: 7 }
   writes:
     - version cascade:resultValueKind cascade:QuantityResultValue
-    - version cascade:resultQuantity version#value
-    - version#value cascade:decimalValue "7"^^xsd:decimal
-    - version#value cascade:writtenValue "7"
+    - version cascade:resultQuantity version#result-quantity-q9srFkzXdsTJseCg
+    - version#result-quantity-q9srFkzXdsTJseCg cascade:decimalValue "7"^^xsd:decimal
+    - version#result-quantity-q9srFkzXdsTJseCg cascade:writtenValue "7"
 
-- name: a ratio is two nodes, named numerator and denominator
+- name: a ratio is two nodes, named by their links and content
   row: { rule: lab-value }
   given: { valueRatio: { numerator: { value: 1 }, denominator: { value: 128 } } }
   writes:
     - version cascade:resultValueKind cascade:RatioResultValue
-    - version cascade:resultRatioNumerator version#numerator
-    - version#numerator cascade:decimalValue "1"^^xsd:decimal
-    - version#numerator cascade:writtenValue "1"
-    - version cascade:resultRatioDenominator version#denominator
-    - version#denominator cascade:decimalValue "128"^^xsd:decimal
-    - version#denominator cascade:writtenValue "128"
+    - version cascade:resultRatioNumerator version#result-ratio-numerator-BJIAQetrMHNnp1Bf
+    - version#result-ratio-numerator-BJIAQetrMHNnp1Bf cascade:decimalValue "1"^^xsd:decimal
+    - version#result-ratio-numerator-BJIAQetrMHNnp1Bf cascade:writtenValue "1"
+    - version cascade:resultRatioDenominator version#result-ratio-denominator-7OF1ThzaZI_wHGO2
+    - version#result-ratio-denominator-7OF1ThzaZI_wHGO2 cascade:decimalValue "128"^^xsd:decimal
+    - version#result-ratio-denominator-7OF1ThzaZI_wHGO2 cascade:writtenValue "128"
 
 - name: a range is a node for each bound it gives
   row: { rule: lab-value }
   given: { valueRange: { low: { value: 3 } } }
   writes:
     - version cascade:resultValueKind cascade:RangeResultValue
-    - version cascade:resultValueRangeLow version#range-low
-    - version#range-low cascade:decimalValue "3"^^xsd:decimal
-    - version#range-low cascade:writtenValue "3"
+    - version cascade:resultValueRangeLow version#result-value-range-low-Xpu4SZMXIxSCviiY
+    - version#result-value-range-low-Xpu4SZMXIxSCviiY cascade:decimalValue "3"^^xsd:decimal
+    - version#result-value-range-low-Xpu4SZMXIxSCviiY cascade:writtenValue "3"
 
 - name: a coded value is its SNOMED CT and LOINC codes, and its text
   row: { rule: lab-value }
@@ -148,6 +148,6 @@
   given: '{ "valueQuantity": { "value": 6.20E3 } }'
   writes:
     - version cascade:resultValueKind cascade:QuantityResultValue
-    - version cascade:resultQuantity version#value
-    - version#value cascade:decimalValue "6200"^^xsd:decimal
-    - version#value cascade:writtenValue "6.20E3"
+    - version cascade:resultQuantity version#result-quantity-xb3MOuHmU0iRJ5bC
+    - version#result-quantity-xb3MOuHmU0iRJ5bC cascade:decimalValue "6200"^^xsd:decimal
+    - version#result-quantity-xb3MOuHmU0iRJ5bC cascade:writtenValue "6.20E3"

@@ -14,8 +14,8 @@ mod values;
 
 use cascade_convert::rules::{items, member};
 use cascade_convert::{
-    record_name, Adapter, CodeSystems, Finding, Held, Index, Merged, Record, Release, Scheme, Source,
-    Table,
+    record_name, Adapter, CodeSystems, Finding, Held, Index, Merged, Record, Release, Scheme,
+    Source, Table,
 };
 use schema::JsonSchema;
 use serde_json::Value;
