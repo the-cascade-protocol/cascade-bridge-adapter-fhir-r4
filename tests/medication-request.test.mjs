@@ -217,6 +217,32 @@ test("MedicationRequest/dosageInstruction of two dosages that differ in one valu
   assert.equal(Object.values(made.notes).some((note) => "fhirr4:dosagesIdentical" in note), false);
 });
 
+test("MedicationRequest/dosageInstruction that differ in any one value carried are never merged", () => {
+  const SNOMED_ROUTE = { coding: [{ system: SNOMED, code: "26643006" }] };
+  const bounds = { start: "2026-03-01", end: "2026-04-01" };
+  const full = { ...MORNING, route: SNOMED_ROUTE, timing: { repeat: { ...MORNING.timing.repeat, boundsPeriod: bounds } } };
+  const variants = {
+    route: { ...full, route: { coding: [{ system: SNOMED, code: "47625008" }] } },
+    "dose value": { ...full, doseAndRate: [{ doseQuantity: { value: 3, unit: "tablet" } }] },
+    "dose unit": { ...full, doseAndRate: [{ doseQuantity: { value: 1, unit: "capsule" } }] },
+    "bounds end": { ...full, timing: { repeat: { ...full.timing.repeat, boundsPeriod: { ...bounds, end: "2026-05-01" } } } },
+    "period unit": { ...full, timing: { repeat: { ...full.timing.repeat, periodUnit: "wk", boundsPeriod: bounds } } },
+  };
+  for (const [name, other] of Object.entries(variants)) {
+    const made = convert(textless([full, other]), { facts });
+    assert.equal(made.version["cascade:structuredDosage"].length, 2, name);
+    assert.equal(Object.values(made.notes).some((note) => "fhirr4:dosagesIdentical" in note), false, name);
+  }
+});
+
+test("MedicationRequest/dosageInstruction that differ only in a later dosage's text are merged, and both are reported", () => {
+  const later = change(textless([MORNING, MORNING]), "dosageInstruction[1].text", "As directed");
+  const made = convert(later, { facts });
+  assert.equal(made.version["cascade:structuredDosage"].length, 1);
+  assert.deepEqual(made.notes["/dosageInstruction/1"], { "fhirr4:dosagesIdentical": undefined });
+  assert.deepEqual(made.notes["/dosageInstruction/1/text"], { "fhirr4:medicationDosageRepeated": "As directed" });
+});
+
 test("MedicationRequest/dispenseRequest/validityPeriod/start is dispenseRequestValidityPeriodStart", () => {
   assert.deepEqual(version["cascade:dispenseRequestValidityPeriodStart"], ["2026-03-02^^xsd:date"]);
 });
