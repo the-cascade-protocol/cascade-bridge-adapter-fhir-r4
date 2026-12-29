@@ -2,7 +2,6 @@ MedicationRequest/category	9
 MedicationRequest/dispenseRequest/dispenseInterval	9
 MedicationRequest/dispenseRequest/initialFill	9
 MedicationRequest/dispenseRequest/performer	6
-MedicationRequest/dispenseRequest/quantity	7
 MedicationRequest/dosageInstruction/additionalInstruction/coding/display	out: a coding's display repeats what its code names
 MedicationRequest/dosageInstruction/method/coding/display	out: a coding's display repeats what its code names
 MedicationRequest/dosageInstruction/route/coding/display	out: a coding's display repeats what its code names
