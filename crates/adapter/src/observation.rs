@@ -1,7 +1,7 @@
 //! Which kind an Observation is, and what its result holds.
 
 use crate::rules::said;
-use crate::values::{write_coding, CodingTo};
+use crate::values::{is_absence, write_coding, CodingTo};
 use crate::{codings, is, quantity, COMPARATORS, LOINC, SNOMED};
 use cascade_convert::rules::{as_text, items, member, read_decimal};
 use cascade_convert::term;
@@ -486,6 +486,10 @@ const RANGE_NOT_A_LIST: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#labResultReferenceRangeNotAList";
 const RANGE_CODING_NOT_CARRIED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#referenceRangeCodingNotCarried";
+const RANGE_NOT_CARRIED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#referenceRangeNotCarried";
+const BOUND_WITHOUT_NUMBER: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#referenceRangeBoundWithoutNumber";
 const CODING_NOT_CARRIED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#codingNotCarried";
 const ABSENT_REASON_NOT_CARRIED: &str =
@@ -527,6 +531,12 @@ const AGES: Sides = [("low", "age-low", AGE_LOW), ("high", "age-high", AGE_HIGH)
 ///   holding it: that system says what a range is, not whom it is for.
 /// - A coding in a system that says why a value is absent, or with no system or no code, is refused
 ///   at the code, as an allergy's is.
+/// - A range whose stated `type`, `appliesTo` concept or `age` yields nothing (every coding of the
+///   type or concept refused and no text; an age bound that is refused) is refused whole, no node,
+///   and reported once at the range: written without it, it would read as the normal range for
+///   everyone, which the source did not state. A type or concept with one coding carried, or with
+///   text, is not refused for its other codings: those are reported at their code.
+/// - A bound with a unit, system or code and no number is reported at the bound.
 ///
 /// A `referenceRange` that is not a list is refused at the `referenceRange`, holding nothing.
 struct ReferenceRange;
@@ -578,10 +588,14 @@ impl Rule for ReferenceRange {
         for (place, range) in ranges.iter().enumerate() {
             let at = format!("{pointer}/{place}");
             let node = format!("{RANGE_KEY}{at}");
+            if !qualifiers_carried(range, ctx) {
+                out.refuse(RANGE_NOT_CARRIED, &at, None);
+                continue;
+            }
             let (low, high) = (member(range, "low"), member(range, "high"));
             let text = said(member(range, "text"))
                 .and_then(literal)
-                .or_else(|| quantity::bounds_as_written(low, high).map(term::text));
+                .or_else(|| quantity::bounds_as_written_unqualified(low, high).map(term::text));
             let mut wrote = text.is_some();
             if let Some(text) = text {
                 out.write_on(Subject::Node(node.clone()), RANGE_TEXT, text);
@@ -603,16 +617,7 @@ impl Rule for ReferenceRange {
 /// neither. Whether a bound is written, and what is refused of it, is [`write_bound`]'s. Whether
 /// anything was written.
 fn write_bounds(holder: &Value, at: &str, node: &str, sides: Sides, out: &mut Out) -> bool {
-    let bounds_read = sides.iter().all(|(side, _, _)| {
-        let quantity = member(holder, side);
-        match quantity.and_then(quantity::written) {
-            Some(number) => {
-                read_decimal(&number).is_some()
-                    && quantity.is_none_or(|quantity| member(quantity, "comparator").is_none())
-            }
-            None => true,
-        }
-    });
+    let bounds_read = bounds_carried(holder, sides);
     let mut wrote = false;
     for (side, key, link) in sides {
         if let Some(quantity) = member(holder, side) {
@@ -621,6 +626,71 @@ fn write_bounds(holder: &Value, at: &str, node: &str, sides: Sides, out: &mut Ou
         }
     }
     wrote
+}
+
+/// Whether neither bound of `holder` is refused: a number that is no decimal, or a comparator.
+fn bounds_carried(holder: &Value, sides: Sides) -> bool {
+    sides.iter().all(|(side, _, _)| {
+        let quantity = member(holder, side);
+        match quantity.and_then(quantity::written) {
+            Some(number) => {
+                read_decimal(&number).is_some()
+                    && quantity.is_none_or(|quantity| member(quantity, "comparator").is_none())
+            }
+            None => true,
+        }
+    })
+}
+
+/// Whether a range's stated type, each stated `appliesTo` concept and stated age can be carried: a
+/// range for which one cannot is refused whole.
+fn qualifiers_carried(range: &Value, ctx: &Ctx) -> bool {
+    let concept_carried = |concept: &Value, typing: bool| {
+        let codings = items(member(concept, "coding"));
+        let stated = said(member(concept, "text")).is_some()
+            || codings.iter().any(|coding| {
+                member(coding, "system").is_some() || member(coding, "code").is_some()
+            });
+        !stated
+            || said(member(concept, "text")).and_then(literal).is_some()
+            || codings
+                .iter()
+                .any(|coding| coding_carried(coding, typing, ctx))
+    };
+    if member(range, "type").is_some_and(|kind| !concept_carried(kind, true)) {
+        return false;
+    }
+    if items(member(range, "appliesTo"))
+        .iter()
+        .any(|concept| !concept_carried(concept, false))
+    {
+        return false;
+    }
+    member(range, "age").is_none_or(|age| {
+        let stated = AGES
+            .iter()
+            .any(|(side, _, _)| member(age, side).and_then(quantity::written).is_some());
+        !stated || bounds_carried(age, AGES)
+    })
+}
+
+/// Whether [`write_range_coding`] writes this coding.
+fn coding_carried(coding: &Value, typing: bool, ctx: &Ctx) -> bool {
+    let system = member(coding, "system")
+        .and_then(Value::as_str)
+        .and_then(|system| ctx.codes.read(system));
+    let code = member(coding, "code").and_then(as_text);
+    let code = code
+        .as_deref()
+        .map(str::trim)
+        .filter(|code| !code.is_empty());
+    let (Some(system), Some(code)) = (system, code) else {
+        return false;
+    };
+    if is_absence(&system) {
+        return false;
+    }
+    system != RANGE_MEANING || (typing && ctx.codes.is_listed(RANGE_MEANING_CODES, code))
 }
 
 /// One bound of a reference range or of its age: its node under the range where the bounds are
@@ -639,6 +709,9 @@ fn write_bound(
     let unit_code = member(quantity, "code");
     let ucum = quantity::ucum(quantity);
     let mut wrote = false;
+    if number.is_none() && !is_blank(quantity) {
+        out.refuse(BOUND_WITHOUT_NUMBER, at, None);
+    }
     if let (true, None, Some(number), Some(decimal)) = (carried, comparator, &number, &decimal) {
         let name = format!("{range}-{key}");
         out.write_on(
@@ -664,6 +737,13 @@ fn write_bound(
         );
     }
     wrote
+}
+
+/// Whether a bound holds no unit, system, code or comparator at all: it stated nothing.
+fn is_blank(quantity: &Value) -> bool {
+    ["unit", "system", "code", "comparator"]
+        .iter()
+        .all(|name| said(member(quantity, name)).is_none())
 }
 
 /// A coding of a reference range, written on the range's node: as a code IRI under `iri` where its

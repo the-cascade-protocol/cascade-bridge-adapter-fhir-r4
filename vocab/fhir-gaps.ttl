@@ -171,7 +171,19 @@ fhirr4:labResultReferenceRangeNotAList a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:referenceRangeCodingNotCarried a skos:Concept ;
-  skos:prefLabel "A coding of a lab result's reference range is in HL7's referencerange-meaning and is not carried: as a type, its code is none the system defines (it has no code for a critical range); as an applies-to, the system says what a range is and not whom it is for."@en ;
+  skos:prefLabel "A coding of a lab result's reference range is in HL7's referencerange-meaning and is not carried: as a type, its code is none the system defines (it has no code for a critical range); as an applies-to, the system says what a range is and not whom it is for. Where the range holds no other type or population, the range is refused whole (referenceRangeNotCarried); this gap stands where another coding of the same type or population is carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:valueNotMapped ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:referenceRangeNotCarried a skos:Concept ;
+  skos:prefLabel "A reference range of a lab result is refused whole, no node written: it states a type, a population (appliesTo) or an age that cannot be carried (a type code none the system defines, a coding with no system or no code, an appliesTo coding in referencerange-meaning, a comparator or a number that is no decimal on an age bound). Written without it, the range would read as the normal range for everyone, which the source did not state."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:valueNotMapped ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:referenceRangeBoundWithoutNumber a skos:Concept ;
+  skos:prefLabel "A bound of a lab result's reference range, or of the age of one, states a unit, system or code and no number, so nothing of it is carried: a bound is a typed number."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:valueNotMapped ;
   sh:resultSeverity sh:Warning .
