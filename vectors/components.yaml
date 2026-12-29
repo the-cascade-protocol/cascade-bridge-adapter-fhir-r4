@@ -1,0 +1,99 @@
+# components: Each component of an Observation is a node of its version, linked by
+# cascade:component and named by what it holds: its code (testName, and testCode or
+# testCodeInOtherSystem), its value of one of the five kinds, its interpretation flags, why its
+# value is absent and its reference ranges, each written on the component's node as the
+# Observation's are. Nothing is inherited from the Observation. Two components that say the same
+# in every value are one node. A component that gives nothing carried is no node. A `component`
+# that is no list is refused at the `component`.
+
+- name: a component holds its code, its value and its flag on its own node
+  row: { path: $.component, rule: components }
+  given:
+    component:
+      - code: { coding: [{ system: http://loinc.org, code: 8480-6, display: Systolic blood pressure }] }
+        valueQuantity: { value: 128, unit: mmHg, system: http://unitsofmeasure.org, code: "mm[Hg]" }
+        interpretation: [{ coding: [{ system: http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation, code: H }] }]
+  writes:
+    - version cascade:component version#component-H-3NM7ArWZ33l-fi
+    - version#component-H-3NM7ArWZ33l-fi cascade:resultInterpretationCode <https://ns.cascadeprotocol.org/codes/observationinterpretation/H>
+    - version#component-H-3NM7ArWZ33l-fi cascade:resultQuantity version#component-H-3NM7ArWZ33l-fi-result-quantity-8Parq3PRDMGZn6HH
+    - version#component-H-3NM7ArWZ33l-fi cascade:resultValueKind cascade:QuantityResultValue
+    - version#component-H-3NM7ArWZ33l-fi cascade:testCode <http://loinc.org/rdf/8480-6>
+    - version#component-H-3NM7ArWZ33l-fi cascade:testName "Systolic blood pressure"
+    - version#component-H-3NM7ArWZ33l-fi-result-quantity-8Parq3PRDMGZn6HH cascade:decimalValue "128"^^xsd:decimal
+    - version#component-H-3NM7ArWZ33l-fi-result-quantity-8Parq3PRDMGZn6HH cascade:ucumUnit "mm[Hg]"
+    - version#component-H-3NM7ArWZ33l-fi-result-quantity-8Parq3PRDMGZn6HH cascade:unitText "mmHg"
+    - version#component-H-3NM7ArWZ33l-fi-result-quantity-8Parq3PRDMGZn6HH cascade:writtenValue "128"
+
+- name: two components that say the same are one node
+  row: { path: $.component, rule: components }
+  given:
+    component:
+      - { code: { text: Fasting }, valueInteger: 8 }
+      - { code: { text: Fasting }, valueInteger: 8 }
+  writes:
+    - version cascade:component version#component-WFCTQfExOO25gXHu
+    - version#component-WFCTQfExOO25gXHu cascade:resultQuantity version#component-WFCTQfExOO25gXHu-result-quantity-lh6gZNnMvTSyrc2F
+    - version#component-WFCTQfExOO25gXHu cascade:resultValueKind cascade:QuantityResultValue
+    - version#component-WFCTQfExOO25gXHu cascade:testName "Fasting"
+    - version#component-WFCTQfExOO25gXHu-result-quantity-lh6gZNnMvTSyrc2F cascade:decimalValue "8"^^xsd:decimal
+    - version#component-WFCTQfExOO25gXHu-result-quantity-lh6gZNnMvTSyrc2F cascade:writtenValue "8"
+
+- name: a component's reason for having no value is a node of the component
+  row: { path: $.component, rule: components }
+  given:
+    component:
+      - { code: { text: Mean }, dataAbsentReason: { coding: [{ system: http://terminology.hl7.org/CodeSystem/data-absent-reason, code: not-performed }] } }
+  writes:
+    - version cascade:component version#component-i7PXTK4Px51QjBIa
+    - version#component-i7PXTK4Px51QjBIa cascade:testName "Mean"
+    - version#component-i7PXTK4Px51QjBIa cascade:valueAbsentForReason version#component-i7PXTK4Px51QjBIa-absent-resultValueKind
+    - version#component-i7PXTK4Px51QjBIa-absent-resultValueKind cascade:absentReasonCode <https://ns.cascadeprotocol.org/codes/data-absent-reason/not-performed>
+    - version#component-i7PXTK4Px51QjBIa-absent-resultValueKind cascade:absentValueProperty cascade:resultValueKind
+
+- name: a component's reason beside a value, or in another system, is refused at its coding
+  row: { path: $.component, rule: components }
+  given:
+    component:
+      - code: { text: Mean }
+        valueInteger: 90
+        dataAbsentReason: { coding: [{ system: http://terminology.hl7.org/CodeSystem/data-absent-reason, code: unknown }, { system: http://example.org/reasons, code: x }] }
+  writes:
+    - version cascade:component version#component-MnwZQALWd6qhqnKU
+    - version#component-MnwZQALWd6qhqnKU cascade:resultQuantity version#component-MnwZQALWd6qhqnKU-result-quantity-DzcPRfekBnf1SysV
+    - version#component-MnwZQALWd6qhqnKU cascade:resultValueKind cascade:QuantityResultValue
+    - version#component-MnwZQALWd6qhqnKU cascade:testName "Mean"
+    - version#component-MnwZQALWd6qhqnKU-result-quantity-DzcPRfekBnf1SysV cascade:decimalValue "90"^^xsd:decimal
+    - version#component-MnwZQALWd6qhqnKU-result-quantity-DzcPRfekBnf1SysV cascade:writtenValue "90"
+  findings:
+    - { at: /component/0/dataAbsentReason/coding/0, gap: fhirr4:absentReasonNotCarried, holding: '"unknown"' }
+    - { at: /component/0/dataAbsentReason/coding/1, gap: fhirr4:absentReasonNotCarried, holding: '"x"' }
+
+- name: a component's reference range is a node of the component
+  row: { path: $.component, rule: components }
+  given:
+    component:
+      - code: { text: Systolic }
+        valueInteger: 128
+        referenceRange: [{ text: Below 120 }]
+  writes:
+    - version cascade:component version#component-XFy19hay1oTYfzKy
+    - version#component-XFy19hay1oTYfzKy cascade:referenceRange version#component-XFy19hay1oTYfzKy-reference-range-9diQ1bjfeJRGtIj-
+    - version#component-XFy19hay1oTYfzKy cascade:resultQuantity version#component-XFy19hay1oTYfzKy-result-quantity-7OF1ThzaZI_wHGO2
+    - version#component-XFy19hay1oTYfzKy cascade:resultValueKind cascade:QuantityResultValue
+    - version#component-XFy19hay1oTYfzKy cascade:testName "Systolic"
+    - version#component-XFy19hay1oTYfzKy-reference-range-9diQ1bjfeJRGtIj- cascade:referenceRangeText "Below 120"
+    - version#component-XFy19hay1oTYfzKy-result-quantity-7OF1ThzaZI_wHGO2 cascade:decimalValue "128"^^xsd:decimal
+    - version#component-XFy19hay1oTYfzKy-result-quantity-7OF1ThzaZI_wHGO2 cascade:writtenValue "128"
+
+- name: a component that gives nothing carried is no node
+  row: { path: $.component, rule: components }
+  given: { component: [{ code: { coding: [{ system: http://loinc.org }] } }, {}] }
+  findings:
+    - { at: /component/0/code/coding/0/system, gap: fhirr4:codingNotCarried, holding: '"http://loinc.org"' }
+
+- name: a component that is no list is refused at the component
+  row: { path: $.component, rule: components }
+  given: { component: { code: { text: Fasting } } }
+  findings:
+    - { at: /component, gap: fhirr4:observationComponentNotAList }

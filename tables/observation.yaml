@@ -1,0 +1,6 @@
+kind: Observation
+from: { type: Observation, when: observation }
+becomes: cascade:Observation
+told_by: [category/coding/system, category/coding/code]
+
+rows: []

@@ -21,6 +21,7 @@ MedicationRequest/dosageInstruction/2/doseAndRate/0/doseQuantity fhirr4:doseAndR
 MedicationRequest/dosageInstruction/2/doseAndRate/1/doseQuantity fhirr4:doseAndRateNotCarried	out: two untyped doseAndRate entries that state the dose differently carry neither (cascade-vocabulary#831)
 MedicationRequest/dosageInstruction/3/doseAndRate/1/doseQuantity fhirr4:doseAndRateNotCarried	out: an untyped doseAndRate entry states a dose where a typed one does, the typed one is carried and the untyped dose is not, its rate is (cascade-vocabulary#831)
 Observation fhirr4:observationNotLabResult	9
+Observation/hasMember/2/reference fhirr4:observationMemberNotNamed	9
 Observation/issued fhirr4:issuedNotCarried	out: the vocabulary has no date term for a variant finding (cascade-vocabulary#833)
 Observation/performer/1/reference fhirr4:performerCarriedOnlyAsOneOrganizationRecord	6
 Observation/referenceRange/1/type/coding/0/code fhirr4:referenceRangeCodingNotCarried	out: HL7 defines no critical code in referencerange-meaning; the range keeps its v3 LL type and only the critical coding is lost (cascade-vocabulary#845)

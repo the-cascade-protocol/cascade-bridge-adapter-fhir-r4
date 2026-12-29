@@ -342,6 +342,12 @@ test("Observation/valueCodeableConcept/coding/system: only SNOMED CT and LOINC c
   assert.deepEqual(other.notes["/valueCodeableConcept/coding/0/code"], { "fhirr4:labResultValueCode": "POS" });
 });
 
+test("Observation/valueCodeableConcept/coding/code of blanks is no code, and one written with spaces around it is the code", () => {
+  const blank = withValue("valueCodeableConcept", { coding: [{ system: SNOMED, code: " " }, { system: SNOMED, code: " 10828004 " }] });
+  assert.deepEqual(blank.version["cascade:resultValueCode"], ["http://snomed.info/id/10828004"]);
+  assert.deepEqual(blank.notes["/valueCodeableConcept/coding/0/code"], { "fhirr4:labResultValueCode": " " });
+});
+
 test("Observation/valueCodeableConcept/coding/code makes the result a coded result", () => {
   const answer = withValue("valueCodeableConcept", CODED);
   assert.deepEqual(answer.version["cascade:resultValueKind"], ["cascade:CodedResultValue"]);

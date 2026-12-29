@@ -208,8 +208,8 @@ impl Rule for NarrativeText {
 
 /// **report-result.** The record of the Observation a report's result names, as
 /// [`reference::record`] names it. An Observation the document holds is named only where it is
-/// a record: never a panel, a vital sign or another Observation that is none. Any other result
-/// names none and is refused at the reference, holding it.
+/// a record: a lab result, an observation or a variant, never an Observation that is none. Any
+/// other result names none and is refused at the reference, holding it.
 struct ReportResult {
     predicate: String,
     gap: String,

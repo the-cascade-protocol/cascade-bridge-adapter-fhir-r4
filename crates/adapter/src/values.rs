@@ -231,17 +231,23 @@ impl Rule for Label {
     }
 
     fn apply<'t>(&'t self, value: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        let label = member(value, "text").or_else(|| {
-            items(member(value, "coding"))
-                .iter()
-                .find_map(|coding| member(coding, "display"))
-        });
-        if let Some(label) = label.filter(|label| label.as_str() != Some("")) {
-            if let Some(label) = literal(label) {
-                out.write(&self.predicate, label);
-            }
+        if let Some(label) = label(value) {
+            out.write(&self.predicate, label);
         }
     }
+}
+
+/// A CodeableConcept's text, else the display of its first coding that has one, where it is not
+/// empty.
+pub(crate) fn label(concept: &Value) -> Option<Term> {
+    let label = member(concept, "text").or_else(|| {
+        items(member(concept, "coding"))
+            .iter()
+            .find_map(|coding| member(coding, "display"))
+    });
+    label
+        .filter(|label| label.as_str() != Some(""))
+        .and_then(literal)
 }
 
 static DATE: LazyLock<Regex> = LazyLock::new(|| {
@@ -465,7 +471,7 @@ impl Rule for Instant {
 /// `other`, a code in a system that is not written as an IRI is refused at its code. With
 /// `reasons: as-codes`, a coding that says why a value is absent is read as any other; with
 /// `reasons` a gap, it is refused at its code under that gap.
-struct Coding {
+pub(crate) struct Coding {
     predicate: String,
     iris: Option<Vec<String>>,
     other: Option<String>,
@@ -490,14 +496,35 @@ impl Coding {
             gap: row.gap()?,
         }))
     }
-}
 
-impl Rule for Coding {
-    fn reads(&self) -> Reads<'_> {
-        Reads::Members(&["system", "code"])
+    /// A coding rule of a code that is written on a node of the version, by the same reading as
+    /// the row's: a coding that says why a value is absent is read as any other code. `iris`
+    /// are the systems written as IRIs; with no `other`, a code of any other system is refused.
+    pub(crate) fn of(predicate: &str, iris: &[&str], other: Option<&str>, gap: &str) -> Coding {
+        Coding {
+            predicate: predicate.to_owned(),
+            iris: Some(iris.iter().map(|system| (*system).to_owned()).collect()),
+            other: other.map(str::to_owned),
+            reasons_are_codes: true,
+            reasons_refused: None,
+            gap: gap.to_owned(),
+        }
     }
 
-    fn apply<'t>(&'t self, value: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+    /// Reads a coding, writing its code on `on`, or where that is none, where the row writes.
+    /// Whether it wrote a code.
+    pub(crate) fn write_on<'t>(
+        &'t self,
+        value: &Value,
+        pointer: &str,
+        on: Option<&Subject>,
+        ctx: &Ctx,
+        out: &mut Out<'_, 't>,
+    ) -> bool {
+        let put = |out: &mut Out<'_, 't>, predicate: &'t str, object: Term| match on {
+            Some(subject) => out.write_on(subject.clone(), predicate, object),
+            None => out.write(predicate, object),
+        };
         let system = member(value, "system");
         let code = member(value, "code");
         let (read, code_read) = read_coding(value, ctx);
@@ -507,28 +534,36 @@ impl Rule for Coding {
                     let code = member(value, "code").and_then(literal);
                     out.refuse(gap, &format!("{pointer}/code"), code);
                 }
-                return;
+                return false;
             }
             let as_iri = self
                 .iris
                 .as_ref()
                 .is_none_or(|systems| systems.contains(system));
-            match (
+            return match (
                 ctx.codes.code_iri(system, code).filter(|_| as_iri),
                 &self.other,
             ) {
-                (Some(code), _) => out.write(&self.predicate, term::iri(code)),
-                (None, Some(other)) => out.write(other, term::typed(code.clone(), system.clone())),
-                (None, None) => out.refuse(
-                    &self.gap,
-                    &format!("{pointer}/code"),
-                    member(value, "code").and_then(literal),
-                ),
-            }
-            return;
+                (Some(code), _) => {
+                    put(out, &self.predicate, term::iri(code));
+                    true
+                }
+                (None, Some(other)) => {
+                    put(out, other, term::typed(code.clone(), system.clone()));
+                    true
+                }
+                (None, None) => {
+                    out.refuse(
+                        &self.gap,
+                        &format!("{pointer}/code"),
+                        member(value, "code").and_then(literal),
+                    );
+                    false
+                }
+            };
         }
         if system.is_none() && code.is_none() {
-            return;
+            return false;
         }
         if system.is_none() || (read.is_some() && code.is_some()) {
             out.refuse(
@@ -550,6 +585,17 @@ impl Rule for Coding {
                 );
             }
         }
+        false
+    }
+}
+
+impl Rule for Coding {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&["system", "code"])
+    }
+
+    fn apply<'t>(&'t self, value: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        self.write_on(value, pointer, None, ctx, out);
     }
 }
 

@@ -338,6 +338,7 @@ test("Observation/component/valueCodeableConcept/coding of another system, or a 
   const other = pressureWith({ code: SYSTOLIC.code, valueCodeableConcept: { coding: [{ system: "http://example.org/p", code: "sit" }, { system: SNOMED, code: " " }] } });
   assert.equal(componentsOf(other)[0]["cascade:resultValueCode"], undefined);
   assert.deepEqual(notesOf(other)["/component/0/valueCodeableConcept/coding/0/code"], { [VALUE_CODE_REFUSED]: "sit" });
+  assert.deepEqual(notesOf(other)["/component/0/valueCodeableConcept/coding/1/code"], { [VALUE_CODE_REFUSED]: " " });
 });
 
 test("Observation/component/valueString, valueInteger, valueRange and valueRatio are the component's value of their kind", () => {
@@ -359,7 +360,7 @@ test("Observation/component/valueQuantity that is no number is text, reported at
   assert.deepEqual(systolic["cascade:resultValueKind"], ["cascade:TextResultValue"]);
   assert.deepEqual(systolic["cascade:resultUnitText"], ["mmHg"]);
   assert.equal(systolic["cascade:resultQuantity"], undefined);
-  assert.deepEqual(notesOf(huge)["/component/0/valueQuantity/value"], { [NUMBER_REFUSED]: "10000000000000000000000000" });
+  assert.deepEqual(notesOf(huge)["/component/0/valueQuantity/value"], { [NUMBER_REFUSED]: "1e+25" });
 });
 
 test("Observation/component/valueQuantity of a unit outside UCUM keeps the unit as text, and reports the code at the component", () => {
