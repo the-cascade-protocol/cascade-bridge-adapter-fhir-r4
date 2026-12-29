@@ -104,6 +104,14 @@ impl FhirR4 {
             observation::VITAL_SIGNS,
             Scheme::read(read(VITAL_SIGNS)?, &format!("{GAPS}vitalSigns"))?.notations(),
         );
+        codes.list(
+            observation::RANGE_MEANING_CODES,
+            Scheme::read(
+                read(CODE_SYSTEMS)?,
+                &format!("{GAPS}referenceRangeMeaningCodes"),
+            )?
+            .notations(),
+        );
         codes.map(
             genomics::ACMG,
             Scheme::read(read(ACMG)?, &format!("{GAPS}acmgClassifications"))?.exact_matches(),

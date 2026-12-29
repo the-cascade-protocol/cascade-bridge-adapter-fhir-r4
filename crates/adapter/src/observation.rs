@@ -1,5 +1,7 @@
 //! Which kind an Observation is, and what its result holds.
 
+use crate::rules::said;
+use crate::values::{write_coding, CodingTo};
 use crate::{codings, is, quantity, COMPARATORS, LOINC, SNOMED};
 use cascade_convert::rules::{as_text, items, member, read_decimal};
 use cascade_convert::term;
@@ -464,25 +466,69 @@ fn write_numbers(numbers: &[Number], refused: bool, pointer: &str, out: &mut Out
 }
 
 const RANGE_MEANING: &str = "http://terminology.hl7.org/CodeSystem/referencerange-meaning";
+/// The name of the list of the codes of `referencerange-meaning` a coding may carry.
+pub(crate) const RANGE_MEANING_CODES: &str = "referencerange-meaning";
+const REFERENCE_RANGE: &str = "https://ns.cascadeprotocol.org/cascade#referenceRange";
 const RANGE_TEXT: &str = "https://ns.cascadeprotocol.org/cascade#referenceRangeText";
 const REFERENCE_LOW: &str = "https://ns.cascadeprotocol.org/cascade#referenceRangeLow";
 const REFERENCE_HIGH: &str = "https://ns.cascadeprotocol.org/cascade#referenceRangeHigh";
-const RANGE_REPEATED: &str =
-    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#labResultRangeRepeated";
+const AGE_LOW: &str = "https://ns.cascadeprotocol.org/cascade#referenceRangeAgeLow";
+const AGE_HIGH: &str = "https://ns.cascadeprotocol.org/cascade#referenceRangeAgeHigh";
+const TYPE_CODE: &str = "https://ns.cascadeprotocol.org/cascade#referenceRangeTypeCode";
+const TYPE_CODE_OTHER: &str =
+    "https://ns.cascadeprotocol.org/cascade#referenceRangeTypeCodeInOtherSystem";
+const TYPE_TEXT: &str = "https://ns.cascadeprotocol.org/cascade#referenceRangeTypeText";
+const APPLIES_CODE: &str = "https://ns.cascadeprotocol.org/cascade#referenceRangeAppliesToCode";
+const APPLIES_CODE_OTHER: &str =
+    "https://ns.cascadeprotocol.org/cascade#referenceRangeAppliesToCodeInOtherSystem";
+const APPLIES_TEXT: &str = "https://ns.cascadeprotocol.org/cascade#referenceRangeAppliesToText";
+const RANGE_NOT_A_LIST: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#labResultReferenceRangeNotAList";
+const RANGE_CODING_NOT_CARRIED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#referenceRangeCodingNotCarried";
+const CODING_NOT_CARRIED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#codingNotCarried";
+const ABSENT_REASON_NOT_CARRIED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#absentReasonNotCarried";
+/// What starts the key of a range's node; the rest is the range's place in its record.
+const RANGE_KEY: &str = "reference-range:";
 
-/// **reference-range.** A lab result's reference ranges, of which one is carried: the one that
-/// is normal where no other is, or the only range. A range is normal where its type is
-/// `normal`, or where it has no type: "If this element is not present then the normal range is
-/// assumed" (`Observation.referenceRange.type`). Of several with not exactly one normal, none is
-/// carried.
+/// A range's bounds as FHIR names them (`low`, `high`), the key of each bound's node and the
+/// link that carries it.
+type Sides = [(&'static str, &'static str, &'static str); 2];
+const BOUNDS: Sides = [
+    ("low", "low", REFERENCE_LOW),
+    ("high", "high", REFERENCE_HIGH),
+];
+const AGES: Sides = [("low", "age-low", AGE_LOW), ("high", "age-high", AGE_HIGH)];
+
+/// **reference-range.** Every reference range of a lab result is a node of the version, linked
+/// by `cascade:referenceRange` and keyed by its place in the record (the converter names it by
+/// what it holds). Ranges that hold the same in every value are one node, and the merge is not
+/// reported. The row rule, which range is the result's own, is the vocabulary's: none is picked.
 ///
-/// - The text is the carried range's text; where it has none, its bounds as the source wrote
-///   them, `low-high`, `>=low` or `<=high`, and the unit of the low bound, else of the high.
-/// - Its bounds are quantity nodes, `reference-low` and `reference-high`, and neither is
-///   written where either holds a number that is no decimal, or a comparator.
-/// - Of any other range, the text is refused at the text and each bound at its number.
-/// - Of every bound: a number that is no decimal is refused at the number, a comparator at the
-///   comparator, and a unit code outside UCUM at the code.
+/// - Its text is the node's `referenceRangeText`; where it has none, its bounds as the source
+///   wrote them, `low-high`, `>=low` or `<=high`, and the unit of the low bound, else of the high.
+/// - Its `low` and `high` are quantity nodes under it, `referenceRangeLow` and `referenceRangeHigh`;
+///   its `age` is the same, `referenceRangeAgeLow` and `referenceRangeAgeHigh`. A bound is a
+///   SimpleQuantity: a number that is no decimal is refused at the number, a comparator at the
+///   comparator, a unit code outside UCUM at the code. Neither of the two bounds of a range or of
+///   an age is written where either holds a number that is no decimal, or a comparator: one
+///   bound alone would say a range is open that the source closed.
+/// - Each coding of its `type` is a `referenceRangeTypeCode` IRI where its system has an IRI form,
+///   else a `referenceRangeTypeCodeInOtherSystem` literal typed by its system, the source's own
+///   code in its own system. A coding of `referencerange-meaning` whose code HL7 does not define
+///   is refused at the code, holding it. The text of `type` is the `referenceRangeTypeText`.
+///   A range with no `type` has no type term, and one whose `type` is text only has the text
+///   alone: nothing here reads either as normal.
+/// - Each coding of each `appliesTo` is a `referenceRangeAppliesToCode` IRI or a
+///   `referenceRangeAppliesToCodeInOtherSystem` literal, and each text of one is a
+///   `referenceRangeAppliesToText`. A coding in `referencerange-meaning` is refused at the code,
+///   holding it: that system says what a range is, not whom it is for.
+/// - A coding in a system that says why a value is absent, or with no system or no code, is refused
+///   at the code, as an allergy's is.
+///
+/// A `referenceRange` that is not a list is refused at the `referenceRange`, holding nothing.
 struct ReferenceRange;
 
 impl ReferenceRange {
@@ -498,118 +544,207 @@ impl Rule for ReferenceRange {
             "low/unit",
             "low/system",
             "low/code",
+            "low/comparator",
             "high/value",
             "high/unit",
             "high/system",
             "high/code",
+            "high/comparator",
             "type/coding/system",
             "type/coding/code",
+            "type/text",
+            "appliesTo/coding/system",
+            "appliesTo/coding/code",
+            "appliesTo/text",
+            "age/low/value",
+            "age/low/unit",
+            "age/low/system",
+            "age/low/code",
+            "age/low/comparator",
+            "age/high/value",
+            "age/high/unit",
+            "age/high/system",
+            "age/high/code",
+            "age/high/comparator",
             "text",
         ])
     }
 
-    fn apply<'t>(&'t self, ranges: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        let ranges = items(Some(ranges));
-        let normal = |range: &Value| match member(range, "type") {
-            None => true,
-            Some(kind) => items(member(kind, "coding"))
-                .iter()
-                .any(|coding| is(coding, RANGE_MEANING, "normal")),
+    fn apply<'t>(&'t self, ranges: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let Some(ranges) = ranges.as_array() else {
+            out.refuse(RANGE_NOT_A_LIST, pointer, None);
+            return;
         };
-        let normals: Vec<usize> = (0..ranges.len())
-            .filter(|place| normal(&ranges[*place]))
-            .collect();
-        let carried = match (ranges.len(), normals.as_slice()) {
-            (1, _) => Some(0),
-            (_, [only]) => Some(*only),
-            _ => None,
-        };
-        let written = |quantity: Option<&Value>| quantity.and_then(quantity::written);
-        const SIDES: [(&str, &str, &str); 2] = [
-            ("low", "reference-low", REFERENCE_LOW),
-            ("high", "reference-high", REFERENCE_HIGH),
-        ];
-
-        if let Some(chosen) = carried.map(|place| &ranges[place]) {
-            let (low, high) = (member(chosen, "low"), member(chosen, "high"));
-            let text = member(chosen, "text")
-                .and_then(literal)
-                .or_else(|| quantity::bounds_as_written(low, high).map(term::text));
-            if let Some(text) = text {
-                out.write(RANGE_TEXT, text);
-            }
-        }
-
         for (place, range) in ranges.iter().enumerate() {
             let at = format!("{pointer}/{place}");
-            let is_carried = carried == Some(place);
-            if !is_carried {
-                if let Some(text) = member(range, "text") {
-                    out.refuse(RANGE_REPEATED, &format!("{at}/text"), literal(text));
-                }
+            let node = format!("{RANGE_KEY}{at}");
+            let (low, high) = (member(range, "low"), member(range, "high"));
+            let text = said(member(range, "text"))
+                .and_then(literal)
+                .or_else(|| quantity::bounds_as_written(low, high).map(term::text));
+            let mut wrote = text.is_some();
+            if let Some(text) = text {
+                out.write_on(Subject::Node(node.clone()), RANGE_TEXT, text);
             }
-            let bounds_read = SIDES.iter().all(|(side, _, _)| {
-                let quantity = member(range, side);
-                match written(quantity) {
-                    Some(number) => {
-                        read_decimal(&number).is_some()
-                            && quantity
-                                .is_none_or(|quantity| member(quantity, "comparator").is_none())
-                    }
-                    None => true,
-                }
-            });
-            for (side, role, link) in SIDES {
-                if let Some(quantity) = member(range, side) {
-                    let carry = is_carried && bounds_read;
-                    write_bound(quantity, &at, (side, role, link), carry, !is_carried, out);
-                }
+            wrote |= write_bounds(range, &at, &node, BOUNDS, out);
+            if let Some(age) = member(range, "age") {
+                wrote |= write_bounds(age, &format!("{at}/age"), &node, AGES, out);
+            }
+            wrote |= write_type(range, &at, &node, ctx, out);
+            wrote |= write_applies_to(range, &at, &node, ctx, out);
+            if wrote {
+                out.write_on(Subject::Version, REFERENCE_RANGE, Object::Node(node));
             }
         }
     }
 }
 
-/// One bound of a reference range: its node where the range's bounds are carried, and what is
-/// refused of it where it stands. `repeated` says the range is one whose bounds are not read.
+/// The two bounds of a range, or of its age: each a quantity node under the range, both or
+/// neither. Whether a bound is written, and what is refused of it, is [`write_bound`]'s. Whether
+/// anything was written.
+fn write_bounds(holder: &Value, at: &str, node: &str, sides: Sides, out: &mut Out) -> bool {
+    let bounds_read = sides.iter().all(|(side, _, _)| {
+        let quantity = member(holder, side);
+        match quantity.and_then(quantity::written) {
+            Some(number) => {
+                read_decimal(&number).is_some()
+                    && quantity.is_none_or(|quantity| member(quantity, "comparator").is_none())
+            }
+            None => true,
+        }
+    });
+    let mut wrote = false;
+    for (side, key, link) in sides {
+        if let Some(quantity) = member(holder, side) {
+            let at = format!("{at}/{side}");
+            wrote |= write_bound(quantity, &at, node, (key, link), bounds_read, out);
+        }
+    }
+    wrote
+}
+
+/// One bound of a reference range or of its age: its node under the range where the bounds are
+/// read, and what is refused of it where it stands. Whether the node was written.
 fn write_bound(
     quantity: &Value,
     at: &str,
-    (side, role, link): (&str, &'static str, &'static str),
+    range: &str,
+    (key, link): (&str, &'static str),
     carried: bool,
-    repeated: bool,
     out: &mut Out,
-) {
+) -> bool {
     let number = quantity::written(quantity);
     let decimal = number.as_deref().and_then(read_decimal);
     let comparator = member(quantity, "comparator");
     let unit_code = member(quantity, "code");
     let ucum = quantity::ucum(quantity);
-    if let Some(number) = number.as_deref().filter(|_| repeated) {
-        let held = Some(term::text(number));
-        out.refuse(RANGE_REPEATED, &format!("{at}/{side}/value"), held);
-    }
+    let mut wrote = false;
     if let (true, None, Some(number), Some(decimal)) = (carried, comparator, &number, &decimal) {
-        out.write_on(Subject::Version, link, Object::Node(role.to_owned()));
-        quantity::write(role, quantity, number, decimal, None, out);
+        let name = format!("{range}-{key}");
+        out.write_on(
+            Subject::Node(range.to_owned()),
+            link,
+            Object::Node(name.clone()),
+        );
+        quantity::write(&name, quantity, number, decimal, None, out);
+        wrote = true;
     }
     if let (Some(number), None) = (&number, &decimal) {
         let held = Some(term::text(number.as_str()));
-        out.refuse(NUMBER_REFUSED, &format!("{at}/{side}/value"), held);
+        out.refuse(NUMBER_REFUSED, &format!("{at}/value"), held);
     }
     if let (Some(code), None) = (unit_code, ucum) {
-        out.refuse(
-            UNIT_OUTSIDE_UCUM,
-            &format!("{at}/{side}/code"),
-            literal(code),
-        );
+        out.refuse(UNIT_OUTSIDE_UCUM, &format!("{at}/code"), literal(code));
     }
     if let Some(comparator) = comparator {
         out.refuse(
             BOUND_WITH_COMPARATOR,
-            &format!("{at}/{side}/comparator"),
+            &format!("{at}/comparator"),
             literal(comparator),
         );
     }
+    wrote
+}
+
+/// A coding of a reference range, written on the range's node: as a code IRI under `iri` where its
+/// system has an IRI form, else a literal under `other`. A coding of `referencerange-meaning` is
+/// written only for a type (`typing`) and only for a code HL7 defines: it is refused at the code
+/// otherwise. Whether a code was written.
+fn write_range_coding(
+    coding: &Value,
+    at: &str,
+    node: &str,
+    (iri, other): (&'static str, &'static str),
+    typing: bool,
+    ctx: &Ctx,
+    out: &mut Out,
+) -> bool {
+    let in_meaning = member(coding, "system")
+        .and_then(as_text)
+        .and_then(|system| ctx.codes.read(&system))
+        .is_some_and(|system| system == RANGE_MEANING);
+    let code = member(coding, "code").and_then(as_text);
+    let code = code
+        .as_deref()
+        .map(str::trim)
+        .filter(|code| !code.is_empty());
+    if let (true, Some(code)) = (in_meaning, code) {
+        if !typing || !ctx.codes.is_listed(RANGE_MEANING_CODES, code) {
+            let held = member(coding, "code").and_then(literal);
+            out.refuse(RANGE_CODING_NOT_CARRIED, &format!("{at}/code"), held);
+            return false;
+        }
+    }
+    write_coding(
+        coding,
+        at,
+        &CodingTo {
+            iri,
+            other,
+            only: None,
+            gap: CODING_NOT_CARRIED,
+            absent: Some(ABSENT_REASON_NOT_CARRIED),
+        },
+        &|| Subject::Node(node.to_owned()),
+        ctx,
+        out,
+    )
+}
+
+/// A range's `type`: each coding, and its text. Whether anything was written.
+fn write_type(range: &Value, at: &str, node: &str, ctx: &Ctx, out: &mut Out) -> bool {
+    let Some(kind) = member(range, "type") else {
+        return false;
+    };
+    let mut wrote = false;
+    for (place, coding) in items(member(kind, "coding")).iter().enumerate() {
+        let at = format!("{at}/type/coding/{place}");
+        let to = (TYPE_CODE, TYPE_CODE_OTHER);
+        wrote |= write_range_coding(coding, &at, node, to, true, ctx, out);
+    }
+    if let Some(text) = said(member(kind, "text")).and_then(literal) {
+        out.write_on(Subject::Node(node.to_owned()), TYPE_TEXT, text);
+        wrote = true;
+    }
+    wrote
+}
+
+/// A range's `appliesTo`: each coding of each concept, and each concept's text. Whether anything
+/// was written.
+fn write_applies_to(range: &Value, at: &str, node: &str, ctx: &Ctx, out: &mut Out) -> bool {
+    let mut wrote = false;
+    for (place, concept) in items(member(range, "appliesTo")).iter().enumerate() {
+        for (nth, coding) in items(member(concept, "coding")).iter().enumerate() {
+            let at = format!("{at}/appliesTo/{place}/coding/{nth}");
+            let to = (APPLIES_CODE, APPLIES_CODE_OTHER);
+            wrote |= write_range_coding(coding, &at, node, to, false, ctx, out);
+        }
+        if let Some(text) = said(member(concept, "text")).and_then(literal) {
+            out.write_on(Subject::Node(node.to_owned()), APPLIES_TEXT, text);
+            wrote = true;
+        }
+    }
+    wrote
 }
 
 const VALUES: [&str; 11] = [

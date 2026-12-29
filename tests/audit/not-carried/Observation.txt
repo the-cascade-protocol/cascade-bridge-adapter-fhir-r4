@@ -9,8 +9,6 @@ Observation/encounter	5
 Observation/hasMember	8
 Observation/issued	out: the vocabulary has no date term for a variant finding (cascade-vocabulary#833)
 Observation/method	none
-Observation/referenceRange/age	3
-Observation/referenceRange/appliesTo	3
 Observation/specimen	9
 Observation/status	8
 Observation/subject	8

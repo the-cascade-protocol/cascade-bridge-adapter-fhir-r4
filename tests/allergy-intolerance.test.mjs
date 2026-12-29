@@ -467,6 +467,18 @@ test("AllergyIntolerance/reaction/manifestation/coding/display is reactionManife
   assert.deepEqual(reactionSaying(texted), [[["Welts"], undefined]]);
 });
 
+test("AllergyIntolerance/reaction/manifestation/coding/display of a coding that says why a value is absent is no manifestation text, and is refused with the coding", () => {
+  for (const [system, code] of ABSENCE) {
+    const coding = [{ system, code, display: "Unknown" }];
+    const bare = convert(change(source, "reaction", [{ manifestation: [{ coding }] }]), { facts });
+    assert.deepEqual(reactionSaying(bare), [[undefined, undefined]], system);
+    assert.deepEqual(bare.notes["/reaction/0/manifestation/0/coding/0/code"], { [ABSENT]: code }, system);
+    const second = [...coding, { system: OTHER, code: "9", display: "Hives" }];
+    const beside = convert(change(source, "reaction", [{ manifestation: [{ coding: second }] }]), { facts });
+    assert.deepEqual(reactionSaying(beside), [[["Hives"], undefined]], system);
+  }
+});
+
 test("AllergyIntolerance/reaction: an allergy that says none is known has no reaction, and its reactions are reported together", () => {
   const none = convert(change(saying([{ system: SNOMED, code: "716186003" }], undefined), "reaction", [{ manifestation: [{ text: "Rash" }] }, { manifestation: [{ text: "Itching" }] }]), { facts });
   assert.deepEqual(none.version["cascade:noneKnownCode"], ["http://snomed.info/id/716186003"]);

@@ -164,25 +164,31 @@ fhirr4:allergyReactionSeverityOutsideItsValueSet a skos:Concept ;
   skos:broader bridge:valueNotMapped ;
   sh:resultSeverity sh:Warning .
 
-fhirr4:labResultRangeRepeated a skos:Concept ;
-  skos:prefLabel "A lab result carries more than one reference range. Only the one that is normal, typed normal or with no type, is carried, its text (where it has none, its bounds as text) and its bounds, and none where not exactly one is; this text or bound is not."@en ;
+fhirr4:labResultReferenceRangeNotAList a skos:Concept ;
+  skos:prefLabel "A lab result's referenceRange is not a list, which FHIR's element is (0..*), so none of it is carried."@en ;
   skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:carriedWithLoss ;
+  skos:broader bridge:valueNotMapped ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:referenceRangeCodingNotCarried a skos:Concept ;
+  skos:prefLabel "A coding of a lab result's reference range is in HL7's referencerange-meaning and is not carried: as a type, its code is none the system defines (it has no code for a critical range); as an applies-to, the system says what a range is and not whom it is for."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:valueNotMapped ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:labResultUnitCodeOutsideUcum a skos:Concept ;
-  skos:prefLabel "A number of a lab result carries a unit code in a system other than UCUM, which is not carried as a UCUM unit; its unit text is."@en ;
+  skos:prefLabel "A number of a lab result, or a bound of its reference range or of the age of a reference range, carries a unit code in a system other than UCUM, which is not carried as a UCUM unit; its unit text is."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:labResultBoundWithComparator a skos:Concept ;
-  skos:prefLabel "A bound of a lab result's reference range or range value carries a comparator, which FHIR's SimpleQuantity forbids (sqty-1), so the bound is not carried as a number, and a reference range holding it types neither bound."@en ;
+  skos:prefLabel "A bound of a lab result's reference range, of the age of a reference range, or of a range value carries a comparator, which FHIR's SimpleQuantity forbids (sqty-1), so the bound is not carried as a number, and a range or an age holding it types neither bound."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:labResultNumberRefused a skos:Concept ;
-  skos:prefLabel "A number of a lab result is not in FHIR's decimal form, lies beyond twenty digits of the point, carries a comparator other than R4's four, or is a bound carrying a comparator, so it is not carried as a typed number: its value is carried as text, and a reference range holding it types neither bound."@en ;
+  skos:prefLabel "A number of a lab result is not in FHIR's decimal form, lies beyond twenty digits of the point, carries a comparator other than R4's four, or is a bound carrying a comparator, so it is not carried as a typed number: a result's value is carried as text, and a reference range, or the age of one, holding it types neither bound."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
@@ -310,7 +316,7 @@ fhirr4:userSelectedNotCarried a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:codingNotCarried a skos:Concept ;
-  skos:prefLabel "A coding of a lab result's test, a medication's drug or a dosage's route, timing code or as-needed reason, a condition, a procedure, a prescription's or a procedure's reason, a report's code or category or a note's type states no system, a system that is no absolute URI or holds a character an IRI may not, or no code, or a code of blanks, so its code is not carried; nor is a code of a report's conclusion in a system with no stem for its IRIs, nor a coding of an allergy's code or a reaction's manifestation that states no system or no code."@en ;
+  skos:prefLabel "A coding of a lab result's test, a medication's drug or a dosage's route, timing code or as-needed reason, a condition, a procedure, a prescription's or a procedure's reason, a report's code or category or a note's type states no system, a system that is no absolute URI or holds a character an IRI may not, or no code, or a code of blanks, so its code is not carried; nor is a code of a report's conclusion in a system with no stem for its IRIs, nor a coding of an allergy's code, a reaction's manifestation, or a lab result's reference range type or applies-to that states no system or no code."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -344,7 +350,7 @@ fhirr4:doseQuantityNotCarried a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:doseUnitCodeOutsideUcum a skos:Concept ;
-  skos:prefLabel "A dose quantity, or the quantity a MedicationDispense supplies, carries a unit code in a system other than UCUM, or in none, which is not carried as a UCUM unit; its unit text is."@en ;
+  skos:prefLabel "A dose quantity, the quantity a MedicationDispense supplies, or the dose of an Immunization, carries a unit code in a system other than UCUM, or in none, which is not carried as a UCUM unit; its unit text is."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -374,6 +380,12 @@ fhirr4:dispenseDaysSupplyNotCarried a skos:Concept ;
 
 fhirr4:medicationDispenseQuantityNotCarried a skos:Concept ;
   skos:prefLabel "A MedicationDispense's quantity is not carried at all, its number, unit and code with it: its number is absent, in no decimal form or outside the range a decimal is carried in, or it states a comparator, which FHIR's SimpleQuantity forbids."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:valueNotMapped ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:vaccinationDoseQuantityNotCarried a skos:Concept ;
+  skos:prefLabel "An Immunization's dose quantity is not carried at all, its number, unit and code with it: its number is absent, in no decimal form or outside the range a decimal is carried in, or it states a comparator, which FHIR's SimpleQuantity forbids."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:valueNotMapped ;
   sh:resultSeverity sh:Warning .

@@ -130,20 +130,58 @@ test("An immunization's site coding is reported as not carried, holding its code
   assert.deepEqual(coded.notes["/site/coding/0/code"], { "fhirr4:vaccinationSiteCodingNotCarried": "368208006" });
 });
 
-test("Immunization/doseQuantity is vaccineDoseQuantityText: its value, then its unit", () => {
-  assert.deepEqual(version["cascade:vaccineDoseQuantityText"], ["0.5 mL"]);
+const DOSE = "cascade:vaccineDoseQuantity";
+const NOT_CARRIED = "fhirr4:vaccinationDoseQuantityNotCarried";
+const OUTSIDE_UCUM = "fhirr4:doseUnitCodeOutsideUcum";
+const doseOf = (made) => made.node(made.version[DOSE]);
+
+test("Immunization/doseQuantity is the vaccineDoseQuantity node: the number as written and as a decimal, its UCUM unit and its text", () => {
+  const dose = doseOf(convert(source, { facts }));
+  assert.equal(version["cascade:vaccineDoseQuantityText"], undefined);
+  assert.equal(version[DOSE].length, 1);
+  assert.deepEqual([dose["cascade:decimalValue"], dose["cascade:writtenValue"], dose["cascade:ucumUnit"], dose["cascade:unitText"]], [["0.5^^xsd:decimal"], ["0.5"], ["mL"], ["mL"]]);
+  assert.equal(dose["cascade:quantityComparator"], undefined);
 });
 
-test("Quantity/value is the amount of an Immunization's vaccineDoseQuantityText, alone where it has no unit", () => {
-  const unitless = convert(change(source, "doseQuantity", { value: 2 }));
-  assert.deepEqual(unitless.version["cascade:vaccineDoseQuantityText"], ["2"]);
+test("Immunization/doseQuantity/system: a unit code is a ucumUnit only where the system is UCUM's, else it is reported at the code", () => {
+  const other = convert(change(source, "doseQuantity.system", "http://example.org/units"), { facts });
+  const dose = doseOf(other);
+  assert.equal(dose["cascade:ucumUnit"], undefined);
+  assert.deepEqual(dose["cascade:unitText"], ["mL"]);
+  assert.deepEqual(other.notes["/doseQuantity/code"], { [OUTSIDE_UCUM]: "mL" });
+  const unsaid = doseOf(convert(change(source, "doseQuantity.system", undefined), { facts }));
+  assert.equal(unsaid["cascade:ucumUnit"], undefined);
 });
 
-test("Quantity/unit follows the value in an Immunization's vaccineDoseQuantityText; with no value, not carried", () => {
-  const milligrams = convert(change(source, "doseQuantity", { value: 5, unit: "mg" }));
-  assert.deepEqual(milligrams.version["cascade:vaccineDoseQuantityText"], ["5 mg"]);
-  const valueless = convert(change(source, "doseQuantity", { unit: "mL" }));
-  assert.equal(valueless.version["cascade:vaccineDoseQuantityText"], undefined);
+test("Immunization/doseQuantity/value alone is a node with no unit, written as the source wrote it", () => {
+  const dose = doseOf(convert(change(source, "doseQuantity", { value: 2.0 }), { facts }));
+  assert.deepEqual([dose["cascade:decimalValue"], dose["cascade:writtenValue"]], [["2^^xsd:decimal"], ["2"]]);
+  assert.equal(dose["cascade:unitText"], undefined);
+  assert.equal(dose["cascade:ucumUnit"], undefined);
+});
+
+test("Immunization/doseQuantity with a comparator is no dose: it is reported at the quantity, holding the comparator", () => {
+  const bounded = convert(change(source, "doseQuantity.comparator", ">"), { facts });
+  assert.equal(bounded.version[DOSE], undefined);
+  assert.deepEqual(bounded.notes["/doseQuantity"], { [NOT_CARRIED]: ">" });
+});
+
+test("Immunization/doseQuantity with no number, or none that is a decimal, is no dose: it is reported at the quantity", () => {
+  const valueless = convert(change(source, "doseQuantity", { unit: "mL" }), { facts });
+  assert.equal(valueless.version[DOSE], undefined);
+  assert.deepEqual(valueless.notes["/doseQuantity"], { [NOT_CARRIED]: "mL" });
+  const nonsense = convert(change(source, "doseQuantity.value", "half"), { facts });
+  assert.equal(nonsense.version[DOSE], undefined);
+  assert.deepEqual(nonsense.notes["/doseQuantity"], { [NOT_CARRIED]: "half" });
+  const huge = convert(change(source, "doseQuantity.value", 1e25), { facts });
+  assert.equal(huge.version[DOSE], undefined);
+  assert.deepEqual(huge.notes["/doseQuantity"], { [NOT_CARRIED]: "1e+25" });
+});
+
+test("Immunization/doseQuantity that holds nothing writes nothing and reports nothing", () => {
+  const empty = convert(change(source, "doseQuantity", {}), { facts });
+  assert.equal(empty.version[DOSE], undefined);
+  assert.equal(empty.notes["/doseQuantity"], undefined);
 });
 
 test("Immunization/note/text is addedNoteText, for every note", () => {

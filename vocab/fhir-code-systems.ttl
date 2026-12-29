@@ -188,3 +188,26 @@ fhirr4:absentReasonCodes a skos:ConceptScheme ;
 <https://ns.cascadeprotocol.org/codes/nullflavor/NAVU> skos:inScheme fhirr4:absentReasonCodes .
 <https://ns.cascadeprotocol.org/codes/nullflavor/QS> skos:inScheme fhirr4:absentReasonCodes .
 <https://ns.cascadeprotocol.org/codes/nullflavor/TRC> skos:inScheme fhirr4:absentReasonCodes .
+
+fhirr4:codeSystemReferenceRangeMeaning a skos:Concept ;
+  skos:inScheme fhirr4:codeSystems ;
+  skos:prefLabel "FHIR reference range meaning"@en ;
+  cascade:codingSystemUri "http://terminology.hl7.org/CodeSystem/referencerange-meaning"^^xsd:anyURI ;
+  void:uriSpace "https://ns.cascadeprotocol.org/codes/referencerange-meaning/" ;
+  dct:source <https://terminology.hl7.org/CodeSystem-referencerange-meaning.html> .
+
+fhirr4:referenceRangeMeaningCodes a skos:ConceptScheme ;
+  skos:prefLabel "The codes of HL7 Terminology's referencerange-meaning CodeSystem 1.0.1 that a coding may carry: its eleven concepts that are not abstract. Its headings type and endocrine are no code."@en ;
+  dct:source <https://terminology.hl7.org/CodeSystem-referencerange-meaning.json> .
+
+<https://ns.cascadeprotocol.org/codes/referencerange-meaning/normal> skos:inScheme fhirr4:referenceRangeMeaningCodes ; skos:notation "normal" .
+<https://ns.cascadeprotocol.org/codes/referencerange-meaning/recommended> skos:inScheme fhirr4:referenceRangeMeaningCodes ; skos:notation "recommended" .
+<https://ns.cascadeprotocol.org/codes/referencerange-meaning/treatment> skos:inScheme fhirr4:referenceRangeMeaningCodes ; skos:notation "treatment" .
+<https://ns.cascadeprotocol.org/codes/referencerange-meaning/therapeutic> skos:inScheme fhirr4:referenceRangeMeaningCodes ; skos:notation "therapeutic" .
+<https://ns.cascadeprotocol.org/codes/referencerange-meaning/pre> skos:inScheme fhirr4:referenceRangeMeaningCodes ; skos:notation "pre" .
+<https://ns.cascadeprotocol.org/codes/referencerange-meaning/post> skos:inScheme fhirr4:referenceRangeMeaningCodes ; skos:notation "post" .
+<https://ns.cascadeprotocol.org/codes/referencerange-meaning/pre-puberty> skos:inScheme fhirr4:referenceRangeMeaningCodes ; skos:notation "pre-puberty" .
+<https://ns.cascadeprotocol.org/codes/referencerange-meaning/follicular> skos:inScheme fhirr4:referenceRangeMeaningCodes ; skos:notation "follicular" .
+<https://ns.cascadeprotocol.org/codes/referencerange-meaning/midcycle> skos:inScheme fhirr4:referenceRangeMeaningCodes ; skos:notation "midcycle" .
+<https://ns.cascadeprotocol.org/codes/referencerange-meaning/luteal> skos:inScheme fhirr4:referenceRangeMeaningCodes ; skos:notation "luteal" .
+<https://ns.cascadeprotocol.org/codes/referencerange-meaning/postmenopausal> skos:inScheme fhirr4:referenceRangeMeaningCodes ; skos:notation "postmenopausal" .

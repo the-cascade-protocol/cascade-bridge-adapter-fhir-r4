@@ -18,7 +18,6 @@ const DATA_ABSENT_REASON_EXTENSION: &str =
 
 pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
-        "amount-and-unit" => AmountAndUnit::make,
         "iri-in-systems" => IriInSystems::make,
         "coding-not-carried" => CodingNotCarried::make,
         "label" => Label::make,
@@ -131,37 +130,6 @@ fn code_text(coding: &Value) -> String {
         .and_then(as_text)
         .map(|code| code.trim().to_owned())
         .unwrap_or_default()
-}
-
-/// **amount-and-unit.** A Quantity as text: its value, then a space and its unit where it has
-/// one. One with no value writes nothing.
-struct AmountAndUnit {
-    predicate: String,
-}
-
-impl AmountAndUnit {
-    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        Ok(Box::new(AmountAndUnit {
-            predicate: row.predicate()?,
-        }))
-    }
-}
-
-impl Rule for AmountAndUnit {
-    fn reads(&self) -> Reads<'_> {
-        Reads::Members(&["value", "unit"])
-    }
-
-    fn apply<'t>(&'t self, value: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        let Some(amount) = member(value, "value").and_then(as_text) else {
-            return;
-        };
-        let text = match member(value, "unit").and_then(as_text) {
-            Some(unit) => format!("{amount} {unit}"),
-            None => amount,
-        };
-        out.write(&self.predicate, term::text(text));
-    }
 }
 
 /// **iri-in-systems.** A coding in one of the row's `systems`, written exactly, as its code's

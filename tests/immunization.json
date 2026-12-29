@@ -24,6 +24,6 @@
     "coding": [{ "display": "Intramuscular route" }],
     "text": "Into the muscle"
   },
-  "doseQuantity": { "value": 0.5, "unit": "mL" },
+  "doseQuantity": { "value": 0.5, "unit": "mL", "system": "http://unitsofmeasure.org", "code": "mL" },
   "note": [{ "text": "Given with the left hand." }, { "text": "Mild soreness later." }]
 }

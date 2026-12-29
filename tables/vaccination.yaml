@@ -13,7 +13,8 @@ rows:
   - { path: $._recorded, predicate: cascade:recordedDate, rule: absent-reason, with: { beside: recorded } }
   - { path: $.status, predicate: cascade:workflowStatus, rule: text }
   - { path: $.lotNumber, predicate: cascade:vaccineLotNumber, rule: text }
-  - { path: $.doseQuantity, predicate: cascade:vaccineDoseQuantityText, rule: amount-and-unit }
+  - { path: $.doseQuantity, predicate: cascade:vaccineDoseQuantity, rule: dispensed-quantity,
+      with: { node: vaccine-dose-quantity }, gap: fhirr4:vaccinationDoseQuantityNotCarried }
   - { path: $.route, predicate: cascade:vaccinationRouteText, rule: label }
   - { path: "$.route.coding[*]", rule: coding-not-carried, gap: fhirr4:vaccinationRouteCodingNotCarried }
   - { path: $.site, predicate: cascade:vaccinationBodySiteText, rule: label }
