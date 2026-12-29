@@ -316,10 +316,54 @@ test("A variant's record is a GeneticVariantFinding, a diagnostic implication's 
   assert.deepEqual(implication.record["rdf:type"], ["cascade:VariantInterpretation"]);
 });
 
-test("An Observation coded 69548-6 whose value is not Present is no variant and no lab result", () => {
-  const absent = change(variantSource, "valueCodeableConcept.coding[0].code", "LA9634-2");
-  assert.throws(() => convert(absent, { facts }), /made no record/);
-  assert.throws(() => reportedWithoutRecord(change(absent, "valueCodeableConcept", undefined)), /made a record/);
+const PRESENCE = "cascade:variantPresenceCode";
+const PRESENCE_REPORTED = "fhirr4:variantPresenceNotCarried";
+const answer = (code, system = LOINC) => ({ system, code });
+const answered = (...coding) => variantWith("valueCodeableConcept", { coding });
+
+test("Observation/valueCodeableConcept of a variant: each of LOINC's four answers is its variantPresenceCode, and Absent is statedAbsent", () => {
+  for (const code of ["LA9633-4", "LA9634-2", "LA18198-4", "LA11884-6"]) {
+    const made = answered(answer(code));
+    assert.deepEqual(made.record["rdf:type"], ["cascade:GeneticVariantFinding"], code);
+    assert.deepEqual(made.version[PRESENCE], [`http://loinc.org/rdf/${code}`], code);
+    assert.deepEqual(made.version["cascade:statedAbsent"], code === "LA9634-2" ? ["true^^xsd:boolean"] : undefined, code);
+    assert.deepEqual(made.version[DNA], variant.version[DNA], code);
+  }
+});
+
+test("A variant with no value is a record with no presence, and is not stated absent", () => {
+  const unvalued = variantWith("valueCodeableConcept", undefined);
+  assert.deepEqual(unvalued.record["rdf:type"], ["cascade:GeneticVariantFinding"]);
+  assert.equal(unvalued.version[PRESENCE], undefined);
+  assert.equal(unvalued.version["cascade:statedAbsent"], undefined);
+});
+
+test("A variant's value in another system, or no answer of presence, writes no presence, and is reported", () => {
+  for (const coding of [answer("260415000", "http://snomed.info/sct"), answer("LA6576-8")]) {
+    const other = answered(coding);
+    assert.equal(other.version[PRESENCE], undefined, coding.code);
+    assert.deepEqual(other.notes["/valueCodeableConcept/coding/0/code"], { [PRESENCE_REPORTED]: coding.code });
+  }
+  const beside = answered(answer("LA9633-4"), answer("2667000", "http://snomed.info/sct"));
+  assert.deepEqual(beside.version[PRESENCE], ["http://loinc.org/rdf/LA9633-4"]);
+  assert.deepEqual(beside.notes["/valueCodeableConcept/coding/1/code"], { [PRESENCE_REPORTED]: "2667000" });
+});
+
+test("A variant's value of two different answers states no presence, and both are reported", () => {
+  const two = answered(answer("LA9633-4"), answer("LA9634-2"));
+  assert.equal(two.version[PRESENCE], undefined);
+  assert.equal(two.version["cascade:statedAbsent"], undefined);
+  assert.deepEqual(two.notes["/valueCodeableConcept/coding/0/code"], { [PRESENCE_REPORTED]: "LA9633-4" });
+  assert.deepEqual(two.notes["/valueCodeableConcept/coding/1/code"], { [PRESENCE_REPORTED]: "LA9634-2" });
+});
+
+test("A variant's value of text alone, or of another type, writes no presence, and is reported", () => {
+  const texted = variantWith("valueCodeableConcept", { text: "Present" });
+  assert.equal(texted.version[PRESENCE], undefined);
+  assert.deepEqual(texted.notes["/valueCodeableConcept"], { [PRESENCE_REPORTED]: "Present" });
+  const stringed = convert(change(change(variantSource, "valueCodeableConcept", undefined), "valueString", "Absent"), { facts });
+  assert.equal(stringed.version[PRESENCE], undefined);
+  assert.deepEqual(stringed.notes["/valueString"], { [PRESENCE_REPORTED]: "Absent" });
 });
 
 test("A variant that states two different HGVS expressions carries none, and reports both", () => {

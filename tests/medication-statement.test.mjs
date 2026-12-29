@@ -104,22 +104,23 @@ test("MedicationStatement/medicationReference/display is drugName when no Medica
   assert.deepEqual(convert(referring).version["cascade:drugName"], ["Painkiller"]);
 });
 
-test("MedicationStatement/effectiveDateTime is medicationUseStartDate", () => {
+test("MedicationStatement/effectiveDateTime is medicationUseTime, a point and no start", () => {
   const dated = convert(change(withoutPeriod, "effectiveDateTime", "2026-01-10"));
-  assert.deepEqual(dated.version["cascade:medicationUseStartDate"], ["2026-01-10^^xsd:date"]);
+  assert.deepEqual(dated.version["cascade:medicationUseTime"], ["2026-01-10^^xsd:date"]);
+  assert.equal(dated.version["cascade:medicationUseStartDate"], undefined);
 });
 
 test("MedicationStatement/effectiveDateTime written to the minute keeps what was written on its padded node", () => {
   const minute = convert(change(withoutPeriod, "effectiveDateTime", "2026-01-10T09:30Z"));
   const padded = minute.node(minute.version["cascade:paddedDateTime"]);
-  assert.deepEqual(padded["cascade:paddedDateTimeProperty"], ["cascade:medicationUseStartDate"]);
+  assert.deepEqual(padded["cascade:paddedDateTimeProperty"], ["cascade:medicationUseTime"]);
   assert.deepEqual(padded["cascade:timeAsWritten"], ["2026-01-10T09:30Z"]);
 });
 
-test("MedicationStatement/_effectiveDateTime/extension: a data-absent-reason says why no start date", () => {
+test("MedicationStatement/_effectiveDateTime/extension: a data-absent-reason says why no medicationUseTime", () => {
   const reason = { url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: "unknown" };
   const unknown = convert(change(withoutPeriod, "_effectiveDateTime", { extension: [reason] }));
-  assert.deepEqual(unknown.absent, { "cascade:medicationUseStartDate": `${CODES}/data-absent-reason/unknown` });
+  assert.deepEqual(unknown.absent, { "cascade:medicationUseTime": `${CODES}/data-absent-reason/unknown` });
 });
 
 test("MedicationStatement/effectivePeriod/start is medicationUseStartDate", () => {
@@ -130,22 +131,23 @@ test("MedicationStatement/effectivePeriod/end is medicationUseEndDate", () => {
   assert.deepEqual(version["cascade:medicationUseEndDate"], ["2026-03-20^^xsd:date"]);
 });
 
-test("MedicationStatement/dateAsserted is recordedDate, typed by how precisely it was written", () => {
+test("MedicationStatement/dateAsserted is assertedDate, not recordedDate, typed by how precisely it was written", () => {
   const asserted = convert(change(source, "dateAsserted", "2026-01-05T08:15:00Z"), { facts });
-  assert.deepEqual(asserted.version["cascade:recordedDate"], ["2026-01-05T08:15:00Z^^xsd:dateTime"]);
+  assert.deepEqual(asserted.version["cascade:assertedDate"], ["2026-01-05T08:15:00Z^^xsd:dateTime"]);
+  assert.equal(asserted.version["cascade:recordedDate"], undefined);
   const day = convert(change(source, "dateAsserted", "2026-01-05"));
-  assert.deepEqual(day.version["cascade:recordedDate"], ["2026-01-05^^xsd:date"]);
+  assert.deepEqual(day.version["cascade:assertedDate"], ["2026-01-05^^xsd:date"]);
 });
 
-test("MedicationStatement/_dateAsserted/extension: a data-absent-reason says why there is no recordedDate", () => {
+test("MedicationStatement/_dateAsserted/extension: a data-absent-reason says why there is no assertedDate", () => {
   const reason = { url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: "unknown" };
   const unknown = convert(change(source, "_dateAsserted", { extension: [reason] }));
-  assert.deepEqual(unknown.absent, { "cascade:recordedDate": `${CODES}/data-absent-reason/unknown` });
+  assert.deepEqual(unknown.absent, { "cascade:assertedDate": `${CODES}/data-absent-reason/unknown` });
 });
 
 test("MedicationStatement/dateAsserted that is no date is reported, not carried", () => {
   const impossible = convert(change(source, "dateAsserted", "2026-02-30"), { facts });
-  assert.equal(impossible.version["cascade:recordedDate"], undefined);
+  assert.equal(impossible.version["cascade:assertedDate"], undefined);
   assert.deepEqual(impossible.notes["/dateAsserted"], { "fhirr4:dateNotCarried": "2026-02-30" });
 });
 
@@ -266,10 +268,15 @@ test("MedicationStatement/dosage with a bound that is no date is reported at the
 
 // What the adapter chooses, and what it reports at the place that holds what it leaves out.
 
-test("MedicationStatement/effectiveDateTime is the start, before effectivePeriod/start", () => {
-  const both = convert(change(source, "effectiveDateTime", "2026-02-01"));
-  assert.deepEqual(both.version["cascade:medicationUseStartDate"], ["2026-02-01^^xsd:date"]);
-  assert.deepEqual(both.version["cascade:medicationUseEndDate"], ["2026-03-20^^xsd:date"]);
+test("MedicationStatement/effectiveDateTime beside effectivePeriod, of which effective[x] is one: both are reported, neither is written", () => {
+  const both = convert(change(source, "effectiveDateTime", "2026-02-01"), { facts });
+  for (const term of ["cascade:medicationUseTime", "cascade:medicationUseStartDate", "cascade:medicationUseEndDate"]) {
+    assert.equal(both.version[term], undefined, term);
+  }
+  const gap = "fhirr4:medicationEffectiveBothForms";
+  assert.deepEqual(both.notes["/effectiveDateTime"], { [gap]: "2026-02-01" });
+  assert.deepEqual(both.notes["/effectivePeriod/start"], { [gap]: "2026-01-10" });
+  assert.deepEqual(both.notes["/effectivePeriod/end"], { [gap]: "2026-03-20" });
 });
 
 test("MedicationStatement is a PrescribedOrReportedMedication record", () => {

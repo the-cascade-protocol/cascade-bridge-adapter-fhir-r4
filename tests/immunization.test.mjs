@@ -94,6 +94,14 @@ test("Immunization/recorded that is no date is not carried, and is reported", ()
   assert.deepEqual(impossible.notes["/recorded"], { "fhirr4:dateNotCarried": "2026-10-32" });
 });
 
+test("Immunization/primarySource is primarySource as it is sent", () => {
+  for (const sent of [true, false]) {
+    const made = convert(change(source, "primarySource", sent));
+    assert.deepEqual(made.version["cascade:primarySource"], [`${sent}^^xsd:boolean`]);
+  }
+  assert.equal(convert(change(source, "primarySource", undefined)).version["cascade:primarySource"], undefined);
+});
+
 test("Immunization/lotNumber is vaccineLotNumber", () => {
   assert.deepEqual(version["cascade:vaccineLotNumber"], [source.lotNumber]);
 });

@@ -20,9 +20,7 @@ const FLAG = "https://ns.cascadeprotocol.org/codes/observationinterpretation/";
 const REASON = "https://ns.cascadeprotocol.org/codes/";
 const MEMBER = "obo:RO_0002351";
 const COMPONENT = "cascade:component";
-const NOT_A_RECORD = "fhirr4:observationNotLabResult";
 const MEMBER_NOT_NAMED = "fhirr4:observationMemberNotNamed";
-const COMPONENT_NOT_CARRIED = "fhirr4:observationComponentDataNotCarried";
 const COMPONENT_NOT_A_LIST = "fhirr4:observationComponentNotAList";
 const CODING_NOT_CARRIED = "fhirr4:codingNotCarried";
 const FLAG_NOT_CARRIED = "fhirr4:labResultInterpretationNotCarried";
@@ -70,33 +68,17 @@ test("Observation/category/coding/code: laboratory makes a lab result, a laborat
   assert.deepEqual(made(HEART_RATE, both).record["rdf:type"], ["cascade:LaboratoryTestResult"]);
 });
 
-test("Observation/category/coding/code: any other category makes no record, and is reported by its code", () => {
+test("Observation/category/coding/code: any other category is a cascade:Observation too, stating it", () => {
   for (const code of ["exam", "survey", "imaging", "procedure", "therapy", "activity"]) {
-    const other = withEntry(HEART_RATE, "category[0].coding[0].code", code);
-    assert.deepEqual(reportedAt(other, HEART_RATE)[""], { [NOT_A_RECORD]: code }, code);
+    const other = made(HEART_RATE, withEntry(HEART_RATE, "category[0].coding[0].code", code));
+    assert.deepEqual(other.record["rdf:type"], ["cascade:Observation"], code);
+    assert.deepEqual(other.version["cascade:observationCategory"], [`${code}^^${CATEGORY}`], code);
   }
 });
 
-test("Observation/category/coding/system: a vital-signs code of another system makes no record, and is reported", () => {
-  const other = withEntry(HEART_RATE, "category[0].coding[0].system", "http://example.org/categories");
-  assert.deepEqual(reportedAt(other, HEART_RATE)[""], { [NOT_A_RECORD]: "vital-signs" });
-});
-
-test("Observation/code with no category: a vital sign of FHIR's vital signs profile is a cascade:Observation, any other LOINC code a lab result", () => {
-  const uncategorised = withEntry(HEART_RATE, "category", undefined);
-  assert.deepEqual(made(HEART_RATE, uncategorised).record["rdf:type"], ["cascade:Observation"]);
-  for (const code of ["85353-1", "85354-9", "8480-6", "29463-7"]) {
-    const vital = change(uncategorised, `entry[${HEART_RATE}].resource.code.coding[0].code`, code);
-    assert.deepEqual(made(HEART_RATE, vital).record["rdf:type"], ["cascade:Observation"], code);
-  }
-  const lab = change(uncategorised, `entry[${HEART_RATE}].resource.code.coding[0].code`, "2345-7");
-  assert.deepEqual(made(HEART_RATE, lab).record["rdf:type"], ["cascade:LaboratoryTestResult"]);
-});
-
-test("Observation/code with no category and no LOINC code makes no record, and is reported by its type", () => {
-  const snomed = withEntry(HEART_RATE, "category", undefined);
-  const coded = change(snomed, `entry[${HEART_RATE}].resource.code.coding`, [{ system: SNOMED, code: "364075005" }]);
-  assert.deepEqual(reportedAt(coded, HEART_RATE)[""], { [NOT_A_RECORD]: "Observation" });
+test("Observation/category/coding: vital-signs and social-history Observations state their category", () => {
+  assert.deepEqual(made(HEART_RATE).version["cascade:observationCategory"], [`vital-signs^^${CATEGORY}`]);
+  assert.deepEqual(made(SMOKING).version["cascade:observationCategory"], [`social-history^^${CATEGORY}`]);
 });
 
 test("Observation/code of a vital sign is its testName and testCode, the code's term in its system", () => {
@@ -209,11 +191,17 @@ test("Observation/hasMember/reference to a resource on another server names no r
   assert.deepEqual(notesOf(vitals)["/hasMember/0/reference"], { [MEMBER_NOT_NAMED]: "https://other.example/fhir/Observation/obs-hr" });
 });
 
-test("Observation/hasMember/reference to an Observation that is no record names none, and is reported", () => {
+test("Observation/hasMember/reference to an Observation of any category names its record", () => {
   const exam = withEntry(HEART_RATE, "category[0].coding[0].code", "exam");
   const vitals = made(VITALS, exam);
-  assert.deepEqual(vitals.version[MEMBER], [recordOf(PRESSURE)]);
-  assert.deepEqual(notesOf(vitals)["/hasMember/0/reference"], { [MEMBER_NOT_NAMED]: "Observation/obs-hr" });
+  assert.deepEqual(vitals.version[MEMBER], [recordOf(PRESSURE), made(HEART_RATE, exam).record.id].sort());
+});
+
+test("Observation/hasMember/reference to a variant names no member, and is reported", () => {
+  const coding = [{ system: LOINC, code: "69548-6" }];
+  const variant = made(VITALS, withEntry(HEART_RATE, "code.coding", coding));
+  assert.deepEqual(variant.version[MEMBER], [recordOf(PRESSURE)]);
+  assert.deepEqual(notesOf(variant)["/hasMember/0/reference"], { [MEMBER_NOT_NAMED]: "Observation/obs-hr" });
 });
 
 test("Observation/hasMember/reference to a resource that is no Observation, or to itself, names no record", () => {
@@ -424,12 +412,6 @@ test("Observation/component of a lab result is a component node, and no componen
 
 test("Observation/component/interpretation of text alone is not carried, in a component as in an observation", () => {
   assert.equal(JSON.stringify(made(A1C).node(made(A1C).version[COMPONENT])).includes("Normal"), false);
-});
-
-test("Observation/component of an Observation that is no record is reported at each coding's code, as before", () => {
-  const exam = withEntry(PRESSURE, "category[0].coding[0].code", "exam");
-  const reported = reportedAt(exam, PRESSURE);
-  assert.deepEqual(reported["/component/0/code/coding/0/code"], { [COMPONENT_NOT_CARRIED]: "8480-6" });
 });
 
 test("Observation/component/extension is no component's data: it is not carried, and no node is made for it", () => {

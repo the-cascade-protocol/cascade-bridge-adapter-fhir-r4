@@ -102,17 +102,29 @@ test("MedicationRequest/doNotPerform: an explicit false is carried, and a reques
   assert.equal(version["cascade:doNotPerform"], undefined);
 });
 
-test("MedicationRequest/reportedBoolean: true makes the request a reportedUse; false leaves it prescribed", () => {
-  assert.deepEqual(version["cascade:prescribedOrReported"], ["prescribed"]);
-  const reported = convert(change(source, "reportedBoolean", true));
-  assert.deepEqual(reported.version["cascade:prescribedOrReported"], ["reportedUse"]);
-  const notReported = convert(change(source, "reportedBoolean", false));
-  assert.deepEqual(notReported.version["cascade:prescribedOrReported"], ["prescribed"]);
+const originOf = (made) => [made.version["cascade:prescribedOrReported"], made.version["cascade:primarySource"]];
+const reference = { reference: "Patient/pat-conformance-1" };
+
+test("MedicationRequest/reportedBoolean: a request is prescribed either way; true is primarySource false, false is primarySource true", () => {
+  const unsaid = convert(change(source, "reportedBoolean", undefined));
+  assert.deepEqual(originOf(unsaid), [["prescribed"], undefined]);
+  assert.deepEqual(originOf(convert(change(source, "reportedBoolean", true))), [["prescribed"], ["false^^xsd:boolean"]]);
+  assert.deepEqual(originOf(convert(change(source, "reportedBoolean", false))), [["prescribed"], ["true^^xsd:boolean"]]);
 });
 
-test("MedicationRequest/reportedReference: any reference makes the request a reportedUse", () => {
-  const reported = convert(change(source, "reportedReference", { reference: "Patient/pat-conformance-1" }));
-  assert.deepEqual(reported.version["cascade:prescribedOrReported"], ["reportedUse"]);
+test("MedicationRequest/reportedReference: any reference is a prescribed request that is primarySource false", () => {
+  const unsaid = change(source, "reportedBoolean", undefined);
+  assert.deepEqual(originOf(convert(change(unsaid, "reportedReference", reference))), [["prescribed"], ["false^^xsd:boolean"]]);
+});
+
+test("MedicationRequest/reportedReference beside reportedBoolean, of which reported[x] is one: both are reported, no primarySource", () => {
+  for (const reported of [true, false]) {
+    const both = convert(change(change(source, "reportedBoolean", reported), "reportedReference", reference), { facts });
+    assert.deepEqual(originOf(both), [["prescribed"], undefined], String(reported));
+    const gap = "fhirr4:medicationReportedBothForms";
+    assert.deepEqual(both.notes["/reportedBoolean"], { [gap]: String(reported) });
+    assert.deepEqual(both.notes["/reportedReference"], { [gap]: reference.reference });
+  }
 });
 
 test("MedicationRequest/medicationCodeableConcept/coding/system decides the property: RxNorm, NDC, any other", () => {
@@ -1510,6 +1522,15 @@ test("MedicationRequest/eventHistory: a linked Provenance's occurredDateTime is 
   const made = convert(bundle, { at: "/entry/0", facts });
   assert.equal(made.version["cascade:statusChangedTime"], undefined);
   assert.deepEqual(notCarried(bundle, { facts })["MedicationRequest/eventHistory"], { count: 1, first: "/entry/0/resource/eventHistory/0" });
+});
+
+test("MedicationRequest/extension: a statusChanged with no valueDateTime is reported beside the one read, and is listed as not carried", () => {
+  const empty = { url: STATUS_CHANGED };
+  const request = { ...stopped, extension: [empty, changedOn("2025-09-10")] };
+  const made = convert(request, { facts });
+  assert.deepEqual(statusChangedOf(made), ["2025-09-10^^xsd:date"]);
+  assert.deepEqual(made.notes["/extension/0"], { "fhirr4:extensionWithoutDateTime": STATUS_CHANGED });
+  assert.ok(notCarried(request)[STATUS_CHANGED], "the empty one is listed");
 });
 
 test("MedicationRequest/extension: statusChanged is not listed as not carried where its time was taken", () => {

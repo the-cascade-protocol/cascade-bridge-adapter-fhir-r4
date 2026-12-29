@@ -349,6 +349,29 @@ test("A Condition's identifier is not carried, and is reported holding its value
   assert.deepEqual(identified.notes["/identifier/0"], { "fhirr4:businessIdentifierNotCarried": "ID-77" });
 });
 
+const ASSERTED = "http://hl7.org/fhir/StructureDefinition/condition-assertedDate";
+const asserted = (...times) => convert(change(source, "extension", times.map((valueDateTime) => ({ url: ASSERTED, valueDateTime }))), { facts });
+
+test("Condition/extension condition-assertedDate is assertedDate, typed by how precisely it was written", () => {
+  assert.deepEqual(asserted("2021-11-05").version["cascade:assertedDate"], ["2021-11-05^^xsd:date"]);
+  assert.deepEqual(asserted("2021-11").version["cascade:assertedDate"], ["2021-11^^xsd:gYearMonth"]);
+});
+
+test("Condition/extension condition-assertedDate: times that differ, or are no date, are reported and none is carried", () => {
+  const two = asserted("2021-11-05", "2021-11-06");
+  assert.equal(two.version["cascade:assertedDate"], undefined);
+  assert.deepEqual(two.notes["/extension/1/valueDateTime"], { "fhirr4:assertedDateTimesDiffer": "2021-11-06" });
+  const impossible = asserted("2021-02-30");
+  assert.equal(impossible.version["cascade:assertedDate"], undefined);
+  assert.deepEqual(impossible.notes["/extension/0/valueDateTime"], { "fhirr4:dateNotCarried": "2021-02-30" });
+});
+
+test("Condition/extension condition-assertedDate with no valueDateTime is reported", () => {
+  const empty = convert(change(source, "extension", [{ url: ASSERTED }]), { facts });
+  assert.equal(empty.version["cascade:assertedDate"], undefined);
+  assert.deepEqual(empty.notes["/extension/0"], { "fhirr4:extensionWithoutDateTime": ASSERTED });
+});
+
 test("Condition/recordedDate is recordedDate, typed by how precisely it was written", () => {
   const recorded = convert(change(source, "recordedDate", "2022-01-01"), { facts });
   assert.deepEqual(recorded.version["cascade:recordedDate"], ["2022-01-01^^xsd:date"]);
