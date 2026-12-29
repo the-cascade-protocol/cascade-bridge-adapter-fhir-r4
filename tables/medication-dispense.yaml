@@ -15,3 +15,4 @@ rows:
       with: { node: dispense-days-supply, unit: time }, gap: fhirr4:dispenseDaysSupplyNotCarried }
   - { path: "$.authorizingPrescription[*].reference", predicate: cascade:authorizingPrescription, rule: record-reference,
       with: { type: MedicationRequest }, gap: fhirr4:authorizingPrescriptionNotNamed }
+  - { path: $.dosageInstruction, rule: dosages }
