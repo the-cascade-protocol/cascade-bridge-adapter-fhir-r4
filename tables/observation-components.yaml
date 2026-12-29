@@ -1,9 +1,8 @@
-# The rows of every Observation whose components are not carried: a lab result's, and those of
-# one that is no record.
+# The rows of every Observation whose components are not carried: one that is no record, and a
+# variant that is not present.
 kind: all
 from:
-  - { type: Observation, when: lab-result }
-  - { type: Observation, when: not-a-lab-result }
+  - { type: Observation, when: not-a-record }
   - { type: Observation, when: variant-not-present }
 
 rows:

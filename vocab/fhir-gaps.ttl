@@ -71,9 +71,21 @@ fhirr4:referenceNotToAPatient a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:observationNotLabResult a skos:Concept ;
-  skos:prefLabel "An Observation is not a laboratory result, by its category or, where it has none, by its code, or it is a panel of other results, and nothing in it is carried."@en ;
+  skos:prefLabel "An Observation makes no record: its category is none of laboratory, vital-signs and social-history, or, where it has none, it has no LOINC code, and nothing in it is carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:elementNotCarried ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:observationMemberNotNamed a skos:Concept ;
+  skos:prefLabel "A panel's member references no lab result or observation record: one on another server, an Observation that is no record, a resource that is no Observation, the panel itself, a contained resource that is no record, or a reference that resolves to no one entry, so the link is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:observationComponentNotAList a skos:Concept ;
+  skos:prefLabel "An Observation's component is not a list, which FHIR's element is (0..*), so none of it is carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:valueNotMapped ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:medicationReferenceUnresolved a skos:Concept ;
@@ -165,48 +177,48 @@ fhirr4:allergyReactionSeverityOutsideItsValueSet a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:labResultReferenceRangeNotAList a skos:Concept ;
-  skos:prefLabel "A lab result's referenceRange is not a list, which FHIR's element is (0..*), so none of it is carried."@en ;
+  skos:prefLabel "A lab result's, observation's or component's referenceRange is not a list, which FHIR's element is (0..*), so none of it is carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:valueNotMapped ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:referenceRangeCodingNotCarried a skos:Concept ;
-  skos:prefLabel "A coding of a lab result's reference range is in HL7's referencerange-meaning and is not carried: as a type, its code is none the system defines (it has no code for a critical range); as an applies-to, the system says what a range is and not whom it is for. Where the range holds no other type or population, the range is refused whole (referenceRangeNotCarried); this gap stands where another coding of the same type or population is carried."@en ;
+  skos:prefLabel "A coding of a lab result's, observation's or component's reference range is in HL7's referencerange-meaning and is not carried: as a type, its code is none the system defines (it has no code for a critical range); as an applies-to, the system says what a range is and not whom it is for. Where the range holds no other type or population, the range is refused whole (referenceRangeNotCarried); this gap stands where another coding of the same type or population is carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:valueNotMapped ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:referenceRangeNotCarried a skos:Concept ;
-  skos:prefLabel "A reference range of a lab result is refused whole, no node written: it states a type, a population (appliesTo) or an age that cannot be carried (a type code none the system defines, a coding with no system or no code, an appliesTo coding in referencerange-meaning, a comparator or a number that is no decimal on an age bound). Written without it, the range would read as the normal range for everyone, which the source did not state."@en ;
+  skos:prefLabel "A reference range of a lab result, an observation or a component is refused whole, no node written: it states a type, a population (appliesTo) or an age that cannot be carried (a type code none the system defines, a coding with no system or no code, an appliesTo coding in referencerange-meaning, a comparator or a number that is no decimal on an age bound). Written without it, the range would read as the normal range for everyone, which the source did not state."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:valueNotMapped ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:referenceRangeBoundWithoutNumber a skos:Concept ;
-  skos:prefLabel "A bound of a lab result's reference range, or of the age of one, states a unit, system or code and no number, so nothing of it is carried: a bound is a typed number."@en ;
+  skos:prefLabel "A bound of a lab result's, observation's or component's reference range, or of the age of one, states a unit, system or code and no number, so nothing of it is carried: a bound is a typed number."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:valueNotMapped ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:labResultUnitCodeOutsideUcum a skos:Concept ;
-  skos:prefLabel "A number of a lab result, or a bound of its reference range or of the age of a reference range, carries a unit code in a system other than UCUM, which is not carried as a UCUM unit; its unit text is."@en ;
+  skos:prefLabel "A number of a lab result, an observation or a component, or a bound of its reference range or of the age of a reference range, carries a unit code in a system other than UCUM, which is not carried as a UCUM unit; its unit text is."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:labResultBoundWithComparator a skos:Concept ;
-  skos:prefLabel "A bound of a lab result's reference range, of the age of a reference range, or of a range value carries a comparator, which FHIR's SimpleQuantity forbids (sqty-1), so the bound is not carried as a number, and a range or an age holding it types neither bound."@en ;
+  skos:prefLabel "A bound of a lab result's, observation's or component's reference range, of the age of a reference range, or of a range value carries a comparator, which FHIR's SimpleQuantity forbids (sqty-1), so the bound is not carried as a number, and a range or an age holding it types neither bound."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:labResultNumberRefused a skos:Concept ;
-  skos:prefLabel "A number of a lab result is not in FHIR's decimal form, lies beyond twenty digits of the point, carries a comparator other than R4's four, or is a bound carrying a comparator, so it is not carried as a typed number: a result's value is carried as text, and a reference range, or the age of one, holding it types neither bound."@en ;
+  skos:prefLabel "A number of a lab result, an observation or a component is not in FHIR's decimal form, lies beyond twenty digits of the point, carries a comparator other than R4's four, or is a bound carrying a comparator, so it is not carried as a typed number: a result's value is carried as text, and a reference range, or the age of one, holding it types neither bound."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:labResultValueCode a skos:Concept ;
-  skos:prefLabel "A lab result's coded value carries a code in a system other than SNOMED CT or LOINC, which is not carried as a code; its text is."@en ;
+  skos:prefLabel "A lab result's, observation's or component's coded value carries a code in a system other than SNOMED CT or LOINC, which is not carried as a code; its text is."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -281,18 +293,18 @@ fhirr4:interpretationVariantLink a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:performerCarriedOnlyAsOneOrganizationRecord a skos:Concept ;
-  skos:prefLabel "A performer or an author is carried only as the one organization record it names: a diagnostic implication's, an Organization of its document, and a lab result's or a report's performer, a dispense's performer actor and a note's author from a server, an Organization of that server by type and id; one whose performers or authors name no organization record, or more than one, is attributed to none, and any other (a dispense's Practitioner, PractitionerRole, Patient, Device or RelatedPerson actor, which wait for part 6, or an actor with no reference), a variant's among them, is not carried."@en ;
+  skos:prefLabel "A performer or an author is carried only as the one organization record it names: a diagnostic implication's, an Organization of its document, and a lab result's, an observation's or a report's performer, a dispense's performer actor and a note's author from a server, an Organization of that server by type and id; one whose performers or authors name no organization record, or more than one, is attributed to none, and any other (a dispense's Practitioner, PractitionerRole, Patient, Device or RelatedPerson actor, which wait for part 6, or an actor with no reference), a variant's among them, is not carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:businessIdentifierNotCarried a skos:Concept ;
-  skos:prefLabel "A condition's, a variant's, a diagnostic implication's, a report's or a note's business identifiers are not carried: an Observation's are carried for a lab result alone, which the matcher compares within one organization, and of a note only its master identifier is."@en ;
+  skos:prefLabel "A condition's, a variant's, a diagnostic implication's, a report's or a note's business identifiers are not carried: an Observation's are carried for a lab result and an observation, which the matcher compares within one organization, and of a note only its master identifier is."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:issuedNotCarried a skos:Concept ;
-  skos:prefLabel "A variant carries the time it was issued, which is not when it was found, and no Cascade term carries it; a lab result's, a report's and a diagnostic implication's issued time is carried as its issued time."@en ;
+  skos:prefLabel "A variant carries the time it was issued, which is not when it was found, and no Cascade term carries it; a lab result's, an observation's, a report's and a diagnostic implication's issued time is carried as its issued time."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -328,12 +340,12 @@ fhirr4:userSelectedNotCarried a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:codingNotCarried a skos:Concept ;
-  skos:prefLabel "A coding of a lab result's test, a medication's drug or a dosage's route, timing code, as-needed reason, site, method, additional instruction or dose and rate type, a condition, a procedure, a prescription's or a procedure's reason, a report's code or category or a note's type states no system, a system that is no absolute URI or holds a character an IRI may not, or no code, or a code of blanks, so its code is not carried; nor is a code of a report's conclusion in a system with no stem for its IRIs, nor a coding of an allergy's code, a reaction's manifestation, or a lab result's reference range type or applies-to that states no system or no code."@en ;
+  skos:prefLabel "A coding of a lab result's, an observation's or a component's test, a medication's drug or a dosage's route, timing code, as-needed reason, site, method, additional instruction or dose and rate type, a condition, a procedure, a prescription's or a procedure's reason, a report's code or category or a note's type states no system, a system that is no absolute URI or holds a character an IRI may not, or no code, or a code of blanks, so its code is not carried; nor is a code of a report's conclusion in a system with no stem for its IRIs, nor a coding of an allergy's code, a reaction's manifestation, or a reference range type or applies-to that states no system or no code."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:labResultInterpretationNotCarried a skos:Concept ;
-  skos:prefLabel "A lab result's interpretation is a coding in a system other than HL7's v3 ObservationInterpretation, v2's table 0078 among them, or a coding with no system or no code, and it is not carried; nor is a variant's interpretation, whatever it holds, since a variant has no interpretation flag."@en ;
+  skos:prefLabel "A lab result's, observation's or component's interpretation is a coding in a system other than HL7's v3 ObservationInterpretation, v2's table 0078 among them, or a coding with no system or no code, and it is not carried; nor is a variant's interpretation, whatever it holds, since a variant has no interpretation flag."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -454,7 +466,7 @@ fhirr4:reportEffectivePeriodStartBesideDateTime a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:labResultEffectivePeriodStartBesideDateTime a skos:Concept ;
-  skos:prefLabel "A lab result states an effective period's start or end beside an effectiveDateTime, which FHIR allows only one of: the effectiveDateTime is the lab result's clinically relevant time, the start and the end are not carried, and no Cascade term carries it, whether or not it is a date FHIR allows."@en ;
+  skos:prefLabel "A lab result or an observation states an effective period's start or end beside an effectiveDateTime, which FHIR allows only one of: the effectiveDateTime is the lab result's clinically relevant time, the start and the end are not carried, and no Cascade term carries it, whether or not it is a date FHIR allows."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -474,7 +486,7 @@ fhirr4:noteCategoryContextAndCustodianNotCarried a skos:Concept ;
   skos:broader bridge:noPredicate .
 
 fhirr4:observationComponentDataNotCarried a skos:Concept ;
-  skos:prefLabel "An Observation's component carries a coding whose code or display no Cascade predicate carries."@en ;
+  skos:prefLabel "A component of an Observation that makes no record, or of a variant that is not present, carries a coding whose code or display no Cascade predicate carries."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:noPredicate .
 

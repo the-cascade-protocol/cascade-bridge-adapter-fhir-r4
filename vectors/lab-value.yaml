@@ -151,3 +151,23 @@
     - version cascade:resultQuantity version#result-quantity-xb3MOuHmU0iRJ5bC
     - version#result-quantity-xb3MOuHmU0iRJ5bC cascade:decimalValue "6200"^^xsd:decimal
     - version#result-quantity-xb3MOuHmU0iRJ5bC cascade:writtenValue "6.20E3"
+
+- name: a coded value with only text is coded and holds its text, with no code
+  row: { rule: lab-value }
+  given: { valueCodeableConcept: { text: Never smoker } }
+  writes:
+    - version cascade:resultValueKind cascade:CodedResultValue
+    - version cascade:resultValueText "Never smoker"
+
+- name: a code of blanks is refused, and one with blanks around it is the code
+  row: { rule: lab-value }
+  given:
+    valueCodeableConcept:
+      coding:
+        - { system: http://snomed.info/sct, code: " " }
+        - { system: http://snomed.info/sct, code: " 260385009 " }
+  writes:
+    - version cascade:resultValueKind cascade:CodedResultValue
+    - version cascade:resultValueCode <http://snomed.info/id/260385009>
+  findings:
+    - { at: /valueCodeableConcept/coding/0/code, gap: fhirr4:labResultValueCode, holding: '" "' }

@@ -50,6 +50,7 @@ const quantity = node(version["cascade:resultQuantity"]);
 const undated = change(source, "effectiveDateTime", undefined);
 const uncategorised = change(source, "category", undefined);
 const vitalSigns = change(source, "category[0].coding[0].code", "vital-signs");
+const exam = change(source, "category[0].coding[0].code", "exam");
 const toGroup = change(source, "subject.reference", "Group/g1");
 const textless = change(source, "code.text", undefined);
 const rangeTextless = change(source, "referenceRange[0].text", undefined);
@@ -118,9 +119,10 @@ test("Observation/category/coding/system: a laboratory code of another system ma
   assert.deepEqual(reportedWithoutRecord(other)[""], { [NOT_A_LAB_RESULT]: "laboratory" });
 });
 
-test("Observation/category/coding/code: laboratory makes a lab result; any other category makes none, reported", () => {
+test("Observation/category/coding/code: laboratory makes a lab result; vital-signs an observation; another category none, reported", () => {
   assert.deepEqual(record["rdf:type"], ["cascade:LaboratoryTestResult"]);
-  assert.deepEqual(reportedWithoutRecord(vitalSigns)[""], { [NOT_A_LAB_RESULT]: "vital-signs" });
+  assert.deepEqual(convert(vitalSigns).record["rdf:type"], ["cascade:Observation"]);
+  assert.deepEqual(reportedWithoutRecord(exam)[""], { [NOT_A_LAB_RESULT]: "exam" });
 });
 
 test("Observation/code/coding/system: a LOINC or SNOMED CT code is a testCode; another's is kept as it is", () => {
@@ -338,6 +340,12 @@ test("Observation/valueCodeableConcept/coding/system: only SNOMED CT and LOINC c
   const other = withValue("valueCodeableConcept", { coding: [{ system: "http://acme.example/values", code: "POS" }] });
   assert.equal(other.version["cascade:resultValueCode"], undefined);
   assert.deepEqual(other.notes["/valueCodeableConcept/coding/0/code"], { "fhirr4:labResultValueCode": "POS" });
+});
+
+test("Observation/valueCodeableConcept/coding/code of blanks is no code, and one written with spaces around it is the code", () => {
+  const blank = withValue("valueCodeableConcept", { coding: [{ system: SNOMED, code: " " }, { system: SNOMED, code: " 10828004 " }] });
+  assert.deepEqual(blank.version["cascade:resultValueCode"], ["http://snomed.info/id/10828004"]);
+  assert.deepEqual(blank.notes["/valueCodeableConcept/coding/0/code"], { "fhirr4:labResultValueCode": " " });
 });
 
 test("Observation/valueCodeableConcept/coding/code makes the result a coded result", () => {
@@ -764,10 +772,11 @@ test("An Observation's referenceRange that is a string, a number or a boolean is
   assert.deepEqual(rangeNotes(empty), {});
 });
 
-test("An Observation with no category is a lab result when it has a LOINC code that is no vital sign's", () => {
+test("An Observation with no category is a lab result when it has a LOINC code that is no vital sign's, else an observation", () => {
+  assert.deepEqual(convert(uncategorised).record["rdf:type"], ["cascade:LaboratoryTestResult"]);
   assert.deepEqual(convert(uncategorised).version[TEST_CODE], version[TEST_CODE]);
-  const heartRate = change(uncategorised, "code.coding[0].code", "8867-4");
-  assert.deepEqual(reportedWithoutRecord(heartRate)[""], { [NOT_A_LAB_RESULT]: "8867-4" });
+  const heartRate = convert(change(uncategorised, "code.coding[0].code", "8867-4"));
+  assert.deepEqual(heartRate.record["rdf:type"], ["cascade:Observation"]);
 });
 
 test("An Observation with no category and no LOINC code is no lab result, and is reported by its type", () => {
@@ -775,9 +784,10 @@ test("An Observation with no category and no LOINC code is no lab result, and is
   assert.deepEqual(reportedWithoutRecord(snomed)[""], { [NOT_A_LAB_RESULT]: "Observation" });
 });
 
-test("An Observation with members is a panel, no lab result, and is reported with its member", () => {
-  const panel = change(source, "hasMember", [{ reference: "Observation/x" }]);
-  assert.deepEqual(reportedWithoutRecord(panel)[""], { [NOT_A_LAB_RESULT]: "Observation/x" });
+test("An Observation with members in the laboratory category is a lab result: its kind follows its category, not its members", () => {
+  const panel = convert(change(source, "hasMember", [{ reference: "Observation/x" }]), { facts });
+  assert.deepEqual(panel.record["rdf:type"], ["cascade:LaboratoryTestResult"]);
+  assert.deepEqual(panel.version["obo:RO_0002351"].length, 1);
 });
 
 test("An Observation with a laboratory category among others is a lab result", () => {
@@ -963,14 +973,14 @@ test("An Observation's dataAbsentReason text is not carried", () => {
 });
 
 test("An Observation that is no lab result reports each component's code, not carried", () => {
-  const pressure = reportedWithoutRecord(change(vitalSigns, "component", [SYSTOLIC]));
+  const pressure = reportedWithoutRecord(change(exam, "component", [SYSTOLIC]));
   assert.deepEqual(pressure["/component/0/code/coding/0/code"], { [COMPONENT_NOT_CARRIED]: "8480-6" });
 });
 
 const MEAN_CODE = { coding: [{ system: LOINC, code: "8478-0" }, { system: SNOMED, code: "6797001" }] };
 
 test("An Observation that is no lab result reports each coding of a component's code", () => {
-  const reported = reportedWithoutRecord(change(vitalSigns, "component", [{ ...SYSTOLIC, code: MEAN_CODE }]));
+  const reported = reportedWithoutRecord(change(exam, "component", [{ ...SYSTOLIC, code: MEAN_CODE }]));
   assert.deepEqual(reported["/component/0/code/coding/0/code"], { [COMPONENT_NOT_CARRIED]: "8478-0" });
   assert.deepEqual(reported["/component/0/code/coding/1/code"], { [COMPONENT_NOT_CARRIED]: "6797001" });
 });
@@ -978,7 +988,7 @@ test("An Observation that is no lab result reports each coding of a component's 
 const SITTING = { coding: [{ system: SNOMED, code: "33586001", display: "Sitting position" }] };
 const ANSWER_AT = "/component/0/valueCodeableConcept/coding/0";
 const SITTING_SYSTOLIC = { ...SYSTOLIC, valueCodeableConcept: SITTING };
-const answered = reportedWithoutRecord(change(vitalSigns, "component", [SITTING_SYSTOLIC]));
+const answered = reportedWithoutRecord(change(exam, "component", [SITTING_SYSTOLIC]));
 
 test("An Observation that is no lab result reports the code of each coding of a component's answer", () => {
   assert.deepEqual(answered[`${ANSWER_AT}/code`], { [COMPONENT_NOT_CARRIED]: "33586001" });
@@ -991,7 +1001,7 @@ test("An Observation that is no lab result reports the display of each coding of
 const QUANTITY = { value: 90, comparator: "<", unit: "mmHg", system: UCUM, code: "mm[Hg]" };
 const VALUES = [{ valueQuantity: QUANTITY }, { valueString: "seventy-six" }, { valueRange: { low: QUANTITY } }];
 const reportedForEachValue = VALUES.map((value) => {
-  const reported = reportedWithoutRecord(change(vitalSigns, "component", [{ code: SYSTOLIC.code, ...value }]));
+  const reported = reportedWithoutRecord(change(exam, "component", [{ code: SYSTOLIC.code, ...value }]));
   return Object.keys(reported).filter(Boolean);
 });
 
@@ -1003,7 +1013,7 @@ const POSTURE = { code: { text: "Posture" }, valueCodeableConcept: { text: "Sitt
 const TEXTED = { code: { ...SYSTOLIC.code, text: "Systolic" }, valueQuantity: SYSTOLIC.valueQuantity };
 
 test("An Observation that is no lab result reports no component's text, beside a coding or alone", () => {
-  const reported = reportedWithoutRecord(change(vitalSigns, "component", [POSTURE, TEXTED]));
+  const reported = reportedWithoutRecord(change(exam, "component", [POSTURE, TEXTED]));
   assert.deepEqual(Object.keys(reported).filter(Boolean), ["/component/1/code/coding/0/code"]);
 });
 
@@ -1024,7 +1034,7 @@ test("An Observation's contained resource held under a key, not in a list, is ca
   assert.deepEqual(convert(keyed).notes["/contained/k/effectiveDateTime"], { "fhirr4:dateNotCarried": "2026-02-31" });
 });
 
-test("A vital sign's meta/lastUpdated is not reported: nothing maps an arrival of it", () => {
-  const undated = change(vitalSigns, "meta.lastUpdated", "2026-05-04");
+test("An Observation that is no record has no meta/lastUpdated reported: nothing maps an arrival of it", () => {
+  const undated = change(exam, "meta.lastUpdated", "2026-05-04");
   assert.equal(reportedWithoutRecord(undated)["/meta/lastUpdated"], undefined);
 });
