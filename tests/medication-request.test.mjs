@@ -1480,25 +1480,9 @@ const stopped = change(source, "status", "stopped");
 const changedOn = (valueDateTime) => ({ url: STATUS_CHANGED, valueDateTime });
 const statusChangedOf = (made) => made.version["cascade:statusChangedTime"];
 
-// A Provenance of the request's version 2, saying when its activity occurred; `over` changes or removes its members.
-function provenance(id, over = {}) {
-  const target = [{ reference: `MedicationRequest/${source.id}/_history/2` }];
-  return { resourceType: "Provenance", id, target, occurredDateTime: "2025-09-12", recorded: "2025-09-13T08:00:00Z", ...over };
-}
-// A Bundle of the stopped request, whose eventHistory names each of `linked` (a Provenance, or a reference to one
-// the Bundle does not hold), and of the Provenances among them.
-function history(linked, request = stopped) {
-  const eventHistory = linked.map((one) => ({ reference: typeof one === "string" ? one : `Provenance/${one.id}` }));
-  const resources = [{ ...request, eventHistory }, ...linked.filter((one) => typeof one !== "string")];
-  const entry = resources.map((resource) => ({ fullUrl: `${SERVER}/${resource.resourceType}/${resource.id}`, resource }));
-  return { resourceType: "Bundle", type: "collection", entry };
-}
-const fromHistory = (linked, request) => convert(history(linked, request), { at: "/entry/0", facts });
-
-test("MedicationRequest/extension: the R5 statusChanged extension's dateTime is statusChangedTime, before any Provenance", () => {
+test("MedicationRequest/extension: the R5 statusChanged extension's dateTime is statusChangedTime", () => {
   const request = { ...stopped, extension: [changedOn("2025-09-10")] };
   assert.deepEqual(statusChangedOf(convert(request, { facts })), ["2025-09-10^^xsd:date"]);
-  assert.deepEqual(statusChangedOf(fromHistory([provenance("p1")], request)), ["2025-09-10^^xsd:date"]);
   const active = convert({ ...source, extension: [changedOn("2025-09-10")] }, { facts });
   assert.deepEqual(statusChangedOf(active), ["2025-09-10^^xsd:date"]);
 });
@@ -1512,78 +1496,27 @@ test("MedicationRequest/extension: statusChanged times that differ are reported 
   assert.deepEqual(statusChangedOf(same), ["2025-09-10^^xsd:date"]);
 });
 
-test("MedicationRequest/extension: a statusChanged that is no date is reported, and no Provenance stands in for it", () => {
-  const made = fromHistory([provenance("p1")], { ...stopped, extension: [changedOn("2025-02-29")] });
+test("MedicationRequest/extension: a statusChanged that is no date is reported", () => {
+  const made = convert({ ...stopped, extension: [changedOn("2025-02-29")] }, { facts });
   assert.equal(statusChangedOf(made), undefined);
-  assert.deepEqual(made.notes["/resource/extension/0/valueDateTime"], { [DATE_NOT_CARRIED]: "2025-02-29" });
+  assert.deepEqual(made.notes["/extension/0/valueDateTime"], { [DATE_NOT_CARRIED]: "2025-02-29" });
 });
 
-test("MedicationRequest/eventHistory: the occurred time of a Provenance the Bundle holds is statusChangedTime", () => {
-  assert.deepEqual(statusChangedOf(fromHistory([provenance("p1")])), ["2025-09-12^^xsd:date"]);
-  const unversioned = provenance("p1", { target: [{ reference: `${SERVER}/MedicationRequest/${source.id}` }] });
-  assert.deepEqual(statusChangedOf(fromHistory([unversioned])), ["2025-09-12^^xsd:date"]);
-  const short = fromHistory([provenance("p1", { occurredDateTime: "2025-09-12T14:30Z" })]);
-  const [padded] = short.version["cascade:paddedDateTime"];
-  assert.deepEqual(statusChangedOf(short), ["2025-09-12T14:30:00Z^^xsd:dateTime"]);
-  assert.deepEqual(short.node(padded)["cascade:timeAsWritten"], ["2025-09-12T14:30Z"]);
+test("MedicationRequest/eventHistory: a linked Provenance's occurredDateTime is not statusChangedTime, and eventHistory is not carried", () => {
+  const provenance = { resourceType: "Provenance", id: "p1", target: [{ reference: `MedicationRequest/${source.id}/_history/2` }], occurredDateTime: "2025-09-12" };
+  const request = { ...stopped, eventHistory: [{ reference: "Provenance/p1" }] };
+  const entry = [request, provenance].map((resource) => ({ fullUrl: `${SERVER}/${resource.resourceType}/${resource.id}`, resource }));
+  const bundle = { resourceType: "Bundle", type: "collection", entry };
+  const made = convert(bundle, { at: "/entry/0", facts });
+  assert.equal(made.version["cascade:statusChangedTime"], undefined);
+  assert.deepEqual(notCarried(bundle, { facts })["MedicationRequest/eventHistory"], { count: 1, first: "/entry/0/resource/eventHistory/0" });
 });
 
-test("MedicationRequest/eventHistory: no Provenance held, none linked, recorded alone and a period give no time and no report", () => {
-  for (const linked of [[], ["Provenance/elsewhere"], [provenance("p1", { occurredDateTime: undefined })],
-    [provenance("p1", { occurredDateTime: undefined, occurredPeriod: { start: "2025-09-12", end: "2025-09-12" } })]]) {
-    const made = fromHistory(linked);
-    assert.equal(statusChangedOf(made), undefined, JSON.stringify(linked));
-    assert.deepEqual(made.notes, {}, JSON.stringify(linked));
-  }
-  assert.equal(statusChangedOf(convert(stopped, { facts })), undefined);
-  const within = provenance("p1", { target: [{ reference: `MedicationRequest/${source.id}` }] });
-  const request = { ...stopped, contained: [within], eventHistory: [{ reference: "#p1" }] };
-  assert.deepEqual(statusChangedOf(convert(request, { facts })), ["2025-09-12^^xsd:date"]);
-});
-
-test("MedicationRequest/eventHistory: several Provenances give a time only where every one gives that time", () => {
-  const same = fromHistory([provenance("p1"), provenance("p2")]);
-  assert.deepEqual(statusChangedOf(same), ["2025-09-12^^xsd:date"]);
-  const differ = fromHistory([provenance("p1"), provenance("p2", { occurredDateTime: "2025-08-01" })]);
-  assert.equal(statusChangedOf(differ), undefined);
-  assert.deepEqual(differ.notes["/resource/eventHistory/0/reference"], { [TIMES_DIFFER]: "2025-09-12" });
-  assert.deepEqual(differ.notes["/resource/eventHistory/1/reference"], { [TIMES_DIFFER]: "2025-08-01" });
-  for (const other of ["Provenance/elsewhere", provenance("p2", { occurredDateTime: undefined })]) {
-    assert.equal(statusChangedOf(fromHistory([provenance("p1"), other])), undefined, JSON.stringify(other));
-  }
-});
-
-test("MedicationRequest/eventHistory: a Provenance of another resource, or of a creation or a signature, is none of the change", () => {
-  const elsewhere = provenance("p2", { occurredDateTime: "2025-08-01", target: [{ reference: "MedicationDispense/d1" }] });
-  const coded = (system, code) => provenance("p2", { occurredDateTime: "2025-08-01", activity: { coding: [{ system, code }] } });
-  const created = coded("http://terminology.hl7.org/CodeSystem/v3-DataOperation", "CREATE");
-  const signed = coded("http://terminology.hl7.org/CodeSystem/v3-DocumentCompletion", "LA");
-  const masked = coded("http://terminology.hl7.org/CodeSystem/v3-ActCode", "MASK");
-  for (const other of [elsewhere, created, signed, masked]) {
-    assert.equal(statusChangedOf(fromHistory([other])), undefined, JSON.stringify(other));
-    assert.deepEqual(statusChangedOf(fromHistory([other, provenance("p1")])), ["2025-09-12^^xsd:date"], JSON.stringify(other));
-  }
-  const updated = coded("http://terminology.hl7.org/CodeSystem/v3-DataOperation", "UPDATE");
-  assert.deepEqual(statusChangedOf(fromHistory([updated])), ["2025-08-01^^xsd:date"]);
-});
-
-test("MedicationRequest/eventHistory: a status a request is made in (active, draft, unknown) takes no time from a Provenance", () => {
-  for (const status of ["active", "draft", "unknown"]) {
-    assert.equal(statusChangedOf(fromHistory([provenance("p1")], { ...source, status })), undefined, status);
-  }
-  for (const status of ["on-hold", "cancelled", "completed", "entered-in-error"]) {
-    assert.deepEqual(statusChangedOf(fromHistory([provenance("p1")], { ...source, status })), ["2025-09-12^^xsd:date"], status);
-  }
-});
-
-test("MedicationRequest/extension and eventHistory are listed as not carried only where no time was taken from them", () => {
+test("MedicationRequest/extension: statusChanged is not listed as not carried where its time was taken", () => {
   assert.equal(notCarried({ ...stopped, extension: [changedOn("2025-09-10")] })[STATUS_CHANGED], undefined);
   const other = { url: "http://example.org/reviewed", valueBoolean: true };
   const beside = notCarried({ ...stopped, extension: [other, changedOn("2025-09-10")] });
   assert.deepEqual(beside[other.url], { count: 1, first: "/extension/0" });
-  const listed = "MedicationRequest/eventHistory";
-  assert.equal(notCarried(history([provenance("p1")]), { facts })[`${listed}/reference`], undefined);
-  assert.deepEqual(notCarried(history(["Provenance/elsewhere"]), { facts })[listed], { count: 1, first: "/entry/0/resource/eventHistory/0" });
 });
 
 test("MedicationRequest/dispenseRequest/validityPeriod/_start and _end: a data-absent-reason says why the node has no start or end", () => {

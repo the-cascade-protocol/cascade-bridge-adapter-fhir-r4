@@ -319,7 +319,7 @@ fhirr4:variantTimeNotCarried a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:statusChangedTimesDiffer a skos:Concept ;
-  skos:prefLabel "A MedicationRequest's statusChanged extensions, or the Provenance records its eventHistory names, give more than one time its status was changed and they differ, so none is carried."@en ;
+  skos:prefLabel "A MedicationRequest's statusChanged extensions give more than one time its status was changed and they differ, so none is carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
