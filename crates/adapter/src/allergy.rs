@@ -1,9 +1,12 @@
-//! The rule for an allergy's code, which can name a substance or say there is none.
+//! The rules of an allergy: its code, which can name a substance or say there is none, and its
+//! reactions.
 
-use crate::values::{IriInSystems, Label};
+use crate::medication::write_date_on;
+use crate::rules::said;
+use crate::values::Label;
 use cascade_convert::rules::{as_text, items, member};
 use cascade_convert::term;
-use cascade_convert::{literal, Ctx, Make, Out, Params, Reads, Rule};
+use cascade_convert::{literal, Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
 use serde_json::Value;
 
 const SNOMED: &str = "http://snomed.info/sct";
@@ -20,9 +23,94 @@ const NONE_KNOWN: [&str; 5] = [
 /// SNOMED CT's "Patient not asked": US Core 6.1 AllergyIntolerance.code.
 const NOT_ASKED: &str = "1631000175102";
 
+/// What SNOMED CT calls each of those codes, English descriptions of the International Edition
+/// 20260701 as the FHIR terminology server (tx.fhir.org/r4) returned them for a `$lookup` of each
+/// code on 2026-12-29: its preferred term, its fully specified name and each other synonym, the
+/// ones SNOMED CT has since made inactive too. A text that is only one of these says nothing
+/// beyond the code.
+const LABELS: [(&str, &[&str]); 6] = [
+    (
+        "716186003",
+        &[
+            "No known allergy",
+            "No known allergy (situation)",
+            "NKA - No known allergy",
+            "NKA - no known allergy",
+        ],
+    ),
+    (
+        "409137002",
+        &[
+            "No known drug allergy",
+            "No known drug allergy (situation)",
+            "No known drug allergies",
+            "No known drug allergies (context-dependent category)",
+            "No known drug allergies (situation)",
+            "No known history of drug allergy",
+            "No known history of drug allergy (situation)",
+            "No known medicine allergy",
+            "NKDA - No known drug allergies",
+            "NKDA - No known drug allergy",
+        ],
+    ),
+    (
+        "429625007",
+        &["No known food allergy", "No known food allergy (situation)"],
+    ),
+    (
+        "428607008",
+        &[
+            "No known environmental allergy",
+            "No known environmental allergy (situation)",
+        ],
+    ),
+    (
+        "1003774007",
+        &[
+            "No known Hevea brasiliensis latex allergy",
+            "No known Hevea brasiliensis latex allergy (situation)",
+        ],
+    ),
+    (
+        NOT_ASKED,
+        &[
+            "Patient not asked",
+            "Patient not asked (contextual qualifier)",
+            "Patient not asked (contextual qualifier) (qualifier value)",
+        ],
+    ),
+];
+
+/// The terms SNOMED CT gives a code of [`LABELS`].
+fn labels(code: &str) -> &'static [&'static str] {
+    LABELS
+        .iter()
+        .find(|(known, _)| *known == code)
+        .map_or(&[], |(_, labels)| labels)
+}
+
+const REACTION: &str = "https://ns.cascadeprotocol.org/cascade#reaction";
+const MANIFESTATION_TEXT: &str = "https://ns.cascadeprotocol.org/cascade#reactionManifestationText";
+const MANIFESTATION_CODE: &str = "https://ns.cascadeprotocol.org/cascade#reactionManifestationCode";
+const MANIFESTATION_CODE_IN_OTHER_SYSTEM: &str =
+    "https://ns.cascadeprotocol.org/cascade#reactionManifestationCodeInOtherSystem";
+const REACTION_SEVERITY: &str = "https://ns.cascadeprotocol.org/cascade#reactionSeverity";
+const REACTION_DESCRIPTION: &str = "https://ns.cascadeprotocol.org/cascade#reactionDescription";
+const ONSET_DATE: &str = "https://ns.cascadeprotocol.org/cascade#onsetDate";
+const ADDED_NOTE_TEXT: &str = "https://ns.cascadeprotocol.org/cascade#addedNoteText";
+const CODING_NOT_CARRIED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#codingNotCarried";
+const SEVERITY_OUTSIDE: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#allergyReactionSeverityOutsideItsValueSet";
+/// FHIR's AllergyIntoleranceSeverity, bound to `AllergyIntolerance.reaction.severity` as required.
+const SEVERITIES: [&str; 3] = ["mild", "moderate", "severe"];
+/// What starts the key of a reaction's node; the rest is the reaction's place in its record.
+const REACTION_KEY: &str = "reaction:";
+
 pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
         "allergy-code" => AllergyCode::make,
+        "reactions" => Reactions::make,
         _ => return None,
     })
 }
@@ -54,14 +142,20 @@ fn says(coding: &Value) -> Says {
 /// - A coding that says none known is its code's IRI under `none-known`. Then no name is
 ///   written, and each coding that names a substance is refused at its code, under `beside`.
 /// - A text that names something other than the none-known coding itself is refused at its `text`
-///   under `text-beside`: none known has no allergen name to hold it.
+///   under `text-beside`: none known has no allergen name to hold it. What a coding says is named
+///   by its display and by SNOMED CT's own terms for its code ([`LABELS`]).
 /// - A coding that says the person was not asked is refused at its code under `not-asked` and set
 ///   aside: it states neither an allergen nor that none is known. The text and every other coding
 ///   are read as if it were absent, except a text that only repeats its display.
-/// - `outside` and `no-code` are those of the coding of a substance, as `iri-in-systems` says.
+/// - A coding of a substance is its IRI under `code` where its system has an IRI form, else a
+///   literal typed by its system under `other`. One with no system, or a system that is no
+///   absolute URI, or no code, is refused under `no-code`: at its code, or at its system where
+///   it is the code that is missing.
 struct AllergyCode {
     name: Label,
-    code: IriInSystems,
+    code: String,
+    other: String,
+    no_code: String,
     none_known: String,
     not_asked: String,
     beside: String,
@@ -79,19 +173,15 @@ impl AllergyCode {
         let not_asked = need("not-asked")?;
         let beside = need("beside")?;
         let text_beside = need("text-beside")?;
-        let systems = need("systems")?;
-        let outside = need("outside")?;
+        let other = need("other")?;
         let no_code = need("no-code")?;
         Ok(Box::new(AllergyCode {
             name: Label {
                 predicate: row.predicate()?,
             },
-            code: IriInSystems {
-                predicate: code,
-                systems: systems.split_whitespace().map(str::to_owned).collect(),
-                outside: Some(outside),
-                no_code: Some(no_code),
-            },
+            code,
+            other,
+            no_code,
             none_known,
             not_asked,
             beside,
@@ -109,13 +199,18 @@ impl Rule for AllergyCode {
         let codings = items(member(concept, "coding"));
         let says: Vec<Says> = codings.iter().map(says).collect();
         let none_known = says.contains(&Says::NoneKnown);
-        let set_aside: Vec<&str> = codings
+        let mut set_aside: Vec<&str> = Vec::new();
+        for (coding, _) in codings
             .iter()
             .zip(&says)
             .filter(|(_, says)| **says != Says::Allergen)
-            .filter_map(|(coding, _)| member(coding, "display").and_then(Value::as_str))
-            .map(str::trim)
-            .collect();
+        {
+            set_aside.extend(member(coding, "display").and_then(Value::as_str));
+            if let Some(code) = member(coding, "code").and_then(as_text) {
+                set_aside.extend(labels(code.trim()));
+            }
+        }
+        let set_aside: Vec<&str> = set_aside.into_iter().map(str::trim).collect();
         let text = member(concept, "text").filter(|text| {
             text.as_str().is_some_and(|text| {
                 let text = text.trim();
@@ -165,7 +260,145 @@ impl Rule for AllergyCode {
                         }
                     }
                 }
-                Says::Allergen => self.code.apply(coding, &at, ctx, out),
+                Says::Allergen => write_coding(
+                    coding,
+                    &at,
+                    (&self.code, &self.other),
+                    &self.no_code,
+                    &|| Subject::Version,
+                    ctx,
+                    out,
+                ),
+            }
+        }
+    }
+}
+
+/// A coding as a code of `on`: its code's IRI under the first predicate where its system has an
+/// IRI form, else a literal typed by its system under the second. One with no system, a system
+/// that is no absolute URI, or no code (or only blanks) is refused under `gap`, at its code, or
+/// at its system where it is the code that is missing.
+fn write_coding<'t>(
+    coding: &Value,
+    at: &str,
+    (iri, other): (&'t str, &'t str),
+    gap: &str,
+    on: &dyn Fn() -> Subject,
+    ctx: &Ctx,
+    out: &mut Out<'_, 't>,
+) {
+    let (system_written, code_written) = (member(coding, "system"), member(coding, "code"));
+    if system_written.is_none() && code_written.is_none() {
+        return;
+    }
+    let system = system_written
+        .and_then(Value::as_str)
+        .and_then(|system| ctx.codes.read(system));
+    let code = code_written.and_then(as_text).unwrap_or_default();
+    let code = code.trim();
+    match &system {
+        Some(system) if !code.is_empty() => match ctx.codes.code_iri(system, code) {
+            Some(code) => out.write_on(on(), iri, term::iri(code)),
+            None => out.write_on(on(), other, term::typed(code, system.clone())),
+        },
+        _ => {
+            let at_code = system_written.is_none() || (system.is_some() && code_written.is_some());
+            let part = if at_code { "code" } else { "system" };
+            out.refuse(
+                gap,
+                &format!("{at}/{part}"),
+                member(coding, part).and_then(literal),
+            );
+            if !at_code && !code.is_empty() {
+                out.refuse(gap, &format!("{at}/code"), code_written.and_then(literal));
+            }
+        }
+    }
+}
+
+/// **reactions.** Every reaction is a node of the version, linked by `cascade:reaction` and
+/// keyed by its place in the record (the converter names it by what it holds). Reactions that
+/// hold the same in every value are one node, and the merge is not reported.
+///
+/// - Each manifestation's text, where it is more than white space, is the node's
+///   `reactionManifestationText`; each coding of a manifestation is a `reactionManifestationCode`
+///   IRI where its system has an IRI form, else a `reactionManifestationCodeInOtherSystem`
+///   literal typed by its system. A coding with no system, no code or a system that is no
+///   absolute URI is refused at its code, else at its system.
+/// - Its severity, one of mild, moderate and severe (FHIR binds it as required), is the node's
+///   `reactionSeverity`; any other word is refused at the severity, holding it.
+/// - Its onset, typed by how precisely it was written, is the node's `onsetDate`; a value that is
+///   no date is refused at the onset.
+/// - Its description, where it is more than white space, is the node's `reactionDescription`.
+/// - Each of its notes' text, where it is more than white space, is the node's `addedNoteText`.
+///
+/// Its substance and exposure route are not read.
+struct Reactions;
+
+impl Reactions {
+    fn make(_: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(Reactions))
+    }
+}
+
+impl Rule for Reactions {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&[
+            "manifestation/text",
+            "manifestation/coding/system",
+            "manifestation/coding/code",
+            "severity",
+            "onset",
+            "description",
+            "note/text",
+        ])
+    }
+
+    fn apply<'t>(&'t self, reactions: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        for (place, reaction) in items(Some(reactions)).iter().enumerate() {
+            let at = format!("{pointer}/{place}");
+            let node = format!("{REACTION_KEY}{at}");
+            let on = || Subject::Node(node.clone());
+            out.write_on(Subject::Version, REACTION, Object::Node(node.clone()));
+            for (nth, manifestation) in items(member(reaction, "manifestation")).iter().enumerate()
+            {
+                if let Some(text) = said(member(manifestation, "text")).and_then(literal) {
+                    out.write_on(on(), MANIFESTATION_TEXT, text);
+                }
+                for (code, coding) in items(member(manifestation, "coding")).iter().enumerate() {
+                    write_coding(
+                        coding,
+                        &format!("{at}/manifestation/{nth}/coding/{code}"),
+                        (MANIFESTATION_CODE, MANIFESTATION_CODE_IN_OTHER_SYSTEM),
+                        CODING_NOT_CARRIED,
+                        &on,
+                        ctx,
+                        out,
+                    );
+                }
+            }
+            if let Some(severity) = member(reaction, "severity") {
+                if severity
+                    .as_str()
+                    .is_some_and(|word| SEVERITIES.contains(&word))
+                {
+                    if let Some(written) = literal(severity) {
+                        out.write_on(on(), REACTION_SEVERITY, written);
+                    }
+                } else if let Some(held) = literal(severity) {
+                    out.refuse(SEVERITY_OUTSIDE, &format!("{at}/severity"), Some(held));
+                }
+            }
+            if let Some(onset) = member(reaction, "onset") {
+                write_date_on(&node, ONSET_DATE, onset, &format!("{at}/onset"), out);
+            }
+            if let Some(description) = said(member(reaction, "description")).and_then(literal) {
+                out.write_on(on(), REACTION_DESCRIPTION, description);
+            }
+            for note in items(member(reaction, "note")) {
+                if let Some(text) = said(member(note, "text")).and_then(as_text) {
+                    out.write_on(on(), ADDED_NOTE_TEXT, term::text(text));
+                }
             }
         }
     }

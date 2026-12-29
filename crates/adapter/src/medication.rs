@@ -990,32 +990,45 @@ fn write_events(repeat: Option<&Value>, node: &str, at: &str, out: &mut Out) {
 
 /// The start and end of a dosage's bounds period.
 fn write_bounds(repeat: Option<&Value>, node: &str, at: &str, out: &mut Out) {
-    let on = || Subject::Node(node.to_owned());
     let of_repeat = |name: &str| repeat.and_then(|repeat| member(repeat, name));
     for (side, property) in [("start", BOUNDS_START), ("end", BOUNDS_END)] {
         let Some(when) = of_repeat("boundsPeriod").and_then(|bounds| member(bounds, side)) else {
             continue;
         };
-        match when.as_str().and_then(read_date) {
-            Some((read, padded)) => {
-                out.write_on(on(), property, read);
-                if padded {
-                    let kept = format!("{node}-padded-{}", &property[CASCADE.len()..]);
-                    out.write_on(on(), PADDED_DATE_TIME, Object::Node(kept.clone()));
-                    let kept = || Subject::Node(kept.clone());
-                    out.write_on(kept(), PADDED_DATE_TIME_PROPERTY, term::iri(property));
-                    out.write_on(
-                        kept(),
-                        TIME_AS_WRITTEN,
-                        term::text(when.as_str().unwrap_or_default()),
-                    );
-                }
+        let place = format!("{at}/timing/repeat/boundsPeriod/{side}");
+        write_date_on(node, property, when, &place, out);
+    }
+}
+
+/// A FHIR date or dateTime as a value of a node, typed by how precisely it was written; a time
+/// written without seconds is padded and what was written is kept on a node under it. A value
+/// that is no date is refused at `place`, holding it.
+pub(crate) fn write_date_on<'t>(
+    node: &str,
+    property: &'t str,
+    when: &Value,
+    place: &str,
+    out: &mut Out<'_, 't>,
+) {
+    let on = || Subject::Node(node.to_owned());
+    match when.as_str().and_then(read_date) {
+        Some((read, padded)) => {
+            out.write_on(on(), property, read);
+            if padded {
+                let kept = format!("{node}-padded-{}", &property[CASCADE.len()..]);
+                out.write_on(on(), PADDED_DATE_TIME, Object::Node(kept.clone()));
+                let kept = || Subject::Node(kept.clone());
+                out.write_on(kept(), PADDED_DATE_TIME_PROPERTY, term::iri(property));
+                out.write_on(
+                    kept(),
+                    TIME_AS_WRITTEN,
+                    term::text(when.as_str().unwrap_or_default()),
+                );
             }
-            None => {
-                if let Some(written) = literal(when) {
-                    let place = format!("{at}/timing/repeat/boundsPeriod/{side}");
-                    out.refuse(DATE_NOT_CARRIED, &place, Some(written));
-                }
+        }
+        None => {
+            if let Some(written) = literal(when) {
+                out.refuse(DATE_NOT_CARRIED, place, Some(written));
             }
         }
     }
