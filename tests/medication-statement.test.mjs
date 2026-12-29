@@ -147,6 +147,12 @@ test("MedicationStatement/dosage is a structuredDosage for each dosage", () => {
   assert.equal(version["cascade:structuredDosage"].length, 2);
 });
 
+test("MedicationStatement/dosage of two dosages holding the same is one node, reported at the second", () => {
+  const twice = convert(change(dosed, "dosage", [DOSAGE, { ...DOSAGE }]), { facts });
+  assert.equal(twice.version["cascade:structuredDosage"].length, 1);
+  assert.deepEqual(twice.notes["/dosage/1"], { "fhirr4:dosagesIdentical": undefined });
+});
+
 test("MedicationStatement/dosage text is dosageInstructionText, of the first dosage only", () => {
   assert.deepEqual(version["cascade:dosageInstructionText"], ["Take 1 or 2 tablets every 6 hours as needed."]);
 });
