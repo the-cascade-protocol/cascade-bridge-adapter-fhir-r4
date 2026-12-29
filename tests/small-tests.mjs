@@ -1,6 +1,6 @@
 // What the adapter's small tests in tests/ call, on the module `sh adapter.sh build` builds into dist/:
 // `convert` runs the adapter over one document and gives back what it made as plain objects;
-// `change` copies a document with one place set or removed.
+// `audit` lists what it loses of a whole document; `change` copies a document with one place set or removed.
 import { readFileSync, readdirSync } from "node:fs";
 import init, { Adapter } from "../dist/adapter.js";
 
@@ -144,6 +144,16 @@ export function reportedWithoutRecord(document, { at = "", facts } = {}) {
 export function notCarried(document, { facts } = {}) {
   const { conversion } = run(document, facts, true);
   return Object.fromEntries(conversion.notCarried.map(({ place, count, first }) => [place, { count, first }]));
+}
+
+// What the adapter loses of a whole `document`: `notCarried`, each place nothing carries, sorted; and
+// `findings`, each gap it reported, as { record: the JSON Pointer of the record, at: the place in it, gap }.
+export function audit(document, { facts } = {}) {
+  const { conversion } = run(document, facts, true);
+  return {
+    notCarried: conversion.notCarried.map(({ place }) => place).sort(),
+    findings: conversion.findings.map(({ record, at, gap }) => ({ record, at, gap: short(gap) })),
+  };
 }
 
 // A note raised twice at one place keeps both values, as a sorted list; a note raised once is its value.

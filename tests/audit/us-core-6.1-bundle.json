@@ -1,0 +1,1127 @@
+{
+  "resourceType": "Bundle",
+  "id": "audit-us-core-6-1",
+  "type": "searchset",
+  "timestamp": "2026-12-28T09:00:00Z",
+  "total": 47,
+  "link": [{ "relation": "self", "url": "https://fhir.meridian.example/api/FHIR/R4/Patient/pat-audit-1/$everything" }],
+  "entry": [
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Patient/pat-audit-1",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "Patient",
+        "id": "pat-audit-1",
+        "meta": { "versionId": "3", "lastUpdated": "2026-12-01T10:00:00Z" },
+        "extension": [
+          {
+            "url": "http://hl7.org/fhir/us/core/StructureDefinition/us-core-race",
+            "extension": [
+              {
+                "url": "ombCategory",
+                "valueCoding": { "system": "urn:oid:2.16.840.1.113883.6.238", "code": "2106-3", "display": "White" }
+              },
+              { "url": "text", "valueString": "White" }
+            ]
+          },
+          {
+            "url": "http://hl7.org/fhir/us/core/StructureDefinition/us-core-ethnicity",
+            "extension": [
+              {
+                "url": "ombCategory",
+                "valueCoding": { "system": "urn:oid:2.16.840.1.113883.6.238", "code": "2186-5", "display": "Not Hispanic or Latino" }
+              },
+              { "url": "text", "valueString": "Not Hispanic or Latino" }
+            ]
+          },
+          { "url": "http://hl7.org/fhir/us/core/StructureDefinition/us-core-birthsex", "valueCode": "F" }
+        ],
+        "identifier": [
+          {
+            "use": "usual",
+            "type": { "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/v2-0203", "code": "MR" }] },
+            "system": "https://fhir.example.org/mrn",
+            "value": "MRN-770412"
+          }
+        ],
+        "active": true,
+        "name": [
+          {
+            "use": "official",
+            "family": "Vandermeer",
+            "given": ["Odalys", "Ines"],
+            "suffix": ["PhD"],
+            "period": { "start": "2015-06-01" }
+          },
+          { "use": "maiden", "family": "Quillfeather", "given": ["Odalys"], "period": { "end": "2015-05-31" } }
+        ],
+        "telecom": [
+          { "system": "phone", "value": "555-0143", "use": "home" },
+          { "system": "email", "value": "odalys@example.org" }
+        ],
+        "gender": "female",
+        "birthDate": "1979-02-14",
+        "deceasedBoolean": false,
+        "address": [
+          {
+            "use": "home",
+            "line": ["41 Larkspur Row"],
+            "city": "Fenwick",
+            "state": "ME",
+            "postalCode": "04099",
+            "country": "US",
+            "period": { "start": "2018-01-01" }
+          }
+        ],
+        "maritalStatus": { "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/v3-MaritalStatus", "code": "M" }] },
+        "multipleBirthBoolean": false,
+        "communication": [
+          {
+            "language": { "coding": [{ "system": "urn:ietf:bcp:47", "code": "es", "display": "Spanish" }] },
+            "preferred": true
+          }
+        ],
+        "generalPractitioner": [{ "reference": "Practitioner/prac-audit-1" }],
+        "managingOrganization": { "reference": "Organization/org-audit-1" }
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Organization/org-audit-1",
+      "search": { "mode": "include" },
+      "resource": {
+        "resourceType": "Organization",
+        "id": "org-audit-1",
+        "meta": { "versionId": "2", "lastUpdated": "2026-11-20T08:00:00Z" },
+        "identifier": [{ "system": "http://hl7.org/fhir/sid/us-npi", "value": "1234567893" }],
+        "active": true,
+        "type": [{ "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/organization-type", "code": "prov" }] }],
+        "name": "Larkspur Family Clinic",
+        "telecom": [{ "system": "phone", "value": "555-0100" }],
+        "address": [{ "line": ["2 Mill Lane"], "city": "Fenwick", "state": "ME", "postalCode": "04099" }],
+        "partOf": { "reference": "Organization/org-audit-2" }
+      }
+    },
+    {
+      "fullUrl": "urn:uuid:3f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b",
+      "search": { "mode": "include" },
+      "resource": { "resourceType": "Organization", "id": "org-audit-3", "name": "Unnamed Pharmacy Counter" }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Practitioner/prac-audit-1",
+      "search": { "mode": "include" },
+      "resource": {
+        "resourceType": "Practitioner",
+        "id": "prac-audit-1",
+        "identifier": [{ "system": "http://hl7.org/fhir/sid/us-npi", "value": "1111111112" }],
+        "active": true,
+        "name": [{ "family": "Brightwater", "given": ["Tomas"], "prefix": ["Dr"] }],
+        "telecom": [{ "system": "phone", "value": "555-0111" }],
+        "address": [{ "line": ["2 Mill Lane"], "city": "Fenwick", "state": "ME" }],
+        "gender": "male",
+        "qualification": [{ "code": { "text": "Doctor of Medicine" }, "period": { "start": "2004-06-01" } }]
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/PractitionerRole/role-audit-1",
+      "search": { "mode": "include" },
+      "resource": {
+        "resourceType": "PractitionerRole",
+        "id": "role-audit-1",
+        "active": true,
+        "practitioner": { "reference": "Practitioner/prac-audit-1" },
+        "organization": { "reference": "Organization/org-audit-1" },
+        "specialty": [{ "text": "Family medicine" }]
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Location/loc-audit-1",
+      "search": { "mode": "include" },
+      "resource": {
+        "resourceType": "Location",
+        "id": "loc-audit-1",
+        "status": "active",
+        "name": "Larkspur Clinic, Room 3",
+        "address": { "line": ["2 Mill Lane"], "city": "Fenwick", "state": "ME" },
+        "managingOrganization": { "reference": "Organization/org-audit-1" }
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Encounter/enc-audit-1",
+      "search": { "mode": "include" },
+      "resource": {
+        "resourceType": "Encounter",
+        "id": "enc-audit-1",
+        "status": "finished",
+        "class": { "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode", "code": "AMB" },
+        "type": [{ "text": "Office visit" }],
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "participant": [{ "individual": { "reference": "Practitioner/prac-audit-1" } }],
+        "period": { "start": "2026-11-20T09:00:00Z", "end": "2026-11-20T09:40:00Z" },
+        "reasonCode": [{ "text": "Annual review" }],
+        "location": [{ "location": { "reference": "Location/loc-audit-1" } }],
+        "serviceProvider": { "reference": "Organization/org-audit-1" }
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/CareTeam/team-audit-1",
+      "search": { "mode": "include" },
+      "resource": {
+        "resourceType": "CareTeam",
+        "id": "team-audit-1",
+        "status": "active",
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "participant": [{ "role": [{ "text": "Primary care" }], "member": { "reference": "Practitioner/prac-audit-1" } }]
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/CarePlan/plan-audit-1",
+      "search": { "mode": "include" },
+      "resource": {
+        "resourceType": "CarePlan",
+        "id": "plan-audit-1",
+        "status": "active",
+        "intent": "plan",
+        "title": "Blood pressure plan",
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "goal": [{ "reference": "Goal/goal-audit-1" }]
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Goal/goal-audit-1",
+      "search": { "mode": "include" },
+      "resource": {
+        "resourceType": "Goal",
+        "id": "goal-audit-1",
+        "lifecycleStatus": "active",
+        "description": { "text": "Home blood pressure under 130/80" },
+        "subject": { "reference": "Patient/pat-audit-1" }
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Device/dev-audit-1",
+      "search": { "mode": "include" },
+      "resource": {
+        "resourceType": "Device",
+        "id": "dev-audit-1",
+        "udiCarrier": [{ "deviceIdentifier": "00844588003288", "carrierHRF": "(01)00844588003288" }],
+        "status": "active",
+        "type": { "text": "Implanted cardiac monitor" },
+        "patient": { "reference": "Patient/pat-audit-1" },
+        "lotNumber": "LOT-2291",
+        "serialNumber": "SN-0042"
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/FamilyMemberHistory/fam-audit-1",
+      "search": { "mode": "include" },
+      "resource": {
+        "resourceType": "FamilyMemberHistory",
+        "id": "fam-audit-1",
+        "status": "completed",
+        "patient": { "reference": "Patient/pat-audit-1" },
+        "relationship": { "text": "Mother" },
+        "condition": [{ "code": { "coding": [{ "system": "http://snomed.info/sct", "code": "44054006", "display": "Type 2 diabetes mellitus" }] } }]
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Coverage/cov-audit-1",
+      "search": { "mode": "include" },
+      "resource": {
+        "resourceType": "Coverage",
+        "id": "cov-audit-1",
+        "status": "active",
+        "beneficiary": { "reference": "Patient/pat-audit-1" },
+        "payor": [{ "display": "Pinecrest Mutual" }]
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/AllergyIntolerance/alg-audit-1",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "AllergyIntolerance",
+        "id": "alg-audit-1",
+        "meta": { "versionId": "5", "lastUpdated": "2026-11-20T09:30:00Z" },
+        "identifier": [{ "system": "https://fhir.example.org/allergies", "value": "A-1001" }],
+        "clinicalStatus": {
+          "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical", "code": "active" }]
+        },
+        "verificationStatus": {
+          "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/allergyintolerance-verification", "code": "confirmed" }]
+        },
+        "type": "allergy",
+        "category": ["medication", "biologic"],
+        "criticality": "high",
+        "code": {
+          "coding": [
+            { "system": "http://www.nlm.nih.gov/research/umls/rxnorm", "code": "7980", "display": "Penicillin G" },
+            { "system": "http://snomed.info/sct", "code": "764146007", "display": "Penicillin" },
+            { "system": "https://pharmacy.example.org/allergens", "code": "PEN-G", "display": "Penicillin G" }
+          ],
+          "text": "Penicillin"
+        },
+        "patient": { "reference": "Patient/pat-audit-1" },
+        "encounter": { "reference": "Encounter/enc-audit-1" },
+        "onsetDateTime": "2001-05-10",
+        "recordedDate": "2026-11-20T09:20:00Z",
+        "recorder": { "reference": "Practitioner/prac-audit-1" },
+        "asserter": { "reference": "Patient/pat-audit-1" },
+        "lastOccurrence": "2019-08-02",
+        "note": [{ "text": "Reaction first seen as a child." }],
+        "reaction": [
+          {
+            "substance": {
+              "coding": [{ "system": "http://snomed.info/sct", "code": "764146007", "display": "Penicillin" }]
+            },
+            "manifestation": [
+              { "coding": [{ "system": "http://snomed.info/sct", "code": "271807003", "display": "Eruption of skin" }], "text": "Rash" }
+            ],
+            "description": "Itchy rash on the trunk",
+            "onset": "2001-05-11",
+            "severity": "mild",
+            "exposureRoute": { "coding": [{ "system": "http://snomed.info/sct", "code": "26643006", "display": "Oral route" }] },
+            "note": [{ "text": "Settled in two days." }]
+          },
+          {
+            "manifestation": [
+              { "coding": [{ "system": "http://snomed.info/sct", "code": "39579001", "display": "Anaphylaxis" }], "text": "Anaphylaxis" }
+            ],
+            "onset": "2019-08-02",
+            "severity": "severe"
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/AllergyIntolerance/alg-audit-none",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "AllergyIntolerance",
+        "id": "alg-audit-none",
+        "clinicalStatus": {
+          "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical", "code": "active" }]
+        },
+        "verificationStatus": {
+          "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/allergyintolerance-verification", "code": "confirmed" }]
+        },
+        "code": {
+          "coding": [{ "system": "http://snomed.info/sct", "code": "716186003", "display": "No known allergy" }]
+        },
+        "patient": { "reference": "Patient/pat-audit-1" }
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/AllergyIntolerance/alg-audit-3",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "AllergyIntolerance",
+        "id": "alg-audit-3",
+        "type": "intolerance",
+        "category": ["food"],
+        "code": { "text": "Shellfish" },
+        "patient": { "reference": "Patient/pat-audit-1" },
+        "onsetString": "as a teenager"
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Condition/cond-audit-1",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "Condition",
+        "id": "cond-audit-1",
+        "meta": { "versionId": "4", "lastUpdated": "2026-11-20T09:35:00Z" },
+        "extension": [
+          { "url": "http://hl7.org/fhir/StructureDefinition/condition-assertedDate", "valueDateTime": "2026-11-20T09:30:00Z" }
+        ],
+        "identifier": [{ "system": "https://fhir.example.org/conditions", "value": "C-2001" }],
+        "clinicalStatus": {
+          "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/condition-clinical", "code": "resolved" }]
+        },
+        "verificationStatus": {
+          "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/condition-ver-status", "code": "confirmed" }]
+        },
+        "category": [
+          { "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/condition-category", "code": "problem-list-item" }] },
+          { "coding": [{ "system": "http://hl7.org/fhir/us/core/CodeSystem/condition-category", "code": "health-concern" }] }
+        ],
+        "severity": { "coding": [{ "system": "http://snomed.info/sct", "code": "255604002", "display": "Mild" }] },
+        "code": {
+          "coding": [
+            { "system": "http://snomed.info/sct", "code": "195967001", "display": "Asthma" },
+            { "system": "http://hl7.org/fhir/sid/icd-10-cm", "code": "J45.909", "display": "Unspecified asthma, uncomplicated" }
+          ],
+          "text": "Asthma"
+        },
+        "bodySite": [{ "text": "Lungs" }],
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "encounter": { "reference": "Encounter/enc-audit-1" },
+        "onsetAge": { "value": 9, "unit": "years", "system": "http://unitsofmeasure.org", "code": "a" },
+        "abatementString": "gone since her thirties",
+        "recordedDate": "2026-11-20T09:30:00Z",
+        "recorder": { "reference": "Practitioner/prac-audit-1" },
+        "asserter": { "reference": "Practitioner/prac-audit-1" },
+        "stage": [{ "summary": { "text": "Intermittent" } }],
+        "evidence": [{ "code": [{ "text": "Wheeze on examination" }] }],
+        "note": [{ "text": "Childhood onset." }]
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Condition/cond-audit-2",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "Condition",
+        "id": "cond-audit-2",
+        "clinicalStatus": {
+          "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/condition-clinical", "code": "active" }]
+        },
+        "category": [
+          { "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/condition-category", "code": "encounter-diagnosis" }] }
+        ],
+        "code": { "coding": [{ "system": "http://snomed.info/sct", "code": "38341003", "display": "Hypertensive disorder" }] },
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "onsetString": "around the time of her second child",
+        "abatementPeriod": { "start": "2020-01-01", "end": "2020-06-30" }
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Condition/cond-audit-3",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "Condition",
+        "id": "cond-audit-3",
+        "clinicalStatus": {
+          "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/condition-clinical", "code": "active" }]
+        },
+        "code": { "coding": [{ "system": "http://snomed.info/sct", "code": "44054006", "display": "Type 2 diabetes mellitus" }] },
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "onsetPeriod": { "start": "2022-03-01", "end": "2022-04-30" },
+        "abatementDateTime": "2026-06-01"
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Medication/med-audit-1",
+      "search": { "mode": "include" },
+      "resource": {
+        "resourceType": "Medication",
+        "id": "med-audit-1",
+        "code": {
+          "coding": [{ "system": "http://www.nlm.nih.gov/research/umls/rxnorm", "code": "617312", "display": "atorvastatin 10 MG Oral Tablet" }]
+        },
+        "status": "active",
+        "manufacturer": { "display": "Harrow Pharma" },
+        "form": { "text": "Tablet" },
+        "amount": { "numerator": { "value": 30, "unit": "tablet" }, "denominator": { "value": 1, "unit": "bottle" } },
+        "ingredient": [
+          {
+            "itemCodeableConcept": { "text": "Atorvastatin calcium" },
+            "isActive": true,
+            "strength": { "numerator": { "value": 10, "unit": "mg" }, "denominator": { "value": 1, "unit": "tablet" } }
+          }
+        ],
+        "batch": { "lotNumber": "B-5521", "expirationDate": "2027-09-30" }
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/MedicationRequest/mr-audit-1",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "MedicationRequest",
+        "id": "mr-audit-1",
+        "meta": { "versionId": "2", "lastUpdated": "2026-11-20T09:45:00Z" },
+        "identifier": [{ "system": "https://fhir.example.org/prescriptions", "value": "RX-3001" }],
+        "status": "stopped",
+        "statusReason": { "text": "Muscle aches" },
+        "intent": "order",
+        "category": [
+          { "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/medicationrequest-category", "code": "community" }] }
+        ],
+        "priority": "routine",
+        "reportedBoolean": false,
+        "medicationReference": { "reference": "Medication/med-audit-1" },
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "encounter": { "reference": "Encounter/enc-audit-1" },
+        "authoredOn": "2026-11-20",
+        "requester": { "reference": "Practitioner/prac-audit-1" },
+        "performer": { "reference": "Organization/org-audit-1" },
+        "recorder": { "reference": "Practitioner/prac-audit-1" },
+        "reasonCode": [{ "text": "High cholesterol" }],
+        "reasonReference": [{ "reference": "Condition/cond-audit-2" }],
+        "courseOfTherapyType": {
+          "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/medicationrequest-course-of-therapy", "code": "continuous" }]
+        },
+        "insurance": [{ "reference": "Coverage/cov-audit-1" }],
+        "note": [{ "text": "Recheck lipids in three months." }],
+        "dosageInstruction": [
+          {
+            "sequence": 1,
+            "text": "Take 1 tablet at night with food, then 2 tablets after a week.",
+            "additionalInstruction": [
+              { "coding": [{ "system": "http://snomed.info/sct", "code": "311504000", "display": "With or after food" }] }
+            ],
+            "patientInstruction": "Take it at the same time each night.",
+            "timing": {
+              "event": ["2026-11-20T21:00:00Z"],
+              "repeat": {
+                "boundsPeriod": { "start": "2026-11-20", "end": "2027-05-20" },
+                "count": 180,
+                "countMax": 190,
+                "duration": 1,
+                "durationMax": 2,
+                "durationUnit": "h",
+                "frequency": 1,
+                "frequencyMax": 2,
+                "period": 1,
+                "periodMax": 2,
+                "periodUnit": "d",
+                "dayOfWeek": ["mon", "wed", "fri"],
+                "timeOfDay": ["21:00:00"],
+                "when": ["HS"],
+                "offset": 15
+              },
+              "code": { "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/timing-abbreviation", "code": "QD" }] }
+            },
+            "asNeededCodeableConcept": { "text": "For high readings" },
+            "site": { "text": "Mouth" },
+            "route": { "coding": [{ "system": "http://snomed.info/sct", "code": "26643006", "display": "Oral route" }] },
+            "method": { "coding": [{ "system": "http://snomed.info/sct", "code": "419652001", "display": "Take" }] },
+            "doseAndRate": [
+              {
+                "type": { "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/dose-rate-type", "code": "ordered" }] },
+                "doseRange": {
+                  "low": { "value": 1, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" },
+                  "high": { "value": 2, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" }
+                },
+                "rateRatio": {
+                  "numerator": { "value": 1, "unit": "tablet" },
+                  "denominator": { "value": 1, "unit": "day" }
+                }
+              }
+            ],
+            "maxDosePerPeriod": {
+              "numerator": { "value": 2, "unit": "tablet" },
+              "denominator": { "value": 1, "unit": "day" }
+            },
+            "maxDosePerAdministration": { "value": 2, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" },
+            "maxDosePerLifetime": { "value": 360, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" }
+          },
+          {
+            "sequence": 2,
+            "text": "Then 1 tablet every morning.",
+            "doseAndRate": [
+              { "doseQuantity": { "value": 1, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" } },
+              { "rateQuantity": { "value": 1, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" } }
+            ]
+          }
+        ],
+        "dispenseRequest": {
+          "initialFill": {
+            "quantity": { "value": 7, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" },
+            "duration": { "value": 7, "unit": "days", "system": "http://unitsofmeasure.org", "code": "d" }
+          },
+          "dispenseInterval": { "value": 30, "unit": "days", "system": "http://unitsofmeasure.org", "code": "d" },
+          "validityPeriod": { "start": "2026-11-20", "end": "2027-05-20" },
+          "numberOfRepeatsAllowed": 5,
+          "quantity": { "value": 30, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" },
+          "expectedSupplyDuration": { "value": 30, "unit": "days", "system": "http://unitsofmeasure.org", "code": "d" },
+          "performer": { "reference": "Organization/org-audit-1" }
+        },
+        "substitution": { "allowedBoolean": true, "reason": { "text": "Formulary" } },
+        "priorPrescription": { "reference": "MedicationRequest/mr-audit-2" }
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/MedicationRequest/mr-audit-2",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "MedicationRequest",
+        "id": "mr-audit-2",
+        "status": "active",
+        "intent": "order",
+        "doNotPerform": true,
+        "medicationCodeableConcept": {
+          "coding": [{ "system": "http://www.nlm.nih.gov/research/umls/rxnorm", "code": "310965", "display": "ibuprofen 200 MG Oral Tablet" }],
+          "text": "Ibuprofen 200 mg tablet"
+        },
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "authoredOn": "2026-11-20"
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/MedicationRequest/mr-audit-3",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "MedicationRequest",
+        "id": "mr-audit-3",
+        "status": "active",
+        "intent": "order",
+        "medicationCodeableConcept": {
+          "coding": [{ "system": "http://www.nlm.nih.gov/research/umls/rxnorm", "code": "310965", "display": "ibuprofen 200 MG Oral Tablet" }],
+          "text": "Ibuprofen 200 mg tablet"
+        },
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "authoredOn": "2026-11-21",
+        "dosageInstruction": [
+          {
+            "timing": { "repeat": { "frequency": 1, "period": 1, "periodUnit": "d" } },
+            "route": { "coding": [{ "system": "http://snomed.info/sct", "code": "26643006", "display": "Oral route" }] },
+            "doseAndRate": [
+              { "doseQuantity": { "value": 1, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" } }
+            ]
+          },
+          {
+            "timing": { "repeat": { "frequency": 1, "period": 1, "periodUnit": "d" } },
+            "asNeededBoolean": true,
+            "route": { "coding": [{ "system": "http://snomed.info/sct", "code": "26643006", "display": "Oral route" }] },
+            "doseAndRate": [
+              {
+                "doseRange": {
+                  "low": { "value": 1, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" },
+                  "high": { "value": 2, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/MedicationStatement/ms-audit-1",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "MedicationStatement",
+        "id": "ms-audit-1",
+        "meta": { "versionId": "1", "lastUpdated": "2026-11-20T09:50:00Z" },
+        "identifier": [{ "system": "https://fhir.example.org/statements", "value": "S-4001" }],
+        "status": "stopped",
+        "statusReason": [{ "text": "Felt dizzy" }],
+        "category": { "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/medication-statement-category", "code": "patientspecified" }] },
+        "medicationCodeableConcept": {
+          "coding": [{ "system": "http://www.nlm.nih.gov/research/umls/rxnorm", "code": "310965", "display": "ibuprofen 200 MG Oral Tablet" }],
+          "text": "Ibuprofen 200 mg tablet"
+        },
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "context": { "reference": "Encounter/enc-audit-1" },
+        "effectivePeriod": { "start": "2026-01-10", "end": "2026-03-20" },
+        "dateAsserted": "2026-11-20T09:25:00Z",
+        "informationSource": { "reference": "Patient/pat-audit-1" },
+        "derivedFrom": [{ "reference": "MedicationRequest/mr-audit-3" }],
+        "reasonCode": [{ "text": "Knee pain" }],
+        "note": [{ "text": "For knee pain." }],
+        "dosage": [
+          {
+            "text": "1 or 2 tablets every 6 hours as needed.",
+            "asNeededBoolean": true,
+            "timing": { "repeat": { "frequency": 4, "period": 1, "periodUnit": "d" } },
+            "doseAndRate": [
+              {
+                "doseRange": {
+                  "low": { "value": 1, "unit": "tablet" },
+                  "high": { "value": 2, "unit": "tablet" }
+                }
+              }
+            ]
+          },
+          { "text": "No more than 6 tablets a day.", "maxDosePerPeriod": { "numerator": { "value": 6, "unit": "tablet" }, "denominator": { "value": 1, "unit": "day" } } }
+        ]
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/MedicationDispense/disp-audit-1",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "MedicationDispense",
+        "id": "disp-audit-1",
+        "meta": { "versionId": "1", "lastUpdated": "2026-11-21T12:00:00Z" },
+        "identifier": [{ "system": "https://fhir.example.org/dispenses", "value": "D-5001" }],
+        "status": "completed",
+        "category": { "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/medicationdispense-category", "code": "community" }] },
+        "medicationReference": { "reference": "Medication/med-audit-1" },
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "context": { "reference": "Encounter/enc-audit-1" },
+        "performer": [{ "function": { "text": "Pharmacist" }, "actor": { "reference": "Practitioner/prac-audit-1" } }],
+        "location": { "reference": "Location/loc-audit-1" },
+        "authorizingPrescription": [{ "reference": "MedicationRequest/mr-audit-1" }],
+        "type": { "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode", "code": "FFP", "display": "First Fill - Part Fill" }] },
+        "quantity": { "value": 7, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" },
+        "daysSupply": { "value": 7, "unit": "days", "system": "http://unitsofmeasure.org", "code": "d" },
+        "whenPrepared": "2026-11-21T10:00:00Z",
+        "whenHandedOver": "2026-11-21",
+        "receiver": [{ "reference": "Patient/pat-audit-1" }],
+        "note": [{ "text": "Counselled on taking it with food." }],
+        "dosageInstruction": [
+          {
+            "text": "Take 1 tablet at night.",
+            "timing": { "repeat": { "frequency": 1, "period": 1, "periodUnit": "d" } },
+            "doseAndRate": [
+              { "doseQuantity": { "value": 1, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" } }
+            ]
+          }
+        ],
+        "substitution": {
+          "wasSubstituted": true,
+          "type": { "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode", "code": "G", "display": "generic composition" }] },
+          "reason": [{ "text": "Formulary" }],
+          "responsibleParty": [{ "reference": "Practitioner/prac-audit-1" }]
+        }
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/MedicationDispense/disp-audit-2",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "MedicationDispense",
+        "id": "disp-audit-2",
+        "status": "cancelled",
+        "statusReasonCodeableConcept": { "text": "Out of stock" },
+        "medicationCodeableConcept": {
+          "coding": [{ "system": "http://www.nlm.nih.gov/research/umls/rxnorm", "code": "310965", "display": "ibuprofen 200 MG Oral Tablet" }]
+        },
+        "subject": { "reference": "Patient/pat-audit-1" }
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Immunization/imm-audit-1",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "Immunization",
+        "id": "imm-audit-1",
+        "meta": { "versionId": "2", "lastUpdated": "2026-11-20T10:00:00Z" },
+        "identifier": [{ "system": "https://fhir.example.org/immunizations", "value": "I-6001" }],
+        "status": "completed",
+        "vaccineCode": {
+          "coding": [{ "system": "http://hl7.org/fhir/sid/cvx", "code": "158", "display": "influenza, injectable, quadrivalent, contains preservative" }],
+          "text": "Flu shot"
+        },
+        "patient": { "reference": "Patient/pat-audit-1" },
+        "encounter": { "reference": "Encounter/enc-audit-1" },
+        "occurrenceDateTime": "2026-10-02",
+        "recorded": "2026-10-03T08:00:00Z",
+        "primarySource": false,
+        "reportOrigin": { "text": "Parent report" },
+        "location": { "reference": "Location/loc-audit-1" },
+        "manufacturer": { "display": "Harrow Pharma" },
+        "lotNumber": "FL9921A",
+        "expirationDate": "2027-06-30",
+        "site": {
+          "coding": [{ "system": "http://snomed.info/sct", "code": "368208006", "display": "Left upper arm structure" }],
+          "text": "Left arm"
+        },
+        "route": {
+          "coding": [{ "system": "http://snomed.info/sct", "code": "78421000", "display": "Intramuscular route" }],
+          "text": "Into the muscle"
+        },
+        "doseQuantity": { "value": 0.5, "unit": "mL", "system": "http://unitsofmeasure.org", "code": "mL" },
+        "performer": [{ "function": { "text": "Administering provider" }, "actor": { "reference": "Practitioner/prac-audit-1" } }],
+        "note": [{ "text": "Mild soreness later." }],
+        "reasonCode": [{ "text": "Seasonal" }],
+        "isSubpotent": true,
+        "subpotentReason": [{ "text": "Stored outside its range" }],
+        "education": [{ "documentType": "Vaccine information sheet", "publicationDate": "2025-08-06" }],
+        "programEligibility": [{ "text": "Not eligible" }],
+        "fundingSource": { "text": "Private" },
+        "reaction": [{ "date": "2026-10-03", "reported": true }],
+        "protocolApplied": [{ "series": "Seasonal", "doseNumberPositiveInt": 1, "seriesDosesPositiveInt": 1 }]
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Immunization/imm-audit-2",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "Immunization",
+        "id": "imm-audit-2",
+        "status": "not-done",
+        "statusReason": {
+          "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/v3-ActReason", "code": "PATOBJ", "display": "patient objection" }]
+        },
+        "vaccineCode": {
+          "coding": [{ "system": "http://hl7.org/fhir/sid/cvx", "code": "208", "display": "COVID-19, mRNA, LNP-S, PF, 30 mcg/0.3 mL dose" }]
+        },
+        "patient": { "reference": "Patient/pat-audit-1" },
+        "occurrenceString": "autumn of last year",
+        "primarySource": true
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Procedure/proc-audit-1",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "Procedure",
+        "id": "proc-audit-1",
+        "meta": { "versionId": "2", "lastUpdated": "2026-11-20T10:10:00Z" },
+        "identifier": [{ "system": "https://fhir.example.org/procedures", "value": "P-7001" }],
+        "basedOn": [{ "reference": "CarePlan/plan-audit-1" }],
+        "partOf": [{ "reference": "Procedure/proc-audit-3" }],
+        "status": "completed",
+        "category": { "text": "Surgical procedure" },
+        "code": {
+          "coding": [
+            { "system": "http://www.ama-assn.org/go/cpt", "code": "45378", "display": "Diagnostic colonoscopy" },
+            { "system": "http://snomed.info/sct", "code": "73761001", "display": "Colonoscopy" }
+          ],
+          "text": "Colonoscopy"
+        },
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "encounter": { "reference": "Encounter/enc-audit-1" },
+        "performedPeriod": { "start": "2026-02-17T08:00:00Z", "end": "2026-02-17T08:45:00Z" },
+        "recorder": { "reference": "Practitioner/prac-audit-1" },
+        "asserter": { "reference": "Practitioner/prac-audit-1" },
+        "performer": [{ "function": { "text": "Surgeon" }, "actor": { "reference": "Practitioner/prac-audit-1" } }],
+        "location": { "reference": "Location/loc-audit-1" },
+        "reasonCode": [{ "text": "Screening" }],
+        "bodySite": [{ "text": "Colon" }],
+        "outcome": { "text": "Successful" },
+        "report": [{ "reference": "DiagnosticReport/rpt-audit-1" }],
+        "complication": [{ "text": "None" }],
+        "followUp": [{ "text": "Repeat in ten years" }],
+        "note": [{ "text": "Prep was good." }],
+        "focalDevice": [{ "action": { "text": "Implanted" }, "manipulated": { "reference": "Device/dev-audit-1" } }],
+        "usedCode": [{ "text": "Scope" }]
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Procedure/proc-audit-2",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "Procedure",
+        "id": "proc-audit-2",
+        "status": "not-done",
+        "statusReason": { "text": "Patient declined" },
+        "code": { "coding": [{ "system": "http://snomed.info/sct", "code": "80146002", "display": "Appendectomy" }] },
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "performedString": "sometime in childhood"
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Procedure/proc-audit-3",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "Procedure",
+        "id": "proc-audit-3",
+        "status": "completed",
+        "code": { "coding": [{ "system": "http://snomed.info/sct", "code": "80146002", "display": "Appendectomy" }] },
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "performedAge": { "value": 11, "unit": "years", "system": "http://unitsofmeasure.org", "code": "a" }
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Observation/obs-audit-lab-1",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "Observation",
+        "id": "obs-audit-lab-1",
+        "meta": { "versionId": "2", "lastUpdated": "2026-11-20T16:20:00Z" },
+        "identifier": [{ "system": "https://lab.example.org/orders", "value": "GLU-1101" }],
+        "basedOn": [{ "reference": "MedicationRequest/mr-audit-1" }],
+        "status": "amended",
+        "category": [{ "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "laboratory" }] }],
+        "code": {
+          "coding": [
+            { "system": "http://loinc.org", "code": "2345-7", "display": "Glucose [Mass/volume] in Serum or Plasma" },
+            { "system": "http://snomed.info/sct", "code": "33747003", "display": "Glucose measurement, blood" }
+          ],
+          "text": "Glucose"
+        },
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "encounter": { "reference": "Encounter/enc-audit-1" },
+        "effectivePeriod": { "start": "2026-11-20T08:00:00Z", "end": "2026-11-20T08:05:00Z" },
+        "issued": "2026-11-20T16:20:00Z",
+        "performer": [{ "reference": "Organization/org-audit-1" }, { "reference": "Practitioner/prac-audit-1" }],
+        "valueQuantity": { "value": 6.8, "comparator": "<", "unit": "mmol/L", "system": "http://unitsofmeasure.org", "code": "mmol/L" },
+        "interpretation": [
+          { "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation", "code": "H" }] }
+        ],
+        "note": [{ "text": "Drawn after a twelve hour fast." }],
+        "bodySite": { "text": "Left arm" },
+        "method": { "text": "Enzymatic" },
+        "specimen": { "reference": "Specimen/spec-audit-1" },
+        "device": { "reference": "Device/dev-audit-1" },
+        "referenceRange": [
+          {
+            "low": { "value": 3.9, "unit": "mmol/L", "system": "http://unitsofmeasure.org", "code": "mmol/L" },
+            "high": { "value": 5.5, "unit": "mmol/L", "system": "http://unitsofmeasure.org", "code": "mmol/L" },
+            "type": { "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/referencerange-meaning", "code": "normal" }] },
+            "appliesTo": [{ "text": "Adults" }],
+            "age": {
+              "low": { "value": 18, "unit": "years", "system": "http://unitsofmeasure.org", "code": "a" },
+              "high": { "value": 65, "unit": "years", "system": "http://unitsofmeasure.org", "code": "a" }
+            },
+            "text": "3.9 to 5.5 mmol/L"
+          },
+          {
+            "high": { "value": 2.8, "unit": "mmol/L", "system": "http://unitsofmeasure.org", "code": "mmol/L" },
+            "type": { "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/referencerange-meaning", "code": "critical" }] },
+            "text": "Below 2.8 mmol/L"
+          }
+        ],
+        "derivedFrom": [{ "reference": "Observation/obs-audit-lab-2" }]
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Observation/obs-audit-panel",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "Observation",
+        "id": "obs-audit-panel",
+        "status": "final",
+        "category": [{ "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "laboratory" }] }],
+        "code": { "coding": [{ "system": "http://loinc.org", "code": "24323-8", "display": "Comprehensive metabolic 2000 panel - Serum or Plasma" }] },
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "effectiveDateTime": "2026-11-20T08:00:00Z",
+        "hasMember": [{ "reference": "Observation/obs-audit-lab-1" }, { "reference": "Observation/obs-audit-lab-2" }]
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Observation/obs-audit-lab-2",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "Observation",
+        "id": "obs-audit-lab-2",
+        "status": "final",
+        "category": [{ "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "laboratory" }] }],
+        "code": { "coding": [{ "system": "http://loinc.org", "code": "4548-4", "display": "Hemoglobin A1c/Hemoglobin.total in Blood" }] },
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "effectiveDateTime": "2026-11-20T08:00:00Z",
+        "dataAbsentReason": { "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/data-absent-reason", "code": "not-performed" }] },
+        "component": [
+          {
+            "code": { "text": "Fasting" },
+            "valueQuantity": { "value": 8, "unit": "h", "system": "http://unitsofmeasure.org", "code": "h" },
+            "interpretation": [{ "text": "Normal" }]
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Observation/obs-audit-boolean",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "Observation",
+        "id": "obs-audit-boolean",
+        "status": "final",
+        "category": [{ "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "laboratory" }] }],
+        "code": { "coding": [{ "system": "https://lab.example.org/codes", "code": "HEP-B-SURF", "display": "Hepatitis B surface antigen detected" }] },
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "effectiveDateTime": "2026-11-20T08:00:00Z",
+        "valueBoolean": true
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Observation/obs-audit-datetime",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "Observation",
+        "id": "obs-audit-datetime",
+        "status": "final",
+        "category": [{ "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "laboratory" }] }],
+        "code": { "coding": [{ "system": "https://lab.example.org/codes", "code": "CLOT-START", "display": "Clot first seen" }] },
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "effectiveDateTime": "2026-11-20T08:00:00Z",
+        "valueDateTime": "2026-11-20T08:12:00Z"
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Observation/obs-audit-time",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "Observation",
+        "id": "obs-audit-time",
+        "status": "final",
+        "category": [{ "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "laboratory" }] }],
+        "code": { "coding": [{ "system": "https://lab.example.org/codes", "code": "DRAW-TIME", "display": "Time of day drawn" }] },
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "effectiveDateTime": "2026-11-20T08:00:00Z",
+        "valueTime": "08:05:00"
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Observation/obs-audit-period",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "Observation",
+        "id": "obs-audit-period",
+        "status": "final",
+        "category": [{ "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "laboratory" }] }],
+        "code": { "coding": [{ "system": "https://lab.example.org/codes", "code": "COLLECT-WINDOW", "display": "Collection window" }] },
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "effectiveDateTime": "2026-11-20T08:00:00Z",
+        "valuePeriod": { "start": "2026-11-19T08:00:00Z", "end": "2026-11-20T08:00:00Z" }
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Observation/obs-audit-sampled",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "Observation",
+        "id": "obs-audit-sampled",
+        "status": "final",
+        "category": [{ "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "laboratory" }] }],
+        "code": { "coding": [{ "system": "https://lab.example.org/codes", "code": "TRACE", "display": "Signal trace" }] },
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "effectiveDateTime": "2026-11-20T08:00:00Z",
+        "valueSampledData": {
+          "origin": { "value": 0, "unit": "mV" },
+          "period": 10,
+          "dimensions": 1,
+          "data": "1 2 3 2 1 0"
+        }
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Observation/obs-audit-no-category",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "Observation",
+        "id": "obs-audit-no-category",
+        "status": "final",
+        "code": { "coding": [{ "system": "http://loinc.org", "code": "82810-3", "display": "Pregnancy status" }] },
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "effectiveDateTime": "2026-11-20T08:00:00Z",
+        "valueCodeableConcept": { "text": "Not pregnant" }
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Observation/obs-audit-bp",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "Observation",
+        "id": "obs-audit-bp",
+        "status": "final",
+        "category": [{ "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "vital-signs" }] }],
+        "code": { "coding": [{ "system": "http://loinc.org", "code": "85354-9", "display": "Blood pressure panel with all children optional" }] },
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "effectiveDateTime": "2026-11-20T09:05:00Z",
+        "component": [
+          {
+            "code": { "coding": [{ "system": "http://loinc.org", "code": "8480-6", "display": "Systolic blood pressure" }] },
+            "valueQuantity": { "value": 128, "unit": "mmHg", "system": "http://unitsofmeasure.org", "code": "mm[Hg]" }
+          },
+          {
+            "code": { "coding": [{ "system": "http://loinc.org", "code": "8462-4", "display": "Diastolic blood pressure" }] },
+            "valueQuantity": { "value": 82, "unit": "mmHg", "system": "http://unitsofmeasure.org", "code": "mm[Hg]" }
+          }
+        ]
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Observation/obs-audit-imaging",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "Observation",
+        "id": "obs-audit-imaging",
+        "status": "final",
+        "category": [{ "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "imaging" }] }],
+        "code": { "text": "Bone density finding" },
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "effectiveDateTime": "2026-11-20T10:00:00Z",
+        "valueString": "Mildly reduced"
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Observation/obs-audit-survey",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "Observation",
+        "id": "obs-audit-survey",
+        "status": "final",
+        "category": [{ "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "survey" }] }],
+        "code": { "text": "Mood questionnaire score" },
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "effectiveDateTime": "2026-11-20T09:10:00Z",
+        "valueInteger": 4
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Observation/obs-audit-smoking",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "Observation",
+        "id": "obs-audit-smoking",
+        "status": "final",
+        "category": [{ "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "social-history" }] }],
+        "code": { "coding": [{ "system": "http://loinc.org", "code": "72166-2", "display": "Tobacco smoking status" }] },
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "effectiveDateTime": "2026-11-20T09:05:00Z",
+        "valueCodeableConcept": { "text": "Never smoker" }
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Observation/obs-lab-an-id-of-sixty-five-characters-0123456789-0123456789-abcd",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "Observation",
+        "id": "obs-lab-an-id-of-sixty-five-characters-0123456789-0123456789-abcd",
+        "status": "final",
+        "category": [{ "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/observation-category", "code": "laboratory" }] }],
+        "code": { "coding": [{ "system": "http://loinc.org", "code": "2345-7", "display": "Glucose [Mass/volume] in Serum or Plasma" }] },
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "effectiveDateTime": "2026-11-20T08:00:00Z",
+        "valueQuantity": { "value": 5.1, "unit": "mmol/L", "system": "http://unitsofmeasure.org", "code": "mmol/L" }
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/DiagnosticReport/rpt-audit-1",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "DiagnosticReport",
+        "id": "rpt-audit-1",
+        "meta": { "versionId": "3", "lastUpdated": "2026-11-20T16:30:00Z" },
+        "identifier": [{ "system": "https://lab.example.org/reports", "value": "R-8001" }],
+        "basedOn": [{ "reference": "CarePlan/plan-audit-1" }],
+        "status": "final",
+        "category": [{ "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/v2-0074", "code": "LAB" }] }],
+        "code": { "coding": [{ "system": "http://loinc.org", "code": "2345-7", "display": "Glucose [Mass/volume] in Serum or Plasma" }], "text": "Glucose" },
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "encounter": { "reference": "Encounter/enc-audit-1" },
+        "effectivePeriod": { "start": "2026-11-20T08:00:00Z", "end": "2026-11-20T08:05:00Z" },
+        "issued": "2026-11-20T16:30:00Z",
+        "performer": [{ "reference": "Organization/org-audit-1" }],
+        "resultsInterpreter": [{ "reference": "Practitioner/prac-audit-1" }],
+        "specimen": [{ "reference": "Specimen/spec-audit-1" }],
+        "result": [
+          { "reference": "Observation/obs-audit-lab-1" },
+          { "reference": "Observation/obs-lab-an-id-of-sixty-five-characters-0123456789-0123456789-abcd" }
+        ],
+        "imagingStudy": [{ "reference": "ImagingStudy/img-audit-1" }],
+        "media": [{ "comment": "Smear photograph", "link": { "reference": "Media/media-audit-1" } }],
+        "conclusion": "Glucose slightly raised",
+        "conclusionCode": [{ "coding": [{ "system": "http://snomed.info/sct", "code": "80394007", "display": "Hyperglycemia" }] }],
+        "presentedForm": [{ "contentType": "text/plain", "data": "R2x1Y29zZSBzbGlnaHRseSByYWlzZWQu" }]
+      }
+    },
+    {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/DocumentReference/doc-audit-1",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "DocumentReference",
+        "id": "doc-audit-1",
+        "meta": { "versionId": "2", "lastUpdated": "2026-11-20T11:00:00Z" },
+        "masterIdentifier": { "system": "urn:ietf:rfc:3986", "value": "urn:oid:2.16.840.1.113883.19.5.99999.2" },
+        "identifier": [{ "system": "https://fhir.example.org/documents", "value": "DOC-9001" }],
+        "status": "current",
+        "docStatus": "final",
+        "type": { "coding": [{ "system": "http://loinc.org", "code": "11506-3", "display": "Progress note" }], "text": "Visit note" },
+        "category": [{ "coding": [{ "system": "http://hl7.org/fhir/us/core/CodeSystem/us-core-documentreference-category", "code": "clinical-note" }] }],
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "date": "2026-11-20T11:00:00Z",
+        "author": [{ "reference": "Practitioner/prac-audit-1" }, { "reference": "Organization/org-audit-1" }],
+        "authenticator": { "reference": "Practitioner/prac-audit-1" },
+        "custodian": { "reference": "Organization/org-audit-1" },
+        "relatesTo": [{ "code": "replaces", "target": { "reference": "DocumentReference/doc-audit-0" } }],
+        "description": "Annual visit",
+        "securityLabel": [{ "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/v3-Confidentiality", "code": "N" }] }],
+        "content": [
+          {
+            "attachment": { "contentType": "text/plain", "data": "VmlzaXQgbm90ZSB0ZXh0Lg==", "title": "Note" },
+            "format": { "system": "urn:oid:1.3.6.1.4.1.19376.1.2.3", "code": "urn:ihe:iti:xds:2017:mimeTypeSufficient" }
+          }
+        ],
+        "context": {
+          "encounter": [{ "reference": "Encounter/enc-audit-1" }],
+          "event": [{ "text": "Annual review" }],
+          "period": { "start": "2026-11-20T09:00:00Z", "end": "2026-11-20T09:40:00Z" },
+          "facilityType": { "text": "Clinic" },
+          "practiceSetting": { "text": "Family medicine" }
+        }
+      }
+    }
+  ]
+}
