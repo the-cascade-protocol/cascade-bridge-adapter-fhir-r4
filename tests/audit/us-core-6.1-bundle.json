@@ -849,8 +849,18 @@
           },
           {
             "high": { "value": 2.8, "unit": "mmol/L", "system": "http://unitsofmeasure.org", "code": "mmol/L" },
-            "type": { "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/referencerange-meaning", "code": "critical" }] },
+            "type": {
+              "coding": [
+                { "system": "http://terminology.hl7.org/CodeSystem/referencerange-meaning", "code": "critical" },
+                { "system": "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation", "code": "LL" }
+              ]
+            },
             "text": "Below 2.8 mmol/L"
+          },
+          {
+            "low": { "value": 9, "unit": "mmol/L", "system": "http://unitsofmeasure.org", "code": "mmol/L" },
+            "type": { "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/referencerange-meaning", "code": "critical" }] },
+            "text": "Above 9 mmol/L"
           }
         ],
         "derivedFrom": [{ "reference": "Observation/obs-audit-lab-2" }]

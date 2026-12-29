@@ -3,7 +3,7 @@
 
 use crate::medication::write_date_on;
 use crate::rules::said;
-use crate::values::{write_coding, CodingTo, Label};
+use crate::values::{is_absence, write_coding, CodingTo, Label};
 use cascade_convert::rules::{as_text, items, member};
 use cascade_convert::term;
 use cascade_convert::{literal, Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
@@ -283,6 +283,15 @@ impl Rule for AllergyCode {
     }
 }
 
+/// Whether a coding is in a system that says why a value is absent: its display says that and
+/// not what the manifestation was.
+fn says_absence(coding: &Value, ctx: &Ctx) -> bool {
+    member(coding, "system")
+        .and_then(as_text)
+        .and_then(|system| ctx.codes.read(&system))
+        .is_some_and(|system| is_absence(&system))
+}
+
 /// **reactions.** Every reaction is a node of the version, linked by `cascade:reaction` and
 /// keyed by its place in the record (the converter names it by what it holds). Reactions that
 /// hold the same in every value are one node, and the merge is not reported.
@@ -300,7 +309,8 @@ impl Rule for AllergyCode {
 /// - Each of its notes' text, where it is more than white space, is the node's `addedNoteText`.
 ///
 /// - A manifestation with no text (or one of white space) has its first coding that has a display
-///   as its text, as an allergy's code does: the words are all the source gave.
+///   as its text, as an allergy's code does: the words are all the source gave. The display of a
+///   coding that says why a value is absent is not read: it is refused with the coding.
 /// - An allergy that says none is known has no reaction (cascade-vocabulary M26): its reactions
 ///   are not written, and are refused together at `reaction` under `beside`, holding nothing.
 ///
@@ -350,6 +360,7 @@ impl Rule for Reactions {
                 let described = || {
                     items(member(manifestation, "coding"))
                         .iter()
+                        .filter(|coding| !says_absence(coding, ctx))
                         .find_map(|coding| said(member(coding, "display")))
                 };
                 let text = said(member(manifestation, "text")).or_else(described);

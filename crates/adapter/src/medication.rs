@@ -1376,7 +1376,7 @@ impl Rule for ExpectedSupplyDuration {
     }
 }
 
-/// **dispensed-quantity.** A quantity of a dispense, a node of the version keyed by the row's
+/// **dispensed-quantity.** A quantity of a dispense or of a vaccine's dose, a node of the version keyed by the row's
 /// `node`: its number as written and as a decimal, its unit text, and its unit code where its
 /// system is UCUM's. With `unit: time`, only in one of UCUM's seven units of time. A quantity
 /// with a comparator, or with no number, is none: it is refused at the quantity, holding the
@@ -1406,7 +1406,7 @@ impl DispensedQuantity {
 
 impl Rule for DispensedQuantity {
     fn reads(&self) -> Reads<'_> {
-        Reads::Members(&["value", "unit", "system", "code"])
+        Reads::Members(&["value", "unit", "system", "code", "comparator"])
     }
 
     fn apply<'t>(&'t self, quantity: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {

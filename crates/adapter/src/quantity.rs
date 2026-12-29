@@ -56,6 +56,20 @@ pub(crate) fn bounds_as_written(low: Option<&Value>, high: Option<&Value>) -> Op
     )
 }
 
+/// [`bounds_as_written`], none where a bound states a comparator: the text would give a closed range
+/// for one the source left open at a side (a reference range's fallback text).
+pub(crate) fn bounds_as_written_unqualified(
+    low: Option<&Value>,
+    high: Option<&Value>,
+) -> Option<String> {
+    let compared =
+        |of: Option<&Value>| of.is_some_and(|bound| member(bound, "comparator").is_some());
+    if compared(low) || compared(high) {
+        return None;
+    }
+    bounds_as_written(low, high)
+}
+
 /// A Quantity of a dosage that can be a node: its number and the comparator it is carried with.
 pub(crate) struct Carried {
     pub(crate) written: String,

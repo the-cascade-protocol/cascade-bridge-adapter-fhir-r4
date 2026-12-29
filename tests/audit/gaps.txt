@@ -18,8 +18,8 @@ Observation/component/0/code/coding/0/code fhirr4:observationComponentDataNotCar
 Observation/component/1/code/coding/0/code fhirr4:observationComponentDataNotCarried	8
 Observation/issued fhirr4:issuedNotCarried	out: the vocabulary has no date term for a variant finding (cascade-vocabulary#833)
 Observation/performer/1/reference fhirr4:performerCarriedOnlyAsOneOrganizationRecord	6
-Observation/referenceRange/1/high/value fhirr4:labResultRangeRepeated	3
-Observation/referenceRange/1/text fhirr4:labResultRangeRepeated	3
+Observation/referenceRange/1/type/coding/0/code fhirr4:referenceRangeCodingNotCarried	out: HL7 defines no critical code in referencerange-meaning; the range keeps its v3 LL type and only the critical coding is lost (cascade-vocabulary#845)
+Observation/referenceRange/2 fhirr4:referenceRangeNotCarried	out: its only type is a code HL7 does not define in referencerange-meaning (invalid FHIR); written untyped it would read as the normal range, so it is refused whole and reported (cascade-vocabulary#820, 2026-12-29)
 Organization fhirr4:resourceTypeNotMapped	9
 Patient/name/0/given/1 fhirr4:patientNameRepeated	9
 Patient/name/1 fhirr4:patientNameRepeated	9

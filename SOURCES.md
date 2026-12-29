@@ -17,7 +17,7 @@ Read on 2026-09-27. Licence: [CC0-1.0](https://spdx.org/licenses/CC0-1.0).
 | File | Transcribed from |
 | --- | --- |
 | `fhir-vital-signs.ttl` | <https://hl7.org/fhir/R4/observation-vitalsigns.html> |
-| `fhir-code-systems.ttl` | <https://terminology.hl7.org/SNOMEDCT.html><br><https://github.com/HL7/UTG/blob/18bfa0662fbf6c9f6f51922e46c534b00d987848/input/sourceOfTruth/external/v3/namingSystems/v3-loinc.xml><br><https://hl7.org/fhir/R5/rdf.html#iri-stem><br><https://hl7.org/fhir/R4/terminologies-systems.html><br><https://hl7.org/fhir/R4/icd.html><br><https://github.com/HL7/UTG/tree/777bba6292b3bd16b1ea648d0f99e9ee8865fedd/input/sourceOfTruth><br><https://terminology.hl7.org/NamingSystem-icd10CM.json><br><https://terminology.hl7.org/NamingSystem-CDT.json><br><https://terminology.hl7.org/CodeSystem-v3-ObservationInterpretation.html> |
+| `fhir-code-systems.ttl` | <https://terminology.hl7.org/SNOMEDCT.html><br><https://github.com/HL7/UTG/blob/18bfa0662fbf6c9f6f51922e46c534b00d987848/input/sourceOfTruth/external/v3/namingSystems/v3-loinc.xml><br><https://hl7.org/fhir/R5/rdf.html#iri-stem><br><https://hl7.org/fhir/R4/terminologies-systems.html><br><https://hl7.org/fhir/R4/icd.html><br><https://github.com/HL7/UTG/tree/777bba6292b3bd16b1ea648d0f99e9ee8865fedd/input/sourceOfTruth><br><https://terminology.hl7.org/NamingSystem-icd10CM.json><br><https://terminology.hl7.org/NamingSystem-CDT.json><br><https://terminology.hl7.org/CodeSystem-v3-ObservationInterpretation.html><br><https://terminology.hl7.org/CodeSystem-referencerange-meaning.json> |
 | `fhir-acmg-classifications.ttl` | <https://github.com/the-cascade-protocol/cascade-vocabulary/blob/c0da7d2c4eda3249bfac9730a6e0ddaf1193f0d5/ontologies/cascade.ttl> |
 
 ## crates/
