@@ -6,6 +6,7 @@ rows:
   - { path: $.code, predicate: cascade:allergenName, rule: allergy-code,
       with: { code: cascade:allergenCode, none-known: cascade:noneKnownCode,
               not-asked: fhirr4:allergyPatientNotAsked, beside: fhirr4:allergyCodingBesideNoneKnown,
+              text-beside: fhirr4:allergyTextBesideNoneKnown,
               systems: "http://www.nlm.nih.gov/research/umls/rxnorm http://snomed.info/sct",
               outside: fhirr4:allergenOrManifestationCodeOutsideSystemsRead, no-code: fhirr4:codingNotCarried } }
   - { path: "$.clinicalStatus.coding[*]", predicate: cascade:clinicalStatus, rule: code-in-system,
