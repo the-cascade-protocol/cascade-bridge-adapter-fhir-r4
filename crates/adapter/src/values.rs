@@ -84,11 +84,11 @@ impl Rule for AmountAndUnit {
 /// IRI. A code in any other system, or in none, is refused at the code under the row's
 /// `outside`, and a coding with a system and no code at its system under the row's `no-code`,
 /// where the row names them.
-struct IriInSystems {
-    predicate: String,
-    systems: Vec<String>,
-    outside: Option<String>,
-    no_code: Option<String>,
+pub(crate) struct IriInSystems {
+    pub(crate) predicate: String,
+    pub(crate) systems: Vec<String>,
+    pub(crate) outside: Option<String>,
+    pub(crate) no_code: Option<String>,
 }
 
 impl IriInSystems {
@@ -161,8 +161,8 @@ impl Rule for CodingNotCarried {
 
 /// **label.** A CodeableConcept's text, else the display of its first coding that has one; an
 /// empty one is no label.
-struct Label {
-    predicate: String,
+pub(crate) struct Label {
+    pub(crate) predicate: String,
 }
 
 impl Label {

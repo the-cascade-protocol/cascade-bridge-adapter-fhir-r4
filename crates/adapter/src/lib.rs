@@ -1,6 +1,7 @@
 //! The FHIR R4 adapter: its tables, which resources of a document are records, and the rules FHIR
 //! alone needs.
 
+mod allergy;
 mod genomics;
 mod medication;
 mod observation;

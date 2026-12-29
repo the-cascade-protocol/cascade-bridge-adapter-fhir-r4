@@ -40,6 +40,12 @@ test("MedicationStatement/status is workflowStatus", () => {
   assert.deepEqual(version["cascade:workflowStatus"], [source.status]);
 });
 
+test("MedicationStatement/status of not-taken is kept with the statement, never read as taken", () => {
+  const untaken = convert(change(source, "status", "not-taken"), { facts });
+  assert.deepEqual(untaken.record["rdf:type"], ["cascade:PrescribedOrReportedMedication"]);
+  assert.deepEqual(untaken.version["cascade:workflowStatus"], ["not-taken"]);
+});
+
 test("MedicationStatement is always a reportedUse, with no intent", () => {
   assert.deepEqual(version["cascade:prescribedOrReported"], ["reportedUse"]);
   assert.equal(version["cascade:medicationRequestIntent"], undefined);
