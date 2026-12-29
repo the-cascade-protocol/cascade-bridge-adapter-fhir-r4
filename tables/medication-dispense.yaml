@@ -5,6 +5,17 @@ becomes: cascade:MedicationDispense
 rows:
   - { rule: medication, with: { kind: dispense } }
   - { path: $.status, predicate: cascade:workflowStatus, rule: text }
+  - { path: $.statusReasonCodeableConcept.text, predicate: cascade:statusReasonText, rule: said }
+  - { path: "$.statusReasonCodeableConcept.coding[*]", predicate: cascade:statusReasonCode, rule: coding,
+      with: { other: cascade:statusReasonCodeInOtherSystem, reasons: fhirr4:absentReasonNotCarried } }
+  - { path: $.statusReasonReference, rule: not-carried, with: { holding: reference },
+      gap: fhirr4:statusReasonReferenceNotCarried }
+  - { path: $.type.text, predicate: cascade:dispenseTypeText, rule: said }
+  - { path: "$.type.coding[*]", predicate: cascade:dispenseTypeCode, rule: coding,
+      with: { other: cascade:dispenseTypeCodeInOtherSystem, reasons: fhirr4:absentReasonNotCarried } }
+  - { path: $.performer, rule: dispense-performer }
+  - { path: "$.performer[*].function", rule: not-carried, with: { holding: text coding/0/code },
+      gap: fhirr4:dispensePerformerFunctionNotCarried }
   - { path: $.whenPrepared, predicate: cascade:dispensePreparedTime, rule: date }
   - { path: $._whenPrepared, predicate: cascade:dispensePreparedTime, rule: absent-reason, with: { beside: whenPrepared } }
   - { path: $.whenHandedOver, predicate: cascade:dispenseHandedOverTime, rule: date }

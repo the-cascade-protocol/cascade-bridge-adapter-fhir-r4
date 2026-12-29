@@ -237,7 +237,7 @@ impl Rule for ReportResult {
     }
 }
 
-const ONLY_ONE_ORGANIZATION: &str =
+pub(crate) const ONLY_ONE_ORGANIZATION: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#performerCarriedOnlyAsOneOrganizationRecord";
 
 /// **organization-reference.** A record from a server is attributed to the one organization the
@@ -261,48 +261,60 @@ impl Rule for OrganizationReference {
     }
 
     fn apply<'t>(&'t self, list: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        let server = ctx.source.facts.server();
-        let references: Vec<(usize, &str)> = items(Some(list))
+        let references: Vec<(String, &str)> = items(Some(list))
             .iter()
             .enumerate()
-            .filter_map(|(place, item)| Some((place, text(item, "reference")?)))
+            .filter_map(|(place, item)| {
+                Some((
+                    format!("{pointer}/{place}/reference"),
+                    text(item, "reference")?,
+                ))
+            })
             .collect();
-        let id_of = |written: &str| match reference::read(written) {
-            Written::Typed(typed) if typed.kind == "Organization" && typed.of(server) => {
-                Some(typed.id.to_owned())
-            }
-            _ => None,
-        };
-        let mut ids: Vec<String> = references
-            .iter()
-            .filter_map(|(_, written)| id_of(written))
-            .collect();
-        ids.sort();
-        ids.dedup();
-        let attributed = match (server, ids.as_slice()) {
-            (Some(server), [id])
-                if !reference::from_urn_entry(ctx)
-                    && !reference::held_another_way(ctx, "Organization", id) =>
-            {
-                Some((server, id.as_str()))
-            }
-            _ => None,
-        };
-        if let Some((server, id)) = attributed {
-            out.write(
-                ATTRIBUTED_TO,
-                term::iri(cascade_convert::organization::named_on_server(server, id)),
-            );
+        attribute_to_one_organization(&references, ctx, out);
+    }
+}
+
+/// Attributes the record to the one organization the references name, as **organization-reference**
+/// reads them, and refuses each reference the record is not attributed by at its own pointer,
+/// holding it. A reference is `(its pointer, as written)`.
+pub(crate) fn attribute_to_one_organization<'t>(
+    references: &[(String, &str)],
+    ctx: &Ctx,
+    out: &mut Out<'_, 't>,
+) {
+    let server = ctx.source.facts.server();
+    let id_of = |written: &str| match reference::read(written) {
+        Written::Typed(typed) if typed.kind == "Organization" && typed.of(server) => {
+            Some(typed.id.to_owned())
         }
-        for (place, written) in references {
-            let names = attributed.is_some_and(|(_, id)| id_of(written).as_deref() == Some(id));
-            if !names {
-                out.refuse(
-                    ONLY_ONE_ORGANIZATION,
-                    &format!("{pointer}/{place}/reference"),
-                    Some(term::text(written)),
-                );
-            }
+        _ => None,
+    };
+    let mut ids: Vec<String> = references
+        .iter()
+        .filter_map(|(_, written)| id_of(written))
+        .collect();
+    ids.sort();
+    ids.dedup();
+    let attributed = match (server, ids.as_slice()) {
+        (Some(server), [id])
+            if !reference::from_urn_entry(ctx)
+                && !reference::held_another_way(ctx, "Organization", id) =>
+        {
+            Some((server, id.as_str()))
+        }
+        _ => None,
+    };
+    if let Some((server, id)) = attributed {
+        out.write(
+            ATTRIBUTED_TO,
+            term::iri(cascade_convert::organization::named_on_server(server, id)),
+        );
+    }
+    for (at, written) in references {
+        let names = attributed.is_some_and(|(_, id)| id_of(written).as_deref() == Some(id));
+        if !names {
+            out.refuse(ONLY_ONE_ORGANIZATION, at, Some(term::text(*written)));
         }
     }
 }

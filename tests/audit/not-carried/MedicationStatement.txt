@@ -5,4 +5,3 @@ MedicationStatement/identifier	9
 MedicationStatement/informationSource	6
 MedicationStatement/note	9
 MedicationStatement/reasonCode	9
-MedicationStatement/statusReason	7

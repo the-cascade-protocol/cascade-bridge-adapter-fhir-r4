@@ -1,6 +1,7 @@
 //! The rules of a medication: a request, a statement of use, a dispense, and the Medication one
 //! of them names by reference.
 
+use crate::report::{attribute_to_one_organization, ONLY_ONE_ORGANIZATION};
 use crate::values::{read_date, write_coding, CodingTo};
 use crate::{contained, quantity, reference, text, top_of, COMPARATORS, SNOMED, UCUM, XSD_DECIMAL};
 use cascade_convert::rules::{as_text, items, member, ndc_digits, read_decimal, read_whole_number};
@@ -221,6 +222,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "dosages" => Dosages::make,
         "expected-supply-duration" => ExpectedSupplyDuration::make,
         "dispensed-quantity" => DispensedQuantity::make,
+        "dispense-performer" => DispensePerformer::make,
         _ => return None,
     })
 }
@@ -1961,5 +1963,49 @@ impl Rule for DispensedQuantity {
                 }
             }
         }
+    }
+}
+
+/// **dispense-performer.** A dispense is attributed to the one organization its performers'
+/// actors name, as a lab result is by its performers (**organization-reference**): a dispense
+/// states at most one, so none where the actors name more than one. Each actor that is not
+/// the one organization, whatever its type (a Practitioner, a PractitionerRole, a Patient, a
+/// Device or a RelatedPerson wait for part 6), is refused at its reference, holding it. An actor
+/// with no reference is refused at the actor, holding its `type`, else its `display`. A
+/// performer's `function` is another row's.
+struct DispensePerformer;
+
+impl DispensePerformer {
+    fn make(_: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(DispensePerformer))
+    }
+}
+
+impl Rule for DispensePerformer {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&["actor/reference"])
+    }
+
+    fn apply<'t>(&'t self, performers: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let mut references: Vec<(String, &str)> = Vec::new();
+        for (place, performer) in items(Some(performers)).iter().enumerate() {
+            let Some(actor) = member(performer, "actor") else {
+                continue;
+            };
+            let at = format!("{pointer}/{place}/actor");
+            match text(actor, "reference") {
+                Some(written) => references.push((format!("{at}/reference"), written)),
+                None => {
+                    let naming = ["type", "display"]
+                        .into_iter()
+                        .find_map(|name| member(actor, name).map(|held| (name, held)));
+                    if let Some((name, held)) = naming {
+                        out.carried(&format!("{at}/{name}"));
+                        out.refuse(ONLY_ONE_ORGANIZATION, &at, literal(held));
+                    }
+                }
+            }
+        }
+        attribute_to_one_organization(&references, ctx, out);
     }
 }
