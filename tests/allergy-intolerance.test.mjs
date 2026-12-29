@@ -431,3 +431,45 @@ test("AllergyIntolerance/onsetDateTime that is no date is not carried, and is re
   assert.equal(impossible.version["cascade:onsetDate"], undefined);
   assert.deepEqual(impossible.notes["/onsetDateTime"], { "fhirr4:dateNotCarried": "2024-06-31" });
 });
+
+const ABSENT = "fhirr4:absentReasonNotCarried";
+const ABSENCE = [
+  ["http://terminology.hl7.org/CodeSystem/data-absent-reason", "unknown"],
+  ["http://terminology.hl7.org/CodeSystem/v3-NullFlavor", "UNK"],
+];
+
+test("AllergyIntolerance/code/coding: a coding that says why a value is absent is no allergen code, and is reported", () => {
+  for (const [system, code] of ABSENCE) {
+    const absent = convert(saying([{ system, code }], undefined), { facts });
+    assert.equal(absent.version["cascade:allergenCode"], undefined, system);
+    assert.equal(absent.version["cascade:allergenCodeInOtherSystem"], undefined, system);
+    assert.deepEqual(absent.notes["/code/coding/0/code"], { [ABSENT]: code }, system);
+  }
+});
+
+test("AllergyIntolerance/reaction/manifestation/coding: a coding that says why a value is absent is no manifestation code, and is reported", () => {
+  for (const [system, code] of ABSENCE) {
+    const absent = convert(change(source, "reaction", [{ manifestation: [{ coding: [{ system, code }] }] }]), { facts });
+    const [node] = reactionsOf(absent);
+    assert.equal(node?.["cascade:reactionManifestationCode"], undefined, system);
+    assert.equal(node?.["cascade:reactionManifestationCodeInOtherSystem"], undefined, system);
+    assert.deepEqual(absent.notes["/reaction/0/manifestation/0/coding/0/code"], { [ABSENT]: code }, system);
+  }
+});
+
+test("AllergyIntolerance/reaction/manifestation/coding/display is reactionManifestationText where the manifestation has no text, else it is not carried", () => {
+  const coding = [{ system: OTHER, code: "9", display: "Hives" }];
+  const bare = convert(change(source, "reaction", [{ manifestation: [{ coding }] }]), { facts });
+  assert.deepEqual(reactionSaying(bare), [[["Hives"], undefined]]);
+  const blank = convert(change(source, "reaction", [{ manifestation: [{ text: " ", coding }] }]), { facts });
+  assert.deepEqual(reactionSaying(blank), [[["Hives"], undefined]]);
+  const texted = convert(change(source, "reaction", [{ manifestation: [{ text: "Welts", coding }] }]), { facts });
+  assert.deepEqual(reactionSaying(texted), [[["Welts"], undefined]]);
+});
+
+test("AllergyIntolerance/reaction: an allergy that says none is known has no reaction, and its reactions are reported together", () => {
+  const none = convert(change(saying([{ system: SNOMED, code: "716186003" }], undefined), "reaction", [{ manifestation: [{ text: "Rash" }] }, { manifestation: [{ text: "Itching" }] }]), { facts });
+  assert.deepEqual(none.version["cascade:noneKnownCode"], ["http://snomed.info/id/716186003"]);
+  assert.equal(none.version["cascade:reaction"], undefined);
+  assert.deepEqual(none.notes["/reaction"], { "fhirr4:allergyReactionBesideNoneKnown": undefined });
+});

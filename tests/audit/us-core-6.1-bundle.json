@@ -286,6 +286,7 @@
               { "coding": [{ "system": "http://snomed.info/sct", "code": "39579001", "display": "Anaphylaxis" }], "text": "Anaphylaxis" }
             ],
             "onset": "2019-08-02",
+            "_onset": { "extension": [{ "url": "http://hl7.org/fhir/StructureDefinition/data-absent-reason", "valueCode": "unknown" }] },
             "severity": "severe"
           }
         ]

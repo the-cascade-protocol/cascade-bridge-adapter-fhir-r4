@@ -23,5 +23,5 @@ rows:
   - { path: $._recordedDate, predicate: cascade:recordedDate, rule: absent-reason, with: { beside: recordedDate } }
   - { path: $.lastOccurrence, predicate: cascade:lastReactionDate, rule: date }
   - { path: $._lastOccurrence, predicate: cascade:lastReactionDate, rule: absent-reason, with: { beside: lastOccurrence } }
-  - { path: $.reaction, rule: reactions }
+  - { path: $.reaction, rule: reactions, with: { beside: fhirr4:allergyReactionBesideNoneKnown } }
   - { path: "$.note[*].text", predicate: cascade:addedNoteText, rule: text }

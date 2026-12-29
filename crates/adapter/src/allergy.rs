@@ -3,7 +3,7 @@
 
 use crate::medication::write_date_on;
 use crate::rules::said;
-use crate::values::Label;
+use crate::values::{write_coding, CodingTo, Label};
 use cascade_convert::rules::{as_text, items, member};
 use cascade_convert::term;
 use cascade_convert::{literal, Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
@@ -100,6 +100,8 @@ const ONSET_DATE: &str = "https://ns.cascadeprotocol.org/cascade#onsetDate";
 const ADDED_NOTE_TEXT: &str = "https://ns.cascadeprotocol.org/cascade#addedNoteText";
 const CODING_NOT_CARRIED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#codingNotCarried";
+const ABSENT_REASON_NOT_CARRIED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#absentReasonNotCarried";
 const SEVERITY_OUTSIDE: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#allergyReactionSeverityOutsideItsValueSet";
 /// FHIR's AllergyIntoleranceSeverity, bound to `AllergyIntolerance.reaction.severity` as required.
@@ -260,57 +262,22 @@ impl Rule for AllergyCode {
                         }
                     }
                 }
-                Says::Allergen => write_coding(
-                    coding,
-                    &at,
-                    (&self.code, &self.other),
-                    &self.no_code,
-                    &|| Subject::Version,
-                    ctx,
-                    out,
-                ),
-            }
-        }
-    }
-}
-
-/// A coding as a code of `on`: its code's IRI under the first predicate where its system has an
-/// IRI form, else a literal typed by its system under the second. One with no system, a system
-/// that is no absolute URI, or no code (or only blanks) is refused under `gap`, at its code, or
-/// at its system where it is the code that is missing.
-fn write_coding<'t>(
-    coding: &Value,
-    at: &str,
-    (iri, other): (&'t str, &'t str),
-    gap: &str,
-    on: &dyn Fn() -> Subject,
-    ctx: &Ctx,
-    out: &mut Out<'_, 't>,
-) {
-    let (system_written, code_written) = (member(coding, "system"), member(coding, "code"));
-    if system_written.is_none() && code_written.is_none() {
-        return;
-    }
-    let system = system_written
-        .and_then(Value::as_str)
-        .and_then(|system| ctx.codes.read(system));
-    let code = code_written.and_then(as_text).unwrap_or_default();
-    let code = code.trim();
-    match &system {
-        Some(system) if !code.is_empty() => match ctx.codes.code_iri(system, code) {
-            Some(code) => out.write_on(on(), iri, term::iri(code)),
-            None => out.write_on(on(), other, term::typed(code, system.clone())),
-        },
-        _ => {
-            let at_code = system_written.is_none() || (system.is_some() && code_written.is_some());
-            let part = if at_code { "code" } else { "system" };
-            out.refuse(
-                gap,
-                &format!("{at}/{part}"),
-                member(coding, part).and_then(literal),
-            );
-            if !at_code && !code.is_empty() {
-                out.refuse(gap, &format!("{at}/code"), code_written.and_then(literal));
+                Says::Allergen => {
+                    write_coding(
+                        coding,
+                        &at,
+                        &CodingTo {
+                            iri: &self.code,
+                            other: &self.other,
+                            only: None,
+                            gap: &self.no_code,
+                            absent: Some(ABSENT_REASON_NOT_CARRIED),
+                        },
+                        &|| Subject::Version,
+                        ctx,
+                        out,
+                    );
+                }
             }
         }
     }
@@ -332,12 +299,22 @@ fn write_coding<'t>(
 /// - Its description, where it is more than white space, is the node's `reactionDescription`.
 /// - Each of its notes' text, where it is more than white space, is the node's `addedNoteText`.
 ///
+/// - A manifestation with no text (or one of white space) has its first coding that has a display
+///   as its text, as an allergy's code does: the words are all the source gave.
+/// - An allergy that says none is known has no reaction (cascade-vocabulary M26): its reactions
+///   are not written, and are refused together at `reaction` under `beside`, holding nothing.
+///
 /// Its substance and exposure route are not read.
-struct Reactions;
+struct Reactions {
+    beside: String,
+}
 
 impl Reactions {
-    fn make(_: &mut Params) -> Result<Box<dyn Rule>, String> {
-        Ok(Box::new(Reactions))
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        let beside = row
+            .optional_iri("beside")
+            .ok_or_else(|| "the rule reactions needs `beside`".to_owned())?;
+        Ok(Box::new(Reactions { beside }))
     }
 }
 
@@ -345,6 +322,7 @@ impl Rule for Reactions {
     fn reads(&self) -> Reads<'_> {
         Reads::Members(&[
             "manifestation/text",
+            "manifestation/coding/display",
             "manifestation/coding/system",
             "manifestation/coding/code",
             "severity",
@@ -355,6 +333,13 @@ impl Rule for Reactions {
     }
 
     fn apply<'t>(&'t self, reactions: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let none_known = member(ctx.record.resource, "code")
+            .map(|code| items(member(code, "coding")))
+            .is_some_and(|codings| codings.iter().any(|coding| says(coding) == Says::NoneKnown));
+        if none_known {
+            out.refuse(&self.beside, pointer, None);
+            return;
+        }
         for (place, reaction) in items(Some(reactions)).iter().enumerate() {
             let at = format!("{pointer}/{place}");
             let node = format!("{REACTION_KEY}{at}");
@@ -362,15 +347,26 @@ impl Rule for Reactions {
             out.write_on(Subject::Version, REACTION, Object::Node(node.clone()));
             for (nth, manifestation) in items(member(reaction, "manifestation")).iter().enumerate()
             {
-                if let Some(text) = said(member(manifestation, "text")).and_then(literal) {
+                let described = || {
+                    items(member(manifestation, "coding"))
+                        .iter()
+                        .find_map(|coding| said(member(coding, "display")))
+                };
+                let text = said(member(manifestation, "text")).or_else(described);
+                if let Some(text) = text.and_then(literal) {
                     out.write_on(on(), MANIFESTATION_TEXT, text);
                 }
                 for (code, coding) in items(member(manifestation, "coding")).iter().enumerate() {
                     write_coding(
                         coding,
                         &format!("{at}/manifestation/{nth}/coding/{code}"),
-                        (MANIFESTATION_CODE, MANIFESTATION_CODE_IN_OTHER_SYSTEM),
-                        CODING_NOT_CARRIED,
+                        &CodingTo {
+                            iri: MANIFESTATION_CODE,
+                            other: MANIFESTATION_CODE_IN_OTHER_SYSTEM,
+                            only: None,
+                            gap: CODING_NOT_CARRIED,
+                            absent: Some(ABSENT_REASON_NOT_CARRIED),
+                        },
                         &on,
                         ctx,
                         out,

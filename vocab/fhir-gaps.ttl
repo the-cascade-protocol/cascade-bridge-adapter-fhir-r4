@@ -143,6 +143,11 @@ fhirr4:allergyCodingBesideNoneKnown a skos:Concept ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
+fhirr4:allergyReactionBesideNoneKnown a skos:Concept ;
+  skos:prefLabel "An allergy's code states that none is known and the allergy also states reactions. An allergy that has none known has no reaction (cascade-vocabulary M26), so its reactions are not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss .
+
 fhirr4:allergyTextBesideNoneKnown a skos:Concept ;
   skos:prefLabel "An allergy's code states that none is known and also holds a text naming something else. An allergy that has none known names no allergen, so the text is not carried."@en ;
   skos:inScheme fhirr4:gaps ;

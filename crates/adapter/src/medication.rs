@@ -1,7 +1,7 @@
 //! The rules of a medication: a request, a statement of use, a dispense, and the Medication one
 //! of them names by reference.
 
-use crate::values::read_date;
+use crate::values::{read_date, write_coding, CodingTo};
 use crate::{contained, quantity, reference, text, top_of, COMPARATORS, SNOMED, UCUM, XSD_DECIMAL};
 use cascade_convert::rules::{as_text, items, member, ndc_digits, read_decimal, read_whole_number};
 use cascade_convert::term::{self, Term};
@@ -1049,46 +1049,20 @@ fn write_codings(
     let mut written = false;
     let codings = items(concept.and_then(|concept| member(concept, "coding")));
     for (nth, coding) in codings.iter().enumerate() {
-        let (system_written, code_written) = (member(coding, "system"), member(coding, "code"));
-        if system_written.is_none() && code_written.is_none() {
-            continue;
-        }
-        let system = system_written
-            .and_then(Value::as_str)
-            .and_then(|system| ctx.codes.read(system));
-        let code = code_written.and_then(as_text).unwrap_or_default();
-        let code = code.trim();
-        let coding_at = format!("{concept_at}/coding/{nth}");
-        match &system {
-            Some(system) if !code.is_empty() => {
-                written = true;
-                let iri = ctx
-                    .codes
-                    .code_iri(system, code)
-                    .filter(|_| system == SNOMED);
-                match iri {
-                    Some(iri) => out.write_on(on(), snomed, term::iri(iri)),
-                    None => out.write_on(on(), other, term::typed(code, system.clone())),
-                }
-            }
-            _ => {
-                let at_code =
-                    system_written.is_none() || (system.is_some() && code_written.is_some());
-                let part = if at_code { "code" } else { "system" };
-                out.refuse(
-                    CODING_NOT_CARRIED,
-                    &format!("{coding_at}/{part}"),
-                    member(coding, part).and_then(literal),
-                );
-                if !at_code && !code.is_empty() {
-                    out.refuse(
-                        CODING_NOT_CARRIED,
-                        &format!("{coding_at}/code"),
-                        code_written.and_then(literal),
-                    );
-                }
-            }
-        }
+        written |= write_coding(
+            coding,
+            &format!("{concept_at}/coding/{nth}"),
+            &CodingTo {
+                iri: snomed,
+                other,
+                only: Some(SNOMED),
+                gap: CODING_NOT_CARRIED,
+                absent: None,
+            },
+            &on,
+            ctx,
+            out,
+        );
     }
     written
 }
