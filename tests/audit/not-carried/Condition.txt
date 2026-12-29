@@ -1,0 +1,14 @@
+Condition/abatementPeriod	4
+Condition/abatementString	4
+Condition/asserter	6
+Condition/bodySite	none
+Condition/encounter	5
+Condition/evidence	none
+Condition/identifier	none
+Condition/onsetAge	4
+Condition/onsetPeriod	4
+Condition/onsetString	4
+Condition/recordedDate	4
+Condition/recorder	6
+Condition/severity	none
+Condition/stage	none

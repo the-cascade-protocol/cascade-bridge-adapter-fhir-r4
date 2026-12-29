@@ -1,0 +1,6 @@
+Medication/amount	7
+Medication/batch	none
+Medication/form	none
+Medication/ingredient	none
+Medication/manufacturer	none
+Medication/status	none

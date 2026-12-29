@@ -1,0 +1,12 @@
+MedicationStatement/category	none
+MedicationStatement/context	5
+MedicationStatement/dateAsserted	4
+MedicationStatement/derivedFrom	none
+MedicationStatement/dosage/asNeededBoolean	2
+MedicationStatement/dosage/doseAndRate/doseRange	2
+MedicationStatement/dosage/maxDosePerPeriod	2
+MedicationStatement/identifier	none
+MedicationStatement/informationSource	6
+MedicationStatement/note	none
+MedicationStatement/reasonCode	none
+MedicationStatement/statusReason	7

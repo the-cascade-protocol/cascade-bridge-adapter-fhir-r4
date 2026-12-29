@@ -1,0 +1,11 @@
+MedicationDispense/category	none
+MedicationDispense/context	5
+MedicationDispense/dosageInstruction	7
+MedicationDispense/identifier	none
+MedicationDispense/location	5
+MedicationDispense/note	none
+MedicationDispense/performer	7
+MedicationDispense/receiver	none
+MedicationDispense/statusReasonCodeableConcept	7
+MedicationDispense/substitution	none
+MedicationDispense/type	7

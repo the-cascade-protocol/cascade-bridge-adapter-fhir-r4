@@ -1,0 +1,7 @@
+DocumentReference/authenticator	6
+DocumentReference/category	none
+DocumentReference/context	4
+DocumentReference/custodian	6
+DocumentReference/identifier	none
+DocumentReference/relatesTo	9
+DocumentReference/securityLabel	none

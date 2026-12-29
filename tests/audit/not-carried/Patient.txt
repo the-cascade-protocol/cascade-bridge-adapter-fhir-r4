@@ -1,0 +1,11 @@
+Patient/active	none
+Patient/address	9
+Patient/communication	9
+Patient/generalPractitioner	6
+Patient/identifier	9
+Patient/managingOrganization	6
+Patient/maritalStatus	none
+Patient/multipleBirthBoolean	none
+Patient/name/period	9
+Patient/name/suffix	9
+Patient/telecom	9

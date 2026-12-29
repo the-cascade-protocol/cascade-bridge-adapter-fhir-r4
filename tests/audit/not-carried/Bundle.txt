@@ -1,0 +1,6 @@
+Bundle/entry/search	out: how the server matched an entry says nothing of the person's record
+Bundle/id	out: names the search result, not the person's record
+Bundle/link	out: the paging links of a search
+Bundle/timestamp	4
+Bundle/total	out: the count of matches of a search
+Bundle/type	out: how the server packaged the entries

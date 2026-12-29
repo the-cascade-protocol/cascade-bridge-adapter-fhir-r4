@@ -1,0 +1,9 @@
+DiagnosticReport/basedOn	none
+DiagnosticReport/conclusionCode/coding/display	out: a coding's display repeats what its code names
+DiagnosticReport/effectivePeriod/end	4
+DiagnosticReport/encounter	5
+DiagnosticReport/identifier	none
+DiagnosticReport/imagingStudy	none
+DiagnosticReport/media	none
+DiagnosticReport/resultsInterpreter	6
+DiagnosticReport/specimen	9

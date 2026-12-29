@@ -1,0 +1,4 @@
+http://hl7.org/fhir/StructureDefinition/condition-assertedDate	4
+http://hl7.org/fhir/us/core/StructureDefinition/us-core-birthsex	none
+http://hl7.org/fhir/us/core/StructureDefinition/us-core-ethnicity	9
+http://hl7.org/fhir/us/core/StructureDefinition/us-core-race	9
