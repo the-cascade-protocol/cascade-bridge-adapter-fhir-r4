@@ -10,6 +10,8 @@ rows:
   - { path: $.effectivePeriod.end, predicate: cascade:medicationUseEndDate, rule: date }
   - { path: $._effectiveDateTime, predicate: cascade:medicationUseStartDate, rule: absent-reason,
       with: { beside: effectiveDateTime effectivePeriod } }
+  - { path: $.dateAsserted, predicate: cascade:recordedDate, rule: date }
+  - { path: $._dateAsserted, predicate: cascade:recordedDate, rule: absent-reason, with: { beside: dateAsserted } }
   - { path: $.dosage, rule: dosages }
   - { path: "$.reasonCode[*].coding[*]", predicate: cascade:reasonCode, rule: coding,
       with: { other: cascade:reasonCodeInOtherSystem, reasons: fhirr4:absentReasonNotCarried } }

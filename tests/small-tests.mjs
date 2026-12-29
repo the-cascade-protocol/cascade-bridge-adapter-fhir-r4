@@ -89,7 +89,7 @@ function run(document, facts, notCarried = false) {
 // - `absent`: each value the source said was absent and why, as { property: reason }.
 // - `notes`: what it reported, as { place in the record: { note: value } }.
 // - `node(term)`: the node a term of the version points at, in the shape of `version`.
-// - `document`: `{ attributedTo, associations }`, what the document says of who wrote it.
+// - `document`: `{ attributedTo, associations, created }`, what the document says of who wrote it and when it was made.
 // `facts` is a path in the adapter.
 export function convert(document, { at = "", facts } = {}) {
   const { conversion, get, arrivals, placeOf } = run(document, facts);
@@ -126,7 +126,7 @@ function documentOf(get, arrival) {
     .flatMap((id) => get(id)["prov:qualifiedAssociation"] ?? [])
     .map((id) => ({ agent: get(id)["prov:agent"]?.[0], role: get(id)["prov:hadRole"]?.[0] }))
     .sort((a, b) => `${a.role}${a.agent}`.localeCompare(`${b.role}${b.agent}`));
-  return { attributedTo: source["prov:wasAttributedTo"] ?? [], associations };
+  return { attributedTo: source["prov:wasAttributedTo"] ?? [], associations, created: source["dcterms:created"] ?? [] };
 }
 
 // What the adapter reported about the resource at `at` when it made no record of it, as `notes`

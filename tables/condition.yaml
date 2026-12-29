@@ -21,6 +21,7 @@ rows:
   - { path: "$.note[*].text", predicate: cascade:addedNoteText, rule: text }
   - { path: "$.identifier[*]", rule: not-carried, with: { holding: value },
       gap: fhirr4:businessIdentifierNotCarried }
-  - { path: $.recordedDate, rule: not-carried, gap: fhirr4:conditionRecordedDateNotCarried }
+  - { path: $.recordedDate, predicate: cascade:recordedDate, rule: date }
+  - { path: $._recordedDate, predicate: cascade:recordedDate, rule: absent-reason, with: { beside: recordedDate } }
   - { path: $._onsetDateTime, predicate: cascade:onsetDate, rule: absent-reason, with: { beside: onsetDateTime } }
   - { path: $._abatementDateTime, predicate: cascade:abatementDate, rule: absent-reason, with: { beside: abatementDateTime } }

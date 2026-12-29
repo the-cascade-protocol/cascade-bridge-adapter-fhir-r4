@@ -15,7 +15,6 @@ Immunization/programEligibility	out: left out of epic 820 (#820 comment 81724044
 Immunization/protocolApplied	9
 Immunization/reaction	9
 Immunization/reasonCode	9
-Immunization/recorded	4
 Immunization/reportOrigin	9
 Immunization/route/coding/code	9
 Immunization/route/coding/system	9

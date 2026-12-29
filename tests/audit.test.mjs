@@ -9,9 +9,6 @@
 // The Bundle is meant to be valid FHIR R4 with one deliberate exception: the Observation with the 65-character id
 // (fhir-r4#176), since R4 caps an id at 64. A gaps.txt key stands for every record with that key: the test
 // compares Sets, so a duplicate gap, or the same gap on several records, is not counted.
-// DocumentReference/context is one not-carried line because the adapter reports the whole element; the parts that
-// carry its sub-places (period 4, encounter 5, event, facilityType and practiceSetting 9) each have their own
-// line in gaps.txt, so the rollup is tagged 9, the last to finish, and goes when the adapter reads context.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";

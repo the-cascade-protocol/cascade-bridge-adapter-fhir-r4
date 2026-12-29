@@ -305,10 +305,31 @@ test("DocumentReference/context/encounter and practiceSetting are not carried, a
   assert.deepEqual(visited.notes["/context/practiceSetting"], { [NOTE_PART_NOT_CARRIED]: "394802001" });
 });
 
-test("DocumentReference/context/period, the date of service, is not carried, and is reported at its start", () => {
-  const during = convert(change(source, "context", { period: { start: "2026-08-20T13:30:00Z" } }), { facts });
-  assert.deepEqual(during.version, version);
-  assert.deepEqual(during.notes["/context/period/start"], { [NOTE_PART_NOT_CARRIED]: "2026-08-20T13:30:00Z" });
+test("DocumentReference/context/period/start and end are documentServicePeriodStart and End, typed by how precisely they were written", () => {
+  const during = convert(change(source, "context", { period: { start: "2026-08-20T13:30:00Z", end: "2026-08-21" } }), { facts });
+  assert.deepEqual(during.version["cascade:documentServicePeriodStart"], ["2026-08-20T13:30:00Z^^xsd:dateTime"]);
+  assert.deepEqual(during.version["cascade:documentServicePeriodEnd"], ["2026-08-21^^xsd:date"]);
+  assert.equal(during.notes["/context/period/start"], undefined);
+  assert.equal(during.notes["/context/period/end"], undefined);
+  const endOnly = convert(change(source, "context", { period: { end: "2026" } }));
+  assert.deepEqual(endOnly.version["cascade:documentServicePeriodEnd"], ["2026^^xsd:gYear"]);
+  assert.equal(endOnly.version["cascade:documentServicePeriodStart"], undefined);
+});
+
+test("DocumentReference/context/period/start written to the minute keeps what was written on its padded node", () => {
+  const minute = convert(change(source, "context", { period: { start: "2026-08-20T13:30Z" } }));
+  assert.deepEqual(minute.version["cascade:documentServicePeriodStart"], ["2026-08-20T13:30:00Z^^xsd:dateTime"]);
+  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
+  assert.deepEqual(padded["cascade:paddedDateTimeProperty"], ["cascade:documentServicePeriodStart"]);
+  assert.deepEqual(padded["cascade:timeAsWritten"], ["2026-08-20T13:30Z"]);
+});
+
+test("DocumentReference/context/period/start that is no date is not carried, and is reported at its place", () => {
+  const impossible = convert(change(source, "context", { period: { start: "2026-08-32", end: "2026-13-01" } }), { facts });
+  assert.equal(impossible.version["cascade:documentServicePeriodStart"], undefined);
+  assert.equal(impossible.version["cascade:documentServicePeriodEnd"], undefined);
+  assert.deepEqual(impossible.notes["/context/period/start"], { "fhirr4:dateNotCarried": "2026-08-32" });
+  assert.deepEqual(impossible.notes["/context/period/end"], { "fhirr4:dateNotCarried": "2026-13-01" });
 });
 
 test("DocumentReference/category is not carried, and is reported holding its first code", () => {

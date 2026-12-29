@@ -8,7 +8,6 @@ Condition/identifier	9
 Condition/onsetAge	4
 Condition/onsetPeriod	4
 Condition/onsetString	4
-Condition/recordedDate	4
 Condition/recorder	6
 Condition/severity	9
 Condition/stage	9

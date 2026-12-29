@@ -65,3 +65,19 @@
     _when: { extension: [{ url: http://hl7.org/fhir/StructureDefinition/data-absent-reason, valueCode: unknown }] }
   findings:
     - { at: /_when/extension/0/valueCode, gap: ex:reasonNotCarried, holding: '"unknown"' }
+
+- name: a reason on a period's end is why that end is absent
+  row: { path: $.period._end, predicate: ex:end, rule: absent-reason, gap: ex:reasonNotCarried, with: { beside: period/end } }
+  given:
+    period: { start: "2020", _end: { extension: [{ url: http://hl7.org/fhir/StructureDefinition/data-absent-reason, valueCode: unknown }] } }
+  writes:
+    - version cascade:valueAbsentForReason version#absent-end
+    - version#absent-end cascade:absentValueProperty ex:end
+    - version#absent-end cascade:absentReasonCode <urn:example:absent/unknown>
+
+- name: a reason on a period's end beside the end the period states is refused
+  row: { path: $.period._end, predicate: ex:end, rule: absent-reason, gap: ex:reasonNotCarried, with: { beside: period/end } }
+  given:
+    period: { end: "2021", _end: { extension: [{ url: http://hl7.org/fhir/StructureDefinition/data-absent-reason, valueCode: unknown }] } }
+  findings:
+    - { at: /period/_end/extension/0/valueCode, gap: ex:reasonNotCarried, holding: '"unknown"' }

@@ -1058,6 +1058,19 @@
       }
     },
     {
+      "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/Observation/var-audit-1",
+      "search": { "mode": "match" },
+      "resource": {
+        "resourceType": "Observation",
+        "id": "var-audit-1",
+        "status": "final",
+        "code": { "coding": [{ "system": "http://loinc.org", "code": "69548-6" }] },
+        "subject": { "reference": "Patient/pat-audit-1" },
+        "issued": "2026-11-20T09:10:00Z",
+        "valueCodeableConcept": { "coding": [{ "system": "http://loinc.org", "code": "LA9633-4" }] }
+      }
+    },
+    {
       "fullUrl": "https://fhir.meridian.example/api/FHIR/R4/DiagnosticReport/rpt-audit-1",
       "search": { "mode": "match" },
       "resource": {

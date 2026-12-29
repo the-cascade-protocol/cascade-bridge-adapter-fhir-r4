@@ -27,15 +27,15 @@ test("what a row refuses is a finding: its gap, its record and where in it, and 
   const conversion = new Adapter(files).convert(
     bytes({
       resourceType: "Bundle",
-      entry: [{ resource: { resourceType: "Observation", category: laboratory, issued: "2019-03-05T10:00:00Z" } }],
+      entry: [{ resource: { resourceType: "Observation", category: laboratory, issued: "2019-03-05T10:00:00" } }],
     }),
   );
   assert.deepEqual(conversion.findings, [
     {
-      gap: "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#issuedNotCarried",
+      gap: "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#dateNotCarried",
       record: "/entry/0",
       at: "/resource/issued",
-      value: '"2019-03-05T10:00:00Z"',
+      value: '"2019-03-05T10:00:00"',
     },
   ]);
 });

@@ -20,6 +20,10 @@ rows:
   - { path: $.category, predicate: cascade:allergyCategory, rule: first, gap: fhirr4:conditionOrAllergyCategoryRepeated }
   - { path: $.onsetDateTime, predicate: cascade:onsetDate, rule: date }
   - { path: $._onsetDateTime, predicate: cascade:onsetDate, rule: absent-reason, with: { beside: onsetDateTime } }
+  - { path: $.recordedDate, predicate: cascade:recordedDate, rule: date }
+  - { path: $._recordedDate, predicate: cascade:recordedDate, rule: absent-reason, with: { beside: recordedDate } }
+  - { path: $.lastOccurrence, predicate: cascade:lastReactionDate, rule: date }
+  - { path: $._lastOccurrence, predicate: cascade:lastReactionDate, rule: absent-reason, with: { beside: lastOccurrence } }
   - { path: "$.reaction[*].manifestation[*].text", predicate: cascade:reactionManifestationText, rule: text }
   - { path: "$.reaction[*].manifestation[*].coding[*]", predicate: cascade:reactionManifestationCode, rule: iri-in-systems,
       with: { systems: http://snomed.info/sct,

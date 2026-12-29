@@ -12,7 +12,6 @@ Procedure/note	9
 Procedure/outcome	9
 Procedure/partOf	out: left out of epic 820 (#820 comment 8172404436)
 Procedure/performedAge	4
-Procedure/performedPeriod/end	4
 Procedure/performedString	4
 Procedure/performer	6
 Procedure/reasonCode	9

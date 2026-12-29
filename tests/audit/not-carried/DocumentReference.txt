@@ -1,6 +1,9 @@
 DocumentReference/authenticator	6
 DocumentReference/category	9
-DocumentReference/context	9
+DocumentReference/context/encounter	5
+DocumentReference/context/event	9
+DocumentReference/context/facilityType	9
+DocumentReference/context/practiceSetting	9
 DocumentReference/custodian	6
 DocumentReference/identifier	9
 DocumentReference/relatesTo	9

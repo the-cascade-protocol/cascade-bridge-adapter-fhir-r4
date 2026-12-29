@@ -223,9 +223,14 @@ pub(crate) fn read_date(written: &str) -> Option<(Term, bool)> {
 }
 
 /// **date.** A FHIR date or dateTime as a value typed by how precisely it was written; a time
-/// without seconds is padded and what was written is kept; anything else is refused.
+/// without seconds is padded and what was written is kept; anything else is refused. With
+/// `beside`, the paths of members (names joined by `/`, as for absent-reason), the value is
+/// refused too, holding it, under `beside-gap`, where the resource has one of them.
 struct Date {
     predicate: String,
+    beside: Vec<String>,
+    /// The gap a value refused for being beside one of them is reported under.
+    beside_gap: String,
     gap: String,
 }
 
@@ -233,13 +238,29 @@ impl Date {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         Ok(Box::new(Date {
             predicate: row.predicate()?,
+            beside: row
+                .optional("beside")
+                .map(|names| names.split_whitespace().map(str::to_owned).collect())
+                .unwrap_or_default(),
+            beside_gap: row.optional_iri("beside-gap").unwrap_or_default(),
             gap: row.gap()?,
         }))
     }
 }
 
 impl Rule for Date {
-    fn apply<'t>(&'t self, value: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+    fn apply<'t>(&'t self, value: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let beside = self.beside.iter().any(|path| {
+            path.split('/')
+                .try_fold(ctx.record.resource, member)
+                .is_some()
+        });
+        if beside {
+            if let Some(written) = literal(value) {
+                out.refuse(&self.beside_gap, pointer, Some(written));
+            }
+            return;
+        }
         match value.as_str().and_then(read_date) {
             Some((read, padded)) => {
                 out.write(&self.predicate, read);
@@ -315,12 +336,28 @@ impl Rule for NotADate {
     }
 }
 
+static ZONE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(Z|[+-][0-9]{2}:[0-9]{2})$").expect("a regular expression"));
+
+/// A FHIR instant, a time to the second with its zone, as an `xsd:dateTime` in its canonical form.
+pub(crate) fn read_instant(written: &str) -> Option<Term> {
+    if written.len() <= 10 || !ZONE.is_match(written) {
+        return None;
+    }
+    match read_date(written)? {
+        (read, false) => Some(read),
+        (_, true) => None,
+    }
+}
+
 /// **instant.** A FHIR instant as an `xsd:dateTime`, its fraction and offset as written; with
 /// `form: canonical`, in its canonical form. A time with no zone is kept as written, and no zone is
-/// invented. A value that holds no time to the second is refused.
+/// invented; with `zone: required`, it is refused. A value that holds no time to the second is
+/// refused.
 struct Instant {
     predicate: String,
     canonical: bool,
+    zone_required: bool,
     gap: String,
 }
 
@@ -330,9 +367,14 @@ impl Instant {
         if form.as_deref().is_some_and(|form| form != "canonical") {
             return Err("`form` is canonical, or is left out".to_owned());
         }
+        let zone = row.optional("zone");
+        if zone.as_deref().is_some_and(|zone| zone != "required") {
+            return Err("`zone` is required, or is left out".to_owned());
+        }
         Ok(Box::new(Instant {
             predicate: row.predicate()?,
             canonical: form.is_some(),
+            zone_required: zone.is_some(),
             gap: row.gap()?,
         }))
     }
@@ -343,6 +385,7 @@ impl Rule for Instant {
         match value
             .as_str()
             .filter(|written| written.len() > 10)
+            .filter(|written| !self.zone_required || ZONE.is_match(written))
             .and_then(|written| Some((written, read_date(written)?)))
         {
             Some((_, (read, false))) if self.canonical => out.write(&self.predicate, read),
@@ -495,8 +538,8 @@ impl Rule for CodeInSystem {
 
 /// **absent-reason.** Why the row's predicate has no value: a data-absent-reason or NullFlavor
 /// code its system defines, read only where the concept has no other coding; else refused.
-/// With `beside`, the names of the members that would hold the value, a reason is also refused
-/// where the resource has one of them.
+/// With `beside`, the paths of the members that would hold the value, each member names joined by
+/// `/`, a reason is also refused where the resource has one of them.
 struct AbsentReason {
     /// The members of the resource that hold the value the reason stands for.
     beside: Vec<String>,
@@ -551,10 +594,11 @@ impl Rule for AbsentReason {
             .iter()
             .filter_map(both)
             .any(|(system, _)| !is_absence(&system))
-            || self
-                .beside
-                .iter()
-                .any(|name| member(ctx.record.resource, name).is_some());
+            || self.beside.iter().any(|path| {
+                path.split('/')
+                    .try_fold(ctx.record.resource, member)
+                    .is_some()
+            });
         for (place, coding) in codings.iter().enumerate() {
             let Some((system, code)) = both(coding).filter(|(system, _)| is_absence(system)) else {
                 continue;

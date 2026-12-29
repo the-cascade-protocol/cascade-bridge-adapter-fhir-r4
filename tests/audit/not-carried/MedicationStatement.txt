@@ -1,6 +1,5 @@
 MedicationStatement/category	9
 MedicationStatement/context	5
-MedicationStatement/dateAsserted	4
 MedicationStatement/derivedFrom	out: left out of epic 820 (#820 comment 8172404436)
 MedicationStatement/identifier	9
 MedicationStatement/informationSource	6

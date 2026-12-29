@@ -273,6 +273,20 @@ fn entries(document: &Value) -> &[Value] {
     }
 }
 
+/// The time a Bundle says it was made, where it is a document, a search result or a history and
+/// the time is an instant.
+fn created(document: &Value) -> Option<cascade_convert::Term> {
+    if text(document, "resourceType") != Some("Bundle")
+        || !matches!(
+            text(document, "type"),
+            Some("document" | "searchset" | "history")
+        )
+    {
+        return None;
+    }
+    values::read_instant(text(document, "timestamp")?)
+}
+
 /// The resources at the top of a document: each entry's of a Bundle, or the one resource a
 /// document of any other type is.
 fn tops(document: &Value) -> Vec<Top<'_>> {
@@ -482,6 +496,18 @@ impl Adapter for FhirR4 {
                 });
             }
         }
+        if let Some(time) = created(document) {
+            let holder = records.iter().find(|record| {
+                let table = &self.tables[record.table];
+                table.class.is_some() && table.source_type.as_deref() != Some("Organization")
+            });
+            if let Some(holder) = holder {
+                index.keep(rules::Created {
+                    by: holder.place.clone(),
+                    time,
+                });
+            }
+        }
         (records, index)
     }
 
@@ -517,6 +543,7 @@ impl Adapter for FhirR4 {
         let organizations = index
             .kept::<organization::Standings>()
             .unwrap_or(&no_organizations);
+        let created = index.kept::<rules::Created>().is_some();
         let mut resource = |resource: &Value, place: &str| {
             if let Some(resource_type) = text(resource, "resourceType") {
                 if self.table_of(resource, place, organizations).is_none() {
@@ -537,7 +564,7 @@ impl Adapter for FhirR4 {
             of.as_object().into_iter().flatten()
         }
         for (name, _) in members(document) {
-            if name != "resourceType" && name != "entry" {
+            if name != "resourceType" && name != "entry" && !(created && name == "timestamp") {
                 found(&format!("Bundle/{name}"), &format!("/{name}"));
             }
         }

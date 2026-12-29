@@ -9,6 +9,8 @@ rows:
   - { path: $.occurrenceDateTime, predicate: cascade:vaccinationOccurrenceTime, rule: date }
   - { path: $._occurrenceDateTime, predicate: cascade:vaccinationOccurrenceTime, rule: absent-reason,
       with: { beside: occurrenceDateTime } }
+  - { path: $.recorded, predicate: cascade:recordedDate, rule: date }
+  - { path: $._recorded, predicate: cascade:recordedDate, rule: absent-reason, with: { beside: recorded } }
   - { path: $.status, predicate: cascade:workflowStatus, rule: text }
   - { path: $.lotNumber, predicate: cascade:vaccineLotNumber, rule: text }
   - { path: $.doseQuantity, predicate: cascade:vaccineDoseQuantityText, rule: amount-and-unit }
