@@ -1,7 +1,7 @@
 //! A Quantity as a node of a version, and the bounds of a range as text.
 
-use crate::{text, UCUM};
-use cascade_convert::rules::{as_text, member};
+use crate::{text, COMPARATORS, UCUM};
+use cascade_convert::rules::{as_text, member, read_decimal};
 use cascade_convert::{literal, Out};
 use serde_json::Value;
 
@@ -54,4 +54,31 @@ pub(crate) fn bounds_as_written(low: Option<&Value>, high: Option<&Value>) -> Op
         high.as_deref().map(bound),
         unit.as_deref(),
     )
+}
+
+/// A Quantity of a dosage that can be a node: its number and the comparator it is carried with.
+pub(crate) struct Carried {
+    pub(crate) written: String,
+    pub(crate) canonical: String,
+    pub(crate) comparator: Option<String>,
+}
+
+/// What of a Quantity a dosage carries: a number that is a decimal, and a comparator only where
+/// the quantity may state one (`simple` is FHIR's SimpleQuantity, which may not) and it is one of
+/// R4's four. None where the quantity is carried in neither form.
+pub(crate) fn carried(quantity: &Value, simple: bool) -> Option<Carried> {
+    let written = written(quantity)?;
+    let canonical = read_decimal(&written)?;
+    let comparator = match member(quantity, "comparator") {
+        None => None,
+        Some(_) if simple => return None,
+        Some(comparator) => Some(
+            as_text(comparator).filter(|comparator| COMPARATORS.contains(&comparator.as_str()))?,
+        ),
+    };
+    Some(Carried {
+        written,
+        canonical,
+        comparator,
+    })
 }

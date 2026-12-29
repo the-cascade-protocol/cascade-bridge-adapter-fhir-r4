@@ -18,8 +18,8 @@ DocumentReference/custodian fhirr4:noteCategoryContextAndCustodianNotCarried	6
 DocumentReference/identifier/0 fhirr4:businessIdentifierNotCarried	9
 Immunization/route/coding/0/code fhirr4:vaccinationRouteCodingNotCarried	9
 Immunization/site/coding/0/code fhirr4:vaccinationSiteCodingNotCarried	9
-MedicationRequest/dosageInstruction/1/text fhirr4:medicationDosageRepeated	2
-MedicationStatement/dosage/1/text fhirr4:medicationDosageRepeated	2
+MedicationRequest/dosageInstruction/0/timing/repeat/timeOfDay/0 fhirr4:dosageRepeatValueNotCarried	none
+MedicationRequest/dosageInstruction/1/doseAndRate/1 fhirr4:doseAndRateNotCarried	none
 Observation fhirr4:observationNotLabResult	8
 Observation/component/0/code/coding/0/code fhirr4:observationComponentDataNotCarried	8
 Observation/component/1/code/coding/0/code fhirr4:observationComponentDataNotCarried	8

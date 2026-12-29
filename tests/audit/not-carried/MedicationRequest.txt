@@ -4,33 +4,16 @@ MedicationRequest/dispenseRequest/initialFill	9
 MedicationRequest/dispenseRequest/performer	6
 MedicationRequest/dispenseRequest/quantity	7
 MedicationRequest/dosageInstruction/additionalInstruction	7
-MedicationRequest/dosageInstruction/asNeededBoolean	2
-MedicationRequest/dosageInstruction/asNeededCodeableConcept	2
-MedicationRequest/dosageInstruction/doseAndRate/doseRange	2
-MedicationRequest/dosageInstruction/doseAndRate/rateQuantity	2
-MedicationRequest/dosageInstruction/doseAndRate/rateRatio	2
 MedicationRequest/dosageInstruction/doseAndRate/type	2
-MedicationRequest/dosageInstruction/maxDosePerAdministration	2
 MedicationRequest/dosageInstruction/maxDosePerLifetime	2
-MedicationRequest/dosageInstruction/maxDosePerPeriod	2
 MedicationRequest/dosageInstruction/method	2
 MedicationRequest/dosageInstruction/patientInstruction	7
 MedicationRequest/dosageInstruction/route/coding/display	out: a coding's display repeats what its code names
-MedicationRequest/dosageInstruction/sequence	2
 MedicationRequest/dosageInstruction/site	2
-MedicationRequest/dosageInstruction/timing/code	2
 MedicationRequest/dosageInstruction/timing/event	2
-MedicationRequest/dosageInstruction/timing/repeat/count	2
 MedicationRequest/dosageInstruction/timing/repeat/countMax	2
-MedicationRequest/dosageInstruction/timing/repeat/dayOfWeek	2
-MedicationRequest/dosageInstruction/timing/repeat/duration	2
 MedicationRequest/dosageInstruction/timing/repeat/durationMax	2
-MedicationRequest/dosageInstruction/timing/repeat/durationUnit	2
-MedicationRequest/dosageInstruction/timing/repeat/frequencyMax	2
 MedicationRequest/dosageInstruction/timing/repeat/offset	2
-MedicationRequest/dosageInstruction/timing/repeat/periodMax	2
-MedicationRequest/dosageInstruction/timing/repeat/timeOfDay	2
-MedicationRequest/dosageInstruction/timing/repeat/when	2
 MedicationRequest/encounter	5
 MedicationRequest/identifier	9
 MedicationRequest/insurance	out: left out of epic 820 (#820 comment 8172404436)

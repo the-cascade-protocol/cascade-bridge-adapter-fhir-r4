@@ -193,9 +193,19 @@ test("MedicationStatement/dosage with a comparator on its dose is reported at th
   assert.deepEqual(note, { "fhirr4:doseQuantityNotCarried": ">" });
 });
 
-test("MedicationStatement/dosage with a dose quantity after the first reports it, not carried", () => {
+test("MedicationStatement/dosage with a doseAndRate after the one carried reports it, not carried", () => {
   const later = convert(change(dosed, "dosage[0].doseAndRate[1]", { doseQuantity: { value: 3 } }), { facts });
-  assert.deepEqual(later.notes["/dosage/0/doseAndRate/1/doseQuantity"], { "fhirr4:doseQuantityNotCarried": "3" });
+  assert.deepEqual(later.notes["/dosage/0/doseAndRate/1"], { "fhirr4:doseAndRateNotCarried": undefined });
+});
+
+test("MedicationStatement/dosage carries as needed, a dose range and a maximum dose as a request's dosageInstruction does", () => {
+  const made = convert(
+    change(dosed, "dosage[0]", { ...DOSAGE, asNeededBoolean: true, doseAndRate: [{ doseRange: { low: { value: 1 }, high: { value: 2 } } }] }),
+    { facts },
+  );
+  const dosage = made.node(made.version["cascade:structuredDosage"]);
+  assert.deepEqual(dosage["cascade:dosageAsNeeded"], ["true^^xsd:boolean"]);
+  assert.deepEqual(made.node(dosage["cascade:dosageDoseRangeHigh"])["cascade:decimalValue"], ["2^^xsd:decimal"]);
 });
 
 test("MedicationStatement/dosage with a dose that is no number is reported at the dose quantity", () => {
@@ -237,9 +247,10 @@ test("MedicationStatement/note/text is not carried", () => {
   assert.deepEqual(convert(change(source, "note", undefined), { facts }).version, version);
 });
 
-test("MedicationStatement/dosage/text after the first is reported, not carried", () => {
-  const note = notes["/dosage/1/text"];
-  assert.deepEqual(note, { "fhirr4:medicationDosageRepeated": "Take no more than 6 tablets a day." });
+test("MedicationStatement/dosage/text of every dosage is its dosageText, and none is reported", () => {
+  const texts = version["cascade:structuredDosage"].map((name) => convert(source, { facts }).node(name)["cascade:dosageText"][0]);
+  assert.deepEqual(texts.sort(), source.dosage.map((dosage) => dosage.text).sort());
+  assert.equal(notes["/dosage/1/text"], undefined);
 });
 
 test("MedicationStatement/medicationReference/reference that names no Medication of the document is reported", () => {
