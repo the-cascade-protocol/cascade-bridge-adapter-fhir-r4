@@ -1,5 +1,6 @@
-# A Variant of the Genomics Reporting IG: an Observation coded LOINC 69548-6 whose value is
-# Present, or that has no value.
+# A Variant of the Genomics Reporting IG: an Observation coded LOINC 69548-6. Its value is "The
+# presence or absence of the variant described in the components" (0..1), so one of Absent is a record
+# that states the variant absent, and one with no value says neither.
 kind: Variant
 from: { type: Observation, when: variant }
 becomes: cascade:GeneticVariantFinding
@@ -7,6 +8,8 @@ told_by: [code/coding/system, code/coding/code, valueCodeableConcept/coding/syst
 
 rows:
   - { path: $.status, predicate: cascade:workflowStatus, rule: text }
+  - { predicate: cascade:variantPresenceCode, rule: variant-presence, with: { stated-absent: cascade:statedAbsent },
+      gap: fhirr4:variantPresenceNotCarried }
   - { path: $.component, rule: variant-components }
   - { path: $.component, rule: components-not-read, with: { of: variant } }
   - { path: $.effectiveDateTime, rule: not-carried, gap: fhirr4:variantTimeNotCarried }

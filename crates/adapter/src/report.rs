@@ -2,8 +2,9 @@
 //! a report names, and the organization one is attributed to.
 
 use crate::reference::{self, Written};
+use crate::rules::write_one_time;
 use crate::values::names_text;
-use crate::{observation, regex, text, ATTRIBUTED_TO, SPACE};
+use crate::{regex, text, ATTRIBUTED_TO, SPACE};
 use cascade_convert::rules::{items, member, text_from_base64};
 use cascade_convert::term;
 use cascade_convert::{literal, Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
@@ -15,6 +16,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
         "attachments" => Attachments::make,
         "narrative-text" => NarrativeText::make,
+        "attachment-created" => AttachmentCreated::make,
         "report-result" => ReportResult::make,
         "organization-reference" => OrganizationReference::make,
         "not-a-note" => NotANote::make,
@@ -161,10 +163,59 @@ impl Rule for Attachments {
     }
 }
 
+/// **attachment-created.** When a note was written: the `creation` of the attachments of the
+/// row's `list`, as the row's predicate. Times that differ, by what is written, are each reported
+/// under `differs` and none is carried.
+struct AttachmentCreated {
+    predicate: String,
+    held: Held,
+    differs: String,
+}
+
+impl AttachmentCreated {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(AttachmentCreated {
+            predicate: row.predicate()?,
+            held: Held::read(row)?,
+            differs: row
+                .optional_iri("differs")
+                .ok_or_else(|| "the rule attachment-created needs `differs`".to_owned())?,
+        }))
+    }
+}
+
+impl Rule for AttachmentCreated {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&[])
+    }
+
+    fn apply<'t>(&'t self, resource: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        let within = match &self.held.within {
+            Some(within) => format!("/{within}"),
+            None => String::new(),
+        };
+        let times: Vec<(String, &Value)> = self
+            .held
+            .of(resource)
+            .into_iter()
+            .filter_map(|(place, attachment)| {
+                let at = format!("{pointer}/{}/{place}{within}/creation", self.held.list);
+                Some((at, member(attachment, "creation")?))
+            })
+            .collect();
+        for (at, _) in &times {
+            out.carried(at);
+        }
+        write_one_time(&self.predicate, &self.differs, &times, out);
+    }
+}
+
 /// **narrative-text.** A report's or a note's text: the first attachment of the row's `list` of
 /// type `text/plain` or `text/html` whose text is read and holds more than white space, else
-/// the narrative's div. HTML loses its markup; plain text is kept as written, trimmed. A div
-/// beside the attachment read is refused at the div, holding its path.
+/// the narrative's div where the narrative's status is `additional`, the one status under which
+/// R4 lets it hold what the resource's elements do not (`generated` is "entirely generated from
+/// the core elements in the content"). HTML loses its markup; plain text is kept as written,
+/// trimmed. A div that is not the text read is refused at the div, holding its path.
 struct NarrativeText(Held);
 
 impl NarrativeText {
@@ -184,22 +235,25 @@ fn div_path(ctx: &Ctx) -> term::Term {
 
 impl Rule for NarrativeText {
     fn reads(&self) -> Reads<'_> {
-        Reads::Members(&["text/div"])
+        Reads::Members(&["text/div", "text/status"])
     }
 
     fn apply<'t>(&'t self, resource: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let attached = self.0.first_text(resource);
-        let div = member(resource, "text").and_then(|narrative| text(narrative, "div"));
-        let read = match (&attached, div) {
-            (Some((_, text, false)), _) => Some(text.trim_matches(SPACE).to_owned()),
-            (Some((_, html, true)), _) => Some(without_markup(html)),
-            (None, Some(div)) => Some(without_markup(div)),
-            (None, None) => None,
+        let narrative = member(resource, "text");
+        let div = narrative.and_then(|narrative| text(narrative, "div"));
+        let additional =
+            narrative.and_then(|narrative| text(narrative, "status")) == Some("additional");
+        let own = div.filter(|_| additional && attached.is_none());
+        let read = match &attached {
+            Some((_, text, false)) => Some(text.trim_matches(SPACE).to_owned()),
+            Some((_, html, true)) => Some(without_markup(html)),
+            None => own.map(without_markup),
         };
         if let Some(read) = read.filter(|read| !read.is_empty()) {
             out.write(NARRATIVE_TEXT, term::text(read));
         }
-        if attached.is_some() && div.is_some() {
+        if div.is_some() && own.is_none() {
             let at = format!("{pointer}/text/div");
             out.refuse(NARRATIVE, &at, Some(div_path(ctx)));
         }
@@ -207,9 +261,9 @@ impl Rule for NarrativeText {
 }
 
 /// **report-result.** The record of the Observation a report's result names, as
-/// [`reference::record`] names it. An Observation the document holds is named only where it is
-/// a record: a lab result, an observation or a variant, never an Observation that is none. Any
-/// other result names none and is refused at the reference, holding it.
+/// [`reference::record`] names it. Every Observation is a record: a lab result, an observation,
+/// a variant or a diagnostic implication. A result that names none is refused at the reference,
+/// holding it.
 struct ReportResult {
     predicate: String,
     gap: String,
@@ -229,8 +283,7 @@ impl Rule for ReportResult {
         let Some(written) = value.as_str() else {
             return;
         };
-        let is_record = |resource: &Value| observation::is_record(resource, ctx.codes);
-        match reference::record(written, "Observation", &is_record, ctx) {
+        match reference::record(written, "Observation", &|_| true, ctx) {
             Some(name) => out.write(&self.predicate, term::iri(name)),
             None => out.refuse(&self.gap, pointer, Some(term::text(written))),
         }

@@ -8,6 +8,15 @@ rows:
               not-asked: fhirr4:allergyPatientNotAsked, beside: fhirr4:allergyCodingBesideNoneKnown,
               text-beside: fhirr4:allergyTextBesideNoneKnown,
               other: cascade:allergenCodeInOtherSystem, no-code: fhirr4:codingNotCarried } }
+  # The code's other form, which stands in its place (the extension's inv-1). Its no-known-reaction-risk,
+  # "No known risk of allergy or intolerance reaction upon exposure to the specified substance", says
+  # the allergy to that substance is absent.
+  - { predicate: cascade:allergenName, rule: exposure-risk,
+      with: { code: cascade:allergenCode, none-known: cascade:noneKnownCode,
+              not-asked: fhirr4:allergyPatientNotAsked, beside: fhirr4:allergyCodingBesideNoneKnown,
+              text-beside: fhirr4:allergyTextBesideNoneKnown,
+              other: cascade:allergenCodeInOtherSystem, no-code: fhirr4:codingNotCarried,
+              stated-absent: cascade:statedAbsent, refused: fhirr4:allergyExposureRiskNotCarried } }
   - { path: "$.clinicalStatus.coding[*]", predicate: cascade:clinicalStatus, rule: code-in-system,
       with: { system: http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical },
       gap: fhirr4:statusCodeOutsideItsSystem }

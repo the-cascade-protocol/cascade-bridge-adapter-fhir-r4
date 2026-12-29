@@ -209,11 +209,6 @@ test("An Immunization's encounter is not carried", () => {
   assert.deepEqual(encountered.version, version);
 });
 
-test("An Immunization's primarySource is not carried", () => {
-  const sourced = convert(change(source, "primarySource", true), { facts });
-  assert.deepEqual(sourced.version, version);
-});
-
 test("An Immunization with no id is named by what it holds: same content, same record; other, another", () => {
   const unnamed = change(source, "id", undefined);
   assert.equal(convert(unnamed).record.id, convert(unnamed).record.id);

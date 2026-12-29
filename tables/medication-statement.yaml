@@ -8,13 +8,19 @@ rows:
   - { path: "$.statusReason[*].text", predicate: cascade:statusReasonText, rule: said }
   - { path: "$.statusReason[*].coding[*]", predicate: cascade:statusReasonCode, rule: coding,
       with: { other: cascade:statusReasonCodeInOtherSystem, reasons: fhirr4:absentReasonNotCarried } }
-  - { path: [$.effectiveDateTime, $.effectivePeriod.start], predicate: cascade:medicationUseStartDate, rule: date }
-  - { path: $.effectivePeriod.start, rule: not-a-date, gap: fhirr4:dateNotCarried }
-  - { path: $.effectivePeriod.end, predicate: cascade:medicationUseEndDate, rule: date }
-  - { path: $._effectiveDateTime, predicate: cascade:medicationUseStartDate, rule: absent-reason,
+  # R4 MedicationStatement.effective[x], "The interval of time during which it is being asserted that
+  # the patient is/was/will be taking the medication (or was not taking, ...)": a dateTime is a point in
+  # it and not its start; a period has a start. The element is a choice of one, so both state neither.
+  - { path: $.effectiveDateTime, predicate: cascade:medicationUseTime, rule: date,
+      with: { beside: effectivePeriod, beside-gap: fhirr4:medicationEffectiveBothForms } }
+  - { path: $.effectivePeriod.start, predicate: cascade:medicationUseStartDate, rule: date,
+      with: { beside: effectiveDateTime, beside-gap: fhirr4:medicationEffectiveBothForms } }
+  - { path: $.effectivePeriod.end, predicate: cascade:medicationUseEndDate, rule: date,
+      with: { beside: effectiveDateTime, beside-gap: fhirr4:medicationEffectiveBothForms } }
+  - { path: $._effectiveDateTime, predicate: cascade:medicationUseTime, rule: absent-reason,
       with: { beside: effectiveDateTime effectivePeriod } }
-  - { path: $.dateAsserted, predicate: cascade:recordedDate, rule: date }
-  - { path: $._dateAsserted, predicate: cascade:recordedDate, rule: absent-reason, with: { beside: dateAsserted } }
+  - { path: $.dateAsserted, predicate: cascade:assertedDate, rule: date }
+  - { path: $._dateAsserted, predicate: cascade:assertedDate, rule: absent-reason, with: { beside: dateAsserted } }
   - { path: $.dosage, rule: dosages }
   - { path: "$.reasonCode[*].coding[*]", predicate: cascade:reasonCode, rule: coding,
       with: { other: cascade:reasonCodeInOtherSystem, reasons: fhirr4:absentReasonNotCarried } }

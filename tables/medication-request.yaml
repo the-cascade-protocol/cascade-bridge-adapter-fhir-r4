@@ -5,7 +5,11 @@ becomes: cascade:PrescribedOrReportedMedication
 rows:
   - { rule: medication, with: { kind: request } }
   - { path: $.status, predicate: cascade:workflowStatus, rule: text }
-  - { rule: status-changed }
+  # When the status was changed: R5's statusChanged, and nothing else. A Provenance does not name the
+  # status it moved a request to, and R4's eventHistory leaves out the one of the current version.
+  - { predicate: cascade:statusChangedTime, rule: extension-date,
+      with: { url: http://hl7.org/fhir/5.0/StructureDefinition/extension-MedicationRequest.statusChanged,
+              differs: fhirr4:statusChangedTimesDiffer, empty: fhirr4:extensionWithoutDateTime } }
   - { path: $.statusReason.text, predicate: cascade:statusReasonText, rule: said }
   - { path: "$.statusReason.coding[*]", predicate: cascade:statusReasonCode, rule: coding,
       with: { other: cascade:statusReasonCodeInOtherSystem, reasons: fhirr4:absentReasonNotCarried } }

@@ -19,7 +19,7 @@ use std::sync::LazyLock;
 pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
         "variant-components" => VariantComponents::make,
-        "variant-not-present" => VariantNotPresent::make,
+        "variant-presence" => VariantPresence::make,
         "components-not-read" => ComponentsNotRead::make,
         "acmg-classification" => Classification::make,
         "day-of" => DayOf::make,
@@ -67,7 +67,6 @@ terms! { "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#":
     CLINVAR_REPEATED = "variantClinvarRepeated";
     GENE_REPEATED = "variantGeneRepeated";
     GENE_WITHOUT_SYMBOL = "variantGeneWithoutSymbol";
-    NOT_PRESENT = "variantNotPresent";
     COMPONENT_NOT_CARRIED = "observationComponentDataNotCarried";
     CLASSIFICATION = "interpretationClassification";
     VARIANT_LINK = "interpretationVariantLink";
@@ -76,6 +75,7 @@ terms! { "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#":
 }
 
 const XSD_DATE: &str = "http://www.w3.org/2001/XMLSchema#date";
+const XSD_BOOLEAN: &str = "http://www.w3.org/2001/XMLSchema#boolean";
 
 /// Whether a component's code has this LOINC code.
 fn is_component(component: &Value, code: &str) -> bool {
@@ -85,9 +85,8 @@ fn is_component(component: &Value, code: &str) -> bool {
 }
 
 /// Which kind of genomics Observation one is, as its table's `when` names it: a Diagnostic
-/// Implication, by its code; else a Variant, by its LOINC code 69548-6, where its value is
-/// Present (LA9633-4) or it has no value, and a variant that is not present where it has
-/// another. None for any other Observation.
+/// Implication, by its code; else a Variant, by its LOINC code 69548-6, whatever its value.
+/// None for any other Observation.
 pub(crate) fn kind(resource: &Value) -> Option<&'static str> {
     let code = codings(resource, "code");
     if code
@@ -96,22 +95,9 @@ pub(crate) fn kind(resource: &Value) -> Option<&'static str> {
     {
         return Some("interpretation");
     }
-    if !code.iter().any(|coding| is(coding, LOINC, "69548-6")) {
-        return None;
-    }
-    let present = codings(resource, "valueCodeableConcept")
-        .iter()
-        .any(|coding| is(coding, LOINC, "LA9633-4"));
-    Some(if present || values(resource).next().is_none() {
-        "variant"
-    } else {
-        "variant-not-present"
-    })
-}
-
-/// Whether an Observation is a record of the Genomics Reporting IG.
-pub(crate) fn is_record(resource: &Value) -> bool {
-    matches!(kind(resource), Some("variant" | "interpretation"))
+    code.iter()
+        .any(|coding| is(coding, LOINC, "69548-6"))
+        .then_some("variant")
 }
 
 /// Each `value[x]` member of a resource.
@@ -289,18 +275,37 @@ impl Rule for VariantComponents {
     }
 }
 
-/// **variant-not-present.** A Variant whose value is not Present is no record: each value it
-/// has is reported at the value, holding the code of its first coding, else its text, else the
-/// value itself, else its name.
-struct VariantNotPresent;
+/// LOINC's answer list LL1971-2, whether a variant is present: Present, Absent, No call and
+/// Indeterminate.
+const PRESENCE: [&str; 4] = ["LA9633-4", "LA9634-2", "LA18198-4", "LA11884-6"];
+const ABSENT: &str = "LA9634-2";
 
-impl VariantNotPresent {
-    fn make(_: &mut Params) -> Result<Box<dyn Rule>, String> {
-        Ok(Box::new(VariantNotPresent))
+/// **variant-presence.** Whether a variant is present: the one answer of LOINC's LL1971-2 its
+/// `valueCodeableConcept` states, as the answer's LOINC IRI, and, for Absent, the row's
+/// `stated-absent` as true. A variant with no value states neither.
+///
+/// A coding that is no such answer is refused at its code, else its system. Two different
+/// answers state no presence, and each is refused at its code. A value with no coding, or of
+/// another type, is refused at the value, holding its text, else the value, else its name.
+struct VariantPresence {
+    predicate: String,
+    stated_absent: String,
+    gap: String,
+}
+
+impl VariantPresence {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(VariantPresence {
+            predicate: row.predicate()?,
+            stated_absent: row
+                .optional_iri("stated-absent")
+                .ok_or_else(|| "the rule variant-presence needs `stated-absent`".to_owned())?,
+            gap: row.gap()?,
+        }))
     }
 }
 
-impl Rule for VariantNotPresent {
+impl Rule for VariantPresence {
     fn reads(&self) -> Reads<'_> {
         Reads::Members(&[
             "valueCodeableConcept/coding/system",
@@ -308,14 +313,48 @@ impl Rule for VariantNotPresent {
         ])
     }
 
-    fn apply<'t>(&'t self, resource: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+    fn apply<'t>(&'t self, resource: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         for (name, value) in values(resource) {
-            let held = first_code(value)
-                .or_else(|| member(value, "text"))
-                .and_then(literal)
-                .or_else(|| literal(value))
-                .or_else(|| Some(term::text(name.as_str())));
-            out.refuse(NOT_PRESENT, &format!("{pointer}/{name}"), held);
+            let at = format!("{pointer}/{name}");
+            let coded = codings(resource, "valueCodeableConcept");
+            if name != "valueCodeableConcept" || coded.is_empty() {
+                let held = first_code(value)
+                    .or_else(|| member(value, "text"))
+                    .and_then(literal)
+                    .or_else(|| literal(value))
+                    .or_else(|| Some(term::text(name.as_str())));
+                out.refuse(&self.gap, &at, held);
+                continue;
+            }
+            let answer = |coding: &Value| {
+                PRESENCE
+                    .into_iter()
+                    .find(|answer| is(coding, LOINC, answer))
+            };
+            let stated: BTreeSet<&str> = coded.iter().filter_map(answer).collect();
+            for (place, coding) in coded.iter().enumerate() {
+                if stated.len() == 1 && answer(coding).is_some() {
+                    continue;
+                }
+                let part = if member(coding, "code").is_some() {
+                    "code"
+                } else {
+                    "system"
+                };
+                if let Some(held) = member(coding, part).and_then(literal) {
+                    let at = format!("{at}/coding/{place}/{part}");
+                    out.refuse(&self.gap, &at, Some(held));
+                }
+            }
+            let mut stated = stated.into_iter();
+            if let (Some(answer), None) = (stated.next(), stated.next()) {
+                if let Some(iri) = ctx.codes.code_iri(LOINC, answer) {
+                    out.write(&self.predicate, term::iri(iri));
+                }
+                if answer == ABSENT {
+                    out.write(&self.stated_absent, term::typed("true", XSD_BOOLEAN));
+                }
+            }
         }
     }
 }
