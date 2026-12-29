@@ -1,13 +1,17 @@
 //! The rules of a medication: a request, a statement of use, a dispense, and the Medication one
 //! of them names by reference.
 
+use crate::reference::Written;
 use crate::report::{attribute_to_one_organization, ONLY_ONE_ORGANIZATION};
-use crate::values::{read_date, write_coding, CodingTo};
+use crate::values::{
+    read_date, write_coding, CodingTo, DATA_ABSENT_REASON, DATA_ABSENT_REASON_EXTENSION,
+};
 use crate::{contained, quantity, reference, text, top_of, COMPARATORS, SNOMED, UCUM, XSD_DECIMAL};
 use cascade_convert::rules::{as_text, items, member, ndc_digits, read_decimal, read_whole_number};
 use cascade_convert::term::{self, Term};
 use cascade_convert::{
-    literal, Ctx, Finding, Held, Index, Make, Merged, Object, Out, Params, Reads, Rule, Subject,
+    literal, write, Ctx, Finding, Held, Index, Make, Merged, Object, Out, Params, Reads, Rule,
+    Subject,
 };
 use regex::Regex;
 use serde_json::Value;
@@ -159,6 +163,27 @@ const BOUNDS_END: &str = "https://ns.cascadeprotocol.org/cascade#dosageBoundsPer
 const DOSE_QUANTITY: &str = "https://ns.cascadeprotocol.org/cascade#dosageDoseQuantity";
 const EXPECTED_SUPPLY_DURATION: &str =
     "https://ns.cascadeprotocol.org/cascade#expectedSupplyDuration";
+const STATUS_CHANGED: &str = "https://ns.cascadeprotocol.org/cascade#statusChangedTime";
+/// R5's `MedicationRequest.statusChanged` as R4 carries it, as HL7's FHIR Cross-Version
+/// Extensions package for R4 from R5 defines it (hl7.fhir.uv.xver-r5.r4).
+const STATUS_CHANGED_EXTENSION: &str =
+    "http://hl7.org/fhir/5.0/StructureDefinition/extension-MedicationRequest.statusChanged";
+/// The statuses a request is moved to, so that an event of its history can be the move.
+const CHANGED_TO: [&str; 5] = [
+    "on-hold",
+    "cancelled",
+    "completed",
+    "entered-in-error",
+    "stopped",
+];
+const DATA_OPERATION: &str = "http://terminology.hl7.org/CodeSystem/v3-DataOperation";
+const DOCUMENT_COMPLETION: &str = "http://terminology.hl7.org/CodeSystem/v3-DocumentCompletion";
+const ACT_CODE: &str = "http://terminology.hl7.org/CodeSystem/v3-ActCode";
+const VALUE_ABSENT_FOR_REASON: &str = "https://ns.cascadeprotocol.org/cascade#valueAbsentForReason";
+const ABSENT_VALUE_PROPERTY: &str = "https://ns.cascadeprotocol.org/cascade#absentValueProperty";
+const ABSENT_REASON_CODE: &str = "https://ns.cascadeprotocol.org/cascade#absentReasonCode";
+const TIMES_DIFFER: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#statusChangedTimesDiffer";
 const DISPENSE_REQUEST: &str = "https://ns.cascadeprotocol.org/cascade#dispenseRequest";
 const DISPENSE_REQUEST_QUANTITY: &str =
     "https://ns.cascadeprotocol.org/cascade#dispenseRequestQuantity";
@@ -231,6 +256,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "course-of-therapy" => CourseOfTherapy::make,
         "dosages" => Dosages::make,
         "dispense-request" => DispenseRequest::make,
+        "status-changed" => StatusChanged::make,
         "dispensed-quantity" => DispensedQuantity::make,
         "dispense-performer" => DispensePerformer::make,
         _ => return None,
@@ -1842,7 +1868,7 @@ impl Rule for DispenseRequest {
         ])
     }
 
-    fn apply<'t>(&'t self, request: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+    fn apply<'t>(&'t self, request: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let node = format!("dispense-request:{pointer}");
         let mut wrote = false;
         if let Some(repeats) = member(request, "numberOfRepeatsAllowed") {
@@ -1866,6 +1892,11 @@ impl Rule for DispenseRequest {
                     let at = format!("{pointer}/validityPeriod/{side}");
                     wrote |= write_date_on(&node, property, when, &at, out);
                 }
+                let at = format!("{pointer}/validityPeriod/_{side}");
+                let stated = member(period, side).is_some();
+                if let Some(element) = member(period, &format!("_{side}")) {
+                    wrote |= write_absence(&node, property, element, stated, &at, ctx, out);
+                }
             }
         }
         if let Some(duration) = member(request, "expectedSupplyDuration") {
@@ -1887,6 +1918,202 @@ impl Rule for DispenseRequest {
             out.write_on(Subject::Version, DISPENSE_REQUEST, Object::Node(node));
         }
     }
+}
+
+/// Why a node has no value for `property`: the data-absent-reason on the primitive's `element`, a
+/// node under it. A reason its system does not define, one beside a `stated` value and any after
+/// the first is refused. Whether it was written.
+fn write_absence<'t>(
+    node: &str,
+    property: &'t str,
+    element: &Value,
+    stated: bool,
+    at: &str,
+    ctx: &Ctx,
+    out: &mut Out<'_, 't>,
+) -> bool {
+    let extensions = items(member(element, "extension"));
+    let is_reason = |extension: &Value| {
+        text(extension, "url") == Some(DATA_ABSENT_REASON_EXTENSION)
+            && member(extension, "valueCode").is_some()
+    };
+    let mut written = false;
+    for (place, extension) in extensions.iter().enumerate() {
+        let Some(code) = member(extension, "valueCode").filter(|_| is_reason(extension)) else {
+            continue;
+        };
+        let reason = as_text(code)
+            .and_then(|code| ctx.codes.code_iri(DATA_ABSENT_REASON, &code))
+            .filter(|reason| !stated && !written && ctx.codes.is_absent_reason(reason));
+        let Some(reason) = reason else {
+            out.refuse(
+                ABSENT_REASON_NOT_CARRIED,
+                &format!("{at}/extension/{place}/valueCode"),
+                literal(code),
+            );
+            continue;
+        };
+        let kept = format!("{node}-absent-{}", &property[CASCADE.len()..]);
+        let on = || Subject::Node(kept.clone());
+        out.write_on(
+            Subject::Node(node.to_owned()),
+            VALUE_ABSENT_FOR_REASON,
+            Object::Node(kept.clone()),
+        );
+        out.write_on(on(), ABSENT_VALUE_PROPERTY, term::iri(property));
+        out.write_on(on(), ABSENT_REASON_CODE, term::iri(reason));
+        written = true;
+    }
+    // Only where every extension is a reason: what is read is told by member names, so reading
+    // one would hide the others.
+    if extensions.iter().all(is_reason) {
+        out.carried(&format!("{at}/extension"));
+    }
+    written
+}
+
+/// **status-changed.** When a request's status was changed (`cascade:statusChangedTime`), from
+/// the first of these the document states:
+///
+/// - R5's `statusChanged` in its cross-version extension.
+/// - For a status a request is moved to, the `occurredDateTime` of the Provenances the document
+///   holds that `eventHistory` names, that target this request and whose activity is not said to
+///   be other than a change. Every one of them, and every one named and not held, has to give that
+///   time: `recorded` and `occurredPeriod` give none.
+///
+/// Times that differ are each reported and none is carried.
+struct StatusChanged;
+
+impl StatusChanged {
+    fn make(_: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(StatusChanged))
+    }
+}
+
+impl Rule for StatusChanged {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&[])
+    }
+
+    fn apply<'t>(&'t self, request: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let extensions = items(member(request, "extension"));
+        let is_sent = |extension: &Value| text(extension, "url") == Some(STATUS_CHANGED_EXTENSION);
+        let sent: Vec<(String, &Value)> = extensions
+            .iter()
+            .enumerate()
+            .filter(|(_, extension)| is_sent(extension))
+            .filter_map(|(place, extension)| {
+                let time = member(extension, "valueDateTime")?;
+                Some((format!("/extension/{place}/valueDateTime"), time))
+            })
+            .collect();
+        if !sent.is_empty() {
+            if extensions.iter().all(is_sent) {
+                out.carried("/extension");
+            }
+            write_status_time(&sent, out);
+            return;
+        }
+        if !text(request, "status").is_some_and(|status| CHANGED_TO.contains(&status)) {
+            return;
+        }
+        let mut times = Vec::new();
+        let mut unknown = false;
+        for (place, linked) in items(member(request, "eventHistory")).iter().enumerate() {
+            let held = text(linked, "reference").and_then(|written| provenance(written, ctx));
+            let Some(event) = held else {
+                unknown = true;
+                continue;
+            };
+            if !is_of_a_change(event, ctx) {
+                continue;
+            }
+            match member(event, "occurredDateTime") {
+                Some(time) => times.push((format!("/eventHistory/{place}/reference"), time)),
+                None => unknown = true,
+            }
+        }
+        if (!unknown || differ(&times)) && write_status_time(&times, out) {
+            out.carried("/eventHistory/reference");
+        }
+    }
+}
+
+fn differ(times: &[(String, &Value)]) -> bool {
+    times.windows(2).any(|pair| pair[0].1 != pair[1].1)
+}
+
+/// The one time of these as the version's status-changed time, or each reported where they
+/// differ, at its place. Whether it was written.
+fn write_status_time(times: &[(String, &Value)], out: &mut Out) -> bool {
+    if differ(times) {
+        for (at, time) in times {
+            out.refuse(TIMES_DIFFER, at, literal(time));
+        }
+        return false;
+    }
+    let Some((at, time)) = times.first() else {
+        return false;
+    };
+    let Some((read, padded)) = time.as_str().and_then(read_date) else {
+        out.refuse(DATE_NOT_CARRIED, at, literal(time));
+        return false;
+    };
+    out.write(STATUS_CHANGED, read);
+    if padded {
+        write::padded_time(STATUS_CHANGED, time.as_str().unwrap_or_default(), out);
+    }
+    true
+}
+
+/// The Provenance a reference names, where the document holds it: the one the record's top
+/// resource contains, or the one entry under the URL or the type and id written.
+fn provenance<'d>(written: &str, ctx: &Ctx<'d>) -> Option<&'d Value> {
+    let is_one = |resource: &&Value| text(resource, "resourceType") == Some("Provenance");
+    let held = match reference::read(written) {
+        Written::Contained(id) => {
+            return contained(top_of(ctx.record))
+                .into_iter()
+                .map(|(_, held)| held)
+                .filter(is_one)
+                .find(|held| text(held, "id") == Some(id));
+        }
+        Written::Urn(urn) => reference::entry(ctx, urn),
+        Written::Typed(typed) => {
+            reference::entry(ctx, reference::unversioned(written)).or_else(|| {
+                typed
+                    .of(ctx.source.facts.server())
+                    .then(|| reference::entry(ctx, &reference::key(typed.kind, typed.id)))
+                    .flatten()
+            })
+        }
+        Written::Other => None,
+    };
+    held?.value.filter(is_one)
+}
+
+/// Whether a Provenance targets the record's request and its activity is none of the codes of
+/// R4's provenance activity value set that say something other than a change was done.
+fn is_of_a_change(event: &Value, ctx: &Ctx) -> bool {
+    let own_url = text(ctx.record.envelope, "fullUrl");
+    let targets_it = items(member(event, "target")).iter().any(|target| {
+        text(target, "reference").is_some_and(|written| {
+            own_url == Some(reference::unversioned(written))
+                || reference::record(written, "MedicationRequest", &|_| true, ctx)
+                    .is_some_and(|name| name == ctx.record.name)
+        })
+    });
+    let codings = items(member(event, "activity").and_then(|activity| member(activity, "coding")));
+    let other_than_a_change = codings.iter().any(|coding| {
+        let code = text(coding, "code").unwrap_or_default();
+        match text(coding, "system") {
+            Some(DATA_OPERATION) => matches!(code, "CREATE" | "APPEND"),
+            Some(DOCUMENT_COMPLETION) => true,
+            Some(ACT_CODE) => matches!(code, "ANONY" | "DEID" | "MASK" | "LABEL" | "PSEUD"),
+            _ => false,
+        }
+    });
+    targets_it && !other_than_a_change
 }
 
 /// A dispense request's expected supply duration, a quantity node of the request: only in one of

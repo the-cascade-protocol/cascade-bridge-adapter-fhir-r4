@@ -5,6 +5,7 @@ becomes: cascade:PrescribedOrReportedMedication
 rows:
   - { rule: medication, with: { kind: request } }
   - { path: $.status, predicate: cascade:workflowStatus, rule: text }
+  - { rule: status-changed }
   - { path: $.statusReason.text, predicate: cascade:statusReasonText, rule: said }
   - { path: "$.statusReason.coding[*]", predicate: cascade:statusReasonCode, rule: coding,
       with: { other: cascade:statusReasonCodeInOtherSystem, reasons: fhirr4:absentReasonNotCarried } }
