@@ -62,6 +62,25 @@ test("MedicationRequest/intent is medicationRequestIntent, when it is one of FHI
   assert.deepEqual(version["cascade:medicationRequestIntent"], [source.intent]);
 });
 
+test("MedicationRequest/intent of proposal is kept as the request's intent, with its status", () => {
+  const proposed = convert(change(source, "intent", "proposal"), { facts });
+  assert.deepEqual(proposed.record["rdf:type"], ["cascade:PrescribedOrReportedMedication"]);
+  assert.deepEqual(proposed.version["cascade:medicationRequestIntent"], ["proposal"]);
+  assert.deepEqual(proposed.version["cascade:workflowStatus"], [source.status]);
+});
+
+test("MedicationRequest/doNotPerform: a request that says doNotPerform is kept, and says so", () => {
+  const forbidden = convert(change(source, "doNotPerform", true), { facts });
+  assert.deepEqual(forbidden.record["rdf:type"], ["cascade:PrescribedOrReportedMedication"]);
+  assert.deepEqual(forbidden.version["cascade:doNotPerform"], ["true^^xsd:boolean"]);
+  assert.deepEqual(forbidden.version["cascade:workflowStatus"], [source.status]);
+});
+
+test("MedicationRequest/doNotPerform: an explicit false is carried, and a request that does not say writes none", () => {
+  assert.deepEqual(convert(change(source, "doNotPerform", false), { facts }).version["cascade:doNotPerform"], ["false^^xsd:boolean"]);
+  assert.equal(version["cascade:doNotPerform"], undefined);
+});
+
 test("MedicationRequest/reportedBoolean: true makes the request a reportedUse; false leaves it prescribed", () => {
   assert.deepEqual(version["cascade:prescribedOrReported"], ["prescribed"]);
   const reported = convert(change(source, "reportedBoolean", true));

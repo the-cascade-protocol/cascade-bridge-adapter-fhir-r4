@@ -21,6 +21,12 @@ test("Procedure/status is workflowStatus", () => {
   assert.deepEqual(version["cascade:workflowStatus"], [source.status]);
 });
 
+test("Procedure/status of not-done is kept with the procedure, never read as done", () => {
+  const refused = convert(change(source, "status", "not-done"), { facts });
+  assert.deepEqual(refused.record["rdf:type"], ["cascade:MedicalProcedure"]);
+  assert.deepEqual(refused.version["cascade:workflowStatus"], ["not-done"]);
+});
+
 test("Procedure/code/extension: a data-absent-reason says why there is no procedureCode", () => {
   const coded = change(source, "code", { extension: [ABSENT_REASON], text: "Colonoscopy" });
   const unknown = convert(coded);

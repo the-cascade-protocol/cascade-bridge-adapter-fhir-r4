@@ -17,6 +17,12 @@ test("Immunization/status is workflowStatus", () => {
   assert.deepEqual(version["cascade:workflowStatus"], [source.status]);
 });
 
+test("Immunization/status of not-done is kept with the vaccination, never read as given", () => {
+  const refused = convert(change(source, "status", "not-done"), { facts });
+  assert.deepEqual(refused.record["rdf:type"], ["cascade:Vaccination"]);
+  assert.deepEqual(refused.version["cascade:workflowStatus"], ["not-done"]);
+});
+
 test("Immunization/vaccineCode/coding/system: only a CVX code is carried", () => {
   const snomed = { system: "http://snomed.info/sct", code: "86198006" };
   const other = convert(change(source, "vaccineCode.coding", [snomed]));

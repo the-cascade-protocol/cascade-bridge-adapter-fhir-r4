@@ -61,6 +61,58 @@ test("AllergyIntolerance/code/coding/code is an allergenCode: the code's term in
   ]);
 });
 
+// SNOMED CT's situations for "none known" and the one for "patient not asked". US Core 6.1 names 716186003 and
+// 1631000175102; the others come from cascade-vocabulary#827.
+const NONE_KNOWN = { 716186003: "No known allergy", 409137002: "No known drug allergy", 429625007: "No known food allergy", 428607008: "No known environmental allergy", 1003774007: "No known latex allergy" };
+const NOT_ASKED = "fhirr4:allergyPatientNotAsked";
+const BESIDE_NONE_KNOWN = "fhirr4:allergyCodingBesideNoneKnown";
+const saying = (coding, text) => change(source, "code", { coding, text });
+
+test("AllergyIntolerance/code/coding/code: a no-known-allergy code is no allergen", () => {
+  for (const [code, display] of Object.entries(NONE_KNOWN)) {
+    const none = convert(saying([{ system: SNOMED, code, display }], display), { facts });
+    assert.deepEqual(none.version["cascade:noneKnownCode"], [`http://snomed.info/id/${code}`], code);
+    assert.equal(none.version["cascade:allergenCode"], undefined, code);
+    assert.equal(none.version["cascade:allergenName"], undefined, code);
+    assert.deepEqual(none.version["cascade:clinicalStatus"], [source.clinicalStatus.coding[0].code], code);
+    assert.deepEqual(none.version["cascade:verificationStatus"], [source.verificationStatus.coding[0].code], code);
+  }
+});
+
+test("AllergyIntolerance/code/coding/code: a no-known code of another system than SNOMED CT is an allergen's code", () => {
+  const other = convert(saying([{ system: RXNORM, code: "716186003" }], undefined), { facts });
+  assert.equal(other.version["cascade:noneKnownCode"], undefined);
+  assert.deepEqual(other.version["cascade:allergenCode"], ["https://ns.cascadeprotocol.org/codes/rxnorm/716186003"]);
+});
+
+test("AllergyIntolerance/code/coding/code: a no-known code beside another coding keeps only none known, and reports the other", () => {
+  const both = convert(saying([{ system: SNOMED, code: "716186003" }, { system: RXNORM, code: "2670" }], "None"), { facts });
+  assert.deepEqual(both.version["cascade:noneKnownCode"], ["http://snomed.info/id/716186003"]);
+  assert.equal(both.version["cascade:allergenCode"], undefined);
+  assert.equal(both.version["cascade:allergenName"], undefined);
+  assert.deepEqual(both.notes["/code/coding/1/code"], { [BESIDE_NONE_KNOWN]: "2670" });
+});
+
+test("AllergyIntolerance/code/coding/code: patient not asked is no allergen and not none known, and is reported", () => {
+  const asked = convert(saying([{ system: SNOMED, code: "1631000175102", display: "Patient not asked" }], "Patient not asked"), { facts });
+  for (const term of ["noneKnownCode", "allergenCode", "allergenName"]) assert.equal(asked.version[`cascade:${term}`], undefined, term);
+  assert.deepEqual(asked.notes["/code/coding/0/code"], { [NOT_ASKED]: "1631000175102" });
+});
+
+test("AllergyIntolerance/code/text: a text naming a substance beside none known is reported, as is none known's own text not", () => {
+  const named = convert(saying([{ system: SNOMED, code: "716186003", display: "No known allergy" }], "Penicillin"), { facts });
+  assert.deepEqual(named.notes["/code/text"], { "fhirr4:allergyTextBesideNoneKnown": "Penicillin" });
+  const own = convert(saying([{ system: SNOMED, code: "716186003", display: "No known allergy" }], "No known allergy"), { facts });
+  assert.equal(own.notes["/code/text"], undefined);
+});
+
+test("AllergyIntolerance/code/coding/code: patient not asked is set aside and the text and other codings are read without it", () => {
+  const both = convert(saying([{ system: SNOMED, code: "1631000175102" }, { system: SNOMED, code: "387494007" }], "Codeine"), { facts });
+  assert.deepEqual(both.version["cascade:allergenCode"], ["http://snomed.info/id/387494007"]);
+  assert.deepEqual(both.version["cascade:allergenName"], ["Codeine"]);
+  assert.deepEqual(both.notes["/code/coding/0/code"], { [NOT_ASKED]: "1631000175102" });
+});
+
 test("AllergyIntolerance/code/coding/system: only RxNorm and SNOMED CT codes are carried; another is reported", () => {
   const ndc = { system: "http://hl7.org/fhir/sid/ndc", code: "0054-0156" };
   const other = convert(change(source, "code.coding", [ndc, { code: "7980" }]), { facts });

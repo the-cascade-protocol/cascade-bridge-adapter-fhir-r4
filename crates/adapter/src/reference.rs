@@ -7,9 +7,11 @@ use serde_json::Value;
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
-static HISTORY: LazyLock<Regex> = LazyLock::new(|| crate::regex(r"/_history/[A-Za-z0-9.-]{1,64}$"));
+// An id or a version is read at any length: FHIR caps it at 64 characters, and a server that
+// sends a longer one names its resource by it all the same.
+static HISTORY: LazyLock<Regex> = LazyLock::new(|| crate::regex(r"/_history/[A-Za-z0-9.-]+$"));
 static TYPE_AND_ID: LazyLock<Regex> = LazyLock::new(|| {
-    crate::regex(r"^(?:([A-Za-z][A-Za-z0-9+.-]*://.*[^/])/+)?(([A-Za-z]+)/([A-Za-z0-9.-]{1,64}))$")
+    crate::regex(r"^(?:([A-Za-z][A-Za-z0-9+.-]*://.*[^/])/+)?(([A-Za-z]+)/([A-Za-z0-9.-]+))$")
 });
 
 /// What a reference is written as, `/_history/<version>` at its end not read.

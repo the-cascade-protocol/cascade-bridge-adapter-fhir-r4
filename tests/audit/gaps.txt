@@ -6,7 +6,6 @@ Condition/identifier/0 fhirr4:businessIdentifierNotCarried	9
 Condition/recordedDate fhirr4:conditionRecordedDateNotCarried	4
 DiagnosticReport/effectivePeriod/end fhirr4:reportEffectivePeriodEndNotCarried	4
 DiagnosticReport/identifier/0 fhirr4:businessIdentifierNotCarried	9
-DiagnosticReport/result/1/reference fhirr4:reportResultNotNamed	1
 DocumentReference/author/0/reference fhirr4:performerCarriedOnlyAsOneOrganizationRecord	6
 DocumentReference/category/0 fhirr4:noteCategoryContextAndCustodianNotCarried	9
 DocumentReference/context/encounter fhirr4:noteCategoryContextAndCustodianNotCarried	5
