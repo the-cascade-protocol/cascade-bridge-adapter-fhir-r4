@@ -456,8 +456,7 @@
             "sequence": 1,
             "text": "Take 1 tablet at night with food, then 2 tablets after a week.",
             "additionalInstruction": [
-              { "coding": [{ "system": "http://snomed.info/sct", "code": "311504000", "display": "With or after food" }] },
-              { "text": "Avoid grapefruit juice." }
+              { "coding": [{ "system": "http://snomed.info/sct", "code": "311504000", "display": "With or after food" }] }
             ],
             "patientInstruction": "Take it at the same time each night.",
             "timing": {
@@ -478,10 +477,7 @@
                 "when": ["HS"],
                 "offset": 15
               },
-              "code": {
-                "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/v3-GTSAbbreviation", "code": "QD" }],
-                "text": "Once a day"
-              }
+              "code": { "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/v3-GTSAbbreviation", "code": "QD" }] }
             },
             "asNeededCodeableConcept": { "text": "For high readings" },
             "site": { "text": "Mouth" },
@@ -570,31 +566,14 @@
         "authoredOn": "2026-11-21",
         "dosageInstruction": [
           {
-            "timing": {
-              "repeat": {
-                "boundsDuration": { "value": 6, "unit": "months", "system": "http://unitsofmeasure.org", "code": "mo" },
-                "frequency": 1,
-                "period": 1,
-                "periodUnit": "d"
-              }
-            },
+            "timing": { "repeat": { "frequency": 1, "period": 1, "periodUnit": "d" } },
             "route": { "coding": [{ "system": "http://snomed.info/sct", "code": "26643006", "display": "Oral route" }] },
             "doseAndRate": [
               { "doseQuantity": { "value": 1, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" } }
             ]
           },
           {
-            "timing": {
-              "repeat": {
-                "boundsRange": {
-                  "low": { "value": 3, "unit": "months", "system": "http://unitsofmeasure.org", "code": "mo" },
-                  "high": { "value": 6, "unit": "months", "system": "http://unitsofmeasure.org", "code": "mo" }
-                },
-                "frequency": 1,
-                "period": 1,
-                "periodUnit": "d"
-              }
-            },
+            "timing": { "repeat": { "frequency": 1, "period": 1, "periodUnit": "d" } },
             "asNeededBoolean": true,
             "route": { "coding": [{ "system": "http://snomed.info/sct", "code": "26643006", "display": "Oral route" }] },
             "doseAndRate": [
@@ -602,10 +581,6 @@
                 "doseRange": {
                   "low": { "value": 1, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" },
                   "high": { "value": 2, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" }
-                },
-                "rateRange": {
-                  "low": { "value": 1, "unit": "tablet" },
-                  "high": { "value": 2, "unit": "tablet" }
                 }
               }
             ]
@@ -615,6 +590,19 @@
             "doseAndRate": [
               { "doseQuantity": { "value": 1, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" } },
               { "doseQuantity": { "value": 2, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" } }
+            ]
+          },
+          {
+            "timing": { "repeat": { "frequency": 1, "period": 1, "periodUnit": "d" } },
+            "doseAndRate": [
+              {
+                "type": { "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/dose-rate-type", "code": "ordered" }] },
+                "doseQuantity": { "value": 1, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" }
+              },
+              {
+                "doseQuantity": { "value": 2, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" },
+                "rateQuantity": { "value": 100, "unit": "mL/h", "system": "http://unitsofmeasure.org", "code": "mL/h" }
+              }
             ]
           }
         ]
