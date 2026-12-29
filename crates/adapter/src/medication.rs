@@ -2,12 +2,15 @@
 //! of them names by reference.
 
 use crate::report::{attribute_to_one_organization, ONLY_ONE_ORGANIZATION};
-use crate::values::{read_date, write_coding, CodingTo};
+use crate::values::{
+    read_date, write_coding, CodingTo, DATA_ABSENT_REASON, DATA_ABSENT_REASON_EXTENSION,
+};
 use crate::{contained, quantity, reference, text, top_of, COMPARATORS, SNOMED, UCUM, XSD_DECIMAL};
 use cascade_convert::rules::{as_text, items, member, ndc_digits, read_decimal, read_whole_number};
 use cascade_convert::term::{self, Term};
 use cascade_convert::{
-    literal, Ctx, Finding, Held, Index, Make, Merged, Object, Out, Params, Reads, Rule, Subject,
+    literal, write, Ctx, Finding, Held, Index, Make, Merged, Object, Out, Params, Reads, Rule,
+    Subject,
 };
 use regex::Regex;
 use serde_json::Value;
@@ -159,6 +162,16 @@ const BOUNDS_END: &str = "https://ns.cascadeprotocol.org/cascade#dosageBoundsPer
 const DOSE_QUANTITY: &str = "https://ns.cascadeprotocol.org/cascade#dosageDoseQuantity";
 const EXPECTED_SUPPLY_DURATION: &str =
     "https://ns.cascadeprotocol.org/cascade#expectedSupplyDuration";
+const STATUS_CHANGED: &str = "https://ns.cascadeprotocol.org/cascade#statusChangedTime";
+/// R5's `MedicationRequest.statusChanged` as R4 carries it, as HL7's FHIR Cross-Version
+/// Extensions package for R4 from R5 defines it (hl7.fhir.uv.xver-r5.r4).
+const STATUS_CHANGED_EXTENSION: &str =
+    "http://hl7.org/fhir/5.0/StructureDefinition/extension-MedicationRequest.statusChanged";
+const VALUE_ABSENT_FOR_REASON: &str = "https://ns.cascadeprotocol.org/cascade#valueAbsentForReason";
+const ABSENT_VALUE_PROPERTY: &str = "https://ns.cascadeprotocol.org/cascade#absentValueProperty";
+const ABSENT_REASON_CODE: &str = "https://ns.cascadeprotocol.org/cascade#absentReasonCode";
+const TIMES_DIFFER: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#statusChangedTimesDiffer";
 const DISPENSE_REQUEST: &str = "https://ns.cascadeprotocol.org/cascade#dispenseRequest";
 const DISPENSE_REQUEST_QUANTITY: &str =
     "https://ns.cascadeprotocol.org/cascade#dispenseRequestQuantity";
@@ -231,6 +244,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "course-of-therapy" => CourseOfTherapy::make,
         "dosages" => Dosages::make,
         "dispense-request" => DispenseRequest::make,
+        "status-changed" => StatusChanged::make,
         "dispensed-quantity" => DispensedQuantity::make,
         "dispense-performer" => DispensePerformer::make,
         _ => return None,
@@ -1842,7 +1856,7 @@ impl Rule for DispenseRequest {
         ])
     }
 
-    fn apply<'t>(&'t self, request: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+    fn apply<'t>(&'t self, request: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let node = format!("dispense-request:{pointer}");
         let mut wrote = false;
         if let Some(repeats) = member(request, "numberOfRepeatsAllowed") {
@@ -1866,6 +1880,11 @@ impl Rule for DispenseRequest {
                     let at = format!("{pointer}/validityPeriod/{side}");
                     wrote |= write_date_on(&node, property, when, &at, out);
                 }
+                let at = format!("{pointer}/validityPeriod/_{side}");
+                let stated = member(period, side).is_some();
+                if let Some(element) = member(period, &format!("_{side}")) {
+                    wrote |= write_absence(&node, property, element, stated, &at, ctx, out);
+                }
             }
         }
         if let Some(duration) = member(request, "expectedSupplyDuration") {
@@ -1886,6 +1905,119 @@ impl Rule for DispenseRequest {
         if wrote {
             out.write_on(Subject::Version, DISPENSE_REQUEST, Object::Node(node));
         }
+    }
+}
+
+/// Why a node has no value for `property`: the data-absent-reason on the primitive's `element`, a
+/// node under it. A reason its system does not define, one beside a `stated` value and any after
+/// the first is refused. Whether it was written.
+fn write_absence<'t>(
+    node: &str,
+    property: &'t str,
+    element: &Value,
+    stated: bool,
+    at: &str,
+    ctx: &Ctx,
+    out: &mut Out<'_, 't>,
+) -> bool {
+    let extensions = items(member(element, "extension"));
+    let is_reason = |extension: &Value| {
+        text(extension, "url") == Some(DATA_ABSENT_REASON_EXTENSION)
+            && member(extension, "valueCode").is_some()
+    };
+    let mut written = false;
+    for (place, extension) in extensions.iter().enumerate() {
+        let Some(code) = member(extension, "valueCode").filter(|_| is_reason(extension)) else {
+            continue;
+        };
+        let reason = as_text(code)
+            .and_then(|code| ctx.codes.code_iri(DATA_ABSENT_REASON, &code))
+            .filter(|reason| !stated && !written && ctx.codes.is_absent_reason(reason));
+        let Some(reason) = reason else {
+            out.refuse(
+                ABSENT_REASON_NOT_CARRIED,
+                &format!("{at}/extension/{place}/valueCode"),
+                literal(code),
+            );
+            continue;
+        };
+        let kept = format!("{node}-absent-{}", &property[CASCADE.len()..]);
+        let on = || Subject::Node(kept.clone());
+        out.write_on(
+            Subject::Node(node.to_owned()),
+            VALUE_ABSENT_FOR_REASON,
+            Object::Node(kept.clone()),
+        );
+        out.write_on(on(), ABSENT_VALUE_PROPERTY, term::iri(property));
+        out.write_on(on(), ABSENT_REASON_CODE, term::iri(reason));
+        written = true;
+    }
+    // Only where every extension is a reason: what is read is told by member names, so reading
+    // one would hide the others.
+    if extensions.iter().all(is_reason) {
+        out.carried(&format!("{at}/extension"));
+    }
+    written
+}
+
+/// **status-changed.** When a request's status was changed (`cascade:statusChangedTime`), from
+/// R5's `statusChanged` in its cross-version extension and nothing else: a Provenance does not
+/// name the status it moved a request to, and R4's `eventHistory` leaves out the one of the
+/// current version. Times that differ are each reported and none is carried.
+struct StatusChanged;
+
+impl StatusChanged {
+    fn make(_: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(StatusChanged))
+    }
+}
+
+impl Rule for StatusChanged {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&[])
+    }
+
+    fn apply<'t>(&'t self, request: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        let extensions = items(member(request, "extension"));
+        let is_sent = |extension: &Value| text(extension, "url") == Some(STATUS_CHANGED_EXTENSION);
+        let sent: Vec<(String, &Value)> = extensions
+            .iter()
+            .enumerate()
+            .filter(|(_, extension)| is_sent(extension))
+            .filter_map(|(place, extension)| {
+                let time = member(extension, "valueDateTime")?;
+                Some((format!("/extension/{place}/valueDateTime"), time))
+            })
+            .collect();
+        if sent.is_empty() {
+            return;
+        }
+        if extensions.iter().all(is_sent) {
+            out.carried("/extension");
+        }
+        write_status_time(&sent, out);
+    }
+}
+
+/// The one time of these as the version's status-changed time, or each reported where they
+/// differ, at its place.
+fn write_status_time(times: &[(String, &Value)], out: &mut Out) {
+    if times.windows(2).any(|pair| pair[0].1 != pair[1].1) {
+        for (at, time) in times {
+            out.refuse(TIMES_DIFFER, at, literal(time));
+        }
+        return;
+    }
+    let Some((at, time)) = times.first() else {
+        return;
+    };
+    let Some((read, padded)) = time.as_str().and_then(read_date) else {
+        out.refuse(DATE_NOT_CARRIED, at, literal(time));
+        return;
+    };
+    out.write(STATUS_CHANGED, read);
+    if padded {
+        write::padded_time(STATUS_CHANGED, time.as_str().unwrap_or_default(), out);
     }
 }
 

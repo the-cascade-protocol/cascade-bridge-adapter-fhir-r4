@@ -318,6 +318,12 @@ fhirr4:variantTimeNotCarried a skos:Concept ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
+fhirr4:statusChangedTimesDiffer a skos:Concept ;
+  skos:prefLabel "A MedicationRequest's statusChanged extensions give more than one time its status was changed and they differ, so none is carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
 fhirr4:absentReasonNotCarried a skos:Concept ;
   skos:prefLabel "A value FHIR says is absent gives a reason in a code system other than FHIR's data absent reasons and v3 NullFlavor, or a code its system does not define, and that reason is not carried; the absence is, where another reason is given. A reason given beside a value the source states is not carried either, the value being. A variant's data absent reason is not carried at all, a variant stating a value and no absence, nor is a coding of a prescription's or a procedure's reason, of a status reason or of a dispense's type in either system, which gives no reason or no type, nor is one of a dosage's route, timing code, as-needed reason, site, method, additional instruction or dose and rate type, which states no such thing."@en ;
   skos:inScheme fhirr4:gaps ;

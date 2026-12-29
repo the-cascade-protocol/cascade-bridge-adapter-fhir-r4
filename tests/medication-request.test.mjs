@@ -1471,3 +1471,72 @@ test("MedicationRequest/statusReason/extension: a data-absent-reason is reported
   assert.equal(convert(alone, { facts }).version["cascade:statusReasonText"], undefined);
   assert.deepEqual(notCarried(alone)["MedicationRequest/statusReason"], { count: 1, first: "/statusReason" });
 });
+
+const DATA_ABSENT = "http://hl7.org/fhir/StructureDefinition/data-absent-reason";
+const STATUS_CHANGED = "http://hl7.org/fhir/5.0/StructureDefinition/extension-MedicationRequest.statusChanged";
+const TIMES_DIFFER = "fhirr4:statusChangedTimesDiffer";
+const SERVER = "https://FHIR.Meridian.example/api/FHIR/R4";
+const stopped = change(source, "status", "stopped");
+const changedOn = (valueDateTime) => ({ url: STATUS_CHANGED, valueDateTime });
+const statusChangedOf = (made) => made.version["cascade:statusChangedTime"];
+
+test("MedicationRequest/extension: the R5 statusChanged extension's dateTime is statusChangedTime", () => {
+  const request = { ...stopped, extension: [changedOn("2025-09-10")] };
+  assert.deepEqual(statusChangedOf(convert(request, { facts })), ["2025-09-10^^xsd:date"]);
+  const active = convert({ ...source, extension: [changedOn("2025-09-10")] }, { facts });
+  assert.deepEqual(statusChangedOf(active), ["2025-09-10^^xsd:date"]);
+});
+
+test("MedicationRequest/extension: statusChanged times that differ are reported and none is carried; the same twice is one", () => {
+  const two = convert({ ...stopped, extension: [changedOn("2025-09-10"), changedOn("2025-09-11")] }, { facts });
+  assert.equal(statusChangedOf(two), undefined);
+  assert.deepEqual(two.notes["/extension/0/valueDateTime"], { [TIMES_DIFFER]: "2025-09-10" });
+  assert.deepEqual(two.notes["/extension/1/valueDateTime"], { [TIMES_DIFFER]: "2025-09-11" });
+  const same = convert({ ...stopped, extension: [changedOn("2025-09-10"), changedOn("2025-09-10")] }, { facts });
+  assert.deepEqual(statusChangedOf(same), ["2025-09-10^^xsd:date"]);
+});
+
+test("MedicationRequest/extension: a statusChanged that is no date is reported", () => {
+  const made = convert({ ...stopped, extension: [changedOn("2025-02-29")] }, { facts });
+  assert.equal(statusChangedOf(made), undefined);
+  assert.deepEqual(made.notes["/extension/0/valueDateTime"], { [DATE_NOT_CARRIED]: "2025-02-29" });
+});
+
+test("MedicationRequest/eventHistory: a linked Provenance's occurredDateTime is not statusChangedTime, and eventHistory is not carried", () => {
+  const provenance = { resourceType: "Provenance", id: "p1", target: [{ reference: `MedicationRequest/${source.id}/_history/2` }], occurredDateTime: "2025-09-12" };
+  const request = { ...stopped, eventHistory: [{ reference: "Provenance/p1" }] };
+  const entry = [request, provenance].map((resource) => ({ fullUrl: `${SERVER}/${resource.resourceType}/${resource.id}`, resource }));
+  const bundle = { resourceType: "Bundle", type: "collection", entry };
+  const made = convert(bundle, { at: "/entry/0", facts });
+  assert.equal(made.version["cascade:statusChangedTime"], undefined);
+  assert.deepEqual(notCarried(bundle, { facts })["MedicationRequest/eventHistory"], { count: 1, first: "/entry/0/resource/eventHistory/0" });
+});
+
+test("MedicationRequest/extension: statusChanged is not listed as not carried where its time was taken", () => {
+  assert.equal(notCarried({ ...stopped, extension: [changedOn("2025-09-10")] })[STATUS_CHANGED], undefined);
+  const other = { url: "http://example.org/reviewed", valueBoolean: true };
+  const beside = notCarried({ ...stopped, extension: [other, changedOn("2025-09-10")] });
+  assert.deepEqual(beside[other.url], { count: 1, first: "/extension/0" });
+});
+
+test("MedicationRequest/dispenseRequest/validityPeriod/_start and _end: a data-absent-reason says why the node has no start or end", () => {
+  const reason = (valueCode) => ({ extension: [{ url: DATA_ABSENT, valueCode }] });
+  const made = convert(change(source, "dispenseRequest", { validityPeriod: { _start: reason("unknown"), _end: reason("asked-declined") } }), { facts });
+  const request = requestOf(made);
+  const why = request["cascade:valueAbsentForReason"].map((name) => made.node(name))
+    .map((node) => `${node["cascade:absentValueProperty"]} ${node["cascade:absentReasonCode"]}`).sort();
+  assert.deepEqual(why, [
+    `cascade:dispenseRequestValidityPeriodEnd ${CODES}/data-absent-reason/asked-declined`,
+    `cascade:dispenseRequestValidityPeriodStart ${CODES}/data-absent-reason/unknown`,
+  ]);
+  assert.equal(made.version["cascade:valueAbsentForReason"], undefined);
+  const only = change(source, "dispenseRequest", { validityPeriod: { _start: reason("unknown") } });
+  assert.equal(notCarried(only)[DATA_ABSENT], undefined);
+
+  const beside = convert(change(source, "dispenseRequest.validityPeriod._start", reason("unknown")), { facts });
+  assert.equal(requestOf(beside)["cascade:valueAbsentForReason"], undefined);
+  assert.deepEqual(beside.notes["/dispenseRequest/validityPeriod/_start/extension/0/valueCode"], { [ABSENT_REASON_NOT_CARRIED]: "unknown" });
+  const unknown = convert(change(source, "dispenseRequest", { validityPeriod: { _end: reason("because") } }), { facts });
+  assert.equal(unknown.version["cascade:dispenseRequest"], undefined);
+  assert.deepEqual(unknown.notes["/dispenseRequest/validityPeriod/_end/extension/0/valueCode"], { [ABSENT_REASON_NOT_CARRIED]: "because" });
+});
