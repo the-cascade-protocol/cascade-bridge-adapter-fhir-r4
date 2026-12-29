@@ -36,6 +36,15 @@ function doseOf(document) {
   return made.node(dosage["cascade:dosageDoseQuantity"]);
 }
 
+test("MedicationStatement/dosage in either order gives one version", () => {
+  const morning = { timing: { repeat: { frequency: 1, period: 1, periodUnit: "d" } } };
+  const twice = { timing: { repeat: { frequency: 2, period: 1, periodUnit: "d" } } };
+  const forward = convert(change(source, "dosage", [morning, twice]), { facts });
+  const backward = convert(change(source, "dosage", [twice, morning]), { facts });
+  assert.equal(forward.version["cascade:structuredDosage"].length, 2);
+  assert.equal(forward.version.id, backward.version.id);
+});
+
 test("MedicationStatement/status is workflowStatus", () => {
   assert.deepEqual(version["cascade:workflowStatus"], [source.status]);
 });
@@ -151,6 +160,12 @@ test("MedicationStatement/reasonReference/reference to no Condition is not carri
 
 test("MedicationStatement/dosage is a structuredDosage for each dosage", () => {
   assert.equal(version["cascade:structuredDosage"].length, 2);
+});
+
+test("MedicationStatement/dosage of two dosages holding the same is one node, reported at the second", () => {
+  const twice = convert(change(dosed, "dosage", [DOSAGE, { ...DOSAGE }]), { facts });
+  assert.equal(twice.version["cascade:structuredDosage"].length, 1);
+  assert.deepEqual(twice.notes["/dosage/1"], { "fhirr4:dosagesIdentical": undefined });
 });
 
 test("MedicationStatement/dosage text is dosageInstructionText, of the first dosage only", () => {

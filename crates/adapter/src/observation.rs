@@ -281,9 +281,9 @@ fn as_written(resource: &Value) -> Option<String> {
 
 /// **lab-value.** A result's value is of one of five kinds: a valueQuantity or a valueInteger is
 /// a quantity, a valueRatio a ratio, a valueRange a range, each number a node of the version
-/// named by its role; a valueCodeableConcept is coded, its SNOMED CT and LOINC codes as IRIs and
-/// its text or first display as the value's text, a code in any other system refused; a
-/// valueString is text.
+/// keyed by its role in the record (the converter names it by its link and content); a
+/// valueCodeableConcept is coded, its SNOMED CT and LOINC codes as IRIs and its text or first
+/// display as the value's text, a code in any other system refused; a valueString is text.
 ///
 /// A number is written twice: as the source wrote it, and as a canonical decimal. Its unit is a
 /// UCUM unit only where its system is UCUM's; a unit code of another system is refused. A value

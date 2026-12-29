@@ -106,8 +106,8 @@ impl Held {
     }
 }
 
-/// **attachments.** Each attachment of the row's `list` is a node `attachment-n`, n its place
-/// in the list from 1, with its content type, title and URL as the source wrote them. Its data
+/// **attachments.** Each attachment of the row's `list` is a node of the version, keyed by
+/// its place, with its content type, title and URL as the source wrote them. Its data
 /// is not carried. An attachment whose content is not read, any but `text/plain` or `text/html`
 /// data, is refused at its data or, given by URL only, at its URL; a text attachment after the
 /// first whose text is carried is refused at its data; each holding its content type.
@@ -127,9 +127,9 @@ impl Rule for Attachments {
             None => String::new(),
         };
         for (place, attachment) in self.0.of(resource) {
-            let name = format!("attachment-{}", place + 1);
-            let node = || Subject::Node(name.clone());
-            out.write_on(Subject::Version, ATTACHMENT, Object::Node(name.clone()));
+            let key = format!("{pointer}/{}/{place}{within}", self.0.list);
+            let node = || Subject::Node(key.clone());
+            out.write_on(Subject::Version, ATTACHMENT, Object::Node(key.clone()));
             for read in ["contentType", "data", "url", "title"] {
                 out.carried(&format!("{pointer}/{}/{place}{within}/{read}", self.0.list));
             }
