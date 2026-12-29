@@ -5,7 +5,7 @@ use crate::{regex, text, FROM_DOCUMENT, FROM_SERVER};
 use cascade_convert::rules::{as_text, items, member};
 use cascade_convert::term::{self, Term};
 use cascade_convert::{
-    literal, normalised_base_url, record_name, Ctx, Held, Make, Out, Params, Reads, Rule,
+    literal, normalised_base_url, record_name, Ctx, Held, Make, Out, Params, Reads, Rule, Subject,
 };
 use regex::Regex;
 use serde_json::Value;
@@ -35,6 +35,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "business-identifier" => BusinessIdentifier::make,
         "repeated-id" => RepeatedId::make,
         "other-fhir-version" => OtherFhirVersion::make,
+        "document-created" => DocumentCreated::make,
         other => {
             return crate::observation::named(other)
                 .or_else(|| crate::medication::named(other))
@@ -44,6 +45,41 @@ pub(crate) fn named(name: &str) -> Option<Make> {
                 .or_else(|| crate::allergy::named(other))
         }
     })
+}
+
+/// The time a Bundle says it was made, and the place of the one record that states it of the
+/// document.
+pub(crate) struct Created {
+    pub(crate) by: String,
+    pub(crate) time: Term,
+}
+
+/// **document-created.** The Bundle's `timestamp`, as the time the document was made, stated of
+/// the document by the one record that holds it. The Bundle is read when its records are found.
+struct DocumentCreated {
+    predicate: String,
+}
+
+impl DocumentCreated {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(DocumentCreated {
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for DocumentCreated {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Nothing
+    }
+
+    fn apply<'t>(&'t self, _: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        if let Some(created) = ctx.index.kept::<Created>() {
+            if created.by == ctx.record.place {
+                out.write_on(Subject::Document, &self.predicate, created.time.clone());
+            }
+        }
+    }
 }
 
 /// **first-category-in-system.** The codings of the row's system in the first category that has

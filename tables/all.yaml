@@ -17,3 +17,4 @@ rows:
   - { path: $.subject.reference, predicate: cascade:patient,        rule: patient-reference }
   - { path: $.patient.reference, predicate: cascade:patient,        rule: patient-reference }
   - { rule: repeated-id }
+  - { predicate: dct:created, rule: document-created }

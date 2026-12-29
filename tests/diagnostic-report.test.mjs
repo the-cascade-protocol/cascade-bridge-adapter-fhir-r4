@@ -173,12 +173,37 @@ test("DiagnosticReport/effectivePeriod/start is reportEffectiveTime when there i
   assert.deepEqual(period.version["cascade:reportEffectiveTime"], ["2026-08-14T09:30:00Z^^xsd:dateTime"]);
 });
 
-test("DiagnosticReport/effectivePeriod/end is not carried, and is reported holding it", () => {
+test("DiagnosticReport/effectivePeriod/end is reportEffectiveEndTime, typed by how precisely it was written", () => {
   const withoutTime = change(source, "effectiveDateTime", undefined);
   const period = { start: "2026-08-14T09:30:00Z", end: "2026-08-15" };
   const ended = convert(change(withoutTime, "effectivePeriod", period), { facts });
   assert.deepEqual(ended.version["cascade:reportEffectiveTime"], ["2026-08-14T09:30:00Z^^xsd:dateTime"]);
-  assert.deepEqual(ended.notes["/effectivePeriod/end"], { "fhirr4:reportEffectivePeriodEndNotCarried": "2026-08-15" });
+  assert.deepEqual(ended.version["cascade:reportEffectiveEndTime"], ["2026-08-15^^xsd:date"]);
+  assert.equal(ended.notes["/effectivePeriod/end"], undefined);
+});
+
+test("DiagnosticReport/effectivePeriod/end written to the minute keeps what was written on its padded node", () => {
+  const withoutTime = change(source, "effectiveDateTime", undefined);
+  const ended = convert(change(withoutTime, "effectivePeriod", { end: "2026-08-15T09:45Z" }));
+  assert.deepEqual(ended.version["cascade:reportEffectiveEndTime"], ["2026-08-15T09:45:00Z^^xsd:dateTime"]);
+  const padded = ended.node(ended.version["cascade:paddedDateTime"]);
+  assert.deepEqual(padded["cascade:paddedDateTimeProperty"], ["cascade:reportEffectiveEndTime"]);
+  assert.deepEqual(padded["cascade:timeAsWritten"], ["2026-08-15T09:45Z"]);
+});
+
+test("DiagnosticReport/effectivePeriod/_end/extension: a data-absent-reason says why there is no reportEffectiveEndTime", () => {
+  const open = change(change(source, "effectiveDateTime", undefined), "effectivePeriod", { start: "2026-08-14" });
+  const unknown = convert(change(open, "effectivePeriod._end", { extension: [ABSENT_REASON] }));
+  assert.deepEqual(unknown.absent, { "cascade:reportEffectiveEndTime": UNKNOWN });
+  const closed = change(change(open, "effectivePeriod.end", "2026-08-15"), "effectivePeriod._end", { extension: [ABSENT_REASON] });
+  assert.deepEqual(convert(closed).absent, {});
+});
+
+test("DiagnosticReport/effectivePeriod/end that is no date is not carried, and is reported", () => {
+  const withoutTime = change(source, "effectiveDateTime", undefined);
+  const impossible = convert(change(withoutTime, "effectivePeriod", { end: "2026-02-30" }));
+  assert.equal(impossible.version["cascade:reportEffectiveEndTime"], undefined);
+  assert.deepEqual(impossible.notes["/effectivePeriod/end"], { "fhirr4:dateNotCarried": "2026-02-30" });
 });
 
 test("DiagnosticReport/effectivePeriod/start beside an effectiveDateTime is not carried, and is reported holding it", () => {
@@ -193,20 +218,23 @@ test("DiagnosticReport/identifier is not carried, and is reported holding its va
   assert.deepEqual(identified.notes["/identifier/0"], { "fhirr4:businessIdentifierNotCarried": "r-1" });
 });
 
-test("DiagnosticReport/issued is reportIssuedTime, an instant", () => {
-  assert.deepEqual(version["cascade:reportIssuedTime"], [`${source.issued}^^xsd:dateTime`]);
+test("DiagnosticReport/issued is dct:issued, an instant, and no longer reportIssuedTime", () => {
+  assert.deepEqual(version["dcterms:issued"], [`${source.issued}^^xsd:dateTime`]);
+  assert.equal(version["cascade:reportIssuedTime"], undefined);
 });
 
-test("DiagnosticReport/issued without its seconds is not carried, and is reported", () => {
-  const toTheMinute = convert(change(source, "issued", "2026-08-14T10:00Z"));
-  assert.equal(toTheMinute.version["cascade:reportIssuedTime"], undefined);
-  assert.deepEqual(toTheMinute.notes["/issued"], { "fhirr4:dateNotCarried": "2026-08-14T10:00Z" });
+test("DiagnosticReport/issued without its seconds, or with no zone, is not carried, and is reported", () => {
+  for (const written of ["2026-08-14T10:00Z", "2026-08-14T10:00:00", "2026-08-14"]) {
+    const refused = convert(change(source, "issued", written));
+    assert.equal(refused.version["dcterms:issued"], undefined, written);
+    assert.deepEqual(refused.notes["/issued"], { "fhirr4:dateNotCarried": written });
+  }
 });
 
-test("DiagnosticReport/_issued/extension: a data-absent-reason says why there is no reportIssuedTime", () => {
+test("DiagnosticReport/_issued/extension: a data-absent-reason says why there is no dct:issued", () => {
   const unissued = change(source, "issued", undefined);
   const unknown = convert(change(unissued, "_issued", { extension: [ABSENT_REASON] }));
-  assert.deepEqual(unknown.absent, { "cascade:reportIssuedTime": UNKNOWN });
+  assert.deepEqual(unknown.absent, { "dcterms:issued": UNKNOWN });
 });
 
 test("DiagnosticReport/_issued/extension beside a written issued gives no absent reason", () => {
@@ -430,13 +458,6 @@ test("Attachment/data of a second text attachment is not carried, and is reporte
 
 // What the adapter chooses, and what it reports.
 
-test("DiagnosticReport/effectivePeriod/end is not carried", () => {
-  const withoutTime = change(source, "effectiveDateTime", undefined);
-  const period = { start: "2026-08-14T09:30:00Z", end: "2026-08-14T09:45:00Z" };
-  const ended = convert(change(withoutTime, "effectivePeriod", period));
-  assert.equal(JSON.stringify(ended.version).includes(period.end), false);
-});
-
 test("DiagnosticReport/identifier is not carried", () => {
   const identified = convert(change(source, "identifier", [{ system: "urn:example", value: "r-1" }]));
   assert.equal(JSON.stringify(identified.version).includes('"r-1"'), false);
@@ -484,9 +505,9 @@ test("DiagnosticReport/code/coding/system: a coding with no system is not carrie
   assert.deepEqual(unsystemed.notes["/code/coding/0/code"], { "fhirr4:codingNotCarried": "B12" });
 });
 
-test("DiagnosticReport/issued with fractions of a second is reportIssuedTime as written", () => {
+test("DiagnosticReport/issued with fractions of a second is dct:issued as written", () => {
   const fractional = convert(change(source, "issued", "2026-08-14T10:00:00.25Z"));
-  assert.deepEqual(fractional.version["cascade:reportIssuedTime"], ["2026-08-14T10:00:00.25Z^^xsd:dateTime"]);
+  assert.deepEqual(fractional.version["dcterms:issued"], ["2026-08-14T10:00:00.25Z^^xsd:dateTime"]);
 });
 
 test("DiagnosticReport/text/div: a br breaks the line, a paragraph ends with an empty line, and other tags go", () => {
@@ -528,6 +549,6 @@ test("Attachment/data beside an url is reported at the data alone", () => {
 
 test("DiagnosticReport/issued that is no date is not carried, and is reported", () => {
   const impossible = convert(change(source, "issued", "2026-02-30T10:00:00Z"));
-  assert.equal(impossible.version["cascade:reportIssuedTime"], undefined);
+  assert.equal(impossible.version["dcterms:issued"], undefined);
   assert.deepEqual(impossible.notes["/issued"], { "fhirr4:dateNotCarried": "2026-02-30T10:00:00Z" });
 });

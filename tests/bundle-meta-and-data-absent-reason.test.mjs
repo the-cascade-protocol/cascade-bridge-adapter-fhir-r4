@@ -5,7 +5,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert, reportedWithoutRecord } from "./small-tests.mjs";
+import { adapterFiles, change, convert, notCarried, reportedWithoutRecord } from "./small-tests.mjs";
+import { Adapter } from "../dist/adapter.js";
 
 const source = JSON.parse(readFileSync(new URL("./bundle.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
@@ -184,6 +185,43 @@ for (const written of ["2026-04-08", "2026-02-30T13:05:00Z"]) {
     assert.deepEqual(unreadable.notes["/resource/meta/lastUpdated"], { "fhirr4:dateNotCarried": written });
   });
 }
+
+const TIMESTAMP = "2026-04-08T13:05:00.5+00:00";
+const stamped = (type, timestamp = TIMESTAMP) => change(change(source, "type", type), "timestamp", timestamp);
+
+for (const type of ["document", "searchset", "history"]) {
+  test(`Bundle/timestamp of a ${type} Bundle is the document's dct:created, canonical, and is not reported`, () => {
+    const made = convert(stamped(type), AT_PATIENT);
+    assert.deepEqual(made.document.created, ["2026-04-08T13:05:00.5Z^^xsd:dateTime"]);
+    assert.equal(notCarried(stamped(type))["Bundle/timestamp"], undefined);
+  });
+}
+
+test("Bundle/timestamp is stated once of the document, by one record", () => {
+  const graph = new TextDecoder().decode(new Adapter(adapterFiles()).convert(new TextEncoder().encode(JSON.stringify(stamped("searchset")))).graph);
+  assert.equal(graph.split("\n").filter((line) => line.includes("<http://purl.org/dc/terms/created>")).length, 1);
+});
+
+for (const type of ["collection", "batch", "transaction", "batch-response", "transaction-response", "message"]) {
+  test(`Bundle/timestamp of a ${type} Bundle is not carried, and is not a date of the document`, () => {
+    const unmade = stamped(type);
+    assert.deepEqual(convert(unmade, AT_PATIENT).document.created, []);
+    assert.deepEqual(notCarried(unmade)["Bundle/timestamp"], { count: 1, first: "/timestamp" });
+  });
+}
+
+for (const written of ["2026-04-08", "2026-04-08T13:05Z", "2026-04-08T13:05:00", "2026-02-30T13:05:00Z", "soon"]) {
+  test(`Bundle/timestamp of ${written} is no FHIR instant: no dct:created, and the place is not carried`, () => {
+    const unmade = stamped("searchset", written);
+    assert.deepEqual(convert(unmade, AT_PATIENT).document.created, []);
+    assert.deepEqual(notCarried(unmade)["Bundle/timestamp"], { count: 1, first: "/timestamp" });
+  });
+}
+
+test("Bundle/timestamp of a Bundle whose entries are all kinds with no record is not carried", () => {
+  const nothing = { resourceType: "Bundle", type: "searchset", timestamp: TIMESTAMP, entry: [{ resource: { resourceType: "Basic", id: "b1" } }] };
+  assert.deepEqual(notCarried(nothing)["Bundle/timestamp"], { count: 1, first: "/timestamp" });
+});
 
 // This test holds a suspected defect: a blank versionId is carried as written.
 test("A resource's meta/versionId is carried as written, a blank one too", () => {

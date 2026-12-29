@@ -130,6 +130,25 @@ test("MedicationStatement/effectivePeriod/end is medicationUseEndDate", () => {
   assert.deepEqual(version["cascade:medicationUseEndDate"], ["2026-03-20^^xsd:date"]);
 });
 
+test("MedicationStatement/dateAsserted is recordedDate, typed by how precisely it was written", () => {
+  const asserted = convert(change(source, "dateAsserted", "2026-01-05T08:15:00Z"), { facts });
+  assert.deepEqual(asserted.version["cascade:recordedDate"], ["2026-01-05T08:15:00Z^^xsd:dateTime"]);
+  const day = convert(change(source, "dateAsserted", "2026-01-05"));
+  assert.deepEqual(day.version["cascade:recordedDate"], ["2026-01-05^^xsd:date"]);
+});
+
+test("MedicationStatement/_dateAsserted/extension: a data-absent-reason says why there is no recordedDate", () => {
+  const reason = { url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: "unknown" };
+  const unknown = convert(change(source, "_dateAsserted", { extension: [reason] }));
+  assert.deepEqual(unknown.absent, { "cascade:recordedDate": `${CODES}/data-absent-reason/unknown` });
+});
+
+test("MedicationStatement/dateAsserted that is no date is reported, not carried", () => {
+  const impossible = convert(change(source, "dateAsserted", "2026-02-30"), { facts });
+  assert.equal(impossible.version["cascade:recordedDate"], undefined);
+  assert.deepEqual(impossible.notes["/dateAsserted"], { "fhirr4:dateNotCarried": "2026-02-30" });
+});
+
 test("MedicationStatement/reasonCode/coding/code is a reasonCode: the code's term in its system's table", () => {
   const coded = convert(change(source, "reasonCode", [{ coding: [{ system: SNOMED, code: "30989003" }] }]), { facts });
   assert.deepEqual(coded.version["cascade:reasonCode"], ["http://snomed.info/id/30989003"]);

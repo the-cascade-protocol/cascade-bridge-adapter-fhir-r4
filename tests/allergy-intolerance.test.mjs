@@ -168,6 +168,51 @@ test("AllergyIntolerance/_onsetDateTime/extension: a data-absent-reason says why
   assert.deepEqual(unknown.absent, { "cascade:onsetDate": code });
 });
 
+const UNKNOWN_REASON = { url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: "unknown" };
+const UNKNOWN_CODE = "https://ns.cascadeprotocol.org/codes/data-absent-reason/unknown";
+
+test("AllergyIntolerance/recordedDate is recordedDate, typed by how precisely it was written", () => {
+  const recorded = convert(change(source, "recordedDate", "2021-03"), { facts });
+  assert.deepEqual(recorded.version["cascade:recordedDate"], ["2021-03^^xsd:gYearMonth"]);
+  assert.equal(recorded.notes["/recordedDate"], undefined);
+  const minute = convert(change(source, "recordedDate", "2021-03-14T09:30Z"));
+  assert.deepEqual(minute.version["cascade:recordedDate"], ["2021-03-14T09:30:00Z^^xsd:dateTime"]);
+  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
+  assert.deepEqual(padded["cascade:paddedDateTimeProperty"], ["cascade:recordedDate"]);
+});
+
+test("AllergyIntolerance/_recordedDate/extension: a data-absent-reason says why there is no recordedDate", () => {
+  const unrecorded = change(change(source, "recordedDate", undefined), "_recordedDate", { extension: [UNKNOWN_REASON] });
+  assert.deepEqual(convert(unrecorded).absent, { "cascade:recordedDate": UNKNOWN_CODE });
+});
+
+test("AllergyIntolerance/recordedDate that is no date is not carried, and is reported", () => {
+  const impossible = convert(change(source, "recordedDate", "2021-02-30"), { facts });
+  assert.equal(impossible.version["cascade:recordedDate"], undefined);
+  assert.deepEqual(impossible.notes["/recordedDate"], { "fhirr4:dateNotCarried": "2021-02-30" });
+});
+
+test("AllergyIntolerance/lastOccurrence is lastReactionDate, typed by how precisely it was written", () => {
+  const last = convert(change(source, "lastOccurrence", "2025-07-04"), { facts });
+  assert.deepEqual(last.version["cascade:lastReactionDate"], ["2025-07-04^^xsd:date"]);
+  assert.equal(last.notes["/lastOccurrence"], undefined);
+  const minute = convert(change(source, "lastOccurrence", "2025-07-04T09:30-05:00"));
+  assert.deepEqual(minute.version["cascade:lastReactionDate"], ["2025-07-04T09:30:00-05:00^^xsd:dateTime"]);
+  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
+  assert.deepEqual(padded["cascade:paddedDateTimeProperty"], ["cascade:lastReactionDate"]);
+});
+
+test("AllergyIntolerance/_lastOccurrence/extension: a data-absent-reason says why there is no lastReactionDate", () => {
+  const unknown = convert(change(source, "_lastOccurrence", { extension: [UNKNOWN_REASON] }));
+  assert.deepEqual(unknown.absent, { "cascade:lastReactionDate": UNKNOWN_CODE });
+});
+
+test("AllergyIntolerance/lastOccurrence that is no date is not carried, and is reported", () => {
+  const impossible = convert(change(source, "lastOccurrence", "2025-13-01"), { facts });
+  assert.equal(impossible.version["cascade:lastReactionDate"], undefined);
+  assert.deepEqual(impossible.notes["/lastOccurrence"], { "fhirr4:dateNotCarried": "2025-13-01" });
+});
+
 test("AllergyIntolerance/note/text and AllergyIntolerance/reaction/note/text are both addedNoteText", () => {
   assert.deepEqual(version["cascade:addedNoteText"], [
     "After the second course.",

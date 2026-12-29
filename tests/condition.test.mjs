@@ -349,10 +349,34 @@ test("A Condition's identifier is not carried, and is reported holding its value
   assert.deepEqual(identified.notes["/identifier/0"], { "fhirr4:businessIdentifierNotCarried": "ID-77" });
 });
 
-test("A Condition's recordedDate is not carried, and is reported holding it", () => {
+test("Condition/recordedDate is recordedDate, typed by how precisely it was written", () => {
   const recorded = convert(change(source, "recordedDate", "2022-01-01"), { facts });
-  assert.deepEqual(recorded.version, version);
-  assert.deepEqual(recorded.notes["/recordedDate"], { "fhirr4:conditionRecordedDateNotCarried": "2022-01-01" });
+  assert.deepEqual(recorded.version["cascade:recordedDate"], ["2022-01-01^^xsd:date"]);
+  assert.equal(recorded.notes["/recordedDate"], undefined);
+  const year = convert(change(source, "recordedDate", "2022"));
+  assert.deepEqual(year.version["cascade:recordedDate"], ["2022^^xsd:gYear"]);
+});
+
+test("Condition/recordedDate written to the minute keeps what was written on its padded node", () => {
+  const minute = convert(change(source, "recordedDate", "2022-01-01T09:30Z"));
+  assert.deepEqual(minute.version["cascade:recordedDate"], ["2022-01-01T09:30:00Z^^xsd:dateTime"]);
+  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
+  assert.deepEqual(padded["cascade:paddedDateTimeProperty"], ["cascade:recordedDate"]);
+  assert.deepEqual(padded["cascade:timeAsWritten"], ["2022-01-01T09:30Z"]);
+});
+
+test("Condition/_recordedDate/extension: a data-absent-reason says why there is no recordedDate", () => {
+  const unknown = convert(change(change(source, "recordedDate", undefined), "_recordedDate", { extension: [ABSENT_REASON] }));
+  assert.equal(unknown.version["cascade:recordedDate"], undefined);
+  assert.deepEqual(unknown.absent, { "cascade:recordedDate": UNKNOWN });
+  const written = change(source, "recordedDate", "2022-01-01");
+  assert.deepEqual(convert(change(written, "_recordedDate", { extension: [ABSENT_REASON] })).absent, {});
+});
+
+test("A Condition's recordedDate that is not a FHIR date is not carried, and is reported at its place", () => {
+  const impossible = convert(change(source, "recordedDate", "2022-02-30"), { facts });
+  assert.equal(impossible.version["cascade:recordedDate"], undefined);
+  assert.deepEqual(impossible.notes["/recordedDate"], { "fhirr4:dateNotCarried": "2022-02-30" });
 });
 
 test("A Condition with no id is named by what it holds: same content, same record; other, another", () => {

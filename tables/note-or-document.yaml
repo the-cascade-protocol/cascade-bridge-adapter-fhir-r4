@@ -20,8 +20,8 @@ rows:
   - { path: "$.context['event','encounter','facilityType','practiceSetting','sourcePatientInfo','related']",
       rule: not-carried, with: { holding: reference 0/reference coding/0/code 0/coding/0/code },
       gap: fhirr4:noteCategoryContextAndCustodianNotCarried }
-  - { path: [$.context.period.start], rule: not-carried, gap: fhirr4:noteCategoryContextAndCustodianNotCarried }
-  - { path: [$.context.period.end], rule: not-carried, gap: fhirr4:noteCategoryContextAndCustodianNotCarried }
+  - { path: $.context.period.start, predicate: cascade:documentServicePeriodStart, rule: date }
+  - { path: $.context.period.end, predicate: cascade:documentServicePeriodEnd, rule: date }
   - { path: $.author, rule: organization-reference }
   - { rule: attachments, with: { list: content, within: attachment } }
   - { rule: narrative-text, with: { list: content, within: attachment } }

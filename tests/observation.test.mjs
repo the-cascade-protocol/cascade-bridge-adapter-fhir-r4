@@ -23,6 +23,7 @@ const REFERENCE_RANGE_MEANING = "http://terminology.hl7.org/CodeSystem/reference
 const FLAG = "https://ns.cascadeprotocol.org/codes/observationinterpretation/";
 const REASON = "https://ns.cascadeprotocol.org/codes/";
 const TIME = "cascade:resultClinicallyRelevantTime";
+const END = "cascade:resultClinicallyRelevantEndTime";
 const TEST_CODE = "cascade:testCode";
 const NOT_A_LAB_RESULT = "fhirr4:observationNotLabResult";
 const ONLY_ONE_ORGANIZATION = "fhirr4:performerCarriedOnlyAsOneOrganizationRecord";
@@ -181,11 +182,35 @@ test("Observation/effectivePeriod/start is the time where there is no effectiveD
   assert.deepEqual(spanned.version[TIME], ["2026-04-14T08:00:00Z^^xsd:dateTime"]);
 });
 
-test("Observation/effectivePeriod/start: its end is not carried, and is reported holding it", () => {
-  const spanned = convert(change(undated, "effectivePeriod", { end: "2026-04-14T09:00:00Z" }), { facts });
-  assert.equal(JSON.stringify(spanned.version).includes("2026-04-14T09:00:00Z"), false);
-  const reported = { "fhirr4:labResultEffectivePeriodEndNotCarried": "2026-04-14T09:00:00Z" };
-  assert.deepEqual(spanned.notes["/effectivePeriod/end"], reported);
+test("Observation/effectivePeriod/end is resultClinicallyRelevantEndTime, typed by how precisely it was written", () => {
+  const spanned = convert(change(undated, "effectivePeriod", { start: "2026-04-14T08:00:00Z", end: "2026-04-14T09:00:00Z" }), { facts });
+  assert.deepEqual(spanned.version[END], ["2026-04-14T09:00:00Z^^xsd:dateTime"]);
+  assert.deepEqual(spanned.version[TIME], ["2026-04-14T08:00:00Z^^xsd:dateTime"]);
+  assert.equal(spanned.notes["/effectivePeriod/end"], undefined);
+  const day = convert(change(undated, "effectivePeriod", { end: "2026-04-15" }));
+  assert.deepEqual(day.version[END], ["2026-04-15^^xsd:date"]);
+});
+
+test("Observation/effectivePeriod/end written to the minute keeps what was written on its padded node", () => {
+  const minute = convert(change(undated, "effectivePeriod", { end: "2026-04-14T09:00Z" }));
+  assert.deepEqual(minute.version[END], ["2026-04-14T09:00:00Z^^xsd:dateTime"]);
+  const padded = minute.node(minute.version["cascade:paddedDateTime"]);
+  assert.deepEqual(padded["cascade:paddedDateTimeProperty"], [END]);
+  assert.deepEqual(padded["cascade:timeAsWritten"], ["2026-04-14T09:00Z"]);
+});
+
+test("Observation/effectivePeriod/_end/extension: a data-absent-reason says why there is no resultClinicallyRelevantEndTime", () => {
+  const reason = { url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: "unknown" };
+  const open = change(undated, "effectivePeriod", { start: "2026-04-14T08:00:00Z", _end: { extension: [reason] } });
+  assert.deepEqual(convert(open).absent, { [END]: `${REASON}data-absent-reason/unknown` });
+  const closed = change(undated, "effectivePeriod", { end: "2026-04-14T09:00:00Z", _end: { extension: [reason] } });
+  assert.deepEqual(convert(closed).absent, {});
+});
+
+test("Observation/effectivePeriod/end that is no date is not carried, and is reported", () => {
+  const impossible = convert(change(undated, "effectivePeriod", { end: "2026-02-30" }));
+  assert.equal(impossible.version[END], undefined);
+  assert.deepEqual(impossible.notes["/effectivePeriod/end"], { "fhirr4:dateNotCarried": "2026-02-30" });
 });
 
 test("A lab result's effectivePeriod start beside an effectiveDateTime is reported as not carried, holding it", () => {
@@ -588,8 +613,28 @@ test("An Observation's effectiveDateTime is read before its effectivePeriod and 
   assert.deepEqual(changed("effectiveInstant", "2026-02-02").version[TIME], version[TIME]);
 });
 
-test("An Observation's issued time is reported, not carried", () => {
-  assert.deepEqual(notes["/issued"], { "fhirr4:issuedNotCarried": source.issued });
+test("Observation/issued is dct:issued, an instant", () => {
+  assert.deepEqual(version["dcterms:issued"], [`${source.issued}^^xsd:dateTime`]);
+  assert.equal(notes["/issued"], undefined);
+  const fractional = changed("issued", "2026-04-14T16:20:00.5+02:00");
+  assert.deepEqual(fractional.version["dcterms:issued"], ["2026-04-14T16:20:00.5+02:00^^xsd:dateTime"]);
+});
+
+test("Observation/issued without its seconds, with no zone, or as a day only is not carried, and is reported", () => {
+  for (const written of ["2026-04-14T16:20Z", "2026-04-14T16:20:00", "2026-04-14"]) {
+    const refused = changed("issued", written);
+    assert.equal(refused.version["dcterms:issued"], undefined, written);
+    assert.deepEqual(refused.notes["/issued"], { "fhirr4:dateNotCarried": written });
+  }
+  const impossible = changed("issued", "2026-02-30T10:00:00Z");
+  assert.deepEqual(impossible.notes["/issued"], { "fhirr4:dateNotCarried": "2026-02-30T10:00:00Z" });
+});
+
+test("Observation/_issued/extension: a data-absent-reason says why there is no dct:issued", () => {
+  const reason = { url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: "unknown" };
+  const unissued = change(change(source, "issued", undefined), "_issued", { extension: [reason] });
+  assert.deepEqual(convert(unissued).absent, { "dcterms:issued": `${REASON}data-absent-reason/unknown` });
+  assert.deepEqual(convert(change(source, "_issued", { extension: [reason] })).absent, {});
 });
 
 test("An Observation's performer that is no Organization is reported", () => {

@@ -8,9 +8,11 @@ rows:
   - { path: $.status, predicate: cascade:workflowStatus, rule: text }
   - { path: $.component, rule: acmg-classification }
   - { path: $.component, rule: components-not-read, with: { of: interpretation } }
-  - { path: [$.issued, $.effectiveDateTime, $.effectivePeriod.start, $.effectiveInstant],
+  - { path: $.issued, predicate: dct:issued, rule: instant, with: { form: canonical, zone: required } }
+  - { path: $._issued, predicate: dct:issued, rule: absent-reason, with: { beside: issued } }
+  - { path: [$.effectiveDateTime, $.effectivePeriod.start, $.effectiveInstant],
       predicate: cascade:variantInterpretationDate, rule: day-of }
-  - { path: $.issued, rule: not-a-date, gap: fhirr4:dateNotCarried }
+  - { path: $.effectivePeriod.end, rule: not-carried, gap: fhirr4:variantInterpretationPeriodEndNotCarried }
   - { path: $.effectiveDateTime, rule: not-a-date, gap: fhirr4:dateNotCarried }
   - { path: $.effectiveInstant, rule: not-a-date, gap: fhirr4:dateNotCarried }
   - { path: $.effectivePeriod.start, rule: not-a-date, gap: fhirr4:dateNotCarried }

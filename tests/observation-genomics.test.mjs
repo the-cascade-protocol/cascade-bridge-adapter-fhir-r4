@@ -247,18 +247,33 @@ test("Observation/performer/reference to the urn:uuids of two Organizations' ent
   assert.deepEqual(two.notes["/resource/performer/1/reference"], { [ONLY_ONE_ORGANIZATION]: URN(6) });
 });
 
-test("Observation/issued is the variantInterpretationDate", () => {
-  assert.deepEqual(implication.version[DATE], ["2026-05-03^^xsd:date"]);
+test("Observation/issued of a diagnostic implication is dct:issued, an instant, and not the variantInterpretationDate", () => {
+  assert.deepEqual(implication.version["dcterms:issued"], ["2026-05-03T09:30:00Z^^xsd:dateTime"]);
+  assert.deepEqual(implication.version[DATE], ["2026-05-02^^xsd:date"]);
+  const fractional = implicationWith("issued", "2026-05-03T09:30:00.25+02:00");
+  assert.deepEqual(fractional.version["dcterms:issued"], ["2026-05-03T09:30:00.25+02:00^^xsd:dateTime"]);
 });
 
-test("Observation/effectiveDateTime is the variantInterpretationDate where there is no issued", () => {
-  const unissued = change(implicationSource, "issued", undefined);
-  assert.deepEqual(convert(unissued).version[DATE], ["2026-05-02^^xsd:date"]);
+test("Observation/effectiveDateTime is the variantInterpretationDate, with or without an issued", () => {
+  const unissued = convert(change(implicationSource, "issued", undefined));
+  assert.deepEqual(unissued.version[DATE], ["2026-05-02^^xsd:date"]);
+  assert.equal(unissued.version["dcterms:issued"], undefined);
 });
 
-test("Observation/issued with a time and no zone is the variantInterpretationDate, its day as written", () => {
-  const zoneless = change(implicationSource, "issued", "2026-05-03T23:30:00");
-  assert.deepEqual(convert(zoneless).version[DATE], ["2026-05-03^^xsd:date"]);
+test("Observation/issued with no zone, or to the minute, is not carried as dct:issued, and is reported", () => {
+  for (const written of ["2026-05-03T23:30:00", "2026-05-03T23:30Z", "2026-05-03"]) {
+    const refused = implicationWith("issued", written);
+    assert.equal(refused.version["dcterms:issued"], undefined, written);
+    assert.deepEqual(refused.notes["/issued"], { "fhirr4:dateNotCarried": written });
+    assert.deepEqual(refused.version[DATE], ["2026-05-02^^xsd:date"]);
+  }
+});
+
+test("Observation/_issued/extension: a data-absent-reason says why a diagnostic implication has no dct:issued", () => {
+  const reason = { url: ABSENT_REASON_URL, valueCode: "unknown" };
+  const unissued = change(change(implicationSource, "issued", undefined), "_issued", { extension: [reason] });
+  const unknown = "https://ns.cascadeprotocol.org/codes/data-absent-reason/unknown";
+  assert.deepEqual(convert(unissued).absent, { "dcterms:issued": unknown });
 });
 
 test("Observation/effectivePeriod/start is the variantInterpretationDate where nothing else says it", () => {
@@ -266,6 +281,13 @@ test("Observation/effectivePeriod/start is the variantInterpretationDate where n
   const spanned = convert(change(unissued, "effectivePeriod", { start: "2026-05-01" }));
   assert.deepEqual(spanned.version[DATE], ["2026-05-01^^xsd:date"]);
   assert.equal(convert(unissued).version[DATE], undefined);
+});
+
+test("Observation/effectivePeriod/end of a diagnostic implication has no term, and is reported", () => {
+  const spanned = implicationWith("effectivePeriod", { start: "2026-05-01", end: "2026-05-04T08:00:00Z" });
+  assert.deepEqual(spanned.version[DATE], ["2026-05-02^^xsd:date"]);
+  assert.equal(JSON.stringify(spanned.version).includes("2026-05-04"), false);
+  assert.deepEqual(spanned.notes["/effectivePeriod/end"], { "fhirr4:variantInterpretationPeriodEndNotCarried": "2026-05-04T08:00:00Z" });
 });
 
 test("Observation/performer/reference: the Organization a Bundle holds that it names is the lab", () => {
@@ -474,7 +496,7 @@ test("A variant's gene whose display is only white space has no symbol, and is r
 
 test("Observation/issued of a diagnostic implication that is no date is not carried, and is reported", () => {
   const impossible = implicationWith("issued", "2025-02-29T12:00:00Z");
-  assert.equal(impossible.version[DATE], undefined);
+  assert.equal(impossible.version["dcterms:issued"], undefined);
   assert.deepEqual(impossible.notes["/issued"], { "fhirr4:dateNotCarried": "2025-02-29T12:00:00Z" });
 });
 

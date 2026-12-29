@@ -165,15 +165,34 @@ test("A Procedure's performedDateTime that is not a FHIR date is not replaced by
   assert.deepEqual(beside.notes["/performedPeriod/start"], reported);
 });
 
-test("A Procedure's performedPeriod/end is not carried, and is reported holding it", () => {
+test("Procedure/performedPeriod/end is procedureEndDate, typed by how precisely it was written", () => {
   const ended = convert(performedOver({ start: "2026-02-17", end: "2026-02-18" }), { facts });
-  assert.deepEqual(ended.version, convert(performedOver({ start: "2026-02-17" }), { facts }).version);
-  assert.deepEqual(ended.notes["/performedPeriod/end"], { "fhirr4:procedurePerformedPeriodEndNotCarried": "2026-02-18" });
+  assert.deepEqual(ended.version["cascade:procedureEndDate"], ["2026-02-18^^xsd:date"]);
+  assert.deepEqual(ended.version["cascade:procedureDate"], ["2026-02-17^^xsd:date"]);
+  assert.equal(ended.notes["/performedPeriod/end"], undefined);
+  const minute = convert(performedOver({ start: "2026-02-17T08:00Z", end: "2026-02-17T09:10Z" }));
+  assert.deepEqual(minute.version["cascade:procedureEndDate"], ["2026-02-17T09:10:00Z^^xsd:dateTime"]);
+  const padded = minute.version["cascade:paddedDateTime"].map((id) => minute.node(id)["cascade:paddedDateTimeProperty"][0]);
+  assert.deepEqual(padded.sort(), ["cascade:procedureDate", "cascade:procedureEndDate"]);
 });
 
-test("A Procedure's performedPeriod with an end and no start has no procedureDate", () => {
+test("Procedure/performedPeriod/_end/extension: a data-absent-reason says why there is no procedureEndDate", () => {
+  const open = change(performedOver({ start: "2026-02-17" }), "performedPeriod._end", { extension: [ABSENT_REASON] });
+  assert.deepEqual(convert(open).absent, { "cascade:procedureEndDate": UNKNOWN });
+  const closed = change(performedOver({ start: "2026-02-17", end: "2026-02-18" }), "performedPeriod._end", { extension: [ABSENT_REASON] });
+  assert.deepEqual(convert(closed).absent, {});
+});
+
+test("Procedure/performedPeriod/end that is no date is not carried, and is reported at its place", () => {
+  const impossible = convert(performedOver({ start: "2026-02-17", end: "2026-02-30" }), { facts });
+  assert.equal(impossible.version["cascade:procedureEndDate"], undefined);
+  assert.deepEqual(impossible.notes["/performedPeriod/end"], { "fhirr4:dateNotCarried": "2026-02-30" });
+});
+
+test("A Procedure's performedPeriod with an end and no start has no procedureDate, and its procedureEndDate", () => {
   const endOnly = convert(performedOver({ end: "2026-02-18" }), { facts });
   assert.equal(endOnly.version["cascade:procedureDate"], undefined);
+  assert.deepEqual(endOnly.version["cascade:procedureEndDate"], ["2026-02-18^^xsd:date"]);
 });
 
 test("A Procedure's performedDateTime that is not a FHIR date is not carried, and is reported at its place", () => {

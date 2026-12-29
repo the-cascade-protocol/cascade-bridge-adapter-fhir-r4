@@ -274,7 +274,12 @@ fhirr4:businessIdentifierNotCarried a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:issuedNotCarried a skos:Concept ;
-  skos:prefLabel "A lab result or a variant carries the time it was issued, which is not when it was performed, and no Cascade term carries it; only a diagnostic implication's is carried, as its date, and a report's, as its issued time."@en ;
+  skos:prefLabel "A variant carries the time it was issued, which is not when it was found, and no Cascade term carries it; a lab result's, a report's and a diagnostic implication's issued time is carried as its issued time."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss .
+
+fhirr4:variantInterpretationPeriodEndNotCarried a skos:Concept ;
+  skos:prefLabel "A diagnostic implication's effective period states an end, and no Cascade term carries it: its date is its effective time, else its effective period's start."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -350,7 +355,7 @@ fhirr4:medicationNumberNotCarried a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:dateNotCarried a skos:Concept ;
-  skos:prefLabel "A date or time a mapping reads is one FHIR does not allow, such as a day the calendar lacks, month 00 or 13, year 0000, hour 24, or a report's issued, an instant, written as a day or to the minute, or one FHIR allows that no xsd:date, xsd:dateTime or xsd:time carries, a leap second, so it is not carried."@en ;
+  skos:prefLabel "A date or time a mapping reads is one FHIR does not allow, such as a day the calendar lacks, month 00 or 13, year 0000, hour 24, or an issued time or a Bundle's timestamp, an instant, written as a day, to the minute or with no zone, or one FHIR allows that no xsd:date, xsd:dateTime or xsd:time carries, a leap second, so it is not carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
@@ -419,23 +424,8 @@ fhirr4:performedPeriodStartBesideDate a skos:Concept ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
-fhirr4:reportEffectivePeriodEndNotCarried a skos:Concept ;
-  skos:prefLabel "A report's effective time is one time, its effectiveDateTime, else its effective period's start: the period's end is not carried, and no Cascade term carries it, whether or not it is a date FHIR allows."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:carriedWithLoss .
-
 fhirr4:reportEffectivePeriodStartBesideDateTime a skos:Concept ;
   skos:prefLabel "A report states an effective period's start beside an effectiveDateTime, which FHIR allows only one of: the effectiveDateTime is the report's effective time, the start is not carried, and no Cascade term carries it, whether or not it is a date FHIR allows."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:carriedWithLoss .
-
-fhirr4:procedurePerformedPeriodEndNotCarried a skos:Concept ;
-  skos:prefLabel "A procedure is dated by its performed date, else its performed period's start: the period's end is not carried, and no Cascade term carries it, whether or not it is a date FHIR allows."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:carriedWithLoss .
-
-fhirr4:labResultEffectivePeriodEndNotCarried a skos:Concept ;
-  skos:prefLabel "A lab result's clinically relevant time is one time, its effectiveDateTime, else its effective period's start, else its effectiveInstant: the period's end is not carried, and no Cascade term carries it, whether or not it is a date FHIR allows."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -443,11 +433,6 @@ fhirr4:labResultEffectivePeriodStartBesideDateTime a skos:Concept ;
   skos:prefLabel "A lab result states an effective period's start beside an effectiveDateTime, which FHIR allows only one of: the effectiveDateTime is the lab result's clinically relevant time, the start is not carried, and no Cascade term carries it, whether or not it is a date FHIR allows."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
-
-fhirr4:conditionRecordedDateNotCarried a skos:Concept ;
-  skos:prefLabel "A condition's recorded date, when it was first recorded, is not carried: no Cascade predicate of a condition carries it, whether or not it is a date FHIR allows."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:noPredicate .
 
 fhirr4:vaccinationRouteCodingNotCarried a skos:Concept ;
   skos:prefLabel "An immunization's route coding is not carried as a code, its code and its system with it: no Cascade predicate holds a vaccination's route code, and only the route's text, else its first coding's display, is carried."@en ;
@@ -460,7 +445,7 @@ fhirr4:vaccinationSiteCodingNotCarried a skos:Concept ;
   skos:broader bridge:noPredicate .
 
 fhirr4:noteCategoryContextAndCustodianNotCarried a skos:Concept ;
-  skos:prefLabel "A note's categories, its custodian, and the context it was written in, its period of service, encounter, events, facility, practice setting, source patient and related documents, are not carried: no Cascade predicate of a note carries them."@en ;
+  skos:prefLabel "A note's categories, its custodian, and the context it was written in, its encounter, events, facility, practice setting, source patient and related documents, are not carried: no Cascade predicate of a note carries them."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:noPredicate .
 

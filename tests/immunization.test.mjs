@@ -76,6 +76,24 @@ test("Immunization/_occurrenceDateTime/extension: a data-absent-reason says why 
   assert.deepEqual(unknown.absent, { "cascade:vaccinationOccurrenceTime": UNKNOWN });
 });
 
+test("Immunization/recorded is recordedDate, typed by how precisely it was written", () => {
+  const recorded = convert(change(source, "recorded", "2026-10-03T11:20:00Z"), { facts });
+  assert.deepEqual(recorded.version["cascade:recordedDate"], ["2026-10-03T11:20:00Z^^xsd:dateTime"]);
+  const day = convert(change(source, "recorded", "2026-10-03"));
+  assert.deepEqual(day.version["cascade:recordedDate"], ["2026-10-03^^xsd:date"]);
+});
+
+test("Immunization/_recorded/extension: a data-absent-reason says why there is no recordedDate", () => {
+  const unrecorded = change(change(source, "recorded", undefined), "_recorded", { extension: [ABSENT_REASON] });
+  assert.deepEqual(convert(unrecorded).absent, { "cascade:recordedDate": UNKNOWN });
+});
+
+test("Immunization/recorded that is no date is not carried, and is reported", () => {
+  const impossible = convert(change(source, "recorded", "2026-10-32"), { facts });
+  assert.equal(impossible.version["cascade:recordedDate"], undefined);
+  assert.deepEqual(impossible.notes["/recorded"], { "fhirr4:dateNotCarried": "2026-10-32" });
+});
+
 test("Immunization/lotNumber is vaccineLotNumber", () => {
   assert.deepEqual(version["cascade:vaccineLotNumber"], [source.lotNumber]);
 });
