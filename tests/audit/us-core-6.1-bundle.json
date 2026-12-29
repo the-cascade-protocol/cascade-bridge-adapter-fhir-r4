@@ -509,7 +509,11 @@
             "timing": { "repeat": { "timeOfDay": ["08:00:00"] } },
             "doseAndRate": [
               { "doseQuantity": { "value": 1, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" } },
-              { "rateQuantity": { "value": 1, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" } }
+              { "rateQuantity": { "value": 1, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" } },
+              {
+                "type": { "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/dose-rate-type", "code": "calculated" }] },
+                "doseQuantity": { "value": 2, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" }
+              }
             ]
           }
         ],
@@ -578,6 +582,26 @@
                   "low": { "value": 1, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" },
                   "high": { "value": 2, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" }
                 }
+              }
+            ]
+          },
+          {
+            "timing": { "repeat": { "frequency": 3, "period": 1, "periodUnit": "d" } },
+            "doseAndRate": [
+              { "doseQuantity": { "value": 1, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" } },
+              { "doseQuantity": { "value": 2, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" } }
+            ]
+          },
+          {
+            "timing": { "repeat": { "frequency": 1, "period": 1, "periodUnit": "d" } },
+            "doseAndRate": [
+              {
+                "type": { "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/dose-rate-type", "code": "ordered" }] },
+                "doseQuantity": { "value": 1, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" }
+              },
+              {
+                "doseQuantity": { "value": 2, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" },
+                "rateQuantity": { "value": 100, "unit": "mL/h", "system": "http://unitsofmeasure.org", "code": "mL/h" }
               }
             ]
           }

@@ -81,7 +81,38 @@ const USER_SELECTED_CODE: &str = "https://ns.cascadeprotocol.org/cascade#userSel
 const INTENT: &str = "https://ns.cascadeprotocol.org/cascade#medicationRequestIntent";
 const COURSE_OF_THERAPY: &str = "https://ns.cascadeprotocol.org/cascade#courseOfTherapyType";
 const STRUCTURED_DOSAGE: &str = "https://ns.cascadeprotocol.org/cascade#structuredDosage";
-const DOSAGE_TEXT: &str = "https://ns.cascadeprotocol.org/cascade#dosageInstructionText";
+const COUNT_MAX: &str = "https://ns.cascadeprotocol.org/cascade#dosageCountMax";
+const DURATION_MAX: &str = "https://ns.cascadeprotocol.org/cascade#dosageDurationMax";
+const OFFSET: &str = "https://ns.cascadeprotocol.org/cascade#dosageOffset";
+const EVENT: &str = "https://ns.cascadeprotocol.org/cascade#dosageEvent";
+const BOUNDS_DURATION: &str = "https://ns.cascadeprotocol.org/cascade#dosageBoundsDuration";
+const BOUNDS_RANGE_LOW: &str = "https://ns.cascadeprotocol.org/cascade#dosageBoundsRangeLow";
+const BOUNDS_RANGE_HIGH: &str = "https://ns.cascadeprotocol.org/cascade#dosageBoundsRangeHigh";
+const TIMING_CODE_TEXT: &str = "https://ns.cascadeprotocol.org/cascade#dosageTimingCodeText";
+const RATE_RANGE_LOW: &str = "https://ns.cascadeprotocol.org/cascade#dosageRateRangeLow";
+const RATE_RANGE_HIGH: &str = "https://ns.cascadeprotocol.org/cascade#dosageRateRangeHigh";
+const DOSE_RATE_TYPE_CODE: &str = "https://ns.cascadeprotocol.org/cascade#dosageDoseRateTypeCode";
+const DOSE_RATE_TYPE_CODE_IN_OTHER_SYSTEM: &str =
+    "https://ns.cascadeprotocol.org/cascade#dosageDoseRateTypeCodeInOtherSystem";
+const MAX_LIFETIME: &str = "https://ns.cascadeprotocol.org/cascade#dosageMaxDosePerLifetime";
+const SITE_TEXT: &str = "https://ns.cascadeprotocol.org/cascade#dosageSiteText";
+const SITE_CODE: &str = "https://ns.cascadeprotocol.org/cascade#dosageSiteCode";
+const SITE_CODE_IN_OTHER_SYSTEM: &str =
+    "https://ns.cascadeprotocol.org/cascade#dosageSiteCodeInOtherSystem";
+const METHOD_TEXT: &str = "https://ns.cascadeprotocol.org/cascade#dosageMethodText";
+const METHOD_CODE: &str = "https://ns.cascadeprotocol.org/cascade#dosageMethodCode";
+const METHOD_CODE_IN_OTHER_SYSTEM: &str =
+    "https://ns.cascadeprotocol.org/cascade#dosageMethodCodeInOtherSystem";
+const ADDITIONAL_INSTRUCTION_TEXT: &str =
+    "https://ns.cascadeprotocol.org/cascade#dosageAdditionalInstructionText";
+const ADDITIONAL_INSTRUCTION_CODE: &str =
+    "https://ns.cascadeprotocol.org/cascade#dosageAdditionalInstructionCode";
+const ADDITIONAL_INSTRUCTION_CODE_IN_OTHER_SYSTEM: &str =
+    "https://ns.cascadeprotocol.org/cascade#dosageAdditionalInstructionCodeInOtherSystem";
+const PATIENT_INSTRUCTION_TEXT: &str =
+    "https://ns.cascadeprotocol.org/cascade#dosagePatientInstructionText";
+const ABSENT_REASON_NOT_CARRIED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#absentReasonNotCarried";
 const OWN_TEXT: &str = "https://ns.cascadeprotocol.org/cascade#dosageText";
 const SEQUENCE: &str = "https://ns.cascadeprotocol.org/cascade#dosageSequence";
 const AS_NEEDED: &str = "https://ns.cascadeprotocol.org/cascade#dosageAsNeeded";
@@ -621,23 +652,33 @@ impl Rule for CourseOfTherapy {
 /// value carried are one node, and the merge is reported as `dosagesIdentical` at the place of
 /// the one merged away.
 ///
-/// - Its text is the node's own `dosageText`; the first dosage's is also the version's dosage
-///   instruction. Its sequence, a whole number.
+/// - Its text and its patient instruction, the node's own `dosageText` and
+///   `dosagePatientInstructionText`; its sequence, a whole number.
 /// - As needed: a Boolean, or a reason (each SNOMED CT coding as an IRI, any other as a literal
 ///   typed by its system, and the text), and a reason is never written beside the Boolean.
 /// - Its timing's repeat: a frequency and its maximum, a period and its maximum, both whole
 ///   numbers above 0 or decimals, a period unit that is one of UCUM's seven units of time, a
-///   count, a duration with its unit, the events (`when`), times of day and days of the week.
-///   A timing's code, as a route's.
-/// - Its bounds period's start and end, a time without seconds padded and kept as written on a
-///   node under the dosage.
-/// - Every route code: SNOMED CT's as an IRI, any other system's as a literal typed by it.
-/// - One `doseAndRate`, the first that is ordered or has no type: its dose quantity or the
-///   bounds of its dose range, and its rate quantity or the parts of its rate ratio, each a
-///   node under the dosage; each other is reported. A dose or rate quantity with a comparator,
-///   a number that is no decimal, or an unusable part of a ratio, is refused at the quantity.
-///   A unit's code outside UCUM is refused at the code.
-/// - Its maximum dose per period (a ratio) and per administration.
+///   count and its maximum (which needs the count), a duration with its unit and its maximum
+///   (which needs the duration), an offset in minutes (which needs a when that is none of C, CM,
+///   CD and CV), the events (`when`), times of day and days of the week. A timing's code, as a
+///   route's, and its text; its events (`timing.event`), each a date typed by its precision.
+/// - Its bounds, of the one form it states, a period, a duration or a range, in that order of
+///   preference: the period's start and end, a time without seconds padded and kept as written
+///   on a node under the dosage; a duration, or the bounds of a range, each a node under the
+///   dosage, in a UCUM unit of time.
+/// - Every route code: SNOMED CT's as an IRI, any other system's as a literal typed by it. Its
+///   site and its method, each as text and codes as a route's, and each of its additional
+///   instructions, a text and a code for each, not paired. A coding that says why a value is
+///   absent is none of a site, a method, an additional instruction or a dose and rate type.
+/// - Its `doseAndRate` entries typed ordered and those with no type: the type as codes, and
+///   one dose and one rate combined from the entries, each a quantity or a range (a dose), or a
+///   quantity, a ratio or a range (a rate), as nodes under the dosage. Where a typed and an
+///   untyped entry both state the dose, or the rate, the typed one is carried and the untyped
+///   one's is reported. A dose or a rate two entries state differently, by its written text, is
+///   carried from neither, and each is reported; each entry of another type is reported. A dose or rate quantity with a comparator, a number that is no
+///   decimal, or an unusable part of a ratio, is refused at the quantity. A unit's code outside
+///   UCUM is refused at the code.
+/// - Its maximum dose per period (a ratio), per administration and per lifetime.
 ///
 /// A value in no form its predicate takes is refused at its place, holding it.
 struct Dosages;
@@ -653,27 +694,59 @@ impl Rule for Dosages {
         Reads::Members(&[
             "text",
             "sequence",
+            "patientInstruction",
             "asNeededBoolean",
             "asNeededCodeableConcept/coding/system",
             "asNeededCodeableConcept/coding/code",
             "asNeededCodeableConcept/text",
+            "timing/event",
             "timing/code/coding/system",
             "timing/code/coding/code",
+            "timing/code/text",
             "timing/repeat/boundsPeriod/start",
             "timing/repeat/boundsPeriod/end",
+            "timing/repeat/boundsDuration/value",
+            "timing/repeat/boundsDuration/unit",
+            "timing/repeat/boundsDuration/system",
+            "timing/repeat/boundsDuration/code",
+            "timing/repeat/boundsDuration/comparator",
+            "timing/repeat/boundsRange/low/value",
+            "timing/repeat/boundsRange/low/unit",
+            "timing/repeat/boundsRange/low/system",
+            "timing/repeat/boundsRange/low/code",
+            "timing/repeat/boundsRange/low/comparator",
+            "timing/repeat/boundsRange/high/value",
+            "timing/repeat/boundsRange/high/unit",
+            "timing/repeat/boundsRange/high/system",
+            "timing/repeat/boundsRange/high/code",
+            "timing/repeat/boundsRange/high/comparator",
             "timing/repeat/frequency",
             "timing/repeat/frequencyMax",
             "timing/repeat/period",
             "timing/repeat/periodMax",
             "timing/repeat/periodUnit",
             "timing/repeat/count",
+            "timing/repeat/countMax",
             "timing/repeat/duration",
+            "timing/repeat/durationMax",
             "timing/repeat/durationUnit",
             "timing/repeat/when",
+            "timing/repeat/offset",
             "timing/repeat/timeOfDay",
             "timing/repeat/dayOfWeek",
             "route/coding/system",
             "route/coding/code",
+            "site/coding/system",
+            "site/coding/code",
+            "site/text",
+            "method/coding/system",
+            "method/coding/code",
+            "method/text",
+            "additionalInstruction/coding/system",
+            "additionalInstruction/coding/code",
+            "additionalInstruction/text",
+            "doseAndRate/type/coding/system",
+            "doseAndRate/type/coding/code",
             "doseAndRate/doseQuantity/value",
             "doseAndRate/doseQuantity/unit",
             "doseAndRate/doseQuantity/system",
@@ -690,6 +763,14 @@ impl Rule for Dosages {
             "doseAndRate/rateQuantity/unit",
             "doseAndRate/rateQuantity/system",
             "doseAndRate/rateQuantity/code",
+            "doseAndRate/rateRange/low/value",
+            "doseAndRate/rateRange/low/unit",
+            "doseAndRate/rateRange/low/system",
+            "doseAndRate/rateRange/low/code",
+            "doseAndRate/rateRange/high/value",
+            "doseAndRate/rateRange/high/unit",
+            "doseAndRate/rateRange/high/system",
+            "doseAndRate/rateRange/high/code",
             "doseAndRate/rateRatio/numerator/value",
             "doseAndRate/rateRatio/numerator/unit",
             "doseAndRate/rateRatio/numerator/system",
@@ -714,6 +795,10 @@ impl Rule for Dosages {
             "maxDosePerAdministration/unit",
             "maxDosePerAdministration/system",
             "maxDosePerAdministration/code",
+            "maxDosePerLifetime/value",
+            "maxDosePerLifetime/unit",
+            "maxDosePerLifetime/system",
+            "maxDosePerLifetime/code",
         ])
     }
 
@@ -727,12 +812,10 @@ impl Rule for Dosages {
                 Object::Node(node.clone()),
             );
             if let Some(text) = member(dosage, "text").and_then(literal) {
-                if place == 0 {
-                    out.write_on(Subject::Version, DOSAGE_TEXT, text.clone());
-                }
-                if !matches!(&text, Term::Literal(held) if held.value().is_empty()) {
-                    out.write_on(Subject::Node(node.clone()), OWN_TEXT, text);
-                }
+                write_text(&node, OWN_TEXT, text, out);
+            }
+            if let Some(text) = member(dosage, "patientInstruction").and_then(literal) {
+                write_text(&node, PATIENT_INSTRUCTION_TEXT, text, out);
             }
             write_sequence(dosage, &node, &at, out);
             write_as_needed(dosage, &node, &at, ctx, out);
@@ -740,14 +823,17 @@ impl Rule for Dosages {
             let repeat = timing.and_then(|timing| member(timing, "repeat"));
             write_repeat(repeat, &node, &at, out);
             write_bounds(repeat, &node, &at, out);
+            write_events_of(timing, &node, &at, out);
+            let timing_code = timing.and_then(|timing| member(timing, "code"));
             write_codings(
-                timing.and_then(|timing| member(timing, "code")),
+                timing_code,
                 &format!("{at}/timing/code"),
                 (TIMING_CODE, TIMING_CODE_IN_OTHER_SYSTEM),
                 &node,
                 ctx,
                 out,
             );
+            write_concept_text(timing_code, TIMING_CODE_TEXT, &node, out);
             write_codings(
                 member(dosage, "route"),
                 &format!("{at}/route"),
@@ -756,9 +842,62 @@ impl Rule for Dosages {
                 ctx,
                 out,
             );
-            write_doses(dosage, &node, &at, out);
+            for (member_name, text, codes) in [
+                ("site", SITE_TEXT, (SITE_CODE, SITE_CODE_IN_OTHER_SYSTEM)),
+                (
+                    "method",
+                    METHOD_TEXT,
+                    (METHOD_CODE, METHOD_CODE_IN_OTHER_SYSTEM),
+                ),
+            ] {
+                let concept = member(dosage, member_name);
+                write_concept_text(concept, text, &node, out);
+                write_codings(
+                    concept,
+                    &format!("{at}/{member_name}"),
+                    codes,
+                    &node,
+                    ctx,
+                    out,
+                );
+            }
+            for (nth, concept) in items(member(dosage, "additionalInstruction"))
+                .iter()
+                .enumerate()
+            {
+                write_concept_text(Some(concept), ADDITIONAL_INSTRUCTION_TEXT, &node, out);
+                write_codings(
+                    Some(concept),
+                    &format!("{at}/additionalInstruction/{nth}"),
+                    (
+                        ADDITIONAL_INSTRUCTION_CODE,
+                        ADDITIONAL_INSTRUCTION_CODE_IN_OTHER_SYSTEM,
+                    ),
+                    &node,
+                    ctx,
+                    out,
+                );
+            }
+            write_doses(dosage, &node, &at, ctx, out);
             write_maximums(dosage, &node, &at, out);
         }
+    }
+}
+
+/// A text a dosage states, where it is more than nothing.
+fn write_text(node: &str, predicate: &'static str, text: Term, out: &mut Out) {
+    if !matches!(&text, Term::Literal(held) if held.value().is_empty()) {
+        out.write_on(Subject::Node(node.to_owned()), predicate, text);
+    }
+}
+
+/// The text of a CodeableConcept as a text of the dosage.
+fn write_concept_text(concept: Option<&Value>, predicate: &'static str, node: &str, out: &mut Out) {
+    if let Some(text) = concept
+        .and_then(|concept| member(concept, "text"))
+        .and_then(literal)
+    {
+        write_text(node, predicate, text, out);
     }
 }
 
@@ -855,18 +994,31 @@ fn write_repeat(repeat: Option<&Value>, node: &str, at: &str, out: &mut Out) {
     let on = || Subject::Node(node.to_owned());
     let of_repeat = |name: &str| repeat.and_then(|repeat| member(repeat, name));
     let place = |name: &str| format!("{at}/timing/repeat/{name}");
-    let whole = |name: &str, predicate: &'static str, out: &mut Out| {
+    // Whether a whole number of 1 or more was written.
+    let whole = |name: &str, predicate: &'static str, out: &mut Out| -> bool {
         let Some(number) = of_repeat(name) else {
-            return;
+            return false;
         };
         match as_text(number).and_then(|written| read_whole_number(&written, 1)) {
-            Some(number) => out.write_on(on(), predicate, number),
-            None => out.refuse(NUMBER_NOT_CARRIED, &place(name), literal(number)),
+            Some(number) => {
+                out.write_on(on(), predicate, number);
+                true
+            }
+            None => {
+                out.refuse(NUMBER_NOT_CARRIED, &place(name), literal(number));
+                false
+            }
         }
     };
     whole("frequency", REPEAT_FREQUENCY, out);
     whole("frequencyMax", REPEAT_FREQUENCY_MAX, out);
-    whole("count", COUNT, out);
+    // A count max has a count (FHIR's tim-8).
+    let counted = whole("count", COUNT, out);
+    if counted {
+        whole("countMax", COUNT_MAX, out);
+    } else if let Some(max) = of_repeat("countMax") {
+        out.refuse(NUMBER_NOT_CARRIED, &place("countMax"), literal(max));
+    }
     let decimal = |name: &str, out: &mut Out| -> Option<String> {
         let number = of_repeat(name)?;
         let read = as_text(number).and_then(|written| read_decimal(&written));
@@ -921,6 +1073,7 @@ fn write_repeat(repeat: Option<&Value>, node: &str, at: &str, out: &mut Out) {
     // (tim-4): a part that cannot stand alone is reported.
     let duration = decimal("duration", out);
     let unit = unit_of("durationUnit", out);
+    let mut durated = false;
     match (
         duration.as_ref().filter(|read| !read.starts_with('-')),
         unit,
@@ -928,6 +1081,7 @@ fn write_repeat(repeat: Option<&Value>, node: &str, at: &str, out: &mut Out) {
         (Some(duration), Some(unit)) => {
             out.write_on(on(), DURATION, term::typed(duration, XSD_DECIMAL));
             out.write_on(on(), DURATION_UNIT, term::text(unit));
+            durated = true;
         }
         _ => {
             if let (Some(held), Some(_)) = (of_repeat("duration"), &duration) {
@@ -942,24 +1096,76 @@ fn write_repeat(repeat: Option<&Value>, node: &str, at: &str, out: &mut Out) {
             }
         }
     }
-    write_events(repeat, node, at, out);
+    // A duration max has a duration (FHIR's tim-7), not negative as the duration is, in its unit.
+    if let Some(max) = non_negative("durationMax", out) {
+        if durated {
+            out.write_on(on(), DURATION_MAX, term::typed(max, XSD_DECIMAL));
+        } else {
+            out.refuse(
+                NUMBER_NOT_CARRIED,
+                &place("durationMax"),
+                of_repeat("durationMax").and_then(literal),
+            );
+        }
+    }
+    let whens = write_events(repeat, node, at, out);
+    write_offset(repeat, &whens, node, at, out);
 }
 
-/// The events of daily living, times of the day and days of the week a dosage is taken at.
-fn write_events(repeat: Option<&Value>, node: &str, at: &str, out: &mut Out) {
+/// A dosage's offset, in minutes: a whole number from 0 to 2147483647 (FHIR's unsignedInt), with a
+/// when that is carried and is none of C, CM, CD and CV (FHIR's tim-9).
+fn write_offset(repeat: Option<&Value>, whens: &[&str], node: &str, at: &str, out: &mut Out) {
+    let Some(offset) = repeat.and_then(|repeat| member(repeat, "offset")) else {
+        return;
+    };
+    let written = as_text(offset);
+    let number = written
+        .as_deref()
+        .and_then(|written| read_whole_number(written, 0).map(|read| (read, written)))
+        .filter(|(_, written)| {
+            written
+                .trim_start_matches('0')
+                .parse::<u64>()
+                .map_or(written.bytes().all(|byte| byte == b'0'), |number| {
+                    number <= 2_147_483_647
+                })
+        });
+    let timed = !whens.is_empty()
+        && !whens
+            .iter()
+            .any(|when| ["C", "CM", "CD", "CV"].contains(when));
+    match number {
+        Some((read, _)) if timed => out.write_on(Subject::Node(node.to_owned()), OFFSET, read),
+        _ => out.refuse(
+            NUMBER_NOT_CARRIED,
+            &format!("{at}/timing/repeat/offset"),
+            literal(offset),
+        ),
+    }
+}
+
+/// The events of daily living, times of the day and days of the week a dosage is taken at; the
+/// events of daily living that were carried.
+fn write_events<'a>(
+    repeat: Option<&'a Value>,
+    node: &str,
+    at: &str,
+    out: &mut Out,
+) -> Vec<&'a str> {
     let on = || Subject::Node(node.to_owned());
     let listed = |name: &str| items(repeat.and_then(|repeat| member(repeat, name)));
     let place = |name: &str, nth: usize| format!("{at}/timing/repeat/{name}/{nth}");
-    let mut events = false;
+    let mut whens = Vec::new();
     for (nth, event) in listed("when").iter().enumerate() {
         match event.as_str().filter(|event| EVENT_TIMING.contains(event)) {
             Some(event) => {
-                events = true;
+                whens.push(event);
                 out.write_on(on(), WHEN, term::text(event));
             }
             None => out.refuse(VALUE_NOT_CARRIED, &place("when", nth), literal(event)),
         }
     }
+    let events = !whens.is_empty();
     for (nth, day) in listed("dayOfWeek").iter().enumerate() {
         match day.as_str().filter(|day| DAYS_OF_WEEK.contains(day)) {
             Some(day) => out.write_on(on(), DAY_OF_WEEK, term::text(day)),
@@ -986,17 +1192,145 @@ fn write_events(repeat: Option<&Value>, node: &str, at: &str, out: &mut Out) {
             None => out.refuse(DATE_NOT_CARRIED, &place("timeOfDay", nth), literal(time)),
         }
     }
+    whens
 }
 
-/// The start and end of a dosage's bounds period.
+/// The specific times a dosage is taken at (`timing.event`), each a date or dateTime typed by its
+/// precision. A time written short of the second is padded and what was written kept, unless the
+/// dosage states more than one event: a padded time names the property and not one of its values,
+/// so such a time is refused.
+fn write_events_of(timing: Option<&Value>, node: &str, at: &str, out: &mut Out) {
+    let listed = items(timing.and_then(|timing| member(timing, "event")));
+    let read = |event: &Value| event.as_str().and_then(read_date);
+    let several = listed.iter().filter(|event| read(event).is_some()).count() > 1;
+    for (nth, event) in listed.iter().enumerate() {
+        let place = format!("{at}/timing/event/{nth}");
+        if several && read(event).is_some_and(|(_, padded)| padded) {
+            out.refuse(DATE_NOT_CARRIED, &place, literal(event));
+        } else {
+            write_date_on(node, EVENT, event, &place, out);
+        }
+    }
+}
+
+/// A dosage's bounds, of the one form it states: a period (its start and end), a duration or a
+/// range of durations, FHIR's `bounds[x]`, which is one of them. Each form after the first is
+/// refused, holding what it states first. A form that is empty, or refused whole, is not the one
+/// carried.
 fn write_bounds(repeat: Option<&Value>, node: &str, at: &str, out: &mut Out) {
     let of_repeat = |name: &str| repeat.and_then(|repeat| member(repeat, name));
-    for (side, property) in [("start", BOUNDS_START), ("end", BOUNDS_END)] {
-        let Some(when) = of_repeat("boundsPeriod").and_then(|bounds| member(bounds, side)) else {
+    let period = of_repeat("boundsPeriod").filter(|period| {
+        ["start", "end"]
+            .iter()
+            .any(|side| member(period, side).is_some())
+    });
+    let duration = of_repeat("boundsDuration").filter(|duration| first_stated(duration).is_some());
+    let range = of_repeat("boundsRange").filter(|range| {
+        ["low", "high"]
+            .iter()
+            .any(|side| member(range, side).is_some())
+    });
+    let mut carried = false;
+    for (name, form) in [
+        ("boundsPeriod", period),
+        ("boundsDuration", duration),
+        ("boundsRange", range),
+    ] {
+        let Some(form) = form else {
             continue;
         };
-        let place = format!("{at}/timing/repeat/boundsPeriod/{side}");
-        write_date_on(node, property, when, &place, out);
+        let form_at = format!("{at}/timing/repeat/{name}");
+        if carried {
+            let holding = match name {
+                "boundsDuration" => first_stated(form).and_then(literal),
+                "boundsPeriod" => ["start", "end"]
+                    .iter()
+                    .find_map(|side| member(form, side))
+                    .and_then(literal),
+                _ => held_in(form),
+            };
+            out.refuse(VALUE_NOT_CARRIED, &form_at, holding);
+            continue;
+        }
+        let written = match name {
+            "boundsPeriod" => {
+                let mut written = false;
+                for (side, property) in [("start", BOUNDS_START), ("end", BOUNDS_END)] {
+                    if let Some(when) = member(form, side) {
+                        written |=
+                            write_date_on(node, property, when, &format!("{form_at}/{side}"), out);
+                    }
+                }
+                written
+            }
+            "boundsDuration" => write_time_quantity(
+                BOUNDS_DURATION,
+                "bounds-duration",
+                form,
+                false,
+                node,
+                &form_at,
+                out,
+            ),
+            _ => {
+                let mut written = false;
+                for (side, link, key) in [
+                    ("low", BOUNDS_RANGE_LOW, "bounds-range-low"),
+                    ("high", BOUNDS_RANGE_HIGH, "bounds-range-high"),
+                ] {
+                    if let Some(bound) = member(form, side) {
+                        let bound_at = format!("{form_at}/{side}");
+                        written |=
+                            write_time_quantity(link, key, bound, true, node, &bound_at, out);
+                    }
+                }
+                written
+            }
+        };
+        carried = written;
+    }
+}
+
+/// UCUM's units of time: the second with each metric prefix, and the minute, hour, day, week,
+/// month and year with their calendar variants.
+fn is_ucum_time(code: &str) -> bool {
+    const PREFIXES: [&str; 21] = [
+        "", "Y", "Z", "E", "P", "T", "G", "M", "k", "h", "da", "d", "c", "m", "u", "n", "p", "f",
+        "a", "z", "y",
+    ];
+    const OTHERS: [&str; 12] = [
+        "min", "h", "d", "wk", "mo", "a", "mo_j", "mo_g", "mo_s", "a_j", "a_g", "a_t",
+    ];
+    OTHERS.contains(&code)
+        || code
+            .strip_suffix('s')
+            .is_some_and(|prefix| PREFIXES.contains(&prefix))
+}
+
+/// A quantity of a dosage that is a length of time (FHIR's Duration, drt-1: a code, and it of
+/// UCUM's units of time) as a node under it. One that is not is refused at the quantity, holding
+/// the value that stopped it.
+fn write_time_quantity(
+    link: &'static str,
+    key: &str,
+    quantity: &Value,
+    simple: bool,
+    node: &str,
+    at: &str,
+    out: &mut Out,
+) -> bool {
+    let timed = quantity::ucum(quantity)
+        .and_then(Value::as_str)
+        .is_some_and(is_ucum_time);
+    match quantity::carried(quantity, simple) {
+        Some(read) if timed => {
+            put_quantity(link, key, quantity, &read, node, at, out);
+            true
+        }
+        _ => {
+            refuse_quantity(quantity, at, out);
+            false
+        }
     }
 }
 
@@ -1009,7 +1343,7 @@ pub(crate) fn write_date_on<'t>(
     when: &Value,
     place: &str,
     out: &mut Out<'_, 't>,
-) {
+) -> bool {
     let on = || Subject::Node(node.to_owned());
     match when.as_str().and_then(read_date) {
         Some((read, padded)) => {
@@ -1025,22 +1359,46 @@ pub(crate) fn write_date_on<'t>(
                     term::text(when.as_str().unwrap_or_default()),
                 );
             }
+            true
         }
         None => {
             if let Some(written) = literal(when) {
                 out.refuse(DATE_NOT_CARRIED, place, Some(written));
             }
+            false
         }
     }
 }
 
 /// Every coding of a CodeableConcept as a code of the dosage: SNOMED CT's as an IRI under the
-/// first predicate, any other system's as a literal typed by it under the second. Whether any
-/// was written.
+/// first predicate, any other system's as a literal typed by it under the second. A coding in a
+/// system that says why a value is absent is refused, as the codings of an allergy are: a dosage's
+/// route, timing code, as-needed reason, site, method and additional instruction state a thing,
+/// never why they state none. Whether any was written.
 fn write_codings(
     concept: Option<&Value>,
     concept_at: &str,
+    codes: (&'static str, &'static str),
+    node: &str,
+    ctx: &Ctx,
+    out: &mut Out,
+) -> bool {
+    write_codings_absent(
+        concept,
+        concept_at,
+        codes,
+        Some(ABSENT_REASON_NOT_CARRIED),
+        node,
+        ctx,
+        out,
+    )
+}
+
+fn write_codings_absent(
+    concept: Option<&Value>,
+    concept_at: &str,
     (snomed, other): (&'static str, &'static str),
+    absent: Option<&str>,
     node: &str,
     ctx: &Ctx,
     out: &mut Out,
@@ -1057,7 +1415,7 @@ fn write_codings(
                 other,
                 only: Some(SNOMED),
                 gap: CODING_NOT_CARRIED,
-                absent: None,
+                absent,
             },
             &on,
             ctx,
@@ -1077,83 +1435,224 @@ fn is_ordered(entry: &Value) -> bool {
     })
 }
 
-/// A dosage's one `doseAndRate`, the first that is ordered, else the first with no type: its dose as a
-/// quantity or a range, and its rate as a quantity or a ratio. Each other, and what a quantity
-/// or a ratio holds that is not carried, is reported.
-fn write_doses(dosage: &Value, node: &str, at: &str, out: &mut Out) {
+/// What an entry's type states: each coding's system and code, in order. Entries with the same
+/// are of one kind.
+fn kind_of(entry: &Value) -> Vec<(Option<String>, Option<String>)> {
+    let mut kind: Vec<_> = items(member(entry, "type").and_then(|kind| member(kind, "coding")))
+        .iter()
+        .map(|coding| {
+            (
+                member(coding, "system").and_then(as_text),
+                member(coding, "code").and_then(as_text),
+            )
+        })
+        .collect();
+    kind.sort();
+    kind
+}
+
+/// What a quantity, a range or a ratio states, as one text to compare: its numbers as written,
+/// so "1.0" and "1" are two statements.
+fn stated(of: &Value) -> String {
+    match of {
+        Value::Object(members) => {
+            let mut parts: Vec<String> = ["comparator", "unit", "system", "code"]
+                .iter()
+                .filter_map(|name| {
+                    members
+                        .get(*name)
+                        .and_then(as_text)
+                        .map(|held| format!("{name}={held}"))
+                })
+                .collect();
+            if let Some(number) = members.get("value").and_then(as_text) {
+                parts.push(format!("value={number}"));
+            }
+            for side in ["low", "high", "numerator", "denominator"] {
+                if let Some(part) = members.get(side) {
+                    parts.push(format!("{side}=({})", stated(part)));
+                }
+            }
+            parts.join(",")
+        }
+        other => other.to_string(),
+    }
+}
+
+/// An entry's dose, or its rate: the one of `forms` it states, with what it states.
+fn form_of<'v>(entry: &'v Value, forms: &[&'static str]) -> Option<(&'static str, &'v Value)> {
+    forms
+        .iter()
+        .find_map(|name| member(entry, name).map(|held| (*name, held)))
+}
+
+/// A dosage's `doseAndRate`. FHIR's entries each have a type, and an entry with none is ordered.
+/// The typed entries carried are those typed ordered (the first's kind); each other typed entry,
+/// a calculated one say, is reported whole. An entry with no type is carried element by element:
+/// its dose, or its rate, is carried unless a typed entry carried states that element, and then
+/// the typed one is carried and the untyped one's is reported at it.
+/// Among the entries that carry an element, one dose and one rate are combined: what each states
+/// is combined, and one stated by two entries differently, by its written text, is carried from
+/// neither and reported at each. A dose is a quantity or a range; a rate is a quantity, a ratio
+/// or a range.
+fn write_doses(dosage: &Value, node: &str, at: &str, ctx: &Ctx, out: &mut Out) {
     let entries = items(member(dosage, "doseAndRate"));
-    let carried = entries.iter().position(is_ordered).or_else(|| {
-        entries
-            .iter()
-            .position(|entry| member(entry, "type").is_none())
-    });
+    let untyped = |entry: &Value| member(entry, "type").is_none();
+    let chosen = entries.iter().find(|entry| is_ordered(entry)).map(kind_of);
+    let mut typed = Vec::new();
+    let mut loose = Vec::new();
     for (nth, entry) in entries.iter().enumerate() {
         let entry_at = format!("{at}/doseAndRate/{nth}");
-        if Some(nth) != carried {
+        if untyped(entry) {
+            loose.push((entry, entry_at));
+        } else if chosen
+            .as_ref()
+            .is_some_and(|kind| is_ordered(entry) && &kind_of(entry) == kind)
+        {
+            typed.push((entry, entry_at));
+        } else {
             let kind = member(entry, "type")
                 .and_then(|kind| member(kind, "coding"))
                 .and_then(|codings| items(Some(codings)).iter().find_map(|c| member(c, "code")))
                 .and_then(literal);
             out.refuse(DOSE_AND_RATE_NOT_CARRIED, &entry_at, kind);
-            continue;
         }
-        let in_entry = |name: &str| member(entry, name);
-        if let Some(dose) = in_entry("doseQuantity") {
-            write_quantity(
-                DOSE_QUANTITY,
-                "dose-quantity",
-                dose,
-                node,
-                &format!("{entry_at}/doseQuantity"),
-                out,
-            );
-        }
-        if let Some(range) = in_entry("doseRange") {
-            let range_at = format!("{entry_at}/doseRange");
-            if in_entry("doseQuantity").is_some() {
-                // A dose is a quantity or a range, never both.
-                out.refuse(DOSE_QUANTITY_NOT_CARRIED, &range_at, held_in(range));
-            } else {
-                for (side, link, key) in [
-                    ("low", DOSE_RANGE_LOW, "dose-range-low"),
-                    ("high", DOSE_RANGE_HIGH, "dose-range-high"),
-                ] {
-                    if let Some(bound) = member(range, side) {
-                        write_quantity(link, key, bound, node, &format!("{range_at}/{side}"), out);
-                    }
-                }
+    }
+    if let Some((first, first_at)) = typed.first() {
+        write_codings_absent(
+            member(first, "type"),
+            &format!("{first_at}/type"),
+            (DOSE_RATE_TYPE_CODE, DOSE_RATE_TYPE_CODE_IN_OTHER_SYSTEM),
+            Some(ABSENT_REASON_NOT_CARRIED),
+            node,
+            ctx,
+            out,
+        );
+    }
+    for forms in [
+        ["doseQuantity", "doseRange"].as_slice(),
+        ["rateQuantity", "rateRatio", "rateRange"].as_slice(),
+    ] {
+        let by_type = stating_in(&typed, forms);
+        let by_none = stating_in(&loose, forms);
+        let stating = if by_type.is_empty() {
+            by_none
+        } else {
+            for (_, entry_at, name, _) in &by_none {
+                out.refuse(
+                    DOSE_AND_RATE_NOT_CARRIED,
+                    &format!("{entry_at}/{name}"),
+                    None,
+                );
             }
-        }
-        if let Some(rate) = in_entry("rateQuantity") {
-            write_quantity(
-                RATE_QUANTITY,
-                "rate-quantity",
-                rate,
-                node,
-                &format!("{entry_at}/rateQuantity"),
-                out,
-            );
-        }
-        if let Some(ratio) = in_entry("rateRatio") {
-            let ratio_at = format!("{entry_at}/rateRatio");
-            if in_entry("rateQuantity").is_some() {
-                // A rate is a quantity or a ratio, never both.
-                out.refuse(DOSE_QUANTITY_NOT_CARRIED, &ratio_at, held_in(ratio));
-            } else {
-                write_ratio(
-                    (RATE_RATIO_NUMERATOR, "rate-ratio-numerator"),
-                    (RATE_RATIO_DENOMINATOR, "rate-ratio-denominator"),
-                    ratio,
-                    node,
-                    &ratio_at,
-                    out,
+            by_type
+        };
+        let Some((entry, entry_at, _, held)) = stating.first() else {
+            continue;
+        };
+        let alike = stating
+            .iter()
+            .all(|(_, _, name, other)| *name == stating[0].2 && stated(other) == stated(held));
+        if alike {
+            write_form(entry, entry_at, forms, node, out);
+        } else {
+            for (_, entry_at, name, _) in &stating {
+                out.refuse(
+                    DOSE_AND_RATE_NOT_CARRIED,
+                    &format!("{entry_at}/{name}"),
+                    None,
                 );
             }
         }
     }
 }
 
-/// A dosage's maximum dose per period, a ratio, and per administration, a quantity.
+/// The entries among `of` that state a dose, or a rate: each with its place, the form and what it holds.
+fn stating_in<'v>(
+    of: &[(&'v Value, String)],
+    forms: &[&'static str],
+) -> Vec<(&'v Value, String, &'static str, &'v Value)> {
+    of.iter()
+        .filter_map(|(entry, entry_at)| {
+            form_of(entry, forms).map(|(name, held)| (*entry, entry_at.clone(), name, held))
+        })
+        .collect()
+}
+
+/// The dose or the rate one `doseAndRate` entry states: of its `forms`, the first it states is
+/// carried, and each other is reported, never carried beside it.
+fn write_form(entry: &Value, entry_at: &str, forms: &[&'static str], node: &str, out: &mut Out) {
+    let Some((first, _)) = form_of(entry, forms) else {
+        return;
+    };
+    for name in forms {
+        let Some(held) = member(entry, name) else {
+            continue;
+        };
+        let form_at = format!("{entry_at}/{name}");
+        if *name != first {
+            out.refuse(
+                DOSE_QUANTITY_NOT_CARRIED,
+                &form_at,
+                held_in(held).or_else(|| first_stated(held).and_then(literal)),
+            );
+            continue;
+        }
+        match *name {
+            "doseQuantity" => {
+                write_quantity(DOSE_QUANTITY, "dose-quantity", held, node, &form_at, out)
+            }
+            "rateQuantity" => {
+                write_quantity(RATE_QUANTITY, "rate-quantity", held, node, &form_at, out)
+            }
+            "doseRange" => write_range(
+                [
+                    (DOSE_RANGE_LOW, "dose-range-low"),
+                    (DOSE_RANGE_HIGH, "dose-range-high"),
+                ],
+                held,
+                node,
+                &form_at,
+                out,
+            ),
+            "rateRange" => write_range(
+                [
+                    (RATE_RANGE_LOW, "rate-range-low"),
+                    (RATE_RANGE_HIGH, "rate-range-high"),
+                ],
+                held,
+                node,
+                &form_at,
+                out,
+            ),
+            _ => write_ratio(
+                (RATE_RATIO_NUMERATOR, "rate-ratio-numerator"),
+                (RATE_RATIO_DENOMINATOR, "rate-ratio-denominator"),
+                held,
+                node,
+                &form_at,
+                out,
+            ),
+        }
+    }
+}
+
+/// The bounds of a range, each a quantity node under the dosage with no comparator.
+fn write_range(
+    [low, high]: [(&'static str, &str); 2],
+    range: &Value,
+    node: &str,
+    at: &str,
+    out: &mut Out,
+) {
+    for (side, (link, key)) in [("low", low), ("high", high)] {
+        if let Some(bound) = member(range, side) {
+            write_quantity(link, key, bound, node, &format!("{at}/{side}"), out);
+        }
+    }
+}
+
+/// A dosage's maximum dose per period, a ratio, and per administration and per lifetime, each a quantity.
 fn write_maximums(dosage: &Value, node: &str, at: &str, out: &mut Out) {
     if let Some(ratio) = member(dosage, "maxDosePerPeriod") {
         write_ratio(
@@ -1172,6 +1671,16 @@ fn write_maximums(dosage: &Value, node: &str, at: &str, out: &mut Out) {
             quantity,
             node,
             &format!("{at}/maxDosePerAdministration"),
+            out,
+        );
+    }
+    if let Some(quantity) = member(dosage, "maxDosePerLifetime") {
+        write_quantity(
+            MAX_LIFETIME,
+            "max-dose-per-lifetime",
+            quantity,
+            node,
+            &format!("{at}/maxDosePerLifetime"),
             out,
         );
     }

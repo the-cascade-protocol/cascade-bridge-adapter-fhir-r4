@@ -1,6 +1,5 @@
 MedicationDispense/category	9
 MedicationDispense/context	5
-MedicationDispense/dosageInstruction	7
 MedicationDispense/identifier	9
 MedicationDispense/location	5
 MedicationDispense/note	9

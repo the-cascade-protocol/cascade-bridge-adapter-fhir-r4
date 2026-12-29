@@ -3,17 +3,9 @@ MedicationRequest/dispenseRequest/dispenseInterval	9
 MedicationRequest/dispenseRequest/initialFill	9
 MedicationRequest/dispenseRequest/performer	6
 MedicationRequest/dispenseRequest/quantity	7
-MedicationRequest/dosageInstruction/additionalInstruction	7
-MedicationRequest/dosageInstruction/doseAndRate/type	7
-MedicationRequest/dosageInstruction/maxDosePerLifetime	7
-MedicationRequest/dosageInstruction/method	7
-MedicationRequest/dosageInstruction/patientInstruction	7
+MedicationRequest/dosageInstruction/additionalInstruction/coding/display	out: a coding's display repeats what its code names
+MedicationRequest/dosageInstruction/method/coding/display	out: a coding's display repeats what its code names
 MedicationRequest/dosageInstruction/route/coding/display	out: a coding's display repeats what its code names
-MedicationRequest/dosageInstruction/site	7
-MedicationRequest/dosageInstruction/timing/event	7
-MedicationRequest/dosageInstruction/timing/repeat/countMax	7
-MedicationRequest/dosageInstruction/timing/repeat/durationMax	7
-MedicationRequest/dosageInstruction/timing/repeat/offset	7
 MedicationRequest/encounter	5
 MedicationRequest/identifier	9
 MedicationRequest/insurance	out: left out of epic 820 (#820 comment 8172404436)

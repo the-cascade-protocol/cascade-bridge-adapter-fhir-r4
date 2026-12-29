@@ -142,12 +142,43 @@ test("MedicationDispense/_whenHandedOver/extension: a data-absent-reason says wh
 
 // What the adapter chooses, and what it reports at the place that holds what it leaves out.
 
-test("MedicationDispense is a record of its own kind: no prescribedOrReported, no intent, no dosage", () => {
+test("MedicationDispense is a record of its own kind: no prescribedOrReported, no intent", () => {
   assert.deepEqual(record["rdf:type"], ["cascade:MedicationDispense"]);
   const dosed = convert(change(source, "dosageInstruction", [{ text: "Take one daily." }]));
   assert.equal(dosed.version["cascade:prescribedOrReported"], undefined);
-  assert.equal(dosed.version["cascade:dosageInstructionText"], undefined);
-  assert.equal(dosed.version["cascade:structuredDosage"], undefined);
+  assert.equal(dosed.version["cascade:medicationRequestIntent"], undefined);
+});
+
+// A dispense's dosage is read as a request's dosageInstruction is, and its node is named as a request's is.
+const DOSAGE = {
+  text: "Take 1 tablet at night.",
+  timing: { repeat: { frequency: 1, period: 1, periodUnit: "d" } },
+  site: { text: "left arm" },
+  doseAndRate: [{ doseQuantity: { value: 1, unit: "tablet", system: UCUM, code: "{tbl}" } }],
+};
+
+test("MedicationDispense/dosageInstruction is a structuredDosage of the dispense, as a request's is", () => {
+  const made = convert(change(source, "dosageInstruction", [DOSAGE]));
+  const name = made.version["cascade:structuredDosage"];
+  assert.equal(name.length, 1);
+  assert.match(name[0].replace(`${made.version.id}#`, ""), /^structured-dosage-[A-Za-z0-9_-]{16}$/);
+  const dosage = made.node(name);
+  assert.deepEqual(dosage["cascade:dosageText"], [DOSAGE.text]);
+  assert.deepEqual(dosage["cascade:dosageSiteText"], ["left arm"]);
+  assert.deepEqual(dosage["cascade:dosageRepeatPeriodUnit"], ["d"]);
+  assert.deepEqual(made.node(dosage["cascade:dosageDoseQuantity"])["cascade:decimalValue"], ["1^^xsd:decimal"]);
+  assert.equal(made.version["cascade:dosageInstructionText"], undefined);
+  assert.equal(version["cascade:structuredDosage"], undefined);
+});
+
+test("MedicationDispense/dosageInstruction of two dosages that differ only in site are two nodes; the same twice is one and is reported", () => {
+  const at = (text) => ({ ...DOSAGE, site: { text } });
+  const apart = convert(change(source, "dosageInstruction", [at("left arm"), at("right arm")]), { facts });
+  assert.equal(apart.version["cascade:structuredDosage"].length, 2);
+  assert.equal(Object.values(apart.notes).some((note) => "fhirr4:dosagesIdentical" in note), false);
+  const same = convert(change(source, "dosageInstruction", [DOSAGE, { ...DOSAGE }]), { facts });
+  assert.equal(same.version["cascade:structuredDosage"].length, 1);
+  assert.deepEqual(same.notes["/dosageInstruction/1"], { "fhirr4:dosagesIdentical": undefined });
 });
 
 test("MedicationDispense/note/text is not carried", () => {
@@ -156,7 +187,7 @@ test("MedicationDispense/note/text is not carried", () => {
 
 test("MedicationDispense/type, category, performer and the other elements no row reads are not carried", () => {
   const elements = ["type", "category", "statusReasonCodeableConcept", "statusReasonReference", "partOf", "context",
-    "supportingInformation", "performer", "location", "destination", "receiver", "dosageInstruction", "substitution",
+    "supportingInformation", "performer", "location", "destination", "receiver", "substitution",
     "detectedIssue", "eventHistory"];
   let stated = source;
   for (const element of elements) stated = change(stated, element, [{ text: "x" }]);

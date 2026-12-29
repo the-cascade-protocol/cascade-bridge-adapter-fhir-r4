@@ -187,8 +187,11 @@ test("MedicationStatement/dosage of two dosages holding the same is one node, re
   assert.deepEqual(twice.notes["/dosage/1"], { "fhirr4:dosagesIdentical": undefined });
 });
 
-test("MedicationStatement/dosage text is dosageInstructionText, of the first dosage only", () => {
-  assert.deepEqual(version["cascade:dosageInstructionText"], ["Take 1 or 2 tablets every 6 hours as needed."]);
+test("MedicationStatement/dosage text is the dosage's dosageText, and the version states none", () => {
+  assert.equal(version["cascade:dosageInstructionText"], undefined);
+  const made = convert(source, { facts });
+  const texts = made.version["cascade:structuredDosage"].map((name) => made.node(name)["cascade:dosageText"]);
+  assert.deepEqual(texts.flat().sort(), source.dosage.map((dosage) => dosage.text).sort());
 });
 
 test("MedicationStatement/dosage is read as a request's dosageInstruction is: its timing", () => {
@@ -202,6 +205,21 @@ test("MedicationStatement/dosage is read as a request's dosageInstruction is: it
   assert.deepEqual(dosageOf(dosed)["cascade:dosageRouteCode"], ["http://snomed.info/id/26643006"]);
 });
 
+test("MedicationStatement/dosage is read as a request's dosageInstruction is: its site, method and patient instruction", () => {
+  const more = { site: { text: "left arm" }, method: { text: "slow push" }, patientInstruction: "Rotate the site." };
+  const dosage = dosageOf(change(source, "dosage", [{ ...DOSAGE, ...more }]));
+  assert.deepEqual(dosage["cascade:dosageSiteText"], ["left arm"]);
+  assert.deepEqual(dosage["cascade:dosageMethodText"], ["slow push"]);
+  assert.deepEqual(dosage["cascade:dosagePatientInstructionText"], ["Rotate the site."]);
+});
+
+test("MedicationStatement/dosage that differ only in site are two nodes", () => {
+  const at = (text) => ({ ...DOSAGE, site: { text } });
+  const made = convert(change(source, "dosage", [at("left arm"), at("right arm")]), { facts });
+  assert.equal(made.version["cascade:structuredDosage"].length, 2);
+  assert.equal(Object.values(made.notes).some((note) => "fhirr4:dosagesIdentical" in note), false);
+});
+
 test("MedicationStatement/dosage is read as a request's dosageInstruction is: its dose quantity", () => {
   assert.deepEqual(doseOf(dosed)["cascade:decimalValue"], ["2^^xsd:decimal"]);
 });
@@ -212,9 +230,11 @@ test("MedicationStatement/dosage with a comparator on its dose is reported at th
   assert.deepEqual(note, { "fhirr4:doseQuantityNotCarried": ">" });
 });
 
-test("MedicationStatement/dosage with a doseAndRate after the one carried reports it, not carried", () => {
+test("MedicationStatement/dosage with a second doseAndRate that states the dose differently carries neither dose, and reports each", () => {
   const later = convert(change(dosed, "dosage[0].doseAndRate[1]", { doseQuantity: { value: 3 } }), { facts });
-  assert.deepEqual(later.notes["/dosage/0/doseAndRate/1"], { "fhirr4:doseAndRateNotCarried": undefined });
+  assert.equal(later.version["cascade:structuredDosage"].length, 1);
+  assert.equal(later.node(later.version["cascade:structuredDosage"])["cascade:dosageDoseQuantity"], undefined);
+  for (const nth of [0, 1]) assert.deepEqual(later.notes[`/dosage/0/doseAndRate/${nth}/doseQuantity`], { "fhirr4:doseAndRateNotCarried": undefined });
 });
 
 test("MedicationStatement/dosage carries as needed, a dose range and a maximum dose as a request's dosageInstruction does", () => {
