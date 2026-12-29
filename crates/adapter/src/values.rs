@@ -3,7 +3,7 @@
 
 use cascade_convert::rules::{as_text, items, member, SPACE};
 use cascade_convert::term::{self, Term};
-use cascade_convert::{literal, write, Ctx, Make, Out, Params, Reads, Rule};
+use cascade_convert::{literal, write, Ctx, Make, Out, Params, Reads, Rule, Subject};
 use oxsdatatypes::DateTime;
 use regex::Regex;
 use serde_json::Value;
@@ -45,8 +45,92 @@ fn read_coding(coding: &Value, ctx: &Ctx) -> (Option<String>, Option<String>) {
     (system, code)
 }
 
-fn is_absence(system: &str) -> bool {
+pub(crate) fn is_absence(system: &str) -> bool {
     system == DATA_ABSENT_REASON || system == NULL_FLAVOR
+}
+
+/// Where [`write_coding`] writes a coding, and what it refuses it under.
+#[derive(Clone, Copy)]
+pub(crate) struct CodingTo<'t, 'a> {
+    /// The predicate of a code written as an IRI.
+    pub iri: &'t str,
+    /// The predicate of a code written as a literal typed by its system.
+    pub other: &'t str,
+    /// The one system whose codes are written as IRIs, where not every system with an IRI form.
+    pub only: Option<&'a str>,
+    /// The gap a coding with no system or no code is refused under.
+    pub gap: &'a str,
+    /// The gap a coding that says why a value is absent is refused under, where it is not a code.
+    pub absent: Option<&'a str>,
+}
+
+/// A coding as a code of `on`: its code's IRI under the first predicate where its system has an
+/// IRI form (and is `only`, where that is given), else a literal typed by its system under the
+/// second. One with no system, a system that is no absolute URI, or no code (or only blanks) is
+/// refused under `gap`, at its code, or at its system where it is the code that is missing. Where
+/// `absent` is given, a coding that says why a value is absent is not a code: it is refused under
+/// that gap at its code. Whether a code was written.
+pub(crate) fn write_coding<'t>(
+    coding: &Value,
+    at: &str,
+    to: &CodingTo<'t, '_>,
+    on: &dyn Fn() -> Subject,
+    ctx: &Ctx,
+    out: &mut Out<'_, 't>,
+) -> bool {
+    let CodingTo {
+        iri,
+        other,
+        only,
+        gap,
+        absent,
+    } = *to;
+    let (system_written, code_written) = (member(coding, "system"), member(coding, "code"));
+    if system_written.is_none() && code_written.is_none() {
+        return false;
+    }
+    let system = system_written
+        .and_then(Value::as_str)
+        .and_then(|system| ctx.codes.read(system));
+    let code = code_written.and_then(as_text).unwrap_or_default();
+    let code = code.trim();
+    match &system {
+        Some(system) if !code.is_empty() => {
+            if let Some(gap) = absent.filter(|_| is_absence(system)) {
+                out.refuse(gap, &format!("{at}/code"), code_written.and_then(literal));
+                return false;
+            }
+            let code = ctx
+                .codes
+                .code_iri(system, code)
+                .filter(|_| only.is_none_or(|only| only == system));
+            match code {
+                Some(code) => out.write_on(on(), iri, term::iri(code)),
+                None => out.write_on(on(), other, term::typed(code_text(coding), system.clone())),
+            }
+            true
+        }
+        _ => {
+            let at_code = system_written.is_none() || (system.is_some() && code_written.is_some());
+            let part = if at_code { "code" } else { "system" };
+            out.refuse(
+                gap,
+                &format!("{at}/{part}"),
+                member(coding, part).and_then(literal),
+            );
+            if !at_code && !code.is_empty() {
+                out.refuse(gap, &format!("{at}/code"), code_written.and_then(literal));
+            }
+            false
+        }
+    }
+}
+
+fn code_text(coding: &Value) -> String {
+    member(coding, "code")
+        .and_then(as_text)
+        .map(|code| code.trim().to_owned())
+        .unwrap_or_default()
 }
 
 /// **amount-and-unit.** A Quantity as text: its value, then a space and its unit where it has

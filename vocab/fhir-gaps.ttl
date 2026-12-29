@@ -133,11 +133,6 @@ fhirr4:conditionCategoryOutsideConditionCategorySystem a skos:Concept ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:valueNotMapped .
 
-fhirr4:allergenOrManifestationCodeOutsideSystemsRead a skos:Concept ;
-  skos:prefLabel "A coding of an allergy's code in a system other than RxNorm or SNOMED CT, or of a reaction's manifestation in one other than SNOMED CT, or in none, is not carried as a code; a text is, and of an allergy's code with no text the first display."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:carriedWithLoss .
-
 fhirr4:allergyPatientNotAsked a skos:Concept ;
   skos:prefLabel "An allergy's code is SNOMED CT's \"Patient not asked\" (1631000175102), which states neither an allergen nor that none is known, so it is carried as neither; the text and any other coding are read as if it were absent."@en ;
   skos:inScheme fhirr4:gaps ;
@@ -145,6 +140,11 @@ fhirr4:allergyPatientNotAsked a skos:Concept ;
 
 fhirr4:allergyCodingBesideNoneKnown a skos:Concept ;
   skos:prefLabel "An allergy's code states that none is known and also holds a coding of a substance. An allergy that has none known names no allergen, so the coding of a substance is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss .
+
+fhirr4:allergyReactionBesideNoneKnown a skos:Concept ;
+  skos:prefLabel "An allergy's code states that none is known and the allergy also states reactions. An allergy that has none known has no reaction (cascade-vocabulary M26), so its reactions are not carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -158,10 +158,10 @@ fhirr4:statusCodeOutsideItsSystem a skos:Concept ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:valueNotMapped .
 
-fhirr4:allergyReactionSeverityRepeated a skos:Concept ;
-  skos:prefLabel "An allergy states a severity for a reaction that is not the one carried: an allergy has one severity, so only the most severe its reactions state is carried, and none where one is not mild, moderate or severe and no other is severe."@en ;
+fhirr4:allergyReactionSeverityOutsideItsValueSet a skos:Concept ;
+  skos:prefLabel "A reaction of an allergy states a severity that is none of mild, moderate and severe, FHIR's AllergyIntoleranceSeverity, which its element binds as required, so the reaction's severity is not carried."@en ;
   skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:carriedWithLoss ;
+  skos:broader bridge:valueNotMapped ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:labResultRangeRepeated a skos:Concept ;
@@ -310,7 +310,7 @@ fhirr4:userSelectedNotCarried a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:codingNotCarried a skos:Concept ;
-  skos:prefLabel "A coding of a lab result's test, a medication's drug or a dosage's route, timing code or as-needed reason, a condition, a procedure, a prescription's or a procedure's reason, a report's code or category or a note's type states no system, a system that is no absolute URI or holds a character an IRI may not, or no code, or a code of blanks, so its code is not carried; nor is a code of a report's conclusion in a system with no stem for its IRIs, nor a coding of an allergy's code or a reaction's manifestation that states no code."@en ;
+  skos:prefLabel "A coding of a lab result's test, a medication's drug or a dosage's route, timing code or as-needed reason, a condition, a procedure, a prescription's or a procedure's reason, a report's code or category or a note's type states no system, a system that is no absolute URI or holds a character an IRI may not, or no code, or a code of blanks, so its code is not carried; nor is a code of a report's conclusion in a system with no stem for its IRIs, nor a coding of an allergy's code or a reaction's manifestation that states no system or no code."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 

@@ -7,8 +7,7 @@ rows:
       with: { code: cascade:allergenCode, none-known: cascade:noneKnownCode,
               not-asked: fhirr4:allergyPatientNotAsked, beside: fhirr4:allergyCodingBesideNoneKnown,
               text-beside: fhirr4:allergyTextBesideNoneKnown,
-              systems: "http://www.nlm.nih.gov/research/umls/rxnorm http://snomed.info/sct",
-              outside: fhirr4:allergenOrManifestationCodeOutsideSystemsRead, no-code: fhirr4:codingNotCarried } }
+              other: cascade:allergenCodeInOtherSystem, no-code: fhirr4:codingNotCarried } }
   - { path: "$.clinicalStatus.coding[*]", predicate: cascade:clinicalStatus, rule: code-in-system,
       with: { system: http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical },
       gap: fhirr4:statusCodeOutsideItsSystem }
@@ -24,11 +23,5 @@ rows:
   - { path: $._recordedDate, predicate: cascade:recordedDate, rule: absent-reason, with: { beside: recordedDate } }
   - { path: $.lastOccurrence, predicate: cascade:lastReactionDate, rule: date }
   - { path: $._lastOccurrence, predicate: cascade:lastReactionDate, rule: absent-reason, with: { beside: lastOccurrence } }
-  - { path: "$.reaction[*].manifestation[*].text", predicate: cascade:reactionManifestationText, rule: text }
-  - { path: "$.reaction[*].manifestation[*].coding[*]", predicate: cascade:reactionManifestationCode, rule: iri-in-systems,
-      with: { systems: http://snomed.info/sct,
-              outside: fhirr4:allergenOrManifestationCodeOutsideSystemsRead, no-code: fhirr4:codingNotCarried } }
-  - { path: $.reaction, predicate: cascade:allergySeverity, rule: most-severe,
-      gap: fhirr4:allergyReactionSeverityRepeated }
+  - { path: $.reaction, rule: reactions, with: { beside: fhirr4:allergyReactionBesideNoneKnown } }
   - { path: "$.note[*].text", predicate: cascade:addedNoteText, rule: text }
-  - { path: "$.reaction[*].note[*].text", predicate: cascade:addedNoteText, rule: said }

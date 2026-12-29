@@ -2,9 +2,7 @@ AllergyIntolerance/asserter	6
 AllergyIntolerance/encounter	5
 AllergyIntolerance/identifier	9
 AllergyIntolerance/onsetString	4
-AllergyIntolerance/reaction/description	3
+AllergyIntolerance/reaction/_onset	9
 AllergyIntolerance/reaction/exposureRoute	9
-AllergyIntolerance/reaction/manifestation/coding/display	out: a coding's display repeats what its code names
-AllergyIntolerance/reaction/onset	3
 AllergyIntolerance/reaction/substance	9
 AllergyIntolerance/recorder	6

@@ -1,7 +1,7 @@
 //! The rules of a medication: a request, a statement of use, a dispense, and the Medication one
 //! of them names by reference.
 
-use crate::values::read_date;
+use crate::values::{read_date, write_coding, CodingTo};
 use crate::{contained, quantity, reference, text, top_of, COMPARATORS, SNOMED, UCUM, XSD_DECIMAL};
 use cascade_convert::rules::{as_text, items, member, ndc_digits, read_decimal, read_whole_number};
 use cascade_convert::term::{self, Term};
@@ -990,32 +990,45 @@ fn write_events(repeat: Option<&Value>, node: &str, at: &str, out: &mut Out) {
 
 /// The start and end of a dosage's bounds period.
 fn write_bounds(repeat: Option<&Value>, node: &str, at: &str, out: &mut Out) {
-    let on = || Subject::Node(node.to_owned());
     let of_repeat = |name: &str| repeat.and_then(|repeat| member(repeat, name));
     for (side, property) in [("start", BOUNDS_START), ("end", BOUNDS_END)] {
         let Some(when) = of_repeat("boundsPeriod").and_then(|bounds| member(bounds, side)) else {
             continue;
         };
-        match when.as_str().and_then(read_date) {
-            Some((read, padded)) => {
-                out.write_on(on(), property, read);
-                if padded {
-                    let kept = format!("{node}-padded-{}", &property[CASCADE.len()..]);
-                    out.write_on(on(), PADDED_DATE_TIME, Object::Node(kept.clone()));
-                    let kept = || Subject::Node(kept.clone());
-                    out.write_on(kept(), PADDED_DATE_TIME_PROPERTY, term::iri(property));
-                    out.write_on(
-                        kept(),
-                        TIME_AS_WRITTEN,
-                        term::text(when.as_str().unwrap_or_default()),
-                    );
-                }
+        let place = format!("{at}/timing/repeat/boundsPeriod/{side}");
+        write_date_on(node, property, when, &place, out);
+    }
+}
+
+/// A FHIR date or dateTime as a value of a node, typed by how precisely it was written; a time
+/// written without seconds is padded and what was written is kept on a node under it. A value
+/// that is no date is refused at `place`, holding it.
+pub(crate) fn write_date_on<'t>(
+    node: &str,
+    property: &'t str,
+    when: &Value,
+    place: &str,
+    out: &mut Out<'_, 't>,
+) {
+    let on = || Subject::Node(node.to_owned());
+    match when.as_str().and_then(read_date) {
+        Some((read, padded)) => {
+            out.write_on(on(), property, read);
+            if padded {
+                let kept = format!("{node}-padded-{}", &property[CASCADE.len()..]);
+                out.write_on(on(), PADDED_DATE_TIME, Object::Node(kept.clone()));
+                let kept = || Subject::Node(kept.clone());
+                out.write_on(kept(), PADDED_DATE_TIME_PROPERTY, term::iri(property));
+                out.write_on(
+                    kept(),
+                    TIME_AS_WRITTEN,
+                    term::text(when.as_str().unwrap_or_default()),
+                );
             }
-            None => {
-                if let Some(written) = literal(when) {
-                    let place = format!("{at}/timing/repeat/boundsPeriod/{side}");
-                    out.refuse(DATE_NOT_CARRIED, &place, Some(written));
-                }
+        }
+        None => {
+            if let Some(written) = literal(when) {
+                out.refuse(DATE_NOT_CARRIED, place, Some(written));
             }
         }
     }
@@ -1036,46 +1049,20 @@ fn write_codings(
     let mut written = false;
     let codings = items(concept.and_then(|concept| member(concept, "coding")));
     for (nth, coding) in codings.iter().enumerate() {
-        let (system_written, code_written) = (member(coding, "system"), member(coding, "code"));
-        if system_written.is_none() && code_written.is_none() {
-            continue;
-        }
-        let system = system_written
-            .and_then(Value::as_str)
-            .and_then(|system| ctx.codes.read(system));
-        let code = code_written.and_then(as_text).unwrap_or_default();
-        let code = code.trim();
-        let coding_at = format!("{concept_at}/coding/{nth}");
-        match &system {
-            Some(system) if !code.is_empty() => {
-                written = true;
-                let iri = ctx
-                    .codes
-                    .code_iri(system, code)
-                    .filter(|_| system == SNOMED);
-                match iri {
-                    Some(iri) => out.write_on(on(), snomed, term::iri(iri)),
-                    None => out.write_on(on(), other, term::typed(code, system.clone())),
-                }
-            }
-            _ => {
-                let at_code =
-                    system_written.is_none() || (system.is_some() && code_written.is_some());
-                let part = if at_code { "code" } else { "system" };
-                out.refuse(
-                    CODING_NOT_CARRIED,
-                    &format!("{coding_at}/{part}"),
-                    member(coding, part).and_then(literal),
-                );
-                if !at_code && !code.is_empty() {
-                    out.refuse(
-                        CODING_NOT_CARRIED,
-                        &format!("{coding_at}/code"),
-                        code_written.and_then(literal),
-                    );
-                }
-            }
-        }
+        written |= write_coding(
+            coding,
+            &format!("{concept_at}/coding/{nth}"),
+            &CodingTo {
+                iri: snomed,
+                other,
+                only: Some(SNOMED),
+                gap: CODING_NOT_CARRIED,
+                absent: None,
+            },
+            &on,
+            ctx,
+            out,
+        );
     }
     written
 }

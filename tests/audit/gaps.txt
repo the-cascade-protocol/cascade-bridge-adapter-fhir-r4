@@ -1,6 +1,4 @@
 AllergyIntolerance/category/1 fhirr4:conditionOrAllergyCategoryRepeated	9
-AllergyIntolerance/code/coding/2/code fhirr4:allergenOrManifestationCodeOutsideSystemsRead	3
-AllergyIntolerance/reaction/0/severity fhirr4:allergyReactionSeverityRepeated	3
 Condition/category/1 fhirr4:conditionOrAllergyCategoryRepeated	9
 Condition/identifier/0 fhirr4:businessIdentifierNotCarried	9
 DiagnosticReport/identifier/0 fhirr4:businessIdentifierNotCarried	9
