@@ -1,12 +1,12 @@
-MedicationStatement/category	none
+MedicationStatement/category	9
 MedicationStatement/context	5
 MedicationStatement/dateAsserted	4
-MedicationStatement/derivedFrom	none
+MedicationStatement/derivedFrom	out: left out of epic 820 (#820 comment 8172404436)
 MedicationStatement/dosage/asNeededBoolean	2
 MedicationStatement/dosage/doseAndRate/doseRange	2
 MedicationStatement/dosage/maxDosePerPeriod	2
-MedicationStatement/identifier	none
+MedicationStatement/identifier	9
 MedicationStatement/informationSource	6
-MedicationStatement/note	none
-MedicationStatement/reasonCode	none
+MedicationStatement/note	9
+MedicationStatement/reasonCode	9
 MedicationStatement/statusReason	7

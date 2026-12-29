@@ -4,8 +4,8 @@ Patient/communication	9
 Patient/generalPractitioner	6
 Patient/identifier	9
 Patient/managingOrganization	6
-Patient/maritalStatus	none
-Patient/multipleBirthBoolean	none
+Patient/maritalStatus	9
+Patient/multipleBirthBoolean	9
 Patient/name/period	9
 Patient/name/suffix	9
 Patient/telecom	9

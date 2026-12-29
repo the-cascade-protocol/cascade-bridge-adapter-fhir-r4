@@ -404,7 +404,7 @@
         "resourceType": "Medication",
         "id": "med-audit-1",
         "code": {
-          "coding": [{ "system": "http://www.nlm.nih.gov/research/umls/rxnorm", "code": "617312", "display": "atorvastatin calcium 10 MG Oral Tablet" }]
+          "coding": [{ "system": "http://www.nlm.nih.gov/research/umls/rxnorm", "code": "617312", "display": "atorvastatin 10 MG Oral Tablet" }]
         },
         "status": "active",
         "manufacturer": { "display": "Harrow Pharma" },
@@ -640,7 +640,7 @@
         "performer": [{ "function": { "text": "Pharmacist" }, "actor": { "reference": "Practitioner/prac-audit-1" } }],
         "location": { "reference": "Location/loc-audit-1" },
         "authorizingPrescription": [{ "reference": "MedicationRequest/mr-audit-1" }],
-        "type": { "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode", "code": "PF", "display": "Partial Fill" }] },
+        "type": { "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode", "code": "FFP", "display": "First Fill - Part Fill" }] },
         "quantity": { "value": 7, "unit": "tablet", "system": "http://unitsofmeasure.org", "code": "{tbl}" },
         "daysSupply": { "value": 7, "unit": "days", "system": "http://unitsofmeasure.org", "code": "d" },
         "whenPrepared": "2026-11-21T10:00:00Z",
@@ -688,7 +688,7 @@
         "identifier": [{ "system": "https://fhir.example.org/immunizations", "value": "I-6001" }],
         "status": "completed",
         "vaccineCode": {
-          "coding": [{ "system": "http://hl7.org/fhir/sid/cvx", "code": "158", "display": "Influenza, injectable" }],
+          "coding": [{ "system": "http://hl7.org/fhir/sid/cvx", "code": "158", "display": "influenza, injectable, quadrivalent, contains preservative" }],
           "text": "Flu shot"
         },
         "patient": { "reference": "Patient/pat-audit-1" },
@@ -816,7 +816,7 @@
         "code": {
           "coding": [
             { "system": "http://loinc.org", "code": "2345-7", "display": "Glucose [Mass/volume] in Serum or Plasma" },
-            { "system": "http://snomed.info/sct", "code": "166900001", "display": "Serum glucose level" }
+            { "system": "http://snomed.info/sct", "code": "33747003", "display": "Glucose measurement, blood" }
           ],
           "text": "Glucose"
         },

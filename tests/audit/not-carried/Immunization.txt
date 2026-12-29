@@ -1,22 +1,22 @@
 Immunization/doseQuantity/code	3
 Immunization/doseQuantity/system	3
-Immunization/education	none
+Immunization/education	out: left out of epic 820 (#820 comment 8172404436)
 Immunization/encounter	5
-Immunization/expirationDate	none
-Immunization/fundingSource	none
-Immunization/identifier	none
+Immunization/expirationDate	9
+Immunization/fundingSource	out: left out of epic 820 (#820 comment 8172404436)
+Immunization/identifier	9
 Immunization/isSubpotent	9
 Immunization/location	5
-Immunization/manufacturer	none
+Immunization/manufacturer	9
 Immunization/occurrenceString	4
 Immunization/performer	6
 Immunization/primarySource	9
-Immunization/programEligibility	none
-Immunization/protocolApplied	none
-Immunization/reaction	none
-Immunization/reasonCode	none
+Immunization/programEligibility	out: left out of epic 820 (#820 comment 8172404436)
+Immunization/protocolApplied	9
+Immunization/reaction	9
+Immunization/reasonCode	9
 Immunization/recorded	4
-Immunization/reportOrigin	none
+Immunization/reportOrigin	9
 Immunization/route/coding/code	9
 Immunization/route/coding/system	9
 Immunization/site/coding/code	9

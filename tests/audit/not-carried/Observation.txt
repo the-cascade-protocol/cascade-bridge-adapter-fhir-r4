@@ -2,7 +2,7 @@ Observation/basedOn	none
 Observation/bodySite	none
 Observation/code	8
 Observation/component	8
-Observation/derivedFrom	none
+Observation/derivedFrom	out: left out of epic 820 (#820 comment 8172404436)
 Observation/device	none
 Observation/effectiveDateTime	8
 Observation/effectivePeriod/end	4
@@ -18,8 +18,8 @@ Observation/subject	8
 Observation/valueBoolean	9
 Observation/valueCodeableConcept	8
 Observation/valueDateTime	9
-Observation/valueInteger	none
+Observation/valueInteger	9
 Observation/valuePeriod	9
 Observation/valueSampledData	9
-Observation/valueString	none
+Observation/valueString	9
 Observation/valueTime	9

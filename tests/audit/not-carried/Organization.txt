@@ -1,5 +1,5 @@
-Organization/active	none
+Organization/active	9
 Organization/name	none
-Organization/partOf	none
-Organization/telecom	none
-Organization/type	none
+Organization/partOf	9
+Organization/telecom	9
+Organization/type	9
