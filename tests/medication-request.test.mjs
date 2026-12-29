@@ -44,6 +44,9 @@ function referringTo(reference) {
 function firstDosageAlone(document) {
   return change(document, "dosageInstruction[1]", undefined);
 }
+function dosagesOf(made) {
+  return made.version["cascade:structuredDosage"].map((name) => made.node(name));
+}
 function onlyDosage(made) {
   assert.equal(made.version["cascade:structuredDosage"].length, 1);
   return made.node(made.version["cascade:structuredDosage"]);
@@ -254,12 +257,21 @@ test("MedicationRequest/dosageInstruction that differ in any one value carried a
   }
 });
 
-test("MedicationRequest/dosageInstruction that differ only in a later dosage's text are merged, and both are reported", () => {
-  const later = change(textless([MORNING, MORNING]), "dosageInstruction[1].text", "As directed");
+test("MedicationRequest/dosageInstruction that differ only in text are two nodes, each with its own dosageText", () => {
+  const later = change(textless([MORNING, { ...MORNING }]), "dosageInstruction[1].text", "As directed");
   const made = convert(later, { facts });
+  assert.equal(made.version["cascade:structuredDosage"].length, 2);
+  assert.deepEqual(dosagesOf(made).map((dosage) => dosage["cascade:dosageText"]).sort(), [["As directed"], undefined]);
+  assert.equal(Object.values(made.notes).some((note) => "fhirr4:dosagesIdentical" in note), false);
+});
+
+test("MedicationRequest/dosageInstruction of the same dosage twice, text and all, is one node, and the merge is reported", () => {
+  const same = { ...MORNING, text: "Take 1 tablet daily." };
+  const made = convert(change(source, "dosageInstruction", [same, { ...same }]), { facts });
   assert.equal(made.version["cascade:structuredDosage"].length, 1);
   assert.deepEqual(made.notes["/dosageInstruction/1"], { "fhirr4:dosagesIdentical": undefined });
-  assert.deepEqual(made.notes["/dosageInstruction/1/text"], { "fhirr4:medicationDosageRepeated": "As directed" });
+  assert.deepEqual(onlyDosage(made)["cascade:dosageText"], ["Take 1 tablet daily."]);
+  assert.deepEqual(made.version["cascade:dosageInstructionText"], ["Take 1 tablet daily."]);
 });
 
 test("MedicationRequest/dispenseRequest/validityPeriod/start is dispenseRequestValidityPeriodStart", () => {
@@ -497,26 +509,27 @@ test("MedicationRequest/medicationCodeableConcept/coding/userSelected on an NDC 
   assert.deepEqual(coded.notes[`${CODINGS}/0/userSelected`], { [USER_SELECTED_NOT_CARRIED]: "true" });
 });
 
-test("Dosage/text after the first is reported, not carried", () => {
-  const note = notes["/dosageInstruction/1/text"];
-  assert.deepEqual(note, { "fhirr4:medicationDosageRepeated": "Take 2 tablets when pain is severe." });
+test("Dosage/text of every dosage is its dosageText; the first's is also the version's dosageInstructionText", () => {
+  const [first, second] = dosagesOf(convert(source, { facts }));
+  const texts = source.dosageInstruction.map((dosage) => dosage.text);
+  assert.deepEqual([first["cascade:dosageText"], second["cascade:dosageText"]].sort(), texts.map((text) => [text]).sort());
+  assert.deepEqual(version["cascade:dosageInstructionText"], [texts[0]]);
+  assert.equal(Object.keys(notes).some((at) => at.endsWith("/text")), false);
 });
 
-test("Dosage/doseAndRate/doseQuantity after the first is reported, not carried", () => {
+test("Dosage/doseAndRate after the one carried is reported, not carried", () => {
   const doses = [source.dosageInstruction[0].doseAndRate[0], { doseQuantity: { value: 3, unit: "tablet" } }];
   const later = convert(change(source, `${DOSAGE}.doseAndRate`, doses), { facts });
-  const note = later.notes["/dosageInstruction/0/doseAndRate/1/doseQuantity"];
-  assert.deepEqual(note, { "fhirr4:doseQuantityNotCarried": "3" });
+  assert.deepEqual(later.notes["/dosageInstruction/0/doseAndRate/1"], { "fhirr4:doseAndRateNotCarried": undefined });
+  assert.equal(later.notes["/dosageInstruction/0/doseAndRate/1/doseQuantity"], undefined);
 });
 
-test("A dose quantity after the first holding only a system or only a comparator is reported, not carried", () => {
-  const doses = [source.dosageInstruction[0].doseAndRate[0], { doseQuantity: { system: UCUM } }, { doseQuantity: { comparator: "<" } }];
-  const later = convert(firstDosageAlone(change(source, `${DOSAGE}.doseAndRate`, doses)), { facts });
-  assert.deepEqual(later.notes["/dosageInstruction/0/doseAndRate/1/doseQuantity"], { "fhirr4:doseQuantityNotCarried": UCUM });
-  assert.deepEqual(later.notes["/dosageInstruction/0/doseAndRate/2/doseQuantity"], { "fhirr4:doseQuantityNotCarried": "<" });
-  const dosage = onlyDosage(later);
-  assert.equal(dosage["cascade:dosageDoseQuantity"].length, 1);
-  assert.deepEqual(later.node(dosage["cascade:dosageDoseQuantity"])["cascade:decimalValue"], ["1^^xsd:decimal"]);
+test("A dose quantity holding only a system or only a comparator is reported, not carried", () => {
+  for (const [held, quantity] of [[UCUM, { system: UCUM }], ["<", { comparator: "<" }]]) {
+    const made = convert(firstDosageAlone(change(source, `${DOSAGE}.doseAndRate`, [{ doseQuantity: quantity }])), { facts });
+    assert.deepEqual(made.notes["/dosageInstruction/0/doseAndRate/0/doseQuantity"], { "fhirr4:doseQuantityNotCarried": held });
+    assert.equal(onlyDosage(made)["cascade:dosageDoseQuantity"], undefined);
+  }
 });
 
 test("Dosage/doseAndRate/doseQuantity with a comparator is reported at the dose quantity, holding it", () => {
@@ -740,4 +753,294 @@ test("MedicationRequest contained in another resource is read at its place in it
   assert.deepEqual(contained.version["cascade:drugName"], ["Atorvastatin 10 mg tablet"]);
   assert.deepEqual(contained.version["cascade:numberOfRepeatsAllowed"], ["5^^xsd:integer"]);
   assert.deepEqual(contained.record["cascade:sourceRecordId"], ["contained-request"]);
+});
+
+// What a dosage says beyond its text, dose and first timing: each member of FHIR's Dosage that tells two dosages apart.
+// `alone` is a request with the one dosage MORNING and `members` laid over it; `quantity` is a dosage's quantity node.
+const alone = (members) => convert(change(source, "dosageInstruction", [{ ...MORNING, ...members }]), { facts });
+const quantity = (made, node, term) => made.node(node[term]);
+const TABLET = (value) => ({ value, unit: "tablet" });
+const DOSE_NOT_CARRIED = "fhirr4:doseQuantityNotCarried";
+const VALUE_NOT_CARRIED = "fhirr4:dosageRepeatValueNotCarried";
+const NUMBER_NOT_CARRIED = "fhirr4:medicationNumberNotCarried";
+const GTS = "http://terminology.hl7.org/CodeSystem/v3-GTSAbbreviation";
+const DOSE_RATE_TYPE = "http://terminology.hl7.org/CodeSystem/dose-rate-type";
+const typed = (code) => ({ coding: [{ system: DOSE_RATE_TYPE, code }] });
+
+test("Dosage/asNeededBoolean: 1 tablet daily and 1 tablet daily as needed are two dosages", () => {
+  const made = convert(textless([MORNING, { ...MORNING, asNeededBoolean: true }]), { facts });
+  assert.equal(made.version["cascade:structuredDosage"].length, 2);
+  assert.deepEqual(dosagesOf(made).map((dosage) => dosage["cascade:dosageAsNeeded"]).sort(), [["true^^xsd:boolean"], undefined]);
+  assert.equal(Object.values(made.notes).some((note) => "fhirr4:dosagesIdentical" in note), false);
+});
+
+test("Dosage/asNeededBoolean of false is carried as false, the dosage's own statement that it is not as needed", () => {
+  assert.deepEqual(onlyDosage(alone({ asNeededBoolean: false }))["cascade:dosageAsNeeded"], ["false^^xsd:boolean"]);
+});
+
+test("Dosage/asNeededCodeableConcept is a reason, a SNOMED CT code IRI, a code in another system or its text, and no dosageAsNeeded", () => {
+  const concept = {
+    coding: [{ system: SNOMED, code: "22253000" }, { system: "http://example.org/reasons", code: "PAIN" }],
+    text: "For pain",
+  };
+  const made = alone({ asNeededCodeableConcept: concept });
+  const dosage = onlyDosage(made);
+  assert.deepEqual(dosage["cascade:dosageAsNeededReasonCode"], ["http://snomed.info/id/22253000"]);
+  assert.deepEqual(dosage["cascade:dosageAsNeededReasonCodeInOtherSystem"], ["PAIN^^http://example.org/reasons"]);
+  assert.deepEqual(dosage["cascade:dosageAsNeededReasonText"], ["For pain"]);
+  assert.equal(dosage["cascade:dosageAsNeeded"], undefined);
+});
+
+test("Dosage/asNeededCodeableConcept whose coding is not carried is still as needed: dosageAsNeeded is true, and the coding is reported", () => {
+  const made = alone({ asNeededCodeableConcept: { coding: [{ code: "PAIN" }] } });
+  assert.deepEqual(onlyDosage(made)["cascade:dosageAsNeeded"], ["true^^xsd:boolean"]);
+  assert.deepEqual(made.notes["/dosageInstruction/0/asNeededCodeableConcept/coding/0/code"], { "fhirr4:codingNotCarried": "PAIN" });
+});
+
+test("Dosage/asNeededBoolean beside an asNeededCodeableConcept is reported, and never written beside the reason", () => {
+  const made = alone({ asNeededBoolean: false, asNeededCodeableConcept: { text: "For pain" } });
+  const dosage = onlyDosage(made);
+  assert.deepEqual(dosage["cascade:dosageAsNeededReasonText"], ["For pain"]);
+  assert.equal(dosage["cascade:dosageAsNeeded"], undefined);
+  assert.deepEqual(made.notes["/dosageInstruction/0/asNeededBoolean"], { "fhirr4:dosageAsNeededBooleanBesideReason": "false" });
+});
+
+test("Dosage/doseAndRate/doseRange: 1 to 2 tablets and 1 tablet are two dosages; each bound is a quantity node", () => {
+  const range = { doseAndRate: [{ doseRange: { low: TABLET(1), high: TABLET(2) } }] };
+  const made = convert(textless([{ ...MORNING, ...range }, MORNING]), { facts });
+  assert.equal(made.version["cascade:structuredDosage"].length, 2);
+  const ranged = dosagesOf(made).find((dosage) => dosage["cascade:dosageDoseRangeLow"]);
+  assert.deepEqual(quantity(made, ranged, "cascade:dosageDoseRangeLow")["cascade:decimalValue"], ["1^^xsd:decimal"]);
+  assert.deepEqual(quantity(made, ranged, "cascade:dosageDoseRangeHigh")["cascade:decimalValue"], ["2^^xsd:decimal"]);
+  assert.equal(ranged["cascade:dosageDoseQuantity"], undefined);
+  assert.equal(quantity(made, ranged, "cascade:dosageDoseRangeLow")["rdf:type"], undefined);
+});
+
+test("Dosage/doseAndRate/doseRange with one bound carries that bound; a comparator or no number is reported at the bound", () => {
+  const high = alone({ doseAndRate: [{ doseRange: { high: TABLET(2) } }] });
+  assert.equal(onlyDosage(high)["cascade:dosageDoseRangeLow"], undefined);
+  assert.equal(onlyDosage(high)["cascade:dosageDoseRangeHigh"].length, 1);
+  const bad = alone({ doseAndRate: [{ doseRange: { low: { value: 1, comparator: ">" }, high: { unit: "tablet" } } }] });
+  assert.equal(onlyDosage(bad)["cascade:dosageDoseRangeLow"], undefined);
+  assert.equal(onlyDosage(bad)["cascade:dosageDoseRangeHigh"], undefined);
+  assert.deepEqual(bad.notes["/dosageInstruction/0/doseAndRate/0/doseRange/low"], { [DOSE_NOT_CARRIED]: ">" });
+  assert.deepEqual(bad.notes["/dosageInstruction/0/doseAndRate/0/doseRange/high"], { [DOSE_NOT_CARRIED]: "tablet" });
+});
+
+test("Dosage/doseAndRate/doseRange beside a doseQuantity is reported, never written beside it", () => {
+  const made = alone({ doseAndRate: [{ doseQuantity: TABLET(1), doseRange: { low: TABLET(1), high: TABLET(2) } }] });
+  const dosage = onlyDosage(made);
+  assert.equal(dosage["cascade:dosageDoseQuantity"].length, 1);
+  assert.equal(dosage["cascade:dosageDoseRangeLow"], undefined);
+  assert.deepEqual(made.notes["/dosageInstruction/0/doseAndRate/0/doseRange"], { [DOSE_NOT_CARRIED]: "1" });
+});
+
+test("Dosage/sequence is dosageSequence: a taper's two dosages are told apart by it", () => {
+  const step = (sequence) => ({ ...MORNING, sequence });
+  const made = convert(textless([step(1), step(2)]), { facts });
+  assert.equal(made.version["cascade:structuredDosage"].length, 2);
+  assert.deepEqual(dosagesOf(made).map((dosage) => dosage["cascade:dosageSequence"][0]).sort(), ["1^^xsd:integer", "2^^xsd:integer"]);
+  assert.deepEqual(onlyDosage(alone({ sequence: 0 }))["cascade:dosageSequence"], ["0^^xsd:integer"]);
+  assert.deepEqual(onlyDosage(alone({ sequence: -3 }))["cascade:dosageSequence"], ["-3^^xsd:integer"]);
+});
+
+test("Dosage/sequence that is no integer is reported, not carried", () => {
+  const made = alone({ sequence: 1.5 });
+  assert.equal(onlyDosage(made)["cascade:dosageSequence"], undefined);
+  assert.deepEqual(made.notes["/dosageInstruction/0/sequence"], { [NUMBER_NOT_CARRIED]: "1.5" });
+});
+
+test("Dosage/doseAndRate/rateQuantity is dosageRateQuantity, a node; a comparator is reported", () => {
+  const made = alone({ doseAndRate: [{ doseQuantity: TABLET(1), rateQuantity: { value: 100, unit: "mL/h", system: UCUM, code: "mL/h" } }] });
+  const rate = quantity(made, onlyDosage(made), "cascade:dosageRateQuantity");
+  assert.deepEqual([rate["cascade:decimalValue"], rate["cascade:ucumUnit"], rate["cascade:unitText"]], [["100^^xsd:decimal"], ["mL/h"], ["mL/h"]]);
+  const bounded = alone({ doseAndRate: [{ rateQuantity: { value: 100, comparator: "<" } }] });
+  assert.equal(onlyDosage(bounded)["cascade:dosageRateQuantity"], undefined);
+  assert.deepEqual(bounded.notes["/dosageInstruction/0/doseAndRate/0/rateQuantity"], { [DOSE_NOT_CARRIED]: "<" });
+});
+
+test("Dosage/doseAndRate/rateRatio is a numerator and a denominator node, each with its comparator where it has one", () => {
+  const ratio = { numerator: { value: 500, unit: "mL", comparator: "<=" }, denominator: { value: 2, unit: "h" } };
+  const made = alone({ doseAndRate: [{ rateRatio: ratio }] });
+  const dosage = onlyDosage(made);
+  assert.deepEqual(quantity(made, dosage, "cascade:dosageRateRatioNumerator")["cascade:decimalValue"], ["500^^xsd:decimal"]);
+  assert.deepEqual(quantity(made, dosage, "cascade:dosageRateRatioNumerator")["cascade:quantityComparator"], ["<="]);
+  assert.deepEqual(quantity(made, dosage, "cascade:dosageRateRatioDenominator")["cascade:unitText"], ["h"]);
+});
+
+test("Dosage/doseAndRate/rateRatio with one part carried is carried in neither, and each part is reported", () => {
+  const made = alone({ doseAndRate: [{ rateRatio: { numerator: TABLET(1), denominator: { unit: "d" } } }] });
+  const dosage = onlyDosage(made);
+  assert.equal(dosage["cascade:dosageRateRatioNumerator"], undefined);
+  assert.equal(dosage["cascade:dosageRateRatioDenominator"], undefined);
+  assert.deepEqual(made.notes["/dosageInstruction/0/doseAndRate/0/rateRatio/numerator"], { [DOSE_NOT_CARRIED]: "1" });
+  assert.deepEqual(made.notes["/dosageInstruction/0/doseAndRate/0/rateRatio/denominator"], { [DOSE_NOT_CARRIED]: "d" });
+});
+
+test("Dosage/doseAndRate/rateRatio beside a rateQuantity is reported, never written beside it", () => {
+  const made = alone({ doseAndRate: [{ rateQuantity: TABLET(1), rateRatio: { numerator: TABLET(1), denominator: { value: 1, unit: "d" } } }] });
+  const dosage = onlyDosage(made);
+  assert.equal(dosage["cascade:dosageRateQuantity"].length, 1);
+  assert.equal(dosage["cascade:dosageRateRatioNumerator"], undefined);
+  assert.equal(made.notes["/dosageInstruction/0/doseAndRate/0/rateRatio"]?.[DOSE_NOT_CARRIED], "1");
+});
+
+test("Dosage/maxDosePerPeriod is a numerator and a denominator; maxDosePerAdministration a quantity with no comparator", () => {
+  const made = alone({
+    maxDosePerPeriod: { numerator: TABLET(8), denominator: { value: 1, unit: "day", system: UCUM, code: "d" } },
+    maxDosePerAdministration: TABLET(2),
+  });
+  const dosage = onlyDosage(made);
+  assert.deepEqual(quantity(made, dosage, "cascade:dosageMaxDosePerPeriodNumerator")["cascade:decimalValue"], ["8^^xsd:decimal"]);
+  assert.deepEqual(quantity(made, dosage, "cascade:dosageMaxDosePerPeriodDenominator")["cascade:ucumUnit"], ["d"]);
+  assert.deepEqual(quantity(made, dosage, "cascade:dosageMaxDosePerAdministration")["cascade:decimalValue"], ["2^^xsd:decimal"]);
+  const bounded = alone({ maxDosePerAdministration: { value: 2, comparator: "<" } });
+  assert.equal(onlyDosage(bounded)["cascade:dosageMaxDosePerAdministration"], undefined);
+  assert.deepEqual(bounded.notes["/dosageInstruction/0/maxDosePerAdministration"], { [DOSE_NOT_CARRIED]: "<" });
+});
+
+test("Dosage/maxDosePerPeriod with a part that is no number is carried in neither part, and each is reported", () => {
+  const made = alone({ maxDosePerPeriod: { numerator: TABLET(8), denominator: { value: "many", unit: "day" } } });
+  assert.equal(onlyDosage(made)["cascade:dosageMaxDosePerPeriodNumerator"], undefined);
+  assert.deepEqual(made.notes["/dosageInstruction/0/maxDosePerPeriod/numerator"], { [DOSE_NOT_CARRIED]: "8" });
+  assert.deepEqual(made.notes["/dosageInstruction/0/maxDosePerPeriod/denominator"], { [DOSE_NOT_CARRIED]: "many" });
+});
+
+test("Dosage/doseAndRate/type: the ordered one is carried, as is the one with no type; each other is reported", () => {
+  const calculated = { type: typed("calculated"), doseQuantity: TABLET(9) };
+  const ordered = { type: typed("ordered"), doseQuantity: TABLET(1) };
+  const made = alone({ doseAndRate: [calculated, ordered, { doseQuantity: TABLET(2) }] });
+  const dose = quantity(made, onlyDosage(made), "cascade:dosageDoseQuantity");
+  assert.deepEqual(dose["cascade:decimalValue"], ["1^^xsd:decimal"]);
+  assert.deepEqual(made.notes["/dosageInstruction/0/doseAndRate/0"], { "fhirr4:doseAndRateNotCarried": "calculated" });
+  assert.deepEqual(made.notes["/dosageInstruction/0/doseAndRate/2"], { "fhirr4:doseAndRateNotCarried": undefined });
+  assert.equal(made.notes["/dosageInstruction/0/doseAndRate/1"], undefined);
+  const only = alone({ doseAndRate: [calculated] });
+  assert.equal(onlyDosage(only)["cascade:dosageDoseQuantity"], undefined);
+  assert.deepEqual(only.notes["/dosageInstruction/0/doseAndRate/0"], { "fhirr4:doseAndRateNotCarried": "calculated" });
+});
+
+test("Dosage/timing/code decides the property: SNOMED CT is dosageTimingCode, any other system InOtherSystem", () => {
+  const codings = [{ system: GTS, code: "BID" }, { system: SNOMED, code: "225760004" }];
+  const dosage = onlyDosage(alone({ timing: { code: { coding: codings } } }));
+  assert.deepEqual(dosage["cascade:dosageTimingCode"], ["http://snomed.info/id/225760004"]);
+  assert.deepEqual(dosage["cascade:dosageTimingCodeInOtherSystem"], [`BID^^${GTS}`]);
+  assert.equal(dosage["cascade:dosageRepeatFrequency"], undefined);
+});
+
+test("Dosage/timing/code with BID and with TID are two dosages", () => {
+  const timed = (code) => ({ timing: { code: { coding: [{ system: GTS, code }] } } });
+  const made = convert(textless([timed("BID"), timed("TID")].map((members) => ({ ...MORNING, ...members }))), { facts });
+  assert.equal(made.version["cascade:structuredDosage"].length, 2);
+});
+
+test("Dosage/timing/repeat/frequencyMax and periodMax are dosageRepeatFrequencyMax and dosageRepeatPeriodMax", () => {
+  const repeat = { frequency: 1, frequencyMax: 2, period: 4, periodMax: 6, periodUnit: "h" };
+  const dosage = onlyDosage(alone({ timing: { repeat } }));
+  assert.deepEqual(dosage["cascade:dosageRepeatFrequencyMax"], ["2^^xsd:integer"]);
+  assert.deepEqual(dosage["cascade:dosageRepeatPeriodMax"], ["6^^xsd:decimal"]);
+});
+
+test("Dosage/timing/repeat/periodMax with no period carried is reported, and a frequencyMax of 0 too", () => {
+  const made = alone({ timing: { repeat: { periodMax: 6, frequencyMax: 0, periodUnit: "h" } } });
+  const dosage = onlyDosage(made);
+  assert.equal(dosage["cascade:dosageRepeatPeriodMax"], undefined);
+  assert.equal(dosage["cascade:dosageRepeatFrequencyMax"], undefined);
+  assert.deepEqual(made.notes["/dosageInstruction/0/timing/repeat/periodMax"], { [NUMBER_NOT_CARRIED]: "6" });
+  assert.deepEqual(made.notes["/dosageInstruction/0/timing/repeat/frequencyMax"], { [NUMBER_NOT_CARRIED]: "0" });
+});
+
+test("Dosage/timing/repeat/when, dayOfWeek and count are dosageWhen, dosageDayOfWeek and dosageCount", () => {
+  const repeat = { when: ["MORN", "PCM"], dayOfWeek: ["mon", "fri"], count: 30 };
+  const dosage = onlyDosage(alone({ timing: { repeat } }));
+  assert.deepEqual(dosage["cascade:dosageWhen"], ["MORN", "PCM"]);
+  assert.deepEqual(dosage["cascade:dosageDayOfWeek"], ["fri", "mon"]);
+  assert.deepEqual(dosage["cascade:dosageCount"], ["30^^xsd:integer"]);
+});
+
+test("Dosage/timing/repeat/when or dayOfWeek outside FHIR's codes, and a count of 0, are reported", () => {
+  const made = alone({ timing: { repeat: { when: ["MORN", "BREAKFAST"], dayOfWeek: ["monday"], count: 0 } } });
+  const dosage = onlyDosage(made);
+  assert.deepEqual(dosage["cascade:dosageWhen"], ["MORN"]);
+  assert.equal(dosage["cascade:dosageDayOfWeek"], undefined);
+  assert.equal(dosage["cascade:dosageCount"], undefined);
+  assert.deepEqual(made.notes["/dosageInstruction/0/timing/repeat/when/1"], { [VALUE_NOT_CARRIED]: "BREAKFAST" });
+  assert.deepEqual(made.notes["/dosageInstruction/0/timing/repeat/dayOfWeek/0"], { [VALUE_NOT_CARRIED]: "monday" });
+  assert.deepEqual(made.notes["/dosageInstruction/0/timing/repeat/count"], { [NUMBER_NOT_CARRIED]: "0" });
+});
+
+test("Dosage/timing/repeat/timeOfDay is dosageTimeOfDay, an xsd:time; one with a zone, a leap second or in no FHIR time form is reported", () => {
+  const dosage = onlyDosage(alone({ timing: { repeat: { timeOfDay: ["08:00:00", "20:30:15.5"] } } }));
+  assert.deepEqual(dosage["cascade:dosageTimeOfDay"], ["08:00:00^^xsd:time", "20:30:15.5^^xsd:time"]);
+  const made = alone({ timing: { repeat: { timeOfDay: ["08:00:00Z", "23:59:60", "8:00"] } } });
+  assert.equal(onlyDosage(made)["cascade:dosageTimeOfDay"], undefined);
+  for (const [place, held] of [[0, "08:00:00Z"], [1, "23:59:60"], [2, "8:00"]]) {
+    assert.deepEqual(made.notes[`/dosageInstruction/0/timing/repeat/timeOfDay/${place}`], { "fhirr4:dateNotCarried": held });
+  }
+});
+
+test("Dosage/timing/repeat/timeOfDay beside a when is reported, never written beside it (FHIR's tim-10)", () => {
+  const made = alone({ timing: { repeat: { when: ["MORN"], timeOfDay: ["08:00:00"] } } });
+  assert.equal(onlyDosage(made)["cascade:dosageTimeOfDay"], undefined);
+  assert.deepEqual(made.notes["/dosageInstruction/0/timing/repeat/timeOfDay/0"], { [VALUE_NOT_CARRIED]: "08:00:00" });
+});
+
+test("Dosage/timing/repeat/duration and durationUnit are dosageDuration and dosageDurationUnit, both or neither", () => {
+  const dosage = onlyDosage(alone({ timing: { repeat: { duration: 0.5, durationUnit: "h" } } }));
+  assert.deepEqual([dosage["cascade:dosageDuration"], dosage["cascade:dosageDurationUnit"]], [["0.5^^xsd:decimal"], ["h"]]);
+  const unitless = alone({ timing: { repeat: { duration: 1 } } });
+  assert.equal(onlyDosage(unitless)["cascade:dosageDuration"], undefined);
+  assert.deepEqual(unitless.notes["/dosageInstruction/0/timing/repeat/duration"], { [NUMBER_NOT_CARRIED]: "1" });
+  const odd = alone({ timing: { repeat: { duration: 1, durationUnit: "fortnight" } } });
+  assert.equal(onlyDosage(odd)["cascade:dosageDuration"], undefined);
+  assert.deepEqual(odd.notes["/dosageInstruction/0/timing/repeat/durationUnit"], { "fhirr4:dosageRepeatPeriodUnitNotCarried": "fortnight" });
+  const negative = alone({ timing: { repeat: { duration: -1, durationUnit: "h" } } });
+  assert.equal(onlyDosage(negative)["cascade:dosageDurationUnit"], undefined);
+  assert.deepEqual(negative.notes["/dosageInstruction/0/timing/repeat/duration"], { [NUMBER_NOT_CARRIED]: "-1" });
+});
+
+test("Dosage members with no Cascade term are not carried, and the ledger of what is not carried names each", () => {
+  const dosage = {
+    timing: {
+      event: ["2026-11-20T21:00:00Z"],
+      repeat: { countMax: 3, durationMax: 2, offset: 15, boundsDuration: { value: 1, unit: "d" }, frequency: 1 },
+      code: { text: "twice a day" },
+    },
+    site: { text: "arm" },
+    method: { text: "inject" },
+    maxDosePerLifetime: TABLET(100),
+    doseAndRate: [{ type: typed("ordered"), rateRange: { low: TABLET(1) } }],
+  };
+  const document = change(source, "dosageInstruction", [dosage]);
+  const left = Object.keys(notCarried(document, { facts })).filter((place) => place.includes("dosageInstruction"));
+  const named = (...names) => names.map((name) => `MedicationRequest/dosageInstruction/${name}`);
+  assert.deepEqual(
+    left.sort(),
+    named(
+      "doseAndRate/rateRange", "doseAndRate/type", "maxDosePerLifetime",
+      "method", "site", "timing/code/text", "timing/event", "timing/repeat/boundsDuration", "timing/repeat/countMax",
+      "timing/repeat/durationMax", "timing/repeat/offset",
+    ).sort(),
+  );
+});
+
+test("Dosage/asNeededBoolean that is no boolean is reported, not dropped", () => {
+  const made = alone({ asNeededBoolean: "true" });
+  assert.equal(onlyDosage(made)["cascade:dosageAsNeeded"], undefined);
+  assert.deepEqual(made.notes["/dosageInstruction/0/asNeededBoolean"], { "fhirr4:dosageAsNeededBooleanBesideReason": "true" });
+});
+
+test("Dosage/timing/repeat/period and periodMax that are negative are reported, never written (FHIR's tim-5)", () => {
+  const made = alone({ timing: { repeat: { period: -1, periodMax: -2, periodUnit: "d" } } });
+  assert.equal(onlyDosage(made)["cascade:dosageRepeatPeriod"], undefined);
+  assert.equal(onlyDosage(made)["cascade:dosageRepeatPeriodMax"], undefined);
+  assert.deepEqual(made.notes["/dosageInstruction/0/timing/repeat/period"], { [NUMBER_NOT_CARRIED]: "-1" });
+  assert.deepEqual(made.notes["/dosageInstruction/0/timing/repeat/periodMax"], { [NUMBER_NOT_CARRIED]: "-2" });
+});
+
+test("Dosage/doseAndRate: the first ordered one is carried before an earlier one with no type", () => {
+  const made = alone({ doseAndRate: [{ doseQuantity: TABLET(2) }, { type: typed("ordered"), doseQuantity: TABLET(1) }] });
+  const dose = quantity(made, onlyDosage(made), "cascade:dosageDoseQuantity");
+  assert.deepEqual(dose["cascade:decimalValue"], ["1^^xsd:decimal"]);
+  assert.deepEqual(made.notes["/dosageInstruction/0/doseAndRate/0"], { "fhirr4:doseAndRateNotCarried": undefined });
 });
