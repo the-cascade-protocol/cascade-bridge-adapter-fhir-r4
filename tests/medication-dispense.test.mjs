@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert } from "./small-tests.mjs";
+import { change, convert, notCarried } from "./small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./medication-dispense.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
@@ -465,4 +465,155 @@ test("MedicationDispense contained in another resource reports a prescription of
   const unnamed = convert(change(holder, "contained[0].authorizingPrescription[0].reference", ELSEWHERE), { facts });
   const note = unnamed.notes["/contained/0/authorizingPrescription/0/reference"];
   assert.deepEqual(note, { "fhirr4:authorizingPrescriptionNotNamed": ELSEWHERE });
+});
+
+// Why a dispense was not performed, what kind of dispensing event it was, and who performed it.
+const ABSENT_REASON = "http://terminology.hl7.org/CodeSystem/data-absent-reason";
+const ACT_CODE = "http://terminology.hl7.org/CodeSystem/v3-ActCode";
+const SNOMED = "http://snomed.info/sct";
+const OTHER_SYSTEM = "http://example.org/reasons";
+const PERFORMER_FUNCTION = "http://terminology.hl7.org/CodeSystem/medicationdispense-performer-function";
+const CODING_NOT_CARRIED = "fhirr4:codingNotCarried";
+const ABSENT_REASON_NOT_CARRIED = "fhirr4:absentReasonNotCarried";
+const STATUS_REASON_REFERENCE_NOT_CARRIED = "fhirr4:statusReasonReferenceNotCarried";
+const PERFORMER_NOT_CARRIED = "fhirr4:performerCarriedOnlyAsOneOrganizationRecord";
+const FUNCTION_NOT_CARRIED = "fhirr4:dispensePerformerFunctionNotCarried";
+const notDone = (name, value) => convert(change(change(source, "status", "cancelled"), name, value), { facts });
+const typedAs = (type) => convert(change(source, "type", type), { facts });
+const performedBy = (...performers) => convert(change(source, "performer", performers), { facts });
+const actor = (reference, function_) => ({ ...(function_ && { function: function_ }), actor: { reference } });
+const pharmacy = convert({ resourceType: "Organization", id: "org-pharmacy-1" }, { facts });
+
+test("MedicationDispense/statusReasonCodeableConcept/text is statusReasonText, and its codings a statusReasonCode and a statusReasonCodeInOtherSystem", () => {
+  const stopped = notDone("statusReasonCodeableConcept", {
+    text: "Out of stock",
+    coding: [{ system: SNOMED, code: "182868002" }, { system: OTHER_SYSTEM, code: "outofstock" }],
+  });
+  assert.deepEqual(stopped.version["cascade:statusReasonText"], ["Out of stock"]);
+  assert.deepEqual(stopped.version["cascade:statusReasonCode"], ["http://snomed.info/id/182868002"]);
+  assert.deepEqual(stopped.version["cascade:statusReasonCodeInOtherSystem"], [`outofstock^^${OTHER_SYSTEM}`]);
+  for (const term of ["statusReasonText", "statusReasonCode", "statusReasonCodeInOtherSystem"]) assert.equal(version[`cascade:${term}`], undefined, term);
+});
+
+test("MedicationDispense/statusReasonCodeableConcept: a blank text, a blank code, a code with no system and an absence coding are carried as none, and reported", () => {
+  const made = notDone("statusReasonCodeableConcept", { text: " ", coding: [{ system: SNOMED, code: " " }, { code: "LA" }, { system: ABSENT_REASON, code: "unknown" }] });
+  for (const term of ["statusReasonText", "statusReasonCode", "statusReasonCodeInOtherSystem"]) assert.equal(made.version[`cascade:${term}`], undefined, term);
+  assert.deepEqual(made.notes["/statusReasonCodeableConcept/coding/0/code"], { [CODING_NOT_CARRIED]: " " });
+  assert.deepEqual(made.notes["/statusReasonCodeableConcept/coding/1/code"], { [CODING_NOT_CARRIED]: "LA" });
+  assert.deepEqual(made.notes["/statusReasonCodeableConcept/coding/2/code"], { [ABSENT_REASON_NOT_CARRIED]: "unknown" });
+});
+
+test("MedicationDispense/statusReasonCodeableConcept/extension: a data-absent-reason is reported by its URL beside the text, and by its place alone", () => {
+  const reason = { url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: "unknown" };
+  const beside = change(change(source, "status", "cancelled"), "statusReasonCodeableConcept", { text: "Out of stock", extension: [reason] });
+  assert.deepEqual(convert(beside, { facts }).version["cascade:statusReasonText"], ["Out of stock"]);
+  assert.deepEqual(notCarried(beside)[reason.url], { count: 1, first: "/statusReasonCodeableConcept/extension/0" });
+  const alone = change(change(source, "status", "cancelled"), "statusReasonCodeableConcept", { extension: [reason] });
+  assert.equal(convert(alone, { facts }).version["cascade:statusReasonText"], undefined);
+  assert.deepEqual(notCarried(alone)["MedicationDispense/statusReasonCodeableConcept"], { count: 1, first: "/statusReasonCodeableConcept" });
+});
+
+test("MedicationDispense/statusReasonReference is reported at its place, holding the reference, and nothing is written for it", () => {
+  const made = notDone("statusReasonReference", { reference: "DetectedIssue/di-1", display: "Interaction" });
+  for (const term of ["statusReasonText", "statusReasonCode", "statusReasonCodeInOtherSystem"]) assert.equal(made.version[`cascade:${term}`], undefined, term);
+  assert.deepEqual(made.notes["/statusReasonReference"], { [STATUS_REASON_REFERENCE_NOT_CARRIED]: "DetectedIssue/di-1" });
+});
+
+test("MedicationDispense/type/text is dispenseTypeText, and its codings are a dispenseTypeCode and a dispenseTypeCodeInOtherSystem", () => {
+  const partial = typedAs({ text: "Partial fill", coding: [{ system: ACT_CODE, code: "FFP", display: "First Fill - Part Fill" }, { system: SNOMED, code: "182868002" }] });
+  assert.deepEqual(partial.version["cascade:dispenseTypeText"], ["Partial fill"]);
+  assert.deepEqual(partial.version["cascade:dispenseTypeCodeInOtherSystem"], [`FFP^^${ACT_CODE}`]);
+  assert.deepEqual(partial.version["cascade:dispenseTypeCode"], ["http://snomed.info/id/182868002"]);
+  for (const term of ["dispenseTypeText", "dispenseTypeCode", "dispenseTypeCodeInOtherSystem"]) assert.equal(version[`cascade:${term}`], undefined, term);
+});
+
+test("MedicationDispense/type without text states no dispenseTypeText: a coding's display is not its words, a blank text is none", () => {
+  assert.equal(typedAs({ coding: [{ system: ACT_CODE, code: "FFP", display: "First Fill - Part Fill" }] }).version["cascade:dispenseTypeText"], undefined);
+  assert.equal(typedAs({ text: " " }).version["cascade:dispenseTypeText"], undefined);
+});
+
+test("MedicationDispense/type/coding: a blank code, a code with no system and an absence coding are reported, not carried", () => {
+  const made = typedAs({ coding: [{ system: ACT_CODE, code: " " }, { code: "FFP" }, { system: ABSENT_REASON, code: "unknown" }] });
+  for (const term of ["dispenseTypeCode", "dispenseTypeCodeInOtherSystem"]) assert.equal(made.version[`cascade:${term}`], undefined, term);
+  assert.deepEqual(made.notes["/type/coding/0/code"], { [CODING_NOT_CARRIED]: " " });
+  assert.deepEqual(made.notes["/type/coding/1/code"], { [CODING_NOT_CARRIED]: "FFP" });
+  assert.deepEqual(made.notes["/type/coding/2/code"], { [ABSENT_REASON_NOT_CARRIED]: "unknown" });
+});
+
+test("MedicationDispense/performer/actor that is an Organization is who the dispense is attributed to", () => {
+  const made = performedBy(actor("Organization/org-pharmacy-1"));
+  assert.deepEqual(made.version["prov:wasAttributedTo"], [pharmacy.record.id]);
+  assert.equal(made.notes["/performer/0/actor/reference"], undefined);
+  assert.equal(version["prov:wasAttributedTo"], undefined);
+});
+
+test("MedicationDispense/performer/actor that is a Practitioner, a PractitionerRole, a Patient, a Device or a RelatedPerson is reported, not carried", () => {
+  const references = ["Practitioner/p1", "PractitionerRole/pr1", "Patient/pat1", "Device/d1", "RelatedPerson/rp1"];
+  const made = performedBy(...references.map((reference) => actor(reference)));
+  assert.equal(made.version["prov:wasAttributedTo"], undefined);
+  references.forEach((reference, place) => assert.deepEqual(made.notes[`/performer/${place}/actor/reference`], { [PERFORMER_NOT_CARRIED]: reference }));
+});
+
+test("MedicationDispense/performer/actor that is no Organization leaves the Organization beside it attributing", () => {
+  const made = performedBy(actor("Practitioner/p1"), actor("Organization/org-pharmacy-1"));
+  assert.deepEqual(made.version["prov:wasAttributedTo"], [pharmacy.record.id]);
+  assert.deepEqual(made.notes["/performer/0/actor/reference"], { [PERFORMER_NOT_CARRIED]: "Practitioner/p1" });
+  assert.equal(made.notes["/performer/1/actor/reference"], undefined);
+});
+
+test("MedicationDispense/performer that name two Organizations attribute the dispense to none, and are each reported", () => {
+  const made = performedBy(actor("Organization/org-pharmacy-1"), actor("Organization/org-pharmacy-2"));
+  assert.equal(made.version["prov:wasAttributedTo"], undefined);
+  assert.deepEqual(made.notes["/performer/0/actor/reference"], { [PERFORMER_NOT_CARRIED]: "Organization/org-pharmacy-1" });
+  assert.deepEqual(made.notes["/performer/1/actor/reference"], { [PERFORMER_NOT_CARRIED]: "Organization/org-pharmacy-2" });
+});
+
+test("MedicationDispense/performer that name one Organization twice attribute the dispense to it, once", () => {
+  const made = performedBy(actor("Organization/org-pharmacy-1"), actor(`${SERVER}/Organization/org-pharmacy-1/_history/2`));
+  assert.deepEqual(made.version["prov:wasAttributedTo"], [pharmacy.record.id]);
+  assert.equal(made.notes["/performer/0/actor/reference"], undefined);
+  assert.equal(made.notes["/performer/1/actor/reference"], undefined);
+});
+
+test("MedicationDispense/performer/actor that is an Organization of another server, a contained one, or of no known server is reported, not carried", () => {
+  const elsewhere = "https://other.example/fhir/Organization/org-pharmacy-1";
+  const other = performedBy(actor(elsewhere));
+  assert.equal(other.version["prov:wasAttributedTo"], undefined);
+  assert.deepEqual(other.notes["/performer/0/actor/reference"], { [PERFORMER_NOT_CARRIED]: elsewhere });
+  const contained = convert(change(change(source, "contained", [{ resourceType: "Organization", id: "lab" }]), "performer", [actor("#lab")]), { facts });
+  assert.equal(contained.version["prov:wasAttributedTo"], undefined);
+  assert.deepEqual(contained.notes["/performer/0/actor/reference"], { [PERFORMER_NOT_CARRIED]: "#lab" });
+  const unknown = convert(change(source, "performer", [actor("Organization/org-pharmacy-1")]));
+  assert.equal(unknown.version["prov:wasAttributedTo"], undefined);
+  assert.deepEqual(unknown.notes["/performer/0/actor/reference"], { [PERFORMER_NOT_CARRIED]: "Organization/org-pharmacy-1" });
+});
+
+test("MedicationDispense/performer/actor with no reference is reported at the actor, holding what names it", () => {
+  const made = performedBy({ actor: { type: "Organization", display: "Meridian Pharmacy" } }, { actor: { display: "Someone" } });
+  assert.equal(made.version["prov:wasAttributedTo"], undefined);
+  assert.deepEqual(made.notes["/performer/0/actor"], { [PERFORMER_NOT_CARRIED]: "Organization" });
+  assert.deepEqual(made.notes["/performer/1/actor"], { [PERFORMER_NOT_CARRIED]: "Someone" });
+});
+
+test("MedicationDispense/performer/actor with only an identifier is reported at the actor, holding the identifier's value", () => {
+  const made = performedBy({ actor: { identifier: { system: "http://hl7.org/fhir/sid/us-npi", value: "1234567893" } } });
+  assert.equal(made.version["prov:wasAttributedTo"], undefined);
+  assert.deepEqual(made.notes["/performer/0/actor"], { [PERFORMER_NOT_CARRIED]: "1234567893" });
+});
+
+test("MedicationDispense/performer/function is reported at its place, holding its text else its first code, beside an Organization it does not stop attributing", () => {
+  const made = performedBy(
+    actor("Organization/org-pharmacy-1", { text: "Dispensing pharmacy", coding: [{ system: PERFORMER_FUNCTION, code: "packager" }] }),
+    actor("Practitioner/p1", { coding: [{ system: PERFORMER_FUNCTION, code: "checker" }] }),
+  );
+  assert.deepEqual(made.version["prov:wasAttributedTo"], [pharmacy.record.id]);
+  assert.deepEqual(made.notes["/performer/0/function"], { [FUNCTION_NOT_CARRIED]: "Dispensing pharmacy" });
+  assert.deepEqual(made.notes["/performer/1/function"], { [FUNCTION_NOT_CARRIED]: "checker" });
+});
+
+test("MedicationDispense/performer of a dispense is a performer, and what stands beside the actor's reference is not carried", () => {
+  const left = notCarried(change(source, "performer", [{ actor: { reference: "Organization/org-pharmacy-1", display: "Meridian Pharmacy" } }]), { facts });
+  assert.equal(left["MedicationDispense/performer"], undefined);
+  assert.equal(left["MedicationDispense/performer/actor/reference"], undefined);
+  assert.deepEqual(left["MedicationDispense/performer/actor/display"], { count: 1, first: "/performer/0/actor/display" });
 });

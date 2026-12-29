@@ -5,6 +5,9 @@ becomes: cascade:PrescribedOrReportedMedication
 rows:
   - { rule: medication, with: { kind: statement } }
   - { path: $.status, predicate: cascade:workflowStatus, rule: text }
+  - { path: "$.statusReason[*].text", predicate: cascade:statusReasonText, rule: said }
+  - { path: "$.statusReason[*].coding[*]", predicate: cascade:statusReasonCode, rule: coding,
+      with: { other: cascade:statusReasonCodeInOtherSystem, reasons: fhirr4:absentReasonNotCarried } }
   - { path: [$.effectiveDateTime, $.effectivePeriod.start], predicate: cascade:medicationUseStartDate, rule: date }
   - { path: $.effectivePeriod.start, rule: not-a-date, gap: fhirr4:dateNotCarried }
   - { path: $.effectivePeriod.end, predicate: cascade:medicationUseEndDate, rule: date }

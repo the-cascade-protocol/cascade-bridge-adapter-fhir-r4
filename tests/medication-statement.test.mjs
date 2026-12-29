@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert } from "./small-tests.mjs";
+import { change, convert, notCarried } from "./small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./medication-statement.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
@@ -321,4 +321,45 @@ test("A MedicationStatement with no id is named by what it holds, its note too",
   const unnamed = change(source, "id", undefined);
   assert.equal(convert(unnamed).record.id, convert(unnamed).record.id);
   assert.notEqual(convert(change(unnamed, "note[0].text", "Takes it at night")).record.id, convert(unnamed).record.id);
+});
+
+// A statement's statusReason (0..*, CodeableConcepts) is the reasons for its status: each one's text is a statusReasonText.
+const ABSENT_REASON = "http://terminology.hl7.org/CodeSystem/data-absent-reason";
+const OTHER_SYSTEM = "http://example.org/reasons";
+const stoppedFor = (...reasons) => convert(change(change(source, "status", "stopped"), "statusReason", reasons), { facts });
+
+test("MedicationStatement/statusReason/text is statusReasonText, one for each entry of the list", () => {
+  const stopped = stoppedFor({ text: "Changed to sertraline" }, { text: "Felt dizzy" });
+  assert.deepEqual(stopped.version["cascade:workflowStatus"], ["stopped"]);
+  assert.deepEqual(stopped.version["cascade:statusReasonText"], ["Changed to sertraline", "Felt dizzy"]);
+  assert.equal(version["cascade:statusReasonText"], undefined);
+});
+
+test("MedicationStatement/statusReason/coding of every entry is a statusReasonCode, or a statusReasonCodeInOtherSystem", () => {
+  const stopped = stoppedFor(
+    { text: "Changed to sertraline", coding: [{ system: SNOMED, code: "182868002" }, { system: OTHER_SYSTEM, code: "R1" }] },
+    { coding: [{ system: SNOMED, code: "182864000" }] },
+  );
+  assert.deepEqual(stopped.version["cascade:statusReasonCode"], ["http://snomed.info/id/182864000", "http://snomed.info/id/182868002"]);
+  assert.deepEqual(stopped.version["cascade:statusReasonCodeInOtherSystem"], [`R1^^${OTHER_SYSTEM}`]);
+  assert.deepEqual(stopped.version["cascade:statusReasonText"], ["Changed to sertraline"]);
+});
+
+test("MedicationStatement/statusReason of an entry with no text states none; a blank text is none", () => {
+  const stopped = stoppedFor({ coding: [{ system: SNOMED, code: "182868002", display: "Treatment stopped - alternative therapy undertaken" }] }, { text: " " });
+  assert.equal(stopped.version["cascade:statusReasonText"], undefined);
+});
+
+test("MedicationStatement/statusReason/coding: a blank code, a code with no system and an absence coding are reported at their entry, not carried", () => {
+  const made = stoppedFor({ text: "Felt dizzy" }, { coding: [{ system: SNOMED, code: " " }, { code: "LA" }, { system: ABSENT_REASON, code: "unknown" }] });
+  for (const term of ["statusReasonCode", "statusReasonCodeInOtherSystem"]) assert.equal(made.version[`cascade:${term}`], undefined, term);
+  assert.deepEqual(made.notes["/statusReason/1/coding/0/code"], { "fhirr4:codingNotCarried": " " });
+  assert.deepEqual(made.notes["/statusReason/1/coding/1/code"], { "fhirr4:codingNotCarried": "LA" });
+  assert.deepEqual(made.notes["/statusReason/1/coding/2/code"], { "fhirr4:absentReasonNotCarried": "unknown" });
+});
+
+test("MedicationStatement/statusReason of only a data-absent-reason extension is reported at the entry, not carried", () => {
+  const reason = { url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: "unknown" };
+  const left = notCarried(change(change(source, "status", "stopped"), "statusReason", [{ extension: [reason] }]), { facts });
+  assert.deepEqual(left["MedicationStatement/statusReason"], { count: 1, first: "/statusReason/0" });
 });

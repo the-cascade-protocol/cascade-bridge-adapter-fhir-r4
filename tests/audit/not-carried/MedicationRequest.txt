@@ -15,5 +15,4 @@ MedicationRequest/priority	9
 MedicationRequest/reasonCode	9
 MedicationRequest/recorder	6
 MedicationRequest/requester	6
-MedicationRequest/statusReason	7
 MedicationRequest/substitution	9

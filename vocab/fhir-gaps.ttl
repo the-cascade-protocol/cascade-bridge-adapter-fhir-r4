@@ -281,7 +281,7 @@ fhirr4:interpretationVariantLink a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:performerCarriedOnlyAsOneOrganizationRecord a skos:Concept ;
-  skos:prefLabel "A performer or an author is carried only as the one organization record it names: a diagnostic implication's, an Organization of its document, and a lab result's or a report's performer and a note's author from a server, an Organization of that server by type and id; one whose performers or authors name no organization record, or more than one, is attributed to none, and any other, a variant's among them, is not carried."@en ;
+  skos:prefLabel "A performer or an author is carried only as the one organization record it names: a diagnostic implication's, an Organization of its document, and a lab result's or a report's performer, a dispense's performer actor and a note's author from a server, an Organization of that server by type and id; one whose performers or authors name no organization record, or more than one, is attributed to none, and any other (a dispense's Practitioner, PractitionerRole, Patient, Device or RelatedPerson actor, which wait for part 6, or an actor with no reference), a variant's among them, is not carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
@@ -307,7 +307,7 @@ fhirr4:variantTimeNotCarried a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:absentReasonNotCarried a skos:Concept ;
-  skos:prefLabel "A value FHIR says is absent gives a reason in a code system other than FHIR's data absent reasons and v3 NullFlavor, or a code its system does not define, and that reason is not carried; the absence is, where another reason is given. A reason given beside a value the source states is not carried either, the value being. A variant's data absent reason is not carried at all, a variant stating a value and no absence, nor is a coding of a prescription's or a procedure's reason in either system, which gives no reason, nor is one of a dosage's route, timing code, as-needed reason, site, method, additional instruction or dose and rate type, which states no such thing."@en ;
+  skos:prefLabel "A value FHIR says is absent gives a reason in a code system other than FHIR's data absent reasons and v3 NullFlavor, or a code its system does not define, and that reason is not carried; the absence is, where another reason is given. A reason given beside a value the source states is not carried either, the value being. A variant's data absent reason is not carried at all, a variant stating a value and no absence, nor is a coding of a prescription's or a procedure's reason, of a status reason or of a dispense's type in either system, which gives no reason or no type, nor is one of a dosage's route, timing code, as-needed reason, site, method, additional instruction or dose and rate type, which states no such thing."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -475,5 +475,15 @@ fhirr4:noteCategoryContextAndCustodianNotCarried a skos:Concept ;
 
 fhirr4:observationComponentDataNotCarried a skos:Concept ;
   skos:prefLabel "An Observation's component carries a coding whose code or display no Cascade predicate carries."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:noPredicate .
+
+fhirr4:statusReasonReferenceNotCarried a skos:Concept ;
+  skos:prefLabel "A MedicationDispense's statusReasonReference, a DetectedIssue that says why the dispense was not performed, is not carried: it is no code and no text, and the vocabulary has no term for it."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:noPredicate .
+
+fhirr4:dispensePerformerFunctionNotCarried a skos:Concept ;
+  skos:prefLabel "A MedicationDispense performer's function, which distinguishes the type of performer in the dispense, is not carried: the vocabulary states no function of a dispense's performer."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:noPredicate .

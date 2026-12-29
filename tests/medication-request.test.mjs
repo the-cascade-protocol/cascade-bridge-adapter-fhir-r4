@@ -1354,3 +1354,44 @@ test("Dosage/timing/repeat/period and periodMax that are negative are reported, 
   assert.deepEqual(made.notes["/dosageInstruction/0/timing/repeat/period"], { [NUMBER_NOT_CARRIED]: "-1" });
   assert.deepEqual(made.notes["/dosageInstruction/0/timing/repeat/periodMax"], { [NUMBER_NOT_CARRIED]: "-2" });
 });
+
+// A request's statusReason (0..1, a CodeableConcept) is the reason for its status.
+const STATUS_REASON = "http://terminology.hl7.org/CodeSystem/medicationrequest-status-reason";
+const stoppedFor = (reason) => convert(change(change(source, "status", "stopped"), "statusReason", reason), { facts });
+
+test("MedicationRequest/statusReason/text is statusReasonText, and its codings are a statusReasonCode and a statusReasonCodeInOtherSystem", () => {
+  const stopped = stoppedFor({
+    text: "Changed to sertraline",
+    coding: [{ system: SNOMED, code: "182868002", display: "Treatment stopped - alternative therapy undertaken" }, { system: STATUS_REASON, code: "altchoice" }],
+  });
+  assert.deepEqual(stopped.version["cascade:workflowStatus"], ["stopped"]);
+  assert.deepEqual(stopped.version["cascade:statusReasonText"], ["Changed to sertraline"]);
+  assert.deepEqual(stopped.version["cascade:statusReasonCode"], ["http://snomed.info/id/182868002"]);
+  assert.deepEqual(stopped.version["cascade:statusReasonCodeInOtherSystem"], [`altchoice^^${STATUS_REASON}`]);
+  for (const term of ["statusReasonText", "statusReasonCode", "statusReasonCodeInOtherSystem"]) assert.equal(version[`cascade:${term}`], undefined, term);
+});
+
+test("MedicationRequest/statusReason without text states no statusReasonText: a coding's display is not the reason's words, a blank text is none", () => {
+  const display = stoppedFor({ coding: [{ system: SNOMED, code: "182868002", display: "Treatment stopped - alternative therapy undertaken" }] });
+  assert.equal(display.version["cascade:statusReasonText"], undefined);
+  for (const blank of ["", " \t\n"]) assert.equal(stoppedFor({ text: blank }).version["cascade:statusReasonText"], undefined, JSON.stringify(blank));
+});
+
+test("MedicationRequest/statusReason/coding: a blank code, a code with no system and an absence coding are reported, not carried", () => {
+  const made = stoppedFor({ coding: [{ system: SNOMED, code: " " }, { code: "LA" }, { system: ABSENT_REASON, code: "unknown" }] });
+  for (const term of ["statusReasonCode", "statusReasonCodeInOtherSystem", "statusReasonText"]) assert.equal(made.version[`cascade:${term}`], undefined, term);
+  assert.deepEqual(made.notes["/statusReason/coding/0/code"], { [CODING_NOT_CARRIED]: " " });
+  assert.deepEqual(made.notes["/statusReason/coding/1/code"], { [CODING_NOT_CARRIED]: "LA" });
+  assert.deepEqual(made.notes["/statusReason/coding/2/code"], { [ABSENT_REASON_NOT_CARRIED]: "unknown" });
+});
+
+test("MedicationRequest/statusReason/extension: a data-absent-reason is reported by its URL beside the text, and by its place alone", () => {
+  const reason = { url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: "unknown" };
+  const stopped = change(source, "status", "stopped");
+  const beside = change(stopped, "statusReason", { text: "Changed to sertraline", extension: [reason] });
+  assert.deepEqual(convert(beside, { facts }).version["cascade:statusReasonText"], ["Changed to sertraline"]);
+  assert.deepEqual(notCarried(beside)[reason.url], { count: 1, first: "/statusReason/extension/0" });
+  const alone = change(stopped, "statusReason", { extension: [reason] });
+  assert.equal(convert(alone, { facts }).version["cascade:statusReasonText"], undefined);
+  assert.deepEqual(notCarried(alone)["MedicationRequest/statusReason"], { count: 1, first: "/statusReason" });
+});

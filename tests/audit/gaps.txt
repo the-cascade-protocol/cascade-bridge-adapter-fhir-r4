@@ -12,6 +12,10 @@ DocumentReference/custodian fhirr4:noteCategoryContextAndCustodianNotCarried	6
 DocumentReference/identifier/0 fhirr4:businessIdentifierNotCarried	9
 Immunization/route/coding/0/code fhirr4:vaccinationRouteCodingNotCarried	9
 Immunization/site/coding/0/code fhirr4:vaccinationSiteCodingNotCarried	9
+MedicationDispense/performer/0/actor/reference fhirr4:performerCarriedOnlyAsOneOrganizationRecord	6
+MedicationDispense/performer/0/function fhirr4:dispensePerformerFunctionNotCarried	out: the vocabulary states no function of a dispense's performer (cascade-vocabulary#848)
+MedicationDispense/performer/1/function fhirr4:dispensePerformerFunctionNotCarried	out: the vocabulary states no function of a dispense's performer (cascade-vocabulary#848)
+MedicationDispense/statusReasonReference fhirr4:statusReasonReferenceNotCarried	out: a DetectedIssue is neither a code nor a text of a status reason (cascade-vocabulary#848)
 MedicationRequest/dosageInstruction/1/doseAndRate/2 fhirr4:doseAndRateNotCarried	out: a calculated doseAndRate is not carried, only the ordered or untyped one (cascade-vocabulary#831)
 MedicationRequest/dosageInstruction/2/doseAndRate/0/doseQuantity fhirr4:doseAndRateNotCarried	out: two untyped doseAndRate entries that state the dose differently carry neither (cascade-vocabulary#831)
 MedicationRequest/dosageInstruction/2/doseAndRate/1/doseQuantity fhirr4:doseAndRateNotCarried	out: two untyped doseAndRate entries that state the dose differently carry neither (cascade-vocabulary#831)
