@@ -159,6 +159,14 @@ const BOUNDS_END: &str = "https://ns.cascadeprotocol.org/cascade#dosageBoundsPer
 const DOSE_QUANTITY: &str = "https://ns.cascadeprotocol.org/cascade#dosageDoseQuantity";
 const EXPECTED_SUPPLY_DURATION: &str =
     "https://ns.cascadeprotocol.org/cascade#expectedSupplyDuration";
+const DISPENSE_REQUEST: &str = "https://ns.cascadeprotocol.org/cascade#dispenseRequest";
+const DISPENSE_REQUEST_QUANTITY: &str =
+    "https://ns.cascadeprotocol.org/cascade#dispenseRequestQuantity";
+const NUMBER_OF_REPEATS: &str = "https://ns.cascadeprotocol.org/cascade#numberOfRepeatsAllowed";
+const VALIDITY_START: &str =
+    "https://ns.cascadeprotocol.org/cascade#dispenseRequestValidityPeriodStart";
+const VALIDITY_END: &str =
+    "https://ns.cascadeprotocol.org/cascade#dispenseRequestValidityPeriodEnd";
 const PADDED_DATE_TIME: &str = "https://ns.cascadeprotocol.org/cascade#paddedDateTime";
 const PADDED_DATE_TIME_PROPERTY: &str =
     "https://ns.cascadeprotocol.org/cascade#paddedDateTimeProperty";
@@ -199,6 +207,8 @@ const SUPPLY_DURATION_NOT_CARRIED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#expectedSupplyDurationNotCarried";
 const SUPPLY_DURATION_BOUND: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#expectedSupplyDurationBound";
+const DISPENSE_REQUEST_QUANTITY_NOT_CARRIED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#dispenseRequestQuantityNotCarried";
 
 /// What the converter merging two dosages of one record is reported as: the dosage merged away
 /// is at its place in the record, and holds nothing of its own to say.
@@ -220,7 +230,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "medication-held" => MedicationHeld::make,
         "course-of-therapy" => CourseOfTherapy::make,
         "dosages" => Dosages::make,
-        "expected-supply-duration" => ExpectedSupplyDuration::make,
+        "dispense-request" => DispenseRequest::make,
         "dispensed-quantity" => DispensedQuantity::make,
         "dispense-performer" => DispensePerformer::make,
         _ => return None,
@@ -1799,92 +1809,165 @@ fn write_ratio(
     }
 }
 
-/// **expected-supply-duration.** A request's expected supply duration, a quantity node
-/// keyed `expected-supply-duration`: only in one of UCUM's seven units of time, with a number, and
-/// with its comparator where it is one of R4's four. One that is none of these is refused at
-/// the duration, holding the value that stopped it. A comparator is also refused at the
-/// comparator, since no end can be read from a bound.
-struct ExpectedSupplyDuration;
+/// **dispense-request.** A request's `dispenseRequest`, one node of the version under
+/// `cascade:dispenseRequest`, holding what of these it gives: `numberOfRepeatsAllowed`, a whole
+/// number; the start and end of its validity period, each a date; its expected supply duration,
+/// a quantity node only in one of UCUM's seven units of time; and `dispenseRequestQuantity`, a
+/// quantity node as **dispensed-quantity** reads one, which may state no comparator. A dispense
+/// request that gives nothing carried is no node.
+struct DispenseRequest;
 
-impl ExpectedSupplyDuration {
+impl DispenseRequest {
     fn make(_: &mut Params) -> Result<Box<dyn Rule>, String> {
-        Ok(Box::new(ExpectedSupplyDuration))
+        Ok(Box::new(DispenseRequest))
     }
 }
 
-impl Rule for ExpectedSupplyDuration {
+impl Rule for DispenseRequest {
     fn reads(&self) -> Reads<'_> {
-        Reads::Members(&["value", "comparator", "unit", "system", "code"])
+        Reads::Members(&[
+            "numberOfRepeatsAllowed",
+            "validityPeriod/start",
+            "validityPeriod/end",
+            "expectedSupplyDuration/value",
+            "expectedSupplyDuration/comparator",
+            "expectedSupplyDuration/unit",
+            "expectedSupplyDuration/system",
+            "expectedSupplyDuration/code",
+            "quantity/value",
+            "quantity/comparator",
+            "quantity/unit",
+            "quantity/system",
+            "quantity/code",
+        ])
     }
 
-    fn apply<'t>(&'t self, quantity: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        const NODE: &str = "expected-supply-duration";
-        let of = |name: &str| member(quantity, name);
-        let is_time = of("code")
-            .and_then(Value::as_str)
-            .is_some_and(|code| TIME_UNITS.contains(&code));
-        let in_ucum = is_time && of("system").and_then(Value::as_str) == Some(UCUM);
-        let comparator = of("comparator");
-        let comparator_read = comparator.is_none_or(|comparator| {
-            comparator
-                .as_str()
-                .is_some_and(|comparator| COMPARATORS.contains(&comparator))
-        });
-        let canonical = of("value")
-            .and_then(as_text)
-            .and_then(|written| read_decimal(&written));
-        if let Some(comparator) = comparator {
-            out.refuse(
-                SUPPLY_DURATION_BOUND,
-                &format!("{pointer}/comparator"),
-                literal(comparator),
-            );
-            if !comparator_read {
-                out.refuse(SUPPLY_DURATION_NOT_CARRIED, pointer, literal(comparator));
+    fn apply<'t>(&'t self, request: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        let node = format!("dispense-request:{pointer}");
+        let mut wrote = false;
+        if let Some(repeats) = member(request, "numberOfRepeatsAllowed") {
+            if let Some(written) = as_text(repeats) {
+                match read_whole_number(&written, 0) {
+                    Some(number) => {
+                        out.write_on(Subject::Node(node.clone()), NUMBER_OF_REPEATS, number);
+                        wrote = true;
+                    }
+                    None => out.refuse(
+                        NUMBER_NOT_CARRIED,
+                        &format!("{pointer}/numberOfRepeatsAllowed"),
+                        literal(repeats),
+                    ),
+                }
             }
         }
-        let refused = if in_ucum {
-            match of("value") {
-                Some(_) => canonical.is_none(),
-                None => comparator_read,
+        if let Some(period) = member(request, "validityPeriod") {
+            for (side, property) in [("start", VALIDITY_START), ("end", VALIDITY_END)] {
+                if let Some(when) = member(period, side) {
+                    let at = format!("{pointer}/validityPeriod/{side}");
+                    wrote |= write_date_on(&node, property, when, &at, out);
+                }
             }
-        } else {
-            ["code", "unit", "value", "system"]
-                .iter()
-                .any(|name| of(name).is_some())
-        };
-        if refused {
-            let holding = if in_ucum {
-                of("value").or_else(|| of("code"))
-            } else if is_time {
-                of("system")
-            } else {
-                of("code").or_else(|| of("unit")).or_else(|| of("system"))
+        }
+        if let Some(duration) = member(request, "expectedSupplyDuration") {
+            let at = format!("{pointer}/expectedSupplyDuration");
+            wrote |= write_supply_duration(&node, duration, &at, out);
+        }
+        if let Some(quantity) = member(request, "quantity") {
+            let at = format!("{pointer}/quantity");
+            let to = QuantityNode {
+                subject: Subject::Node(node.clone()),
+                predicate: DISPENSE_REQUEST_QUANTITY,
+                gap: DISPENSE_REQUEST_QUANTITY_NOT_CARRIED,
+                node: format!("{node}/quantity"),
+                time_only: false,
             };
-            out.refuse(
-                SUPPLY_DURATION_NOT_CARRIED,
-                pointer,
-                holding.and_then(literal),
-            );
+            wrote |= write_quantity_node(to, quantity, &at, out);
         }
-        if let Some(canonical) = canonical.filter(|_| in_ucum && comparator_read) {
-            out.write_on(
-                Subject::Version,
-                EXPECTED_SUPPLY_DURATION,
-                Object::Node(NODE.to_owned()),
-            );
-            let written = quantity::written(quantity).unwrap_or_default();
-            let comparator = comparator.and_then(as_text);
-            quantity::write(
-                NODE,
-                quantity,
-                &written,
-                &canonical,
-                comparator.as_deref(),
-                out,
-            );
+        if wrote {
+            out.write_on(Subject::Version, DISPENSE_REQUEST, Object::Node(node));
         }
     }
+}
+
+/// A dispense request's expected supply duration, a quantity node of the request: only in one of
+/// UCUM's seven units of time, with a number, and with its comparator where it is one of R4's
+/// four. One that is none of these is refused at the duration, holding the value that stopped
+/// it. A comparator is also refused at the comparator, since no end can be read from a bound.
+/// Whether it was written.
+fn write_supply_duration<'t>(
+    request: &str,
+    quantity: &Value,
+    pointer: &str,
+    out: &mut Out<'_, 't>,
+) -> bool {
+    let node = format!("{request}/expected-supply-duration");
+    let of = |name: &str| member(quantity, name);
+    let is_time = of("code")
+        .and_then(Value::as_str)
+        .is_some_and(|code| TIME_UNITS.contains(&code));
+    let in_ucum = is_time && of("system").and_then(Value::as_str) == Some(UCUM);
+    let comparator = of("comparator");
+    let comparator_read = comparator.is_none_or(|comparator| {
+        comparator
+            .as_str()
+            .is_some_and(|comparator| COMPARATORS.contains(&comparator))
+    });
+    let canonical = of("value")
+        .and_then(as_text)
+        .and_then(|written| read_decimal(&written));
+    if let Some(comparator) = comparator {
+        out.refuse(
+            SUPPLY_DURATION_BOUND,
+            &format!("{pointer}/comparator"),
+            literal(comparator),
+        );
+        if !comparator_read {
+            out.refuse(SUPPLY_DURATION_NOT_CARRIED, pointer, literal(comparator));
+        }
+    }
+    let refused = if in_ucum {
+        match of("value") {
+            Some(_) => canonical.is_none(),
+            None => comparator_read,
+        }
+    } else {
+        ["code", "unit", "value", "system"]
+            .iter()
+            .any(|name| of(name).is_some())
+    };
+    if refused {
+        let holding = if in_ucum {
+            of("value").or_else(|| of("code"))
+        } else if is_time {
+            of("system")
+        } else {
+            of("code").or_else(|| of("unit")).or_else(|| of("system"))
+        };
+        out.refuse(
+            SUPPLY_DURATION_NOT_CARRIED,
+            pointer,
+            holding.and_then(literal),
+        );
+    }
+    if let Some(canonical) = canonical.filter(|_| in_ucum && comparator_read) {
+        out.write_on(
+            Subject::Node(request.to_owned()),
+            EXPECTED_SUPPLY_DURATION,
+            Object::Node(node.clone()),
+        );
+        let written = quantity::written(quantity).unwrap_or_default();
+        let comparator = comparator.and_then(as_text);
+        quantity::write(
+            &node,
+            quantity,
+            &written,
+            &canonical,
+            comparator.as_deref(),
+            out,
+        );
+        return true;
+    }
+    false
 }
 
 /// **dispensed-quantity.** A quantity of a dispense or of a vaccine's dose, a node of the version keyed by the row's
@@ -1921,47 +2004,71 @@ impl Rule for DispensedQuantity {
     }
 
     fn apply<'t>(&'t self, quantity: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        let of = |name: &str| member(quantity, name);
-        let in_ucum = of("system").and_then(Value::as_str) == Some(UCUM) && of("code").is_some();
-        let is_time = of("code")
-            .and_then(Value::as_str)
-            .is_some_and(|code| TIME_UNITS.contains(&code));
-        let unit_read = !self.time_only || (in_ucum && is_time);
-        let read = quantity::written(quantity)
-            .and_then(|written| Some((read_decimal(&written)?, written)));
-        match read.filter(|_| unit_read && of("comparator").is_none()) {
-            Some((canonical, written)) => {
-                out.write_on(
-                    Subject::Version,
-                    &self.predicate,
-                    Object::Node(self.node.clone()),
+        let to = QuantityNode {
+            subject: Subject::Version,
+            predicate: &self.predicate,
+            gap: &self.gap,
+            node: self.node.clone(),
+            time_only: self.time_only,
+        };
+        write_quantity_node(to, quantity, pointer, out);
+    }
+}
+
+/// Where a quantity node is linked from and under which predicate, its key, the gap it is
+/// refused under, and whether only a unit of time will do.
+struct QuantityNode<'t, 'g> {
+    subject: Subject,
+    predicate: &'t str,
+    gap: &'g str,
+    node: String,
+    time_only: bool,
+}
+
+/// Writes a quantity as **dispensed-quantity** says, or refuses it. Whether it was written.
+fn write_quantity_node<'t>(
+    to: QuantityNode<'t, '_>,
+    quantity: &Value,
+    pointer: &str,
+    out: &mut Out<'_, 't>,
+) -> bool {
+    let of = |name: &str| member(quantity, name);
+    let in_ucum = of("system").and_then(Value::as_str) == Some(UCUM) && of("code").is_some();
+    let is_time = of("code")
+        .and_then(Value::as_str)
+        .is_some_and(|code| TIME_UNITS.contains(&code));
+    let unit_read = !to.time_only || (in_ucum && is_time);
+    let read =
+        quantity::written(quantity).and_then(|written| Some((read_decimal(&written)?, written)));
+    match read.filter(|_| unit_read && of("comparator").is_none()) {
+        Some((canonical, written)) => {
+            out.write_on(to.subject, to.predicate, Object::Node(to.node.clone()));
+            quantity::write(&to.node, quantity, &written, &canonical, None, out);
+            if let Some(code) = of("code").filter(|_| !to.time_only && !in_ucum) {
+                out.refuse(
+                    DOSE_UNIT_OUTSIDE_UCUM,
+                    &format!("{pointer}/code"),
+                    literal(code),
                 );
-                quantity::write(&self.node, quantity, &written, &canonical, None, out);
-                if let Some(code) = of("code").filter(|_| !self.time_only && !in_ucum) {
-                    out.refuse(
-                        DOSE_UNIT_OUTSIDE_UCUM,
-                        &format!("{pointer}/code"),
-                        literal(code),
-                    );
-                }
             }
-            None => {
-                let first = |names: &[&str]| names.iter().find_map(|name| of(name));
-                let holding = of("comparator").or_else(|| {
-                    if unit_read {
-                        first(&["value", "code", "unit", "system"])
-                    } else if is_time {
-                        of("system")
-                    } else {
-                        first(&["code", "unit", "system"])
-                    }
-                });
-                let says_anything =
-                    first(&["comparator", "value", "code", "unit", "system"]).is_some();
-                if says_anything {
-                    out.refuse(&self.gap, pointer, holding.and_then(literal));
+            true
+        }
+        None => {
+            let first = |names: &[&str]| names.iter().find_map(|name| of(name));
+            let holding = of("comparator").or_else(|| {
+                if unit_read {
+                    first(&["value", "code", "unit", "system"])
+                } else if is_time {
+                    of("system")
+                } else {
+                    first(&["code", "unit", "system"])
                 }
+            });
+            let says_anything = first(&["comparator", "value", "code", "unit", "system"]).is_some();
+            if says_anything {
+                out.refuse(to.gap, pointer, holding.and_then(literal));
             }
+            false
         }
     }
 }
