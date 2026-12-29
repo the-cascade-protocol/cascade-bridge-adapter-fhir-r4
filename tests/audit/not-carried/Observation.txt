@@ -1,19 +1,16 @@
-Observation/basedOn	none
-Observation/bodySite	none
-Observation/code	8
-Observation/component	8
+Observation/basedOn	9
+Observation/bodySite	9
+Observation/code	9
 Observation/derivedFrom	out: left out of epic 820 (#820 comment 8172404436)
-Observation/device	none
-Observation/effectiveDateTime	8
+Observation/device	9
+Observation/effectiveDateTime	9
 Observation/encounter	5
-Observation/hasMember	8
 Observation/issued	out: the vocabulary has no date term for a variant finding (cascade-vocabulary#833)
-Observation/method	none
+Observation/method	9
 Observation/specimen	9
-Observation/status	8
-Observation/subject	8
+Observation/status	9
+Observation/subject	9
 Observation/valueBoolean	9
-Observation/valueCodeableConcept	8
 Observation/valueDateTime	9
 Observation/valueInteger	9
 Observation/valuePeriod	9

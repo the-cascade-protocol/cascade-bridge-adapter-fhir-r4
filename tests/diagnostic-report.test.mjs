@@ -325,14 +325,19 @@ test("DiagnosticReport/result/reference to a 65-character id that no entry holds
   assert.deepEqual(unnamed.notes[AT_RESULT], notNamed(written));
 });
 
-test("DiagnosticReport/result/reference to a panel names no record, and is reported", () => {
-  const unnamed = reportedIn(held(resulting("Observation/panel-1")), held(PANEL));
-  assert.equal(unnamed.version[RESULT], undefined);
-  assert.deepEqual(unnamed.notes[AT_RESULT], notNamed("Observation/panel-1"));
+test("DiagnosticReport/result/reference to a panel names its record", () => {
+  const named = reportedIn(held(resulting("Observation/panel-1")), held(PANEL));
+  assert.deepEqual(named.version[RESULT], [convert(bundleOf(held(resulting("Observation/panel-1")), held(PANEL)), { at: "/entry/1", facts }).record.id]);
 });
 
-test("DiagnosticReport/result/reference to a vital sign names no record, and is reported", () => {
-  const unnamed = reportedIn(held(resulting("Observation/hr-1")), held(HEART_RATE));
+test("DiagnosticReport/result/reference to a vital sign names its record", () => {
+  const named = reportedIn(held(resulting("Observation/hr-1")), held(HEART_RATE));
+  assert.deepEqual(named.version[RESULT], [convert(bundleOf(held(resulting("Observation/hr-1")), held(HEART_RATE)), { at: "/entry/1", facts }).record.id]);
+});
+
+test("DiagnosticReport/result/reference to an Observation of a category that is no record names none, and is reported", () => {
+  const exam = change(HEART_RATE, "category[0].coding[0].code", "exam");
+  const unnamed = reportedIn(held(resulting("Observation/hr-1")), held(exam));
   assert.equal(unnamed.version[RESULT], undefined);
   assert.deepEqual(unnamed.notes[AT_RESULT], notNamed("Observation/hr-1"));
 });
@@ -499,10 +504,9 @@ test("DiagnosticReport contained in the record has its text/div beside a text at
 
 const containingHeartRate = change(change(source, "contained", [HEART_RATE]), "result", [{ reference: "#hr-1" }]);
 
-test("DiagnosticReport/result/reference of '#' and an id of a vital sign names no record, and is reported", () => {
-  const unnamed = convert(containingHeartRate, { facts });
-  assert.equal(unnamed.version[RESULT], undefined);
-  assert.deepEqual(unnamed.notes["/result/0/reference"], notNamed("#hr-1"));
+test("DiagnosticReport/result/reference of '#' and an id of a vital sign names the contained record", () => {
+  const named = convert(containingHeartRate, { facts });
+  assert.deepEqual(named.version[RESULT], [convert(containingHeartRate, { at: "/contained/0", facts }).record.id]);
 });
 
 test("DiagnosticReport/code/coding/system: a coding with no system is not carried, and is reported at its code", () => {
