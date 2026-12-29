@@ -220,6 +220,13 @@ test("A lab result's effectivePeriod start beside an effectiveDateTime is report
   assert.deepEqual(both.notes["/effectivePeriod/start"], reported);
 });
 
+test("A lab result's effectivePeriod end beside an effectiveDateTime is reported as not carried, holding it", () => {
+  const both = convert(change(source, "effectivePeriod", { start: "2026-04-15T08:00:00Z", end: "2026-04-16T08:00:00Z" }), { facts });
+  assert.equal(both.version[END], undefined);
+  const reported = { "fhirr4:labResultEffectivePeriodStartBesideDateTime": "2026-04-16T08:00:00Z" };
+  assert.deepEqual(both.notes["/effectivePeriod/end"], reported);
+});
+
 test("Observation/effectiveInstant is resultClinicallyRelevantTime where there is no effectiveDateTime", () => {
   const instant = convert(change(undated, "effectiveInstant", "2026-04-14T08:00:00Z"));
   assert.deepEqual(instant.version[TIME], ["2026-04-14T08:00:00Z^^xsd:dateTime"]);

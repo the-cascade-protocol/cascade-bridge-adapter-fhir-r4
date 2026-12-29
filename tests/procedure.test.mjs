@@ -149,6 +149,13 @@ test("A Procedure's performedDateTime wins over its performedPeriod/start, which
   assert.deepEqual(beside.notes["/performedPeriod/start"], { "fhirr4:performedPeriodStartBesideDate": "2026-02-10" });
 });
 
+test("A Procedure's performedDateTime wins over its performedPeriod/end, which is reported with the start", () => {
+  const beside = convert(change(source, "performedPeriod", { start: "2026-02-18", end: "2026-02-19" }), { facts });
+  assert.equal(beside.version["cascade:procedureEndDate"], undefined);
+  assert.deepEqual(beside.version["cascade:procedureDate"], [`${source.performedDateTime}^^xsd:date`]);
+  assert.deepEqual(beside.notes["/performedPeriod/end"], { "fhirr4:performedPeriodStartBesideDate": "2026-02-19" });
+});
+
 test("A Procedure's performedDateTime wins over a performedPeriod/start that is no date, which is reported", () => {
   const beside = convert(change(source, "performedPeriod", { start: "2026-02-30T08:00:00-05:00" }), { facts });
   assert.deepEqual(beside.version["cascade:procedureDate"], [`${source.performedDateTime}^^xsd:date`]);

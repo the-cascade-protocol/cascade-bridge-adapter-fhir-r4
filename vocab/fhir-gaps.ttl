@@ -420,17 +420,17 @@ fhirr4:textAttachmentNotCarried a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:performedPeriodStartBesideDate a skos:Concept ;
-  skos:prefLabel "A procedure states a period's start beside a performed date, which FHIR allows only one of: the performed date is the procedure's date, the start is not carried, and no Cascade term carries it, whether or not it is a date FHIR allows."@en ;
+  skos:prefLabel "A procedure states a period's start or end beside a performed date, which FHIR allows only one of: the performed date is the procedure's date, the start and the end are not carried, and no Cascade term carries it, whether or not it is a date FHIR allows."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:reportEffectivePeriodStartBesideDateTime a skos:Concept ;
-  skos:prefLabel "A report states an effective period's start beside an effectiveDateTime, which FHIR allows only one of: the effectiveDateTime is the report's effective time, the start is not carried, and no Cascade term carries it, whether or not it is a date FHIR allows."@en ;
+  skos:prefLabel "A report states an effective period's start or end beside an effectiveDateTime, which FHIR allows only one of: the effectiveDateTime is the report's effective time, the start and the end are not carried, and no Cascade term carries it, whether or not it is a date FHIR allows."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:labResultEffectivePeriodStartBesideDateTime a skos:Concept ;
-  skos:prefLabel "A lab result states an effective period's start beside an effectiveDateTime, which FHIR allows only one of: the effectiveDateTime is the lab result's clinically relevant time, the start is not carried, and no Cascade term carries it, whether or not it is a date FHIR allows."@en ;
+  skos:prefLabel "A lab result states an effective period's start or end beside an effectiveDateTime, which FHIR allows only one of: the effectiveDateTime is the lab result's clinically relevant time, the start and the end are not carried, and no Cascade term carries it, whether or not it is a date FHIR allows."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 

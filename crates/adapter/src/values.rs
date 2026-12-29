@@ -223,9 +223,14 @@ pub(crate) fn read_date(written: &str) -> Option<(Term, bool)> {
 }
 
 /// **date.** A FHIR date or dateTime as a value typed by how precisely it was written; a time
-/// without seconds is padded and what was written is kept; anything else is refused.
+/// without seconds is padded and what was written is kept; anything else is refused. With
+/// `beside`, the paths of members (names joined by `/`, as for absent-reason), the value is
+/// refused too, holding it, under `beside-gap`, where the resource has one of them.
 struct Date {
     predicate: String,
+    beside: Vec<String>,
+    /// The gap a value refused for being beside one of them is reported under.
+    beside_gap: String,
     gap: String,
 }
 
@@ -233,13 +238,29 @@ impl Date {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         Ok(Box::new(Date {
             predicate: row.predicate()?,
+            beside: row
+                .optional("beside")
+                .map(|names| names.split_whitespace().map(str::to_owned).collect())
+                .unwrap_or_default(),
+            beside_gap: row.optional_iri("beside-gap").unwrap_or_default(),
             gap: row.gap()?,
         }))
     }
 }
 
 impl Rule for Date {
-    fn apply<'t>(&'t self, value: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+    fn apply<'t>(&'t self, value: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let beside = self.beside.iter().any(|path| {
+            path.split('/')
+                .try_fold(ctx.record.resource, member)
+                .is_some()
+        });
+        if beside {
+            if let Some(written) = literal(value) {
+                out.refuse(&self.beside_gap, pointer, Some(written));
+            }
+            return;
+        }
         match value.as_str().and_then(read_date) {
             Some((read, padded)) => {
                 out.write(&self.predicate, read);

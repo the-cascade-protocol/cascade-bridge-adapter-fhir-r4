@@ -212,6 +212,12 @@ test("DiagnosticReport/effectivePeriod/start beside an effectiveDateTime is not 
   assert.deepEqual(both.notes["/effectivePeriod/start"], { "fhirr4:reportEffectivePeriodStartBesideDateTime": "2026-08-01" });
 });
 
+test("DiagnosticReport/effectivePeriod/end beside an effectiveDateTime is not carried, and is reported with the start", () => {
+  const both = convert(change(source, "effectivePeriod", { start: "2026-08-15", end: "2026-08-16" }), { facts });
+  assert.equal(both.version["cascade:reportEffectiveEndTime"], undefined);
+  assert.deepEqual(both.notes["/effectivePeriod/end"], { "fhirr4:reportEffectivePeriodStartBesideDateTime": "2026-08-16" });
+});
+
 test("DiagnosticReport/identifier is not carried, and is reported holding its value", () => {
   const identified = convert(change(source, "identifier", [{ system: "urn:example", value: "r-1" }]), { facts });
   assert.deepEqual(identified.version, version);
