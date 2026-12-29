@@ -1971,7 +1971,7 @@ impl Rule for DispensedQuantity {
 /// states at most one, so none where the actors name more than one. Each actor that is not
 /// the one organization, whatever its type (a Practitioner, a PractitionerRole, a Patient, a
 /// Device or a RelatedPerson wait for part 6), is refused at its reference, holding it. An actor
-/// with no reference is refused at the actor, holding its `type`, else its `display`. A
+/// with no reference is refused at the actor, holding its `type`, else its `display`, else its `identifier/value`. A
 /// performer's `function` is another row's.
 struct DispensePerformer;
 
@@ -1998,7 +1998,12 @@ impl Rule for DispensePerformer {
                 None => {
                     let naming = ["type", "display"]
                         .into_iter()
-                        .find_map(|name| member(actor, name).map(|held| (name, held)));
+                        .find_map(|name| member(actor, name).map(|held| (name.to_owned(), held)))
+                        .or_else(|| {
+                            member(actor, "identifier")
+                                .and_then(|identifier| member(identifier, "value"))
+                                .map(|held| ("identifier/value".to_owned(), held))
+                        });
                     if let Some((name, held)) = naming {
                         out.carried(&format!("{at}/{name}"));
                         out.refuse(ONLY_ONE_ORGANIZATION, &at, literal(held));

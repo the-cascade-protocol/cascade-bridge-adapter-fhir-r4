@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert } from "./small-tests.mjs";
+import { change, convert, notCarried } from "./small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./medication-statement.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
@@ -356,4 +356,10 @@ test("MedicationStatement/statusReason/coding: a blank code, a code with no syst
   assert.deepEqual(made.notes["/statusReason/1/coding/0/code"], { "fhirr4:codingNotCarried": " " });
   assert.deepEqual(made.notes["/statusReason/1/coding/1/code"], { "fhirr4:codingNotCarried": "LA" });
   assert.deepEqual(made.notes["/statusReason/1/coding/2/code"], { "fhirr4:absentReasonNotCarried": "unknown" });
+});
+
+test("MedicationStatement/statusReason of only a data-absent-reason extension is reported at the entry, not carried", () => {
+  const reason = { url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: "unknown" };
+  const left = notCarried(change(change(source, "status", "stopped"), "statusReason", [{ extension: [reason] }]), { facts });
+  assert.deepEqual(left["MedicationStatement/statusReason"], { count: 1, first: "/statusReason/0" });
 });

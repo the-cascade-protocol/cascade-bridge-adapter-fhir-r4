@@ -571,6 +571,8 @@ test("MedicationDispense/performer that name two Organizations attribute the dis
 test("MedicationDispense/performer that name one Organization twice attribute the dispense to it, once", () => {
   const made = performedBy(actor("Organization/org-pharmacy-1"), actor(`${SERVER}/Organization/org-pharmacy-1/_history/2`));
   assert.deepEqual(made.version["prov:wasAttributedTo"], [pharmacy.record.id]);
+  assert.equal(made.notes["/performer/0/actor/reference"], undefined);
+  assert.equal(made.notes["/performer/1/actor/reference"], undefined);
 });
 
 test("MedicationDispense/performer/actor that is an Organization of another server, a contained one, or of no known server is reported, not carried", () => {
@@ -591,6 +593,12 @@ test("MedicationDispense/performer/actor with no reference is reported at the ac
   assert.equal(made.version["prov:wasAttributedTo"], undefined);
   assert.deepEqual(made.notes["/performer/0/actor"], { [PERFORMER_NOT_CARRIED]: "Organization" });
   assert.deepEqual(made.notes["/performer/1/actor"], { [PERFORMER_NOT_CARRIED]: "Someone" });
+});
+
+test("MedicationDispense/performer/actor with only an identifier is reported at the actor, holding the identifier's value", () => {
+  const made = performedBy({ actor: { identifier: { system: "http://hl7.org/fhir/sid/us-npi", value: "1234567893" } } });
+  assert.equal(made.version["prov:wasAttributedTo"], undefined);
+  assert.deepEqual(made.notes["/performer/0/actor"], { [PERFORMER_NOT_CARRIED]: "1234567893" });
 });
 
 test("MedicationDispense/performer/function is reported at its place, holding its text else its first code, beside an Organization it does not stop attributing", () => {
