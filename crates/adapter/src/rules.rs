@@ -295,8 +295,10 @@ impl Rule for PatientName {
 }
 
 /// **most-severe.** One severity of the reactions is carried: the most severe, `severe` over
-/// `moderate` over `mild` over any other word, and the first of those as severe. Each other
-/// reaction's severity is refused at the severity, holding it.
+/// `moderate` over `mild`, and the first of those as severe. A severity that is none of the
+/// three words, as written, cannot be ranked and is never written: it may be the worst, so
+/// where one is stated no severity is written unless one of the others is `severe`. Each
+/// severity not written is refused at the severity, holding it.
 struct MostSevere {
     predicate: String,
     gap: String,
@@ -318,20 +320,30 @@ impl Rule for MostSevere {
 
     fn apply<'t>(&'t self, reactions: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         let rank = |severity: &Value| match severity.as_str() {
-            Some("severe") => 3,
-            Some("moderate") => 2,
-            Some("mild") => 1,
-            _ => 0,
+            Some("severe") => Some(3),
+            Some("moderate") => Some(2),
+            Some("mild") => Some(1),
+            _ => None,
         };
         let severities: Vec<(usize, &Value)> = items(Some(reactions))
             .iter()
             .enumerate()
             .filter_map(|(place, reaction)| Some((place, member(reaction, "severity")?)))
             .collect();
-        let most = severities.iter().map(|(_, severity)| rank(severity)).max();
-        let carried = severities
+        let unranked = severities
             .iter()
-            .find(|(_, severity)| Some(rank(severity)) == most)
+            .any(|(_, severity)| rank(severity).is_none());
+        let most = severities
+            .iter()
+            .filter_map(|(_, severity)| rank(severity))
+            .max();
+        let carried = most
+            .filter(|most| !unranked || *most == 3)
+            .and_then(|most| {
+                severities
+                    .iter()
+                    .find(|(_, severity)| rank(severity) == Some(most))
+            })
             .map(|(place, _)| *place);
         for (place, severity) in severities {
             let Some(written) = literal(severity) else {
