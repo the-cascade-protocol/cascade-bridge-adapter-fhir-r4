@@ -14,7 +14,8 @@ mod values;
 
 use cascade_convert::rules::{items, member};
 use cascade_convert::{
-    record_name, Adapter, CodeSystems, Finding, Held, Index, Record, Release, Scheme, Source, Table,
+    record_name, Adapter, CodeSystems, Finding, Held, Index, Merged, Record, Release, Scheme, Source,
+    Table,
 };
 use schema::JsonSchema;
 use serde_json::Value;
@@ -549,6 +550,12 @@ impl Adapter for FhirR4 {
                 }
             }
         }
+    }
+
+    /// Dosages of one record that hold the same in every value carried are one node: the one
+    /// merged away is reported. Other merged nodes (reactions, attachments) are not.
+    fn merged(&self, merge: &Merged) -> Option<Finding> {
+        medication::merged_dosages(merge)
     }
 
     fn tables(&self) -> &[Table] {

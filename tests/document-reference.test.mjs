@@ -20,9 +20,11 @@ const IHE_FORMATS = "http://ihe.net/fhir/ValueSet/IHE.FormatCode.codesystem";
 const STRUCTURED = "urn:hl7-org:sdwg:ccda-structuredBody:2.1";
 const base64 = (text) => Buffer.from(text).toString("base64");
 
-// The sample's two attachments as nodes: the first (a text note) and the second (a PDF, by url).
-const noteAttachment = node(version["cascade:attachment"]);
-const pdfAttachment = node(version["cascade:attachment"].slice(1));
+// A node is named by what it holds: the sample's two attachments are read through their link, by content type.
+const attachmentOf = (type) =>
+  version["cascade:attachment"].map((id) => node(id)).find((held) => held["cascade:attachmentContentType"]?.[0] === type);
+const noteAttachment = attachmentOf("text/plain");
+const pdfAttachment = attachmentOf("application/pdf");
 
 // The document with this format on its one content, a text attachment.
 const formatted = (system, code) => {
@@ -170,10 +172,16 @@ test("DocumentReference/description that is empty is not carried", () => {
   assert.equal(convert(change(source, "description", "")).version["cascade:noteOrDocumentTitle"], undefined);
 });
 
-test("DocumentReference/content/attachment: each is an attachment node numbered from 1 by its place in content", () => {
-  assert.deepEqual(version["cascade:attachment"], [`${version.id}#attachment-1`, `${version.id}#attachment-2`]);
+test("DocumentReference/content/attachment: each is an attachment node named by what it holds, not by its place", () => {
+  assert.equal(version["cascade:attachment"].length, 2);
+  for (const name of version["cascade:attachment"]) assert.match(name.replace(`${version.id}#`, "#"), /^#attachment-[A-Za-z0-9_-]{16}$/);
   assert.deepEqual(noteAttachment["cascade:attachmentTitle"], ["Note"]);
   assert.deepEqual(pdfAttachment["cascade:attachmentUrl"], ["Binary/visit-pdf^^xsd:anyURI"]);
+});
+
+test("DocumentReference/content in either order gives one version", () => {
+  const reversed = convert(change(source, "content", [...source.content].reverse()), { facts });
+  assert.equal(reversed.version.id, version.id);
 });
 
 test("DocumentReference/content/attachment/url with no data is reported at the url, with its content type", () => {

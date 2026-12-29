@@ -93,6 +93,12 @@ fhirr4:medicationDosageRepeated a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
+fhirr4:dosagesIdentical a skos:Concept ;
+  skos:prefLabel "Two dosages of one record say the same in every value carried, and are kept as one."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
 fhirr4:derivedFromNotCarried a skos:Concept ;
   skos:prefLabel "A variant references the resources it is derived from, or a diagnostic implication, beside its variant, a resource that is no Observation, a contained one or one named by identifier alone, and no Cascade predicate carries the link; a diagnostic implication's link to a variant is carried."@en ;
   skos:inScheme fhirr4:gaps ;

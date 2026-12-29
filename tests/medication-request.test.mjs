@@ -39,15 +39,23 @@ function referringTo(reference) {
   return change(unnamed, "medicationReference", { reference, display: "Statin" });
 }
 
-// What a copy of the request becomes: its first dosage's node, and the node of that dosage's dose quantity.
-function dosageOf(document) {
-  const made = convert(document);
+// A node is named by what it holds, so no dosage is "the first" in a graph: a copy of the request with its first
+// dosage alone has one, read through its link.
+function firstDosageAlone(document) {
+  return change(document, "dosageInstruction[1]", undefined);
+}
+function onlyDosage(made) {
+  assert.equal(made.version["cascade:structuredDosage"].length, 1);
   return made.node(made.version["cascade:structuredDosage"]);
 }
+
+// What a copy of the request becomes: its first dosage's node, and the node of that dosage's dose quantity.
+function dosageOf(document) {
+  return onlyDosage(convert(firstDosageAlone(document)));
+}
 function doseOf(document) {
-  const made = convert(document);
-  const dosage = made.node(made.version["cascade:structuredDosage"]);
-  return made.node(dosage["cascade:dosageDoseQuantity"]);
+  const made = convert(firstDosageAlone(document));
+  return made.node(onlyDosage(made)["cascade:dosageDoseQuantity"]);
 }
 function durationOf(document) {
   const made = convert(document);
@@ -164,6 +172,47 @@ test("MedicationRequest/courseOfTherapyType/coding/code is courseOfTherapyType: 
 
 test("MedicationRequest/dosageInstruction is a structuredDosage for each dosage", () => {
   assert.equal(version["cascade:structuredDosage"].length, 2);
+});
+
+// Two dosages of one request that say different things, and no text: a dosage's text is the version's, the first's only.
+const MORNING = { timing: { repeat: { frequency: 1, period: 1, periodUnit: "d" } }, doseAndRate: [{ doseQuantity: { value: 1, unit: "tablet" } }] };
+const TWICE = { timing: { repeat: { frequency: 2, period: 1, periodUnit: "d" } }, doseAndRate: [{ doseQuantity: { value: 2, unit: "tablet" } }] };
+const textless = (dosages) => change(change(source, "dosageInstruction", dosages), "dosageInstruction[0].text", undefined);
+
+test("MedicationRequest/dosageInstruction in either order gives one version", () => {
+  const forward = convert(textless([MORNING, TWICE]), { facts });
+  const backward = convert(textless([TWICE, MORNING]), { facts });
+  assert.equal(forward.version["cascade:structuredDosage"].length, 2);
+  assert.equal(forward.version.id, backward.version.id);
+  assert.deepEqual(forward.version["cascade:structuredDosage"], backward.version["cascade:structuredDosage"]);
+});
+
+test("MedicationRequest/dosageInstruction: no node's name holds the dosage's place", () => {
+  const made = convert(source, { facts });
+  const dosages = made.version["cascade:structuredDosage"];
+  const doses = dosages.flatMap((dosage) => made.node(dosage)["cascade:dosageDoseQuantity"] ?? []);
+  assert.ok(doses.length > 0);
+  for (const name of [...dosages, ...doses]) assert.doesNotMatch(name, /dosage-\d/, name);
+});
+
+test("MedicationRequest/dosageInstruction of two dosages holding the same is one node, and the merge is reported at the second", () => {
+  const made = convert(textless([MORNING, MORNING]), { facts });
+  assert.equal(made.version["cascade:structuredDosage"].length, 1);
+  assert.deepEqual(made.notes["/dosageInstruction/1"], { "fhirr4:dosagesIdentical": undefined });
+  assert.equal(made.notes["/dosageInstruction/0"], undefined);
+});
+
+test("MedicationRequest/dosageInstruction of three dosages holding the same reports the second and the third", () => {
+  const made = convert(textless([MORNING, MORNING, MORNING]), { facts });
+  assert.equal(made.version["cascade:structuredDosage"].length, 1);
+  const merged = Object.keys(made.notes).filter((at) => "fhirr4:dosagesIdentical" in made.notes[at]);
+  assert.deepEqual(merged.sort(), ["/dosageInstruction/1", "/dosageInstruction/2"]);
+});
+
+test("MedicationRequest/dosageInstruction of two dosages that differ in one value is two nodes, and no merge is reported", () => {
+  const made = convert(textless([MORNING, TWICE]), { facts });
+  assert.equal(made.version["cascade:structuredDosage"].length, 2);
+  assert.equal(Object.values(made.notes).some((note) => "fhirr4:dosagesIdentical" in note), false);
 });
 
 test("MedicationRequest/dispenseRequest/validityPeriod/start is dispenseRequestValidityPeriodStart", () => {
@@ -310,13 +359,13 @@ test("Dosage/route/coding/code is the route code, trimmed of whitespace; every c
 
 test("A route coding with no system, a system no row reads, or no code or a blank one is reported, not carried", () => {
   const codings = [{ code: "26643006" }, { system: SNOMED }, { system: "meridian-routes", code: "PO" }, { system: SNOMED, code: " " }];
-  const made = convert(change(source, `${DOSAGE}.route.coding`, codings), { facts });
+  const made = convert(firstDosageAlone(change(source, `${DOSAGE}.route.coding`, codings)), { facts });
   assert.deepEqual(made.notes["/dosageInstruction/0/route/coding/0/code"], { "fhirr4:codingNotCarried": "26643006" });
   assert.deepEqual(made.notes["/dosageInstruction/0/route/coding/1/system"], { "fhirr4:codingNotCarried": SNOMED });
   assert.deepEqual(made.notes["/dosageInstruction/0/route/coding/2/system"], { "fhirr4:codingNotCarried": "meridian-routes" });
   assert.deepEqual(made.notes["/dosageInstruction/0/route/coding/2/code"], { "fhirr4:codingNotCarried": "PO" });
   assert.deepEqual(made.notes["/dosageInstruction/0/route/coding/3/code"], { "fhirr4:codingNotCarried": " " });
-  const dosage = made.node(made.version["cascade:structuredDosage"]);
+  const dosage = onlyDosage(made);
   assert.equal(dosage["cascade:dosageRouteCode"], undefined);
   assert.equal(dosage["cascade:dosageRouteCodeInOtherSystem"], undefined);
 });
@@ -415,10 +464,10 @@ test("Dosage/doseAndRate/doseQuantity after the first is reported, not carried",
 
 test("A dose quantity after the first holding only a system or only a comparator is reported, not carried", () => {
   const doses = [source.dosageInstruction[0].doseAndRate[0], { doseQuantity: { system: UCUM } }, { doseQuantity: { comparator: "<" } }];
-  const later = convert(change(source, `${DOSAGE}.doseAndRate`, doses), { facts });
+  const later = convert(firstDosageAlone(change(source, `${DOSAGE}.doseAndRate`, doses)), { facts });
   assert.deepEqual(later.notes["/dosageInstruction/0/doseAndRate/1/doseQuantity"], { "fhirr4:doseQuantityNotCarried": UCUM });
   assert.deepEqual(later.notes["/dosageInstruction/0/doseAndRate/2/doseQuantity"], { "fhirr4:doseQuantityNotCarried": "<" });
-  const dosage = later.node(later.version["cascade:structuredDosage"]);
+  const dosage = onlyDosage(later);
   assert.equal(dosage["cascade:dosageDoseQuantity"].length, 1);
   assert.deepEqual(later.node(dosage["cascade:dosageDoseQuantity"])["cascade:decimalValue"], ["1^^xsd:decimal"]);
 });

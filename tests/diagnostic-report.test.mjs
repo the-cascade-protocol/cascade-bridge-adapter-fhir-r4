@@ -20,9 +20,11 @@ const base64 = (text) => Buffer.from(text).toString("base64");
 // The document with these attachments as its presentedForm.
 const presenting = (...attachments) => change(source, "presentedForm", attachments);
 
-// The sample's two attachments as nodes: the first (a PDF, by url) and the second (text).
-const pdfAttachment = node(version["cascade:attachment"]);
-const textAttachment = node(version["cascade:attachment"].slice(1));
+// A node is named by what it holds: the sample's two attachments are read through their link, by content type.
+const attachmentOf = (type) =>
+  version["cascade:attachment"].map((id) => node(id)).find((held) => held["cascade:attachmentContentType"]?.[0] === type);
+const pdfAttachment = attachmentOf("application/pdf");
+const textAttachment = attachmentOf("text/plain");
 
 // The narrativeText of the document with `html` in its text/div and no attachment to carry the text instead.
 const narrated = (html) => {
@@ -348,8 +350,15 @@ test("DiagnosticReport/conclusionCode/coding/system: the code of a listed system
   assert.deepEqual(listed.notes["/conclusionCode/0/coding/0/code"], { "fhirr4:codingNotCarried": "G0101" });
 });
 
-test("DiagnosticReport/presentedForm: each attachment is a node numbered from 1 by its place in the list", () => {
-  assert.deepEqual(version["cascade:attachment"], [`${version.id}#attachment-1`, `${version.id}#attachment-2`]);
+test("DiagnosticReport/presentedForm: each attachment is a node named by what it holds, not by its place", () => {
+  assert.equal(version["cascade:attachment"].length, 2);
+  for (const name of version["cascade:attachment"]) assert.match(name.replace(`${version.id}#`, "#"), /^#attachment-[A-Za-z0-9_-]{16}$/);
+});
+
+test("DiagnosticReport/presentedForm in either order gives one version", () => {
+  const reversed = convert(change(source, "presentedForm", [...source.presentedForm].reverse()), { facts });
+  assert.equal(reversed.version.id, version.id);
+  assert.deepEqual(reversed.version["cascade:attachment"], version["cascade:attachment"]);
 });
 
 test("Attachment/contentType is attachmentContentType", () => {

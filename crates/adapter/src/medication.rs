@@ -5,7 +5,9 @@ use crate::values::read_date;
 use crate::{contained, quantity, reference, text, top_of, COMPARATORS, SNOMED, UCUM, XSD_DECIMAL};
 use cascade_convert::rules::{as_text, items, member, ndc_digits, read_decimal, read_whole_number};
 use cascade_convert::term::{self, Term};
-use cascade_convert::{literal, Ctx, Held, Index, Make, Object, Out, Params, Reads, Rule, Subject};
+use cascade_convert::{
+    literal, Ctx, Finding, Held, Index, Make, Merged, Object, Out, Params, Reads, Rule, Subject,
+};
 use serde_json::Value;
 use std::collections::{HashMap, HashSet};
 
@@ -23,6 +25,8 @@ const INTENTS: [&str; 8] = [
     "instance-order",
     "option",
 ];
+/// What starts the key of a dosage's node; the rest is the dosage's place in its record.
+const DOSAGE_KEY: &str = "dosage:";
 const TIME_UNITS: [&str; 7] = ["s", "min", "h", "d", "wk", "mo", "a"];
 
 const PRESCRIBED_OR_REPORTED: &str = "https://ns.cascadeprotocol.org/cascade#prescribedOrReported";
@@ -65,6 +69,8 @@ const RESOURCE_TYPE_NOT_MAPPED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#resourceTypeNotMapped";
 const COURSE_NOT_MAPPED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#courseOfTherapyTypeNotMapped";
+const DOSAGES_IDENTICAL: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#dosagesIdentical";
 const DOSAGE_REPEATED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#medicationDosageRepeated";
 const NUMBER_NOT_CARRIED: &str =
@@ -81,6 +87,20 @@ const SUPPLY_DURATION_NOT_CARRIED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#expectedSupplyDurationNotCarried";
 const SUPPLY_DURATION_BOUND: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#expectedSupplyDurationBound";
+
+/// What the converter merging two dosages of one record is reported as: the dosage merged away
+/// is at its place in the record, and holds nothing of its own to say.
+pub(crate) fn merged_dosages(merge: &Merged) -> Option<Finding> {
+    if merge.link != STRUCTURED_DOSAGE {
+        return None;
+    }
+    Some(Finding {
+        gap: DOSAGES_IDENTICAL.to_owned(),
+        record: merge.record.clone(),
+        at: merge.merged.strip_prefix(DOSAGE_KEY)?.to_owned(),
+        value: None,
+    })
+}
 
 pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
@@ -516,16 +536,18 @@ impl Rule for CourseOfTherapy {
     }
 }
 
-/// **dosages.** Every dosage is a node of the version, `dosage-` and its place from 1, whatever
-/// it holds.
+/// **dosages.** Every dosage is a node of the version, whatever it holds, keyed by its place in
+/// the record (the converter names it by what it holds). Dosages that hold the same in every
+/// value carried are one node, and the merge is reported as `dosagesIdentical` at the place of
+/// the one merged away.
 ///
 /// - The first dosage's text is the version's dosage instruction; a later one's is refused.
 /// - Its timing's repeat: a frequency of digits above 0, a period that is a decimal, and a
 ///   period unit that is one of UCUM's seven units of time.
 /// - Its bounds period's start and end, a time without seconds padded and kept as written on a
-///   node `dosage-<n>-padded-` and the property's name.
+///   node under the dosage.
 /// - Every route code: SNOMED CT's as an IRI, any other system's as a literal typed by it.
-/// - Its first dose quantity, a node `dosage-<n>-dose-quantity`, where it has a number and no
+/// - Its first dose quantity, a node under the dosage, where it has a number and no
 ///   comparator; its unit's code outside UCUM is refused at the code. A later dose quantity,
 ///   and one not carried, is refused at the quantity.
 ///
@@ -558,8 +580,8 @@ impl Rule for Dosages {
 
     fn apply<'t>(&'t self, dosages: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         for (place, dosage) in items(Some(dosages)).iter().enumerate() {
-            let node = format!("dosage-{}", place + 1);
             let at = format!("{pointer}/{place}");
+            let node = format!("{DOSAGE_KEY}{at}");
             out.write_on(
                 Subject::Version,
                 STRUCTURED_DOSAGE,
@@ -832,7 +854,7 @@ impl Rule for ExpectedSupplyDuration {
     }
 }
 
-/// **dispensed-quantity.** A quantity of a dispense, a node of the version named by the row's
+/// **dispensed-quantity.** A quantity of a dispense, a node of the version keyed by the row's
 /// `node`: its number as written and as a decimal, its unit text, and its unit code where its
 /// system is UCUM's. With `unit: time`, only in one of UCUM's seven units of time. A quantity
 /// with a comparator, or with no number, is none: it is refused at the quantity, holding the
