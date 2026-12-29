@@ -272,7 +272,7 @@ test("DiagnosticReport/result/reference of an absolute URL names the Observation
 });
 
 test("DiagnosticReport/result/reference: a result named by a 65-character id is linked, by either form", () => {
-  const long = observation(`b12-${"0123456789".repeat(6)}`, "2132-9");
+  const long = observation(`b12-${"0123456789".repeat(6)}0`, "2132-9");
   assert.equal(long.id.length, 65);
   const held65 = held(long);
   for (const written of [`Observation/${long.id}`, `${SERVER}/Observation/${long.id}`, `${SERVER}/Observation/${long.id}/_history/2`]) {
@@ -283,7 +283,7 @@ test("DiagnosticReport/result/reference: a result named by a 65-character id is 
 });
 
 test("DiagnosticReport/result/reference to a 65-character id that no entry holds is still reported when it names another server", () => {
-  const written = `https://other.example/fhir/Observation/b12-${"0123456789".repeat(6)}`;
+  const written = `https://other.example/fhir/Observation/b12-${"0123456789".repeat(6)}0`;
   const unnamed = reportedIn(held(resulting(written)), held(B12));
   assert.equal(unnamed.version[RESULT], undefined);
   assert.deepEqual(unnamed.notes[AT_RESULT], notNamed(written));

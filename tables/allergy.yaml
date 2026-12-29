@@ -3,9 +3,10 @@ from: { type: AllergyIntolerance }
 becomes: cascade:AllergyOrIntolerance
 
 rows:
-  - { path: $.code, predicate: cascade:allergenName, rule: label }
-  - { path: "$.code.coding[*]", predicate: cascade:allergenCode, rule: iri-in-systems,
-      with: { systems: "http://www.nlm.nih.gov/research/umls/rxnorm http://snomed.info/sct",
+  - { path: $.code, predicate: cascade:allergenName, rule: allergy-code,
+      with: { code: cascade:allergenCode, none-known: cascade:noneKnownCode,
+              not-asked: fhirr4:allergyPatientNotAsked, beside: fhirr4:allergyCodingBesideNoneKnown,
+              systems: "http://www.nlm.nih.gov/research/umls/rxnorm http://snomed.info/sct",
               outside: fhirr4:allergenOrManifestationCodeOutsideSystemsRead, no-code: fhirr4:codingNotCarried } }
   - { path: "$.clinicalStatus.coding[*]", predicate: cascade:clinicalStatus, rule: code-in-system,
       with: { system: http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical },

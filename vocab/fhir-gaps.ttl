@@ -120,6 +120,16 @@ fhirr4:allergenOrManifestationCodeOutsideSystemsRead a skos:Concept ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
+fhirr4:allergyPatientNotAsked a skos:Concept ;
+  skos:prefLabel "An allergy's code is SNOMED CT's \"Patient not asked\" (1631000175102), which states neither an allergen nor that none is known, so it is carried as neither, and its allergy has no allergen name."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:valueNotMapped .
+
+fhirr4:allergyCodingBesideNoneKnown a skos:Concept ;
+  skos:prefLabel "An allergy's code states that none is known and also holds a coding of a substance. An allergy that has none known names no allergen, so the coding of a substance is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss .
+
 fhirr4:statusCodeOutsideItsSystem a skos:Concept ;
   skos:prefLabel "A coding of an allergy's or a condition's clinical or verification status is in a system other than FHIR's own for that status, or in none, so it is not carried."@en ;
   skos:inScheme fhirr4:gaps ;

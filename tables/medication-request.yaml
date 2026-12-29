@@ -5,6 +5,7 @@ becomes: cascade:PrescribedOrReportedMedication
 rows:
   - { rule: medication, with: { kind: request } }
   - { path: $.status, predicate: cascade:workflowStatus, rule: text }
+  - { path: $.doNotPerform, predicate: cascade:doNotPerform, rule: boolean }
   - { path: $.authoredOn, predicate: cascade:prescriptionWrittenDate, rule: date }
   - { path: $._authoredOn, predicate: cascade:prescriptionWrittenDate, rule: absent-reason, with: { beside: authoredOn } }
   - { path: $.courseOfTherapyType.coding, rule: course-of-therapy }
