@@ -82,6 +82,12 @@ fhirr4:observationCategoryWithoutCoding a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
+fhirr4:labResultOtherCategoryNotCarried a skos:Concept ;
+  skos:prefLabel "A lab result states a category coding other than the laboratory one of HL7's observation categories, and a lab result states no category, so the coding is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
 fhirr4:observationComponentNotAList a skos:Concept ;
   skos:prefLabel "An Observation's component is not a list, which FHIR's element is (0..*), so none of it is carried."@en ;
   skos:inScheme fhirr4:gaps ;
@@ -264,7 +270,7 @@ fhirr4:variantClinvarRepeated a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:variantPresenceNotCarried a skos:Concept ;
-  skos:prefLabel "A genetic variant assessment states a value that is none of LOINC's four answers for whether a variant is present (LL1971-2), or states two of them that differ, so no presence is carried from it."@en ;
+  skos:prefLabel "A genetic variant assessment states a value that is none of LOINC's four answers for whether a variant is present (LL1971-2), or states two of them that differ, or states more than one value, so no presence is carried from it."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:valueNotMapped ;
   sh:resultSeverity sh:Warning .

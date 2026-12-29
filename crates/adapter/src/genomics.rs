@@ -284,6 +284,8 @@ const ABSENT: &str = "LA9634-2";
 /// `valueCodeableConcept` states, as the answer's LOINC IRI, and, for Absent, the row's
 /// `stated-absent` as true. A variant with no value states neither.
 ///
+/// `value[x]` is a choice of one: where two are stated, both are refused and neither is read.
+///
 /// A coding that is no such answer is refused at its code, else its system. Two different
 /// answers state no presence, and each is refused at its code. A value with no coding, or of
 /// another type, is refused at the value, holding its text, else the value, else its name.
@@ -314,10 +316,11 @@ impl Rule for VariantPresence {
     }
 
     fn apply<'t>(&'t self, resource: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let stated_twice = values(resource).nth(1).is_some();
         for (name, value) in values(resource) {
             let at = format!("{pointer}/{name}");
             let coded = codings(resource, "valueCodeableConcept");
-            if name != "valueCodeableConcept" || coded.is_empty() {
+            if stated_twice || name != "valueCodeableConcept" || coded.is_empty() {
                 let held = first_code(value)
                     .or_else(|| member(value, "text"))
                     .and_then(literal)

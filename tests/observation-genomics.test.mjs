@@ -366,6 +366,15 @@ test("A variant's value of text alone, or of another type, writes no presence, a
   assert.deepEqual(stringed.notes["/valueString"], { [PRESENCE_REPORTED]: "Absent" });
 });
 
+test("A variant's value[x] stated twice, of which it is one: both are reported, no presence, not stated absent", () => {
+  const absent = { coding: [{ system: LOINC, code: "LA9634-2" }] };
+  const both = convert(change(change(variantSource, "valueCodeableConcept", absent), "valueString", "Present"), { facts });
+  assert.equal(both.version[PRESENCE], undefined);
+  assert.equal(both.version["cascade:statedAbsent"], undefined);
+  assert.deepEqual(both.notes["/valueCodeableConcept"], { [PRESENCE_REPORTED]: "LA9634-2" });
+  assert.deepEqual(both.notes["/valueString"], { [PRESENCE_REPORTED]: "Present" });
+});
+
 test("A variant that states two different HGVS expressions carries none, and reports both", () => {
   const other = { ...variantSource.component[0] };
   other.valueCodeableConcept = { coding: [{ system: "http://varnomen.hgvs.org", code: "NM_000059.3(BRCA2):c.1del" }] };

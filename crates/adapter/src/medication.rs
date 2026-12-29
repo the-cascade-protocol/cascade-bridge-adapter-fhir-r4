@@ -466,7 +466,6 @@ impl Rule for Medication {
             "medicationReference/reference",
             "medicationReference/display",
             "reportedBoolean",
-            "reportedReference",
             "intent",
         ])
     }

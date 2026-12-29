@@ -818,6 +818,18 @@ test("An Observation with a laboratory category among others is a lab result", (
   assert.deepEqual(both.version[TEST_CODE], version[TEST_CODE]);
 });
 
+test("A lab result's categories other than laboratory are not written, and each coding is reported", () => {
+  const epic = { system: "urn:oid:1.2.840.114350", code: "Lab" };
+  const several = changed("category", [source.category[0], { coding: [{ system: CATEGORIES, code: "exam" }, epic] }]);
+  assert.deepEqual(several.record["rdf:type"], ["cascade:LaboratoryTestResult"]);
+  assert.equal(several.version["cascade:observationCategory"], undefined);
+  assert.equal(several.notes["/category/0/coding/0"], undefined);
+  assert.deepEqual(several.notes["/category/1/coding/0"], { "fhirr4:labResultOtherCategoryNotCarried": "exam" });
+  assert.deepEqual(several.notes["/category/1/coding/1"], { "fhirr4:labResultOtherCategoryNotCarried": "Lab" });
+  const local = changed("category[1]", { coding: [{ system: LOCAL, code: "laboratory" }] });
+  assert.deepEqual(local.notes["/category/1/coding/0"], { "fhirr4:labResultOtherCategoryNotCarried": "laboratory" });
+});
+
 test("An Observation with no id is named by what it holds: same content, same record; other, another", () => {
   const unnamed = change(source, "id", undefined);
   assert.equal(idOf(unnamed), idOf(unnamed));
