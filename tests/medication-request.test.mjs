@@ -1310,6 +1310,23 @@ test("Dosage/doseAndRate of a typed and an untyped entry: each element not state
   assert.deepEqual(calculated.notes["/dosageInstruction/0/doseAndRate/1"], { "fhirr4:doseAndRateNotCarried": "calculated" });
 });
 
+test("Dosage/doseAndRate: two ordered entries that state the dose differently carry it from neither, and a calculated entry beside an untyped one takes no part", () => {
+  const ordered = (doseQuantity) => ({ type: typed("ordered"), doseQuantity });
+  const rate = { rateQuantity: { value: 100, unit: "mL/h" } };
+  const clash = alone({ doseAndRate: [ordered(TABLET(1)), ordered(TABLET(2)), rate] });
+  assert.equal(onlyDosage(clash)["cascade:dosageDoseQuantity"], undefined);
+  assert.equal(onlyDosage(clash)["cascade:dosageRateQuantity"].length, 1);
+  for (const nth of [0, 1]) assert.deepEqual(clash.notes[`/dosageInstruction/0/doseAndRate/${nth}/doseQuantity`], { "fhirr4:doseAndRateNotCarried": undefined });
+  const alike = alone({ doseAndRate: [ordered(TABLET(1)), ordered(TABLET(1))] });
+  assert.equal(onlyDosage(alike)["cascade:dosageDoseQuantity"].length, 1);
+  assert.deepEqual(alike.notes, {});
+  const beside = alone({ doseAndRate: [{ type: typed("calculated"), doseQuantity: TABLET(9), rateQuantity: { value: 5, unit: "mL/h" } }, { doseQuantity: TABLET(2) }] });
+  assert.deepEqual(quantity(beside, onlyDosage(beside), "cascade:dosageDoseQuantity")["cascade:decimalValue"], ["2^^xsd:decimal"]);
+  assert.equal(onlyDosage(beside)["cascade:dosageRateQuantity"], undefined);
+  assert.deepEqual(beside.notes["/dosageInstruction/0/doseAndRate/0"], { "fhirr4:doseAndRateNotCarried": "calculated" });
+  assert.equal(beside.notes["/dosageInstruction/0/doseAndRate/1"], undefined);
+});
+
 test("Dosage members that are empty, null or of the wrong kind write nothing and are not read as carried", () => {
   const empty = {
     site: {}, method: { coding: [] }, additionalInstruction: [{}, { coding: [{}] }], patientInstruction: null,
