@@ -1023,3 +1023,24 @@ test("Dosage members with no Cascade term are not carried, and the ledger of wha
     ).sort(),
   );
 });
+
+test("Dosage/asNeededBoolean that is no boolean is reported, not dropped", () => {
+  const made = alone({ asNeededBoolean: "true" });
+  assert.equal(onlyDosage(made)["cascade:dosageAsNeeded"], undefined);
+  assert.deepEqual(made.notes["/dosageInstruction/0/asNeededBoolean"], { "fhirr4:dosageAsNeededBooleanBesideReason": "true" });
+});
+
+test("Dosage/timing/repeat/period and periodMax that are negative are reported, never written (FHIR's tim-5)", () => {
+  const made = alone({ timing: { repeat: { period: -1, periodMax: -2, periodUnit: "d" } } });
+  assert.equal(onlyDosage(made)["cascade:dosageRepeatPeriod"], undefined);
+  assert.equal(onlyDosage(made)["cascade:dosageRepeatPeriodMax"], undefined);
+  assert.deepEqual(made.notes["/dosageInstruction/0/timing/repeat/period"], { [NUMBER_NOT_CARRIED]: "-1" });
+  assert.deepEqual(made.notes["/dosageInstruction/0/timing/repeat/periodMax"], { [NUMBER_NOT_CARRIED]: "-2" });
+});
+
+test("Dosage/doseAndRate: the first ordered one is carried before an earlier one with no type", () => {
+  const made = alone({ doseAndRate: [{ doseQuantity: TABLET(2) }, { type: typed("ordered"), doseQuantity: TABLET(1) }] });
+  const dose = quantity(made, onlyDosage(made), "cascade:dosageDoseQuantity");
+  assert.deepEqual(dose["cascade:decimalValue"], ["1^^xsd:decimal"]);
+  assert.deepEqual(made.notes["/dosageInstruction/0/doseAndRate/0"], { "fhirr4:doseAndRateNotCarried": undefined });
+});

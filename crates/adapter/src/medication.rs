@@ -826,6 +826,16 @@ fn write_as_needed(dosage: &Value, node: &str, at: &str, ctx: &Ctx, out: &mut Ou
             literal(boolean),
         );
     }
+    // A Boolean that is no JSON boolean is not carried, and is reported (beside a reason it already is).
+    if let (Some(boolean), None) = (boolean, concept) {
+        if boolean.as_bool().is_none() {
+            out.refuse(
+                AS_NEEDED_BESIDE_REASON,
+                &format!("{at}/asNeededBoolean"),
+                literal(boolean),
+            );
+        }
+    }
     // A CodeableConcept is as needed even where none of it is carried.
     let as_needed = match (concept, boolean.and_then(Value::as_bool)) {
         (Some(_), _) => (!reason).then_some(true),
@@ -865,12 +875,25 @@ fn write_repeat(repeat: Option<&Value>, node: &str, at: &str, out: &mut Out) {
         }
         read
     };
-    let period = decimal("period", out);
+    // A period and its maximum are not negative (FHIR's tim-5).
+    let non_negative = |name: &str, out: &mut Out| -> Option<String> {
+        let read = decimal(name, out)?;
+        if read.starts_with('-') {
+            out.refuse(
+                NUMBER_NOT_CARRIED,
+                &place(name),
+                of_repeat(name).and_then(literal),
+            );
+            return None;
+        }
+        Some(read)
+    };
+    let period = non_negative("period", out);
     if let Some(period) = &period {
         out.write_on(on(), REPEAT_PERIOD, term::typed(period, XSD_DECIMAL));
     }
     // A period max has a period (FHIR's tim-6).
-    if let Some(max) = decimal("periodMax", out) {
+    if let Some(max) = non_negative("periodMax", out) {
         if period.is_some() {
             out.write_on(on(), REPEAT_PERIOD_MAX, term::typed(max, XSD_DECIMAL));
         } else {
@@ -1057,23 +1080,26 @@ fn write_codings(
     written
 }
 
-/// Whether a `doseAndRate` is the one carried: it is the ordered one, or has no type.
-fn is_carried_kind(entry: &Value) -> bool {
-    match member(entry, "type") {
-        None => true,
-        Some(kind) => items(member(kind, "coding")).iter().any(|coding| {
+/// Whether a `doseAndRate` is typed as the ordered one.
+fn is_ordered(entry: &Value) -> bool {
+    member(entry, "type").is_some_and(|kind| {
+        items(member(kind, "coding")).iter().any(|coding| {
             text(coding, "system") == Some(DOSE_RATE_TYPE)
                 && text(coding, "code") == Some("ordered")
-        }),
-    }
+        })
+    })
 }
 
-/// A dosage's one `doseAndRate`, the first that is ordered or has no type: its dose as a
+/// A dosage's one `doseAndRate`, the first that is ordered, else the first with no type: its dose as a
 /// quantity or a range, and its rate as a quantity or a ratio. Each other, and what a quantity
 /// or a ratio holds that is not carried, is reported.
 fn write_doses(dosage: &Value, node: &str, at: &str, out: &mut Out) {
     let entries = items(member(dosage, "doseAndRate"));
-    let carried = entries.iter().position(is_carried_kind);
+    let carried = entries.iter().position(is_ordered).or_else(|| {
+        entries
+            .iter()
+            .position(|entry| member(entry, "type").is_none())
+    });
     for (nth, entry) in entries.iter().enumerate() {
         let entry_at = format!("{at}/doseAndRate/{nth}");
         if Some(nth) != carried {

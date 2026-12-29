@@ -88,25 +88,25 @@ fhirr4:ndcNotNormalised a skos:Concept ;
   skos:broader bridge:noPredicate .
 
 fhirr4:dosagesIdentical a skos:Concept ;
-  skos:prefLabel "Two dosages of one record say the same in every value carried, and are kept as one."@en ;
+  skos:prefLabel "Two dosages of one record say the same in every value carried, and are kept as one; a member no Cascade term carries yet (a site, a method, a maximum over a lifetime, an event and the like) may differ between them."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:doseAndRateNotCarried a skos:Concept ;
-  skos:prefLabel "A dosage states more than one dose and rate, or one that is neither the ordered one nor one with no type (a calculated one, say), and only the first that is ordered or has no type is carried: each other is not carried, its dose, range and rate with it."@en ;
+  skos:prefLabel "A dosage states more than one dose and rate, or one that is neither the ordered one nor one with no type (a calculated one, say), and only the first that is ordered, else the first with no type, is carried: each other is not carried, its dose, range and rate with it. A type with no coding of dose-rate-type counts as not ordered."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:valueNotMapped ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:dosageRepeatValueNotCarried a skos:Concept ;
-  skos:prefLabel "A dosage's timing repeat states a when that is none of the 26 codes of FHIR's EventTiming, a day of the week that is none of the seven of DaysOfWeek, or a time of day beside a when, which FHIR's tim-10 forbids, so it is not carried."@en ;
+  skos:prefLabel "A dosage's timing repeat states a when that is none of the 26 codes of FHIR's EventTiming, a day of the week that is none of the seven of DaysOfWeek, or a time of day beside a carried when, which FHIR's tim-10 forbids, so the time is not carried and the when is."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:dosageAsNeededBooleanBesideReason a skos:Concept ;
-  skos:prefLabel "A dosage states as needed as a Boolean and as a CodeableConcept, of which FHIR's asNeeded[x] is one: the Boolean is not carried, and a dosage with a reason is as needed."@en ;
+  skos:prefLabel "A dosage states as needed as a Boolean and as a CodeableConcept, of which FHIR's asNeeded[x] is one: the Boolean is not carried, and a dosage with a reason is as needed; a Boolean that is not true or false is not carried either."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
@@ -344,7 +344,7 @@ fhirr4:doseUnitCodeOutsideUcum a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:medicationNumberNotCarried a skos:Concept ;
-  skos:prefLabel "A number of a medication's supply or dosage is not in the form its predicate states, so it is not carried: the number of repeats a dispense allows is not a whole number, a repeat frequency, its maximum or a count is not a whole number of 1 or more, a sequence is not a whole number, a repeat period, its maximum or a duration is not in FHIR's decimal form or is negative, a period maximum has no period, and a duration has no unit."@en ;
+  skos:prefLabel "A number of a medication's supply or dosage is not in the form its predicate states, so it is not carried: the number of repeats a dispense allows is not a whole number, a repeat frequency, its maximum or a count is not a whole number of 1 or more, a sequence is not a whole number, a repeat period, its maximum or a duration is not in FHIR's decimal form, a repeat period or its maximum is negative (FHIR's tim-5), or a duration is negative (tim-4), a period maximum has no period, and a duration has no unit."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
