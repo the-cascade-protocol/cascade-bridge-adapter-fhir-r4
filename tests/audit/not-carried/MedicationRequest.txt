@@ -3,7 +3,6 @@ MedicationRequest/dispenseRequest/dispenseInterval	9
 MedicationRequest/dispenseRequest/initialFill	9
 MedicationRequest/dispenseRequest/performer	6
 MedicationRequest/dispenseRequest/quantity	7
-MedicationRequest/doNotPerform	1
 MedicationRequest/dosageInstruction/additionalInstruction	7
 MedicationRequest/dosageInstruction/asNeededBoolean	2
 MedicationRequest/dosageInstruction/asNeededCodeableConcept	2
