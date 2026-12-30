@@ -366,7 +366,7 @@ fhirr4:absentReasonNotCarried a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:duplicateOrganizationNotCarried a skos:Concept ;
-  skos:prefLabel "Two Organizations of one document carry the identifier one organization record is named by, and the record's one version is read from the one a custodian names, else the first: a name, an identifier, an address, a contact point, a type or what it is part of that only the other holds is not carried."@en ;
+  skos:prefLabel "Two Organizations of one document carry the identifier one organization record is named by, and the record's one version is read from the one a custodian names, else the first: a name, an identifier, an address, a contact point, a type, what it is part of, a contact or an alias that only the other holds is not carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -635,7 +635,7 @@ fhirr4:contactPointWithoutSystem a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:patientNameNotCarried a skos:Concept ;
-  skos:prefLabel "A name with no family name, given name or text is no name, so its prefix, suffix and period are not carried."@en ;
+  skos:prefLabel "A name with no family name, given name or text is no name, so its prefix, suffix, period and use are not carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
