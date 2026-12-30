@@ -1674,3 +1674,9 @@ test("Dosage/doseAndRate: an entry that states two forms of one element reports 
   assert.ok("/dosageInstruction/0/doseAndRate/1/doseRange" in loose.notes);
   assert.ok("/dosageInstruction/0/doseAndRate/1/doseQuantity" in loose.notes);
 });
+
+test("MedicationRequest/dispenseRequest that is no object, or holds nothing, is reported", () => {
+  for (const dispenseRequest of ["x", [], {}]) {
+    assert.ok("/dispenseRequest" in asked({ dispenseRequest }).notes, JSON.stringify(dispenseRequest));
+  }
+});

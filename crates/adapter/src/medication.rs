@@ -209,6 +209,7 @@ const PERIOD_UNIT_NOT_CARRIED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#dosageRepeatPeriodUnitNotCarried";
 const DATE_NOT_CARRIED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#dateNotCarried";
+const ELEMENT_NOT_READ: &str = fhirr4!("elementNotRead");
 const DISPENSE_INTERVAL_NOT_CARRIED: &str = fhirr4!("dispenseIntervalNotCarried");
 const INITIAL_FILL_NOT_CARRIED: &str = fhirr4!("initialFillNotCarried");
 const DOSE_QUANTITY_NOT_CARRIED: &str =
@@ -1892,6 +1893,9 @@ impl Rule for DispenseRequest {
     }
 
     fn apply<'t>(&'t self, request: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        if !is_element(request, pointer, ELEMENT_NOT_READ, out) {
+            return;
+        }
         let node = format!("dispense-request:{pointer}");
         let mut wrote = false;
         if let Some(repeats) = member(request, "numberOfRepeatsAllowed") {

@@ -426,7 +426,12 @@ fn write_why_unknown<'t>(
             literal(said),
         );
     }
-    for (place, coding) in items(member(concept, "coding")).iter().enumerate() {
+    let codings = member(concept, "coding");
+    if let Some(other) = codings.filter(|one| one.as_array().is_none_or(|list| list.is_empty())) {
+        let at = format!("{at}/coding");
+        out.refuse(ELEMENT_NOT_READ, &at, literal(other));
+    }
+    for (place, coding) in items(codings).iter().enumerate() {
         if !says_absent(coding, ctx) {
             let at = format!("{at}/coding/{place}/code");
             let code = text(coding, "code").map(term::text);

@@ -142,3 +142,10 @@ test("FamilyMemberHistory/id that another relative's history has is reported", (
   const twice = { resourceType: "Bundle", type: "collection", entry: [entry(source), entry({ ...source, name: "Uncle Ted" })] };
   assert.deepEqual(convert(twice, { at: "/entry/0", facts }).notes["/resource/id"], { "fhirr4:resourceIdRepeated": "fam-aunt-1" });
 });
+
+test("FamilyMemberHistory/dataAbsentReason with no coding to read is reported", () => {
+  for (const coding of ["x", []]) {
+    const broken = made({ condition: undefined, dataAbsentReason: { coding } });
+    assert.ok("/dataAbsentReason/coding" in broken.notes, JSON.stringify(coding));
+  }
+});
