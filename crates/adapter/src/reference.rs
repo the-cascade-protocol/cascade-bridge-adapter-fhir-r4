@@ -249,15 +249,21 @@ impl ContainedIds {
     }
 }
 
-/// The resources of this id the record's top resource contains, in the order it holds them.
-pub(crate) fn contained_of<'a>(id: &str, ctx: &Ctx<'a>) -> impl Iterator<Item = &'a Value> + 'a {
+/// The resources of this id the record's top resource contains, in the order it holds them: by
+/// [`ContainedIds`] where the adapter read the document's, else (a rule run on its own) by
+/// walking them.
+pub(crate) fn contained_of<'a>(id: &str, ctx: &Ctx<'a>) -> Vec<&'a Value> {
     let top = top_of(ctx.record);
-    ctx.index
-        .kept::<ContainedIds>()
-        .and_then(|ids| ids.0.get(&ctx.record.selector)?.get(id))
+    let Some(ids) = ctx.index.kept::<ContainedIds>() else {
+        let held = contained(top).into_iter().map(|(_, held)| held);
+        return held.filter(|held| text(held, "id") == Some(id)).collect();
+    };
+    let pointers = ids.0.get(&ctx.record.selector).and_then(|ids| ids.get(id));
+    pointers
         .into_iter()
         .flatten()
-        .filter_map(move |pointer| top.pointer(pointer))
+        .filter_map(|pointer| top.pointer(pointer))
+        .collect()
 }
 
 /// The name of the record of a resource the record's top resource contains.
@@ -298,6 +304,7 @@ pub(crate) fn record(
     };
     match read(written) {
         Written::Contained(id) => contained_of(id, ctx)
+            .into_iter()
             .any(of_kind)
             .then(|| contained_name(id, ctx)),
         Written::Urn(urn) => entry(ctx, urn).and_then(in_document),
