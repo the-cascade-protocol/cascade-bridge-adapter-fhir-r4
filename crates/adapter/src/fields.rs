@@ -7,7 +7,7 @@ use crate::medication::{is_ucum_time, write_absence, write_date_on};
 use crate::person::{concept_reasons, has_code, reason_iri, refuse_reasons, write_reasons};
 use crate::rules::{link, said, Link};
 use crate::values::{read_date, write_coding, CodingTo};
-use crate::{quantity, text, COMPARATORS};
+use crate::{quantity, text, COMPARATORS, UCUM};
 use cascade_convert::rules::{items, member, read_decimal};
 use cascade_convert::term::{self, Term};
 use cascade_convert::{literal, write, Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
@@ -239,10 +239,10 @@ pub(crate) fn write_concept<'t>(
     wrote
 }
 
-/// The Quantity that is an age, or a bound of a range of ages, as a node under `on`. The
-/// vocabulary holds an age only in a UCUM unit of time: a Quantity with no number, no UCUM code of
-/// a unit of time, or a comparator that is none of R4's four or stands on a bound, is refused.
-/// Whether the node was written.
+/// The Quantity that is an age, or a bound of a range of ages, as a node under `on`. A Quantity
+/// with no number, a UCUM code that is no unit of time, or a comparator that is none of R4's four
+/// or stands on a bound, is refused; a unit code of a system other than UCUM is refused beside the
+/// node, which keeps the unit as written. Whether the node was written.
 pub(crate) fn write_age<'t>(
     predicate: &'t str,
     value: &Value,
@@ -281,10 +281,7 @@ pub(crate) fn write_age<'t>(
             read
         }
     };
-    let timed = quantity::ucum(value)
-        .and_then(Value::as_str)
-        .is_some_and(is_ucum_time);
-    if !timed {
+    if quantity::ucum(value).is_some_and(|code| !code.as_str().is_some_and(is_ucum_time)) {
         out.refuse(
             AGE_NOT_CARRIED,
             at,
@@ -302,6 +299,11 @@ pub(crate) fn write_age<'t>(
         }
     }
     let node = format!("{}:{at}", write::local(predicate));
+    if let Some(code) =
+        member(&quantity, "code").filter(|_| text(&quantity, "system") != Some(UCUM))
+    {
+        out.refuse(AGE_NOT_CARRIED, &format!("{at}/code"), literal(code));
+    }
     out.write_on(on.clone(), predicate, Object::Node(node.clone()));
     quantity::write(&node, &quantity, &written, &canonical, comparator, out);
     true
