@@ -20,3 +20,17 @@
 - name: an empty text is no label, though a coding has a display
   row: { path: $.code, predicate: ex:name, rule: label }
   given: { code: { text: "", coding: [{ display: Asthma (disorder) }] } }
+
+- name: a data-absent coding's display is never the label
+  row: { path: $.code, predicate: ex:name, rule: label }
+  given:
+    code:
+      coding:
+        - { system: http://terminology.hl7.org/CodeSystem/data-absent-reason, code: unknown, display: Unknown }
+        - { code: "1", display: Second }
+  writes:
+    - version ex:name "Second"
+
+- name: with only a data-absent coding there is no label
+  row: { path: $.code, predicate: ex:name, rule: label }
+  given: { code: { coding: [{ system: http://terminology.hl7.org/CodeSystem/v3-NullFlavor, code: UNK, display: unknown }] } }

@@ -569,3 +569,66 @@ test("DiagnosticReport/issued that is no date is not carried, and is reported", 
   assert.equal(impossible.version["dcterms:issued"], undefined);
   assert.deepEqual(impossible.notes["/issued"], { "fhirr4:dateNotCarried": "2026-02-30T10:00:00Z" });
 });
+
+test("DiagnosticReport/basedOn is basedOn, an order's record, one for each", () => {
+  const order = convert({ resourceType: "MedicationRequest", id: "mr-1", status: "active", intent: "order" }, { facts });
+  const made = convert(change(source, "basedOn", [{ reference: "MedicationRequest/mr-1" }, { reference: "CarePlan/plan-1" }]), { facts });
+  assert.equal(made.version["cascade:basedOn"].length, 2);
+  assert.ok(made.version["cascade:basedOn"].includes(order.record.id));
+});
+
+test("DiagnosticReport/basedOn that names no order is reported at it, with its words", () => {
+  const made = convert(change(source, "basedOn", [{ reference: "Observation/o1" }, { display: "Lipid panel order" }]), { facts });
+  assert.equal(made.version["cascade:basedOn"], undefined);
+  assert.deepEqual(made.notes["/basedOn/0/reference"], { "fhirr4:basedOnNotNamed": "Observation/o1" });
+  assert.deepEqual(made.notes["/basedOn/1"], { "fhirr4:basedOnNotNamed": "Lipid panel order" });
+});
+
+test("DiagnosticReport/specimen is a specimen's record, one for each, and is not copied to the results", () => {
+  const specimen = convert({ resourceType: "Specimen", id: "spec-1" }, { facts });
+  const other = convert({ resourceType: "Specimen", id: "spec-2" }, { facts });
+  const made = convert(change(source, "specimen", [{ reference: "Specimen/spec-1" }, { reference: "Specimen/spec-2" }]), { facts });
+  assert.deepEqual(made.version["cascade:specimen"], [specimen.record.id, other.record.id].sort());
+});
+
+test("DiagnosticReport/specimen that names no record is reported", () => {
+  const made = convert(change(source, "specimen", [{ reference: "Patient/p1" }]), { facts });
+  assert.equal(made.version["cascade:specimen"], undefined);
+  assert.deepEqual(made.notes["/specimen/0/reference"], { "fhirr4:specimenNotNamed": "Patient/p1" });
+});
+
+const mediaOf = (made) => (made.version["cascade:media"] ?? []).map((name) => made.node(name)).sort((a, b) => a.id.localeCompare(b.id));
+const imaged = (...media) => convert(change(source, "media", media), { facts });
+
+test("DiagnosticReport/media is a media node with its comment and its link, one for each", () => {
+  const made = imaged({ comment: "Smear photograph", link: { reference: "Media/m1" } }, { link: { reference: "https://x.example/fhir/Media/m2" } });
+  const held = mediaOf(made).map((media) => [media["cascade:mediaComment"], media["cascade:mediaLink"]]).sort();
+  assert.deepEqual(held, [
+    [["Smear photograph"], ["Media/m1^^xsd:anyURI"]],
+    [undefined, ["https://x.example/fhir/Media/m2^^xsd:anyURI"]],
+  ]);
+});
+
+test("DiagnosticReport/media/link with a display and no reference keeps the comment and reports the link's words", () => {
+  const made = imaged({ comment: "Slide", link: { display: "Slide 4" } });
+  assert.deepEqual(mediaOf(made).map((media) => media["cascade:mediaComment"]), [["Slide"]]);
+  assert.equal(mediaOf(made)[0]["cascade:mediaLink"], undefined);
+  assert.deepEqual(made.notes["/media/0/link"], { "fhirr4:reportMediaNotCarried": "Slide 4" });
+});
+
+test("DiagnosticReport/media with nothing to carry makes no node, and is reported", () => {
+  const made = imaged({ link: { identifier: { value: "IMG-9" } } });
+  assert.equal(made.version["cascade:media"], undefined);
+  assert.deepEqual(made.notes["/media/0/link"], { "fhirr4:reportMediaNotCarried": "IMG-9" });
+});
+
+test("DiagnosticReport/media that says the same twice is one node", () => {
+  const one = { comment: "Slide", link: { reference: "Media/m1" } };
+  assert.equal(mediaOf(imaged(one, one)).length, 1);
+});
+
+test("DiagnosticReport/category of text alone names no code, and is reported holding the text", () => {
+  const made = convert(change(source, "category[2]", { text: "Laboratory" }), { facts });
+  assert.deepEqual(made.version["cascade:reportCategory"], version["cascade:reportCategory"]);
+  assert.deepEqual(made.notes["/category/2/text"], { "fhirr4:reportCategoryWithoutCoding": "Laboratory" });
+});

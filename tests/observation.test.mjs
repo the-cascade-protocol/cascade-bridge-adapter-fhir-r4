@@ -998,10 +998,6 @@ test("An Observation's interpretation in two elements gives every flag", () => {
   assert.deepEqual(both.version["cascade:resultInterpretationCode"], [`${FLAG}A`, `${FLAG}H`]);
 });
 
-test("An Observation's interpretation text is not carried", () => {
-  assert.equal(JSON.stringify(changed("interpretation[0].text", "Needs repeat").version).includes("Needs repeat"), false);
-});
-
 test("An Observation's dataAbsentReason text is not carried", () => {
   const unsaid = withValue("dataAbsentReason", { text: "Not done", coding: [{ system: DAR, code: "unknown" }] });
   assert.equal(JSON.stringify(unsaid.version).includes("Not done"), false);
@@ -1022,4 +1018,294 @@ test("An Observation's contained resource held under a key, not in a list, is ca
   const keyed = change(source, "contained", { k: { ...source, effectiveDateTime: "2026-02-31" } });
   assert.deepEqual(convert(keyed, { at: "/contained/k" }).version[TEST_CODE], version[TEST_CODE]);
   assert.deepEqual(convert(keyed).notes["/contained/k/effectiveDateTime"], { "fhirr4:dateNotCarried": "2026-02-31" });
+});
+
+const KIND_OF = "cascade:resultValueKind";
+const NOT_READ = "fhirr4:observationValueNotRead";
+const TWICE = "fhirr4:observationValueRepeated";
+const SAMPLED_REFUSED = "fhirr4:sampledDataNotCarried";
+const ABSENT = "http://hl7.org/fhir/StructureDefinition/data-absent-reason";
+const DAR_UNKNOWN = { system: DAR, code: "unknown", display: "Unknown" };
+const kindOf = (made) => made.version[KIND_OF];
+const sampled = {
+  origin: { value: 0, unit: "mV", system: UCUM, code: "mV" },
+  period: 10,
+  factor: 1.612,
+  lowerLimit: -3300,
+  upperLimit: 3300,
+  dimensions: 1,
+  data: "2041 2043 E L U",
+};
+const trace = (made) => made.node(made.version["cascade:sampledData"]);
+
+test("Observation/valueBoolean is a boolean result, false a value as true is", () => {
+  for (const said of [true, false]) {
+    const answer = withValue("valueBoolean", said);
+    assert.deepEqual(kindOf(answer), ["cascade:BooleanResultValue"]);
+    assert.deepEqual(answer.version["cascade:resultValueBoolean"], [`${said}^^xsd:boolean`]);
+    assert.deepEqual(answer.absent, {});
+    assert.equal(answer.notes["/valueBoolean"], undefined);
+  }
+});
+
+test("Observation/valueInteger 0 is a quantity of zero, not an absence", () => {
+  const zero = withValue("valueInteger", 0);
+  assert.deepEqual(kindOf(zero), ["cascade:QuantityResultValue"]);
+  assert.deepEqual(nodeOf(zero, "cascade:resultQuantity")["cascade:decimalValue"], ["0^^xsd:decimal"]);
+  assert.deepEqual(zero.absent, {});
+});
+
+test("Observation/valueDateTime is a date-time result, typed by how precisely it was written", () => {
+  const moment = withValue("valueDateTime", "2026-04-14T08:12:00Z");
+  assert.deepEqual(kindOf(moment), ["cascade:DateTimeResultValue"]);
+  assert.deepEqual(moment.version["cascade:resultValueDateTime"], ["2026-04-14T08:12:00Z^^xsd:dateTime"]);
+  assert.deepEqual(withValue("valueDateTime", "2026-04").version["cascade:resultValueDateTime"], ["2026-04^^xsd:gYearMonth"]);
+  const minute = withValue("valueDateTime", "2026-04-14T08:12Z");
+  const padded = nodeOf(minute, "cascade:paddedDateTime");
+  assert.deepEqual(padded["cascade:paddedDateTimeProperty"], ["cascade:resultValueDateTime"]);
+  assert.deepEqual(padded["cascade:timeAsWritten"], ["2026-04-14T08:12Z"]);
+  const impossible = withValue("valueDateTime", "2026-02-30");
+  assert.equal(kindOf(impossible), undefined);
+  assert.equal(impossible.version["cascade:resultValueDateTime"], undefined);
+  assert.deepEqual(impossible.notes["/valueDateTime"], { [NOT_READ]: "2026-02-30" });
+});
+
+test("Observation/valueTime is a time of day result, hours, minutes and seconds as written", () => {
+  const drawn = withValue("valueTime", "08:05:00");
+  assert.deepEqual(kindOf(drawn), ["cascade:TimeResultValue"]);
+  assert.deepEqual(drawn.version["cascade:resultValueTimeOfDay"], ["08:05:00^^xsd:time"]);
+  for (const written of ["08:05", "25:00:00", "08:05:00Z"]) {
+    const refused = withValue("valueTime", written);
+    assert.equal(kindOf(refused), undefined, written);
+    assert.deepEqual(refused.notes["/valueTime"], { [NOT_READ]: written });
+  }
+});
+
+test("Observation/valuePeriod is a period result of the bounds it states", () => {
+  const span = withValue("valuePeriod", { start: "2026-04-13", end: "2026-04-14T08:00Z" });
+  assert.deepEqual(kindOf(span), ["cascade:PeriodResultValue"]);
+  assert.deepEqual(span.version["cascade:resultValuePeriodStart"], ["2026-04-13^^xsd:date"]);
+  assert.deepEqual(span.version["cascade:resultValuePeriodEnd"], ["2026-04-14T08:00:00Z^^xsd:dateTime"]);
+  assert.deepEqual(nodeOf(span, "cascade:paddedDateTime")["cascade:paddedDateTimeProperty"], ["cascade:resultValuePeriodEnd"]);
+  const open = withValue("valuePeriod", { start: "2026-04-13" });
+  assert.equal(open.version["cascade:resultValuePeriodEnd"], undefined);
+  assert.deepEqual(kindOf(open), ["cascade:PeriodResultValue"]);
+  const ended = withValue("valuePeriod", { end: "2026-04-14" });
+  assert.deepEqual(ended.version["cascade:resultValuePeriodEnd"], ["2026-04-14^^xsd:date"]);
+});
+
+test("Observation/valuePeriod with a bound that is no date is not a period: written without it, it would be open where the source closed it", () => {
+  const broken = withValue("valuePeriod", { start: "2026-04-13", end: "2026-02-30" });
+  assert.equal(kindOf(broken), undefined);
+  assert.equal(broken.version["cascade:resultValuePeriodStart"], undefined);
+  assert.deepEqual(broken.notes["/valuePeriod/end"], { [NOT_READ]: "2026-02-30" });
+  assert.deepEqual(broken.notes["/valuePeriod/start"], { [NOT_READ]: "2026-04-13" });
+});
+
+test("Observation/valuePeriod/_end/extension: a data-absent-reason says why there is no end", () => {
+  const reason = { url: ABSENT, valueCode: "unknown" };
+  const unknown = withValue("valuePeriod", { start: "2026-04-13", _end: { extension: [reason] } });
+  assert.deepEqual(unknown.absent, { "cascade:resultValuePeriodEnd": `${REASON}data-absent-reason/unknown` });
+});
+
+test("Observation/valueSampledData is a series of samples on a node of the version", () => {
+  const made = withValue("valueSampledData", sampled);
+  assert.deepEqual(kindOf(made), ["cascade:SampledDataResultValue"]);
+  const series = trace(made);
+  assert.deepEqual(series["cascade:sampleIntervalMilliseconds"], ["10^^xsd:decimal"]);
+  assert.deepEqual(series["cascade:sampledDataFactor"], ["1.612^^xsd:decimal"]);
+  assert.deepEqual(series["cascade:sampledDataLowerLimit"], ["-3300^^xsd:decimal"]);
+  assert.deepEqual(series["cascade:sampledDataUpperLimit"], ["3300^^xsd:decimal"]);
+  assert.deepEqual(series["cascade:sampledDataDimensions"], ["1^^xsd:integer"]);
+  assert.deepEqual(series["cascade:sampledDataValues"], ["2041 2043 E L U"]);
+  const origin = made.node(series["cascade:sampledDataOrigin"]);
+  assert.deepEqual(origin["cascade:decimalValue"], ["0^^xsd:decimal"]);
+  assert.deepEqual(origin["cascade:ucumUnit"], ["mV"]);
+  assert.deepEqual(origin["cascade:unitText"], ["mV"]);
+});
+
+test("Observation/valueSampledData with no data is the node without its values", () => {
+  const made = withValue("valueSampledData", { origin: sampled.origin, period: 10, dimensions: 1 });
+  assert.deepEqual(kindOf(made), ["cascade:SampledDataResultValue"]);
+  assert.equal(trace(made)["cascade:sampledDataValues"], undefined);
+  assert.equal(trace(made)["cascade:sampledDataFactor"], undefined);
+});
+
+test("Observation/valueSampledData without origin, period or dimensions, or with a part that cannot be read, writes no series and reports it", () => {
+  const cases = [
+    [{ ...sampled, origin: undefined }, "/valueSampledData", "2041 2043 E L U"],
+    [{ ...sampled, period: undefined }, "/valueSampledData", "2041 2043 E L U"],
+    [{ ...sampled, dimensions: undefined }, "/valueSampledData", "2041 2043 E L U"],
+    [{ ...sampled, origin: { unit: "mV" } }, "/valueSampledData/origin", "mV"],
+    [{ ...sampled, origin: { value: 0, comparator: "<" } }, "/valueSampledData/origin/comparator", "<"],
+    [{ ...sampled, period: -1 }, "/valueSampledData/period", "-1"],
+    [{ ...sampled, dimensions: 0 }, "/valueSampledData/dimensions", "0"],
+    [{ ...sampled, factor: "x" }, "/valueSampledData/factor", "x"],
+    [{ ...sampled, lowerLimit: "low" }, "/valueSampledData/lowerLimit", "low"],
+  ];
+  for (const [given, at, held] of cases) {
+    const refused = withValue("valueSampledData", JSON.parse(JSON.stringify(given)));
+    assert.equal(kindOf(refused), undefined, at);
+    assert.equal(refused.version["cascade:sampledData"], undefined, at);
+    assert.deepEqual(refused.notes[at], { [SAMPLED_REFUSED]: held }, at);
+  }
+});
+
+test("Observation/component: each value form, on the component's node", () => {
+  const value = (code, part) => ({ code: { text: code }, ...part });
+  const made = changed("component", [
+    value("boolean", { valueBoolean: false }),
+    value("integer", { valueInteger: 0 }),
+    value("moment", { valueDateTime: "2026-04-14T08:12Z" }),
+    value("time", { valueTime: "08:05:00" }),
+    value("period", { valuePeriod: { start: "2026-04-13", end: "2026-04-14" } }),
+    value("series", { valueSampledData: sampled }),
+  ]);
+  assert.equal(made.notes["/component"], undefined);
+  const components = made.version["cascade:component"].map((name) => made.node(name));
+  const named = (name) => components.find((held) => held["cascade:testName"][0] === name);
+  assert.deepEqual(named("boolean")["cascade:resultValueBoolean"], ["false^^xsd:boolean"]);
+  assert.deepEqual(named("integer")[KIND_OF], ["cascade:QuantityResultValue"]);
+  assert.deepEqual(named("moment")["cascade:resultValueDateTime"], ["2026-04-14T08:12:00Z^^xsd:dateTime"]);
+  const padded = made.node(named("moment")["cascade:paddedDateTime"]);
+  assert.deepEqual(padded["cascade:paddedDateTimeProperty"], ["cascade:resultValueDateTime"]);
+  assert.deepEqual(named("time")["cascade:resultValueTimeOfDay"], ["08:05:00^^xsd:time"]);
+  assert.deepEqual(named("period")["cascade:resultValuePeriodEnd"], ["2026-04-14^^xsd:date"]);
+  const series = made.node(named("series")["cascade:sampledData"]);
+  assert.deepEqual(series["cascade:sampledDataValues"], ["2041 2043 E L U"]);
+});
+
+test("Observation/value[x] stated twice is not valid R4: each is reported and none is written", () => {
+  const both = change(change(valueless, "valueString", "Present"), "valueBoolean", true);
+  const made = convert(both);
+  assert.equal(kindOf(made), undefined);
+  assert.equal(made.version["cascade:resultValueText"], undefined);
+  assert.equal(made.version["cascade:resultValueBoolean"], undefined);
+  assert.deepEqual(made.notes["/valueString"], { [TWICE]: "Present" });
+  assert.deepEqual(made.notes["/valueBoolean"], { [TWICE]: "true" });
+  const quantified = changed("valueString", "about seven");
+  assert.equal(quantified.version["cascade:resultQuantity"], undefined);
+  assert.deepEqual(quantified.notes["/valueQuantity"], { [TWICE]: "6.8 mmol/L" });
+  assert.deepEqual(quantified.notes["/valueString"], { [TWICE]: "about seven" });
+});
+
+test("Observation/component/value[x] stated twice is reported at the component, and none is written", () => {
+  const made = changed("component", [{ code: { text: "x" }, valueTime: "08:05:00", valueCodeableConcept: { text: "Late" } }]);
+  const component = made.node(made.version["cascade:component"][0]);
+  assert.equal(component[KIND_OF], undefined);
+  assert.equal(component["cascade:resultValueTimeOfDay"], undefined);
+  assert.deepEqual(made.notes["/component/0/valueTime"], { [TWICE]: "08:05:00" });
+  assert.deepEqual(made.notes["/component/0/valueCodeableConcept"], { [TWICE]: "Late" });
+});
+
+const METHOD = { text: "Enzymatic", coding: [{ system: SNOMED, code: "702658005" }, { system: LOCAL, code: "M1", display: "Method one" }] };
+const ARM = { text: "Left arm", coding: [{ system: SNOMED, code: "368208006" }, { system: LOCAL, code: "LA" }] };
+
+test("Observation/method is observationMethodText and its codes", () => {
+  const made = changed("method", METHOD);
+  assert.deepEqual(made.version["cascade:observationMethodText"], ["Enzymatic"]);
+  assert.deepEqual(made.version["cascade:observationMethodCode"], ["http://snomed.info/id/702658005"]);
+  assert.deepEqual(made.version["cascade:observationMethodCodeInOtherSystem"], [`M1^^${LOCAL}`]);
+});
+
+test("Observation/method with no text takes the first display, never a data-absent coding's", () => {
+  const made = changed("method", { coding: [{ system: SNOMED, code: "702658005" }, DAR_UNKNOWN] });
+  assert.equal(made.version["cascade:observationMethodText"], undefined);
+  const shown = changed("method", { coding: [DAR_UNKNOWN, { system: LOCAL, code: "M1", display: "Method one" }] });
+  assert.deepEqual(shown.version["cascade:observationMethodText"], ["Method one"]);
+});
+
+test("Observation/method that is only a data-absent reason says why there is no method code", () => {
+  const made = changed("method", { coding: [DAR_UNKNOWN] });
+  assert.equal(made.version["cascade:observationMethodCode"], undefined);
+  assert.equal(made.version["cascade:observationMethodText"], undefined);
+  assert.deepEqual(made.absent, { "cascade:observationMethodCode": `${REASON}data-absent-reason/unknown` });
+});
+
+test("Observation/bodySite is bodySiteText and its codes", () => {
+  const made = changed("bodySite", ARM);
+  assert.deepEqual(made.version["cascade:bodySiteText"], ["Left arm"]);
+  assert.deepEqual(made.version["cascade:bodySiteCode"], ["http://snomed.info/id/368208006"]);
+  assert.deepEqual(made.version["cascade:bodySiteCodeInOtherSystem"], [`LA^^${LOCAL}`]);
+});
+
+test("Observation/code/coding/display of a data-absent reason is never the test's name", () => {
+  const unnamed = change(source, "code", { coding: [{ system: LOINC, code: "2345-7" }, DAR_UNKNOWN] });
+  assert.equal(convert(unnamed).version["cascade:testName"], undefined);
+});
+
+test("Observation/interpretation text is resultInterpretationText, else its first coding's display", () => {
+  assert.deepEqual(changed("interpretation[0].text", "Needs repeat").version["cascade:resultInterpretationText"], ["Needs repeat"]);
+  const shown = changed("interpretation", [{ coding: [{ system: V3_FLAGS, code: "H", display: "High" }] }, { text: "Borderline" }]);
+  assert.deepEqual(shown.version["cascade:resultInterpretationText"], ["Borderline", "High"]);
+});
+
+test("Observation/component/interpretation text is resultInterpretationText on the component's node, beside its codes", () => {
+  const made = changed("component", [{ code: { text: "Fasting" }, valueInteger: 8, interpretation: [{ text: "Normal" }] }]);
+  const component = made.node(made.version["cascade:component"][0]);
+  assert.deepEqual(component["cascade:resultInterpretationText"], ["Normal"]);
+  assert.equal(made.version["cascade:resultInterpretationText"], undefined);
+});
+
+test("Observation/specimen is the specimen's record", () => {
+  const specimen = convert({ resourceType: "Specimen", id: "spec-1" }, { facts });
+  const made = convert(change(source, "specimen", { reference: "Specimen/spec-1" }), { facts });
+  assert.deepEqual(made.version["cascade:specimen"], [specimen.record.id]);
+  assert.equal(made.notes["/specimen/reference"], undefined);
+});
+
+test("Observation/specimen that the Bundle does not hold names its record, and writes no specimen version", () => {
+  const specimen = convert({ resourceType: "Specimen", id: "spec-1" }, { facts });
+  const resource = change(source, "specimen", { reference: "Specimen/spec-1" });
+  const bundle = { resourceType: "Bundle", type: "collection", entry: [{ fullUrl: `${SERVER}/Observation/${source.id}`, resource }] };
+  const made = convert(bundle, { at: "/entry/0", facts });
+  assert.deepEqual(made.version["cascade:specimen"], [specimen.record.id]);
+  assert.throws(() => convert(bundle, { at: "/entry/1", facts }), /made no record/);
+});
+
+test("Observation/specimen that names no record is reported, with its words where it has no reference", () => {
+  const specimenOf = (given) => convert(change(source, "specimen", given), { facts });
+  const patient = specimenOf({ reference: "Patient/p1" });
+  assert.equal(patient.version["cascade:specimen"], undefined);
+  assert.deepEqual(patient.notes["/specimen/reference"], { "fhirr4:specimenNotNamed": "Patient/p1" });
+  assert.deepEqual(specimenOf({ display: "Venous blood" }).notes["/specimen"], { "fhirr4:specimenNotNamed": "Venous blood" });
+});
+
+test("Observation/basedOn is basedOn, an order's record, one for each", () => {
+  const order = convert({ resourceType: "MedicationRequest", id: "mr-1", status: "active", intent: "order" }, { facts });
+  const orders = [{ reference: "MedicationRequest/mr-1" }, { reference: "ServiceRequest/sr-1" }, { reference: "DeviceRequest/dr-1" }];
+  const made = convert(change(source, "basedOn", orders), { facts });
+  assert.equal(made.version["cascade:basedOn"].length, 3);
+  assert.ok(made.version["cascade:basedOn"].includes(order.record.id));
+  assert.equal(Object.keys(made.notes).filter((at) => at.startsWith("/basedOn")).length, 0);
+});
+
+test("Observation/basedOn that names no order is reported, with its words where it has no reference", () => {
+  const made = convert(change(source, "basedOn", [{ reference: "Patient/p1" }, { identifier: { value: "ORD-9" } }]), { facts });
+  assert.equal(made.version["cascade:basedOn"], undefined);
+  assert.deepEqual(made.notes["/basedOn/0/reference"], { "fhirr4:basedOnNotNamed": "Patient/p1" });
+  assert.deepEqual(made.notes["/basedOn/1"], { "fhirr4:basedOnNotNamed": "ORD-9" });
+});
+
+test("Observation/device is left out: reported, and nothing is written", () => {
+  const made = changed("device", { reference: "Device/d1", display: "Glucometer" });
+  assert.deepEqual(made.notes["/device"], { "fhirr4:observationDeviceNotCarried": "Glucometer" });
+  assert.equal(JSON.stringify(made.version).includes("Glucometer"), false);
+});
+
+test("Observation/subject that is not the patient is reported and never written as the patient's, on an observation too", () => {
+  const made = convert(change(vitalSigns, "subject", { reference: "Location/l1" }), { facts });
+  assert.equal(made.version["cascade:patient"], undefined);
+  assert.deepEqual(made.notes["/subject/reference"], { "fhirr4:referenceNotToAPatient": "Location/l1" });
+});
+
+test("Observation/category of text alone beside a laboratory coding is reported on the lab result", () => {
+  const made = changed("category[1]", { text: "Laboratory" });
+  assert.deepEqual(made.record["rdf:type"], ["cascade:LaboratoryTestResult"]);
+  assert.deepEqual(made.notes["/category/1/text"], { "fhirr4:observationCategoryWithoutCoding": "Laboratory" });
+});
+
+test("Observation/dataAbsentReason of text alone is reported, holding it", () => {
+  const unsaid = withValue("dataAbsentReason", { text: "Not done" });
+  assert.deepEqual(unsaid.notes["/dataAbsentReason/text"], { "fhirr4:absentReasonNotCarried": "Not done" });
 });
