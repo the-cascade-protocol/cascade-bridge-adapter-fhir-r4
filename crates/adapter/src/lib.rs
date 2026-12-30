@@ -305,18 +305,20 @@ fn entries(document: &Value) -> &[Value] {
     }
 }
 
-/// The time a Bundle says it was made, where it is a document, a search result, a history or a
-/// collection and the time is an instant.
-fn created(document: &Value) -> Option<cascade_convert::Term> {
-    if text(document, "resourceType") != Some("Bundle")
-        || !matches!(
-            text(document, "type"),
-            Some("document" | "searchset" | "history" | "collection")
-        )
-    {
+/// A Bundle's `timestamp`, where it is an instant: what it dates, by the Bundle's type. That of
+/// a document, a search result or a history is when it was made; that of a collection, when its
+/// records were gathered.
+fn stamp(document: &Value) -> Option<(rules::Dates, cascade_convert::Term)> {
+    if text(document, "resourceType") != Some("Bundle") {
         return None;
     }
-    values::read_instant(text(document, "timestamp")?)
+    let dates = match text(document, "type")? {
+        "document" | "searchset" | "history" => rules::Dates::Made,
+        "collection" => rules::Dates::Gathered,
+        _ => return None,
+    };
+    let time = values::read_instant(text(document, "timestamp")?)?;
+    Some((dates, time))
 }
 
 /// The resources at the top of a document: each entry's of a Bundle, or the one resource a
@@ -545,7 +547,7 @@ impl Adapter for FhirR4 {
                 });
             }
         }
-        if let Some(time) = created(document) {
+        if let Some((dates, time)) = stamp(document) {
             let holder = records.iter().find(|record| {
                 let table = &self.tables[record.table];
                 let alone = ["Organization", "Practitioner"];
@@ -556,8 +558,9 @@ impl Adapter for FhirR4 {
                         .is_some_and(|kind| alone.contains(&kind))
             });
             if let Some(holder) = holder {
-                index.keep(rules::Created {
+                index.keep(rules::Stamp {
                     by: holder.place.clone(),
+                    dates,
                     time,
                 });
             }
@@ -599,7 +602,7 @@ impl Adapter for FhirR4 {
             .unwrap_or(&no_organizations);
         let no_parts = participant::Parts::default();
         let parts = index.kept::<participant::Parts>().unwrap_or(&no_parts);
-        let created = index.kept::<rules::Created>().is_some();
+        let stamped = index.kept::<rules::Stamp>().is_some();
         let mut one = |resource: &Value, place: &str| {
             if let Some(resource_type) = text(resource, "resourceType") {
                 if self
@@ -629,7 +632,7 @@ impl Adapter for FhirR4 {
             of.as_object().into_iter().flatten()
         }
         for (name, _) in members(document) {
-            if name != "resourceType" && name != "entry" && !(created && name == "timestamp") {
+            if name != "resourceType" && name != "entry" && !(stamped && name == "timestamp") {
                 found(&format!("Bundle/{name}"), &format!("/{name}"));
             }
         }
