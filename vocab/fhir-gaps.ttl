@@ -405,7 +405,7 @@ fhirr4:linkedRecordNotNamed a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:ageNotCarried a skos:Concept ;
-  skos:prefLabel "An age, or a bound of a range of ages, has no number, a UCUM code that is no unit of time, or a comparator that is none of FHIR's or that a bound may not have, and is not carried; its unit code is of a system other than UCUM, and only that code is not carried; or it is said to be estimated and no age is carried."@en ;
+  skos:prefLabel "An age, or a bound of a range of ages, has no number, a UCUM unit that is none of time, a unit code of UCUM that is no UCUM unit where it is blank or no string and no unit is written, or a comparator that is none of FHIR's or that a bound may not have, and is not carried; its unit code is of a system other than UCUM, or of UCUM and no UCUM unit, and only that code is not carried as a UCUM unit; or it is said to be estimated and no age is carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .

@@ -659,3 +659,26 @@ test("Condition/code: a null flavor's display under another URI names no conditi
     assert.equal(named(system), undefined, system);
   }
 });
+
+test("Condition/onsetAge with a UCUM code that is no UCUM unit keeps the number and the unit's words, and reports the code", () => {
+  for (const [code, unit, words] of [["yr", "years", "years"], ["years", "years", "years"], ["yr", undefined, "yr"]]) {
+    const coded = { value: 45, unit, system: UCUM, code };
+    const made = convert(change(change(undated, "onsetAge", coded), "abatementRange", { high: coded }), { facts });
+    for (const term of ["cascade:ageAtOnset", "cascade:ageAtAbatementRangeHigh"]) {
+      const age = made.node(made.version[term]);
+      assert.deepEqual(age["cascade:decimalValue"], ["45^^xsd:decimal"]);
+      assert.deepEqual(age["cascade:unitText"], [words]);
+      assert.equal(age["cascade:ucumUnit"], undefined);
+    }
+    assert.deepEqual(made.notes["/onsetAge/code"], { "fhirr4:ageNotCarried": code });
+    assert.deepEqual(made.notes["/abatementRange/high/code"], { "fhirr4:ageNotCarried": code });
+  }
+});
+
+test("Condition/onsetAge with a UCUM unit of no time is reported whole, whatever its words say", () => {
+  for (const code of ["kg", "mm[Hg]", "%", "mg/dL", "10*3/uL", "{score}", "/min", "kg/m2"]) {
+    const made = convert(change(undated, "onsetAge", { value: 45, unit: "years", system: UCUM, code }), { facts });
+    assert.equal(made.version["cascade:ageAtOnset"], undefined, code);
+    assert.deepEqual(made.notes["/onsetAge"], { "fhirr4:ageNotCarried": "45" }, code);
+  }
+});

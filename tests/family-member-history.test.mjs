@@ -154,3 +154,14 @@ test("FamilyMemberHistory/dataAbsentReason with no coding to read is reported", 
     assert.ok("/dataAbsentReason/coding" in broken.notes, JSON.stringify(coding));
   }
 });
+
+test("FamilyMemberHistory/ageAge and deceasedAge with a UCUM code that is no UCUM unit keep the unit's words", () => {
+  const coded = { value: 66, unit: "years", system: UCUM, code: "yr" };
+  for (const [name, term] of [["ageAge", "cascade:relativeAge"], ["deceasedAge", "cascade:ageAtDeath"]]) {
+    const read = made({ ageAge: undefined, deceasedBoolean: undefined, [name]: coded });
+    const age = read.node(read.version[term]);
+    assert.deepEqual(age["cascade:unitText"], ["years"]);
+    assert.equal(age["cascade:ucumUnit"], undefined);
+    assert.deepEqual(read.notes[`/${name}/code`], { "fhirr4:ageNotCarried": "yr" });
+  }
+});
