@@ -32,3 +32,8 @@ rows:
       with: { type: MedicationRequest }, gap: fhirr4:priorPrescriptionNotNamed }
   - { path: $.note, predicate: cascade:addedNoteText, rule: note }
   - { path: $.identifier, predicate: dct:identifier, rule: business-identifier, with: { many: yes, system: required } }
+  - { path: $.encounter, predicate: cascade:encounter, rule: record-link, with: { types: Encounter } }
+  - { path: $.requester, predicate: cascade:requester, rule: participants }
+  - { path: $.performer, predicate: cascade:intendedPerformer, rule: participants }
+  - { path: $.recorder, predicate: cascade:recorder, rule: participants }
+  - { path: $.reportedReference, predicate: cascade:informationSource, rule: participants, with: { beside: reportedBoolean } }

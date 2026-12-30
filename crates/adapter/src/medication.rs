@@ -3,8 +3,9 @@
 
 use crate::allergy::says_absence;
 use crate::fields::is_element;
+use crate::participant::{write_participant, How, Scope};
 use crate::product::{write_product, MEDICATION_MEMBERS};
-use crate::report::{attribute_to_one_organization, ONLY_ONE_ORGANIZATION};
+use crate::report::attribute_to_one_organization;
 use crate::values::{
     read_date, write_coding, CodingTo, DATA_ABSENT_REASON, DATA_ABSENT_REASON_EXTENSION,
 };
@@ -12,7 +13,8 @@ use crate::{contained, quantity, reference, text, top_of, COMPARATORS, SNOMED, U
 use cascade_convert::rules::{as_text, items, member, ndc_digits, read_decimal, read_whole_number};
 use cascade_convert::term::{self, Term};
 use cascade_convert::{
-    literal, Ctx, Finding, Held, Index, Make, Merged, Object, Out, Params, Reads, Rule, Subject,
+    literal, write, Ctx, Finding, Held, Index, Make, Merged, Object, Out, Params, Reads, Rule,
+    Subject,
 };
 use regex::Regex;
 use serde_json::Value;
@@ -341,6 +343,16 @@ fn resolved<'d>(written: &str, ctx: &Ctx<'d>) -> Option<&'d Value> {
         .value
 }
 
+/// Where a Reference written in the Medication a resource names is read from.
+fn scope_of_named<'a>(resource: &Value, ctx: &Ctx<'a>) -> Scope<'a> {
+    let entry = reference(resource)
+        .map(reference::unversioned)
+        .filter(|target| !target.starts_with('#'))
+        .and_then(|target| ctx.index.kept::<Medications>()?.one(target, ctx.index))
+        .and_then(Scope::of_held);
+    entry.unwrap_or_else(|| Scope::of(ctx))
+}
+
 /// A label: a concept's text, else the display of its first coding that has one and does not say
 /// why a value is absent.
 fn label(concept: Option<&Value>, ctx: &Ctx) -> Option<Term> {
@@ -568,7 +580,8 @@ impl Rule for Medication {
             }
         }
         if let Some(held) = held {
-            write_product(held, pointer, true, ctx, out);
+            let scope = scope_of_named(resource, ctx);
+            write_product(held, pointer, true, scope, ctx, out);
         }
     }
 }
@@ -656,7 +669,7 @@ impl Rule for MedicationHeld {
             let at = format!("{pointer}/code/coding/{place}");
             refuse_drug_code(&drug_code(coding, ctx), coding, &at, out);
         }
-        write_product(resource, pointer, false, ctx, out);
+        write_product(resource, pointer, false, Scope::of(ctx), ctx, out);
     }
 }
 
@@ -1892,6 +1905,9 @@ impl Rule for DispenseRequest {
             "initialFill/quantity/unit",
             "initialFill/quantity/system",
             "initialFill/quantity/code",
+            "performer/reference",
+            "performer/display",
+            "performer/type",
         ])
     }
 
@@ -1951,6 +1967,18 @@ impl Rule for DispenseRequest {
         if let Some(fill) = member(request, "initialFill") {
             let at = format!("{pointer}/initialFill");
             wrote |= write_initial_fill(&node, fill, &at, out);
+        }
+        if let Some(performer) = member(request, "performer") {
+            let how = How {
+                predicate: cascade!("intendedDispenser"),
+                actor: None,
+                types: None,
+                organization: true,
+            };
+            let at = format!("{pointer}/performer");
+            let on = Subject::Node(node.clone());
+            let scope = Scope::of(ctx);
+            wrote |= write_participant(performer, &at, &how, &on, scope, false, ctx, out);
         }
         if wrote {
             out.write_on(Subject::Version, DISPENSE_REQUEST, Object::Node(node));
@@ -2050,7 +2078,7 @@ pub(crate) fn write_absence<'t>(
             );
             continue;
         };
-        let kept = format!("{node}-absent-{}", &property[CASCADE.len()..]);
+        let kept = format!("{node}-absent-{}", write::local(property));
         let on = || Subject::Node(kept.clone());
         out.write_on(
             Subject::Node(node.to_owned()),
@@ -2255,11 +2283,8 @@ fn write_quantity_node<'t>(
 
 /// **dispense-performer.** A dispense is attributed to the one organization its performers'
 /// actors name, as a lab result is by its performers (**organization-reference**): a dispense
-/// states at most one, so none where the actors name more than one. Each actor that is not
-/// the one organization, whatever its type (a Practitioner, a PractitionerRole, a Patient, a
-/// Device or a RelatedPerson wait for part 6), is refused at its reference, holding it. An actor
-/// with no reference is refused at the actor, holding its `type`, else its `display`, else its `identifier/value`. A
-/// performer's `function` is another row's.
+/// states at most one, so none where the actors name more than one. Who took part is each
+/// performer's participant node.
 struct DispensePerformer;
 
 impl DispensePerformer {
@@ -2273,31 +2298,11 @@ impl Rule for DispensePerformer {
         Reads::Members(&["actor/reference"])
     }
 
-    fn apply<'t>(&'t self, performers: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        let mut references: Vec<(String, &str)> = Vec::new();
-        for (place, performer) in items(Some(performers)).iter().enumerate() {
-            let Some(actor) = member(performer, "actor") else {
-                continue;
-            };
-            let at = format!("{pointer}/{place}/actor");
-            match text(actor, "reference") {
-                Some(written) => references.push((format!("{at}/reference"), written)),
-                None => {
-                    let naming = ["type", "display"]
-                        .into_iter()
-                        .find_map(|name| member(actor, name).map(|held| (name.to_owned(), held)))
-                        .or_else(|| {
-                            member(actor, "identifier")
-                                .and_then(|identifier| member(identifier, "value"))
-                                .map(|held| ("identifier/value".to_owned(), held))
-                        });
-                    if let Some((name, held)) = naming {
-                        out.carried(&format!("{at}/{name}"));
-                        out.refuse(ONLY_ONE_ORGANIZATION, &at, literal(held));
-                    }
-                }
-            }
-        }
+    fn apply<'t>(&'t self, performers: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let references: Vec<&str> = items(Some(performers))
+            .iter()
+            .filter_map(|performer| text(member(performer, "actor")?, "reference"))
+            .collect();
         attribute_to_one_organization(&references, ctx, out);
     }
 }

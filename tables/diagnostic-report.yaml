@@ -35,3 +35,6 @@ rows:
   - { path: $.performer, rule: organization-reference }
   - { rule: attachments, with: { list: presentedForm } }
   - { rule: narrative-text, with: { list: presentedForm } }
+  - { path: $.encounter, predicate: cascade:encounter, rule: record-link, with: { types: Encounter } }
+  - { path: $.performer, predicate: cascade:reportIssuer, rule: participants, with: { many: yes } }
+  - { path: $.resultsInterpreter, predicate: cascade:resultsInterpreter, rule: participants, with: { many: yes } }

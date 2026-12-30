@@ -43,3 +43,6 @@ rows:
   - { path: $.onsetPeriod, predicate: cascade:onsetPeriodStart, rule: stated-period,
       with: { end: cascade:onsetPeriodEnd } }
   - { path: $.onsetString, predicate: cascade:onsetText, rule: words }
+  - { path: $.encounter, predicate: cascade:encounter, rule: record-link, with: { types: Encounter } }
+  - { path: $.recorder, predicate: cascade:recorder, rule: participants }
+  - { path: $.asserter, predicate: cascade:informationSource, rule: participants }

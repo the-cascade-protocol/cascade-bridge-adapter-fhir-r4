@@ -31,3 +31,5 @@ rows:
       with: { type: Condition }, gap: fhirr4:reasonConditionNotNamed }
   - { path: $.note, predicate: cascade:addedNoteText, rule: note }
   - { path: $.identifier, predicate: dct:identifier, rule: business-identifier, with: { many: yes, system: required } }
+  - { path: $.context, predicate: cascade:encounter, rule: record-link, with: { types: Encounter } }
+  - { path: $.informationSource, predicate: cascade:informationSource, rule: participants }

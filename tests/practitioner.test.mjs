@@ -128,3 +128,15 @@ test("PractitionerRole/specialty code of SNOMED CT is a specialtyCode", () => {
   const participant = made.node(made.version["cascade:encounterParticipant"]);
   assert.deepEqual(participant["cascade:specialtyCode"], ["http://snomed.info/id/419772000"]);
 });
+
+test("Practitioner/identifier: one the Bundle holds twice is still linked by the record it is, two that share an id are not", () => {
+  const twice = bundled(visit, role, practitioner, clinic, { ...practitioner });
+  const participant = (document) => {
+    const made = convert(document, { at: "/entry/0" });
+    return made.node(made.version["cascade:encounterParticipant"]);
+  };
+  const named = change(twice, "entry[0].resource.participant[0].individual", { reference: `${SERVER}/Practitioner/prac-1` });
+  assert.deepEqual(participant(named)["cascade:participantPractitioner"], [record(fromDocument(practitioner))]);
+  const another = change(named, "entry[4].resource.identifier", [{ system: NPI, value: "1234567893" }]);
+  assert.equal(participant(another)["cascade:participantPractitioner"], undefined);
+});

@@ -49,6 +49,8 @@ pub(crate) fn named(name: &str) -> Option<Make> {
                 .or_else(|| crate::person::named(other))
                 .or_else(|| crate::product::named(other))
                 .or_else(|| crate::family::named(other))
+                .or_else(|| crate::participant::named(other))
+                .or_else(|| crate::encounter::named(other))
         }
     })
 }
@@ -426,10 +428,20 @@ pub(crate) fn identifier_type(system: &str) -> String {
 /// is a `urn:oid:` has that in lower case. With no system, or one that is no absolute URI, the
 /// value is a plain string; a system no IRI may be gives nothing.
 pub(crate) fn carried_identifier(identifier: &Value) -> Option<Term> {
+    let (value, datatype) = identifier_parts(identifier)?;
+    Some(match datatype {
+        Some(datatype) => term::typed(value, datatype),
+        None => term::text(value),
+    })
+}
+
+/// The lexical form of an identifier as it is carried, and its datatype where it has a system
+/// that is an absolute URI.
+pub(crate) fn identifier_parts(identifier: &Value) -> Option<(String, Option<String>)> {
     let value = text(identifier, "value").filter(|value| !value.is_empty())?;
     let Some(system) = text(identifier, "system").filter(|system| ABSOLUTE_URI.is_match(system))
     else {
-        return Some(term::text(value));
+        return Some((value.to_owned(), None));
     };
     let text = if system == RFC_3986 {
         folded_prefix(value, "urn:uuid:")
@@ -440,7 +452,7 @@ pub(crate) fn carried_identifier(identifier: &Value) -> Option<Term> {
         value.to_owned()
     };
     let datatype = identifier_type(system);
-    term::is_iri(&datatype).then(|| term::typed(text, datatype))
+    term::is_iri(&datatype).then_some((text, Some(datatype)))
 }
 
 /// **business-identifier.** An identifier with a value, as [`carried_identifier`] writes it.
@@ -505,7 +517,7 @@ impl Rule for BusinessIdentifier {
 const ID_REPEATED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#resourceIdRepeated";
 
-const REPORTED_WHEN_REPEATED: [&str; 12] = [
+const REPORTED_WHEN_REPEATED: [&str; 14] = [
     "AllergyIntolerance",
     "Condition",
     "Immunization",
@@ -518,6 +530,8 @@ const REPORTED_WHEN_REPEATED: [&str; 12] = [
     "Organization",
     "Specimen",
     "FamilyMemberHistory",
+    "Encounter",
+    "Practitioner",
 ];
 
 /// **repeated-id.** A top resource whose type and id another top resource has is reported at

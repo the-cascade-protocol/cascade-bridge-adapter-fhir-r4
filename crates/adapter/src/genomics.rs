@@ -71,7 +71,6 @@ terms! { "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#":
     CLASSIFICATION = "interpretationClassification";
     VARIANT_LINK = "interpretationVariantLink";
     DERIVED_FROM_NOT_CARRIED = "derivedFromNotCarried";
-    ONLY_ONE_ORGANIZATION = "performerCarriedOnlyAsOneOrganizationRecord";
 }
 
 const XSD_DATE: &str = "http://www.w3.org/2001/XMLSchema#date";
@@ -681,8 +680,7 @@ impl Rule for SubjectVariant {
 /// Organization its performers name: one of the document, by `#` and its id within the
 /// resource holding it, an entry by its `fullUrl`, or by its type and id, that is from a
 /// server or has an identifier to be named by. Where the performers name no record, or more
-/// than one, it is attributed to none. Each performer's reference that does not name the
-/// record it is attributed to is refused at the reference, holding it.
+/// than one, it is attributed to none. Who took part is each performer's participant node.
 struct InterpretingLab;
 
 impl InterpretingLab {
@@ -696,36 +694,25 @@ impl Rule for InterpretingLab {
         Reads::Members(&["reference"])
     }
 
-    fn apply<'t>(&'t self, performers: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+    fn apply<'t>(&'t self, performers: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let record = ctx.record;
         let top_step = record.step.split("/contained/").next().unwrap_or_default();
         let container = format!("{}{top_step}", record.selector);
         let standings = ctx.index.kept::<Standings>();
-        let named: Vec<(usize, &str, Option<&str>)> = items(Some(performers))
+        let labs: BTreeSet<&str> = items(Some(performers))
             .iter()
-            .enumerate()
-            .filter_map(|(place, performer)| {
-                let written = text(performer, "reference")?;
-                let target = reference::unversioned(written);
+            .filter_map(|performer| {
+                let target = reference::unversioned(text(performer, "reference")?);
                 let scope = if target.starts_with('#') {
                     container.as_str()
                 } else {
                     ""
                 };
-                let lab = standings.and_then(|standings| standings.named_by(target, scope));
-                Some((place, written, lab))
+                standings.and_then(|standings| standings.named_by(target, scope))
             })
             .collect();
-        let labs: BTreeSet<&str> = named.iter().filter_map(|(_, _, lab)| *lab).collect();
-        let attributed = labs.len() == 1;
-        if let (true, Some(lab)) = (attributed, labs.first()) {
+        if let (1, Some(lab)) = (labs.len(), labs.first()) {
             out.write(ATTRIBUTED_TO, term::iri(*lab));
-        }
-        for (place, written, lab) in named {
-            if !attributed || lab.is_none() {
-                let at = format!("{pointer}/{place}/reference");
-                out.refuse(ONLY_ONE_ORGANIZATION, &at, Some(term::text(written)));
-            }
         }
     }
 }

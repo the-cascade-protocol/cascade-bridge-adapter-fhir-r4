@@ -17,12 +17,14 @@ macro_rules! fhirr4 {
 }
 
 mod allergy;
+mod encounter;
 mod family;
 mod fields;
 mod genomics;
 mod medication;
 mod observation;
 mod organization;
+mod participant;
 mod person;
 mod product;
 mod quantity;
@@ -164,11 +166,13 @@ impl FhirR4 {
         resource: &Value,
         place: &str,
         organizations: &organization::Standings,
+        parts: &participant::Parts,
     ) -> Option<usize> {
         let resource_type = text(resource, "resourceType")?;
         let when = match resource_type {
             "Observation" => Some(observation::kind(resource).to_owned()),
             "Organization" => Some(organizations.kind(place).to_owned()),
+            "Practitioner" => Some(parts.kind(place).to_owned()),
             "DocumentReference" => Some(
                 if report::is_note(resource) {
                     "note"
@@ -184,6 +188,7 @@ impl FhirR4 {
 
     /// The records among the resources a top resource contains. `name` is the top resource's
     /// name and `address` where its source serves it.
+    #[allow(clippy::too_many_arguments)]
     fn contained_records<'d>(
         &self,
         top: &Top<'d>,
@@ -191,15 +196,17 @@ impl FhirR4 {
         address: Option<&str>,
         source: &Source,
         organizations: &organization::Standings,
+        parts: &participant::Parts,
         records: &mut Vec<Record<'d>>,
     ) {
         for (inside, held) in contained(top.resource) {
             let step = format!("{}{inside}", top.step);
             let place = format!("{}{step}", top.selector);
-            let Some(table) = self.table_of(held, &place, organizations) else {
+            let Some(table) = self.table_of(held, &place, organizations, parts) else {
                 continue;
             };
-            let organization = organizations.name(&place);
+            // Named by what it holds: an Organization, or a Practitioner by its identifier.
+            let organization = organizations.name(&place).or_else(|| parts.record(&place));
             let version = source_version(top.resource);
             let id = text(held, "id");
             records.push(Record {
@@ -487,10 +494,14 @@ impl Adapter for FhirR4 {
         index.keep(reference::PatientBases::read(document));
         index.keep(organizations.settle(source.facts.server()));
         index.keep(medications);
+        let parts = participant::Parts::read(&tops, &index, source);
+        index.keep(parts);
         let no_organizations = organization::Standings::default();
         let organizations = index
             .kept::<organization::Standings>()
             .unwrap_or(&no_organizations);
+        let no_parts = participant::Parts::default();
+        let parts = index.kept::<participant::Parts>().unwrap_or(&no_parts);
         for top in tops {
             let Some(resource_type) = text(top.resource, "resourceType") else {
                 continue;
@@ -504,11 +515,15 @@ impl Adapter for FhirR4 {
                 address.as_deref(),
                 source,
                 organizations,
+                parts,
                 &mut records,
             );
             let place = format!("{}{}", top.selector, top.step);
-            if let Some(table) = self.table_of(top.resource, &place, organizations) {
-                let organization = organizations.name(&place).map(str::to_owned);
+            if let Some(table) = self.table_of(top.resource, &place, organizations, parts) {
+                let organization = organizations
+                    .name(&place)
+                    .or_else(|| parts.record(&place))
+                    .map(str::to_owned);
                 records.push(Record {
                     table,
                     name: self.named(table, || organization.unwrap_or_else(name)),
@@ -524,7 +539,12 @@ impl Adapter for FhirR4 {
         if let Some(time) = created(document) {
             let holder = records.iter().find(|record| {
                 let table = &self.tables[record.table];
-                table.class.is_some() && table.source_type.as_deref() != Some("Organization")
+                let alone = ["Organization", "Practitioner"];
+                table.class.is_some()
+                    && !table
+                        .source_type
+                        .as_deref()
+                        .is_some_and(|kind| alone.contains(&kind))
             });
             if let Some(holder) = holder {
                 index.keep(rules::Created {
@@ -568,10 +588,15 @@ impl Adapter for FhirR4 {
         let organizations = index
             .kept::<organization::Standings>()
             .unwrap_or(&no_organizations);
+        let no_parts = participant::Parts::default();
+        let parts = index.kept::<participant::Parts>().unwrap_or(&no_parts);
         let created = index.kept::<rules::Created>().is_some();
         let mut one = |resource: &Value, place: &str| {
             if let Some(resource_type) = text(resource, "resourceType") {
-                if self.table_of(resource, place, organizations).is_none() {
+                if self
+                    .table_of(resource, place, organizations, parts)
+                    .is_none()
+                {
                     found(resource_type, place);
                 }
             }

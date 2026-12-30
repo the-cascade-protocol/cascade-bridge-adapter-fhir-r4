@@ -47,3 +47,8 @@ rows:
   - { path: $.performedRange, predicate: cascade:ageAtProcedureRangeLow, rule: stated-range,
       with: { high: cascade:ageAtProcedureRangeHigh } }
   - { path: $.performedString, predicate: cascade:procedurePerformedText, rule: words }
+  - { path: $.encounter, predicate: cascade:encounter, rule: record-link, with: { types: Encounter } }
+  - { path: $.performer, predicate: cascade:performer, rule: participants, with: { actor: actor, many: yes } }
+  - { path: $.recorder, predicate: cascade:recorder, rule: participants }
+  - { path: $.asserter, predicate: cascade:asserter, rule: participants }
+  - { path: $.location, predicate: cascade:locationName, rule: places }

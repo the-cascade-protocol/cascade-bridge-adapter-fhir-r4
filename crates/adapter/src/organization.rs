@@ -241,6 +241,9 @@ impl<'d> Organizations<'d> {
                 }
                 _ => {}
             }
+            for reference in crate::participant::organization_references(held) {
+                self.refer(reference, &container, None);
+            }
         }
     }
 
@@ -432,7 +435,7 @@ impl Standings {
 
     /// The name of the record a reference to the Organization at a place names: its own, the
     /// one it is a duplicate of, or, for an id a server's document repeats, that id's.
-    fn linked(&self, place: &str) -> Option<&str> {
+    pub(crate) fn linked(&self, place: &str) -> Option<&str> {
         self.linked.get(place).map(String::as_str)
     }
 

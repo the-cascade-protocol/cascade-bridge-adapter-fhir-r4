@@ -18,9 +18,9 @@ rows:
   - { path: $._effectiveDateTime, rule: not-carried, with: { holding: extension/0/valueCode }, gap: fhirr4:variantTimeNotCarried }
   - { path: $.issued, rule: not-carried, gap: fhirr4:issuedNotCarried }
   - { path: $.identifier, predicate: dct:identifier, rule: business-identifier, with: { many: yes, system: required } }
-  - { path: "$.performer[*]", rule: not-carried, with: { holding: reference },
-      gap: fhirr4:performerCarriedOnlyAsOneOrganizationRecord }
+  - { path: $.performer, predicate: cascade:resultPerformer, rule: participants, with: { many: yes } }
   - { path: "$.derivedFrom[*]", rule: not-carried, with: { holding: reference }, gap: fhirr4:derivedFromNotCarried }
   - { path: "$.interpretation[*]", rule: not-carried, with: { holding: coding/0/code },
       gap: fhirr4:labResultInterpretationNotCarried }
   - { path: $.dataAbsentReason, rule: not-carried, with: { holding: coding/0/code }, gap: fhirr4:absentReasonNotCarried }
+  - { path: $.encounter, predicate: cascade:encounter, rule: record-link, with: { types: Encounter } }

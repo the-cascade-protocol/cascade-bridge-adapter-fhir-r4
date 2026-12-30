@@ -37,3 +37,7 @@ rows:
       with: { code: cascade:reportOriginCode, other: cascade:reportOriginCodeInOtherSystem } }
   - { path: $.protocolApplied, rule: vaccination-protocols }
   - { path: $.reaction, rule: vaccination-reactions }
+  - { path: $.encounter, predicate: cascade:encounter, rule: record-link, with: { types: Encounter } }
+  - { path: $.performer, predicate: cascade:performer, rule: participants, with: { actor: actor, many: yes } }
+  - { path: $.manufacturer, predicate: cascade:manufacturer, rule: participants, with: { organization: yes } }
+  - { path: $.location, predicate: cascade:locationName, rule: places }

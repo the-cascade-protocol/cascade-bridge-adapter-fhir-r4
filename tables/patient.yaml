@@ -22,3 +22,6 @@ rows:
   - { path: $.deceasedBoolean, predicate: cascade:deceased, rule: boolean }
   - { path: $.deceasedDateTime, predicate: cascade:deceased, rule: stated }
   - { path: $.deceasedDateTime, predicate: cascade:dateOfDeath, rule: date }
+  - { path: $.generalPractitioner, predicate: cascade:generalPractitioner, rule: participants, with: { many: yes } }
+  - { path: $.managingOrganization, predicate: cascade:managingOrganization, rule: organization-link,
+      gap: fhirr4:linkedRecordNotNamed }
