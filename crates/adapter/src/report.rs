@@ -297,8 +297,9 @@ const MEDIA_LINK: &str = "https://ns.cascadeprotocol.org/cascade#mediaLink";
 
 /// **report-media.** A key image of a report, a `media` item: a node of the version holding its
 /// comment and, as written, the reference its link names. A link with no reference is refused at
-/// the link, holding its display, else its identifier's value; an item with neither a comment nor
-/// a reference is no node.
+/// the link, holding its display, else its identifier's value; a `#` reference, which resolves
+/// nowhere outside its document, at the link, holding it. A comment that is no string is refused
+/// at the comment. An item with neither a comment nor a reference is no node.
 struct ReportMedia {
     gap: String,
 }
@@ -315,7 +316,12 @@ impl Rule for ReportMedia {
     }
 
     fn apply<'t>(&'t self, media: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        let comment = said(member(media, "comment")).and_then(literal);
+        let stated = member(media, "comment");
+        let unread = stated.filter(|held| !held.is_string());
+        if let Some(held) = unread {
+            out.refuse(&self.gap, &format!("{pointer}/comment"), literal(held));
+        }
+        let comment = said(stated.filter(|held| held.is_string())).and_then(literal);
         let link = member(media, "link");
         let reference = link
             .and_then(|link| said(member(link, "reference")))
@@ -329,8 +335,15 @@ impl Rule for ReportMedia {
                 words.and_then(literal),
             );
         }
+        // What a `#` names is in the source document and nowhere the link would be read.
+        let inside = |held: &String| held.starts_with('#');
+        if let Some(held) = reference.clone().filter(inside) {
+            let at = format!("{pointer}/link");
+            out.refuse(&self.gap, &at, Some(term::text(held)));
+        }
+        let reference = reference.filter(|held| !inside(held));
         if comment.is_none() && reference.is_none() {
-            if link.is_none() {
+            if link.is_none() && unread.is_none() {
                 out.refuse(
                     &self.gap,
                     pointer,

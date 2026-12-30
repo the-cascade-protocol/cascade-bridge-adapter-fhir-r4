@@ -1316,3 +1316,18 @@ test("Observation/dataAbsentReason of text alone is reported, holding it", () =>
   const unsaid = withValue("dataAbsentReason", { text: "Not done" });
   assert.deepEqual(unsaid.notes["/dataAbsentReason/text"], { "fhirr4:absentReasonNotCarried": "Not done" });
 });
+
+test("Observation/valueSampledData/data that is not a non-empty string writes no series and is reported", () => {
+  for (const data of [["1", "2"], { a: 1 }, "", 5]) {
+    const refused = withValue("valueSampledData", { ...sampled, data });
+    const said = JSON.stringify(data);
+    assert.equal(refused.version["cascade:sampledData"], undefined, said);
+    assert.ok(SAMPLED_REFUSED in (refused.notes["/valueSampledData/data"] ?? {}), said);
+  }
+});
+
+test("Observation/dataAbsentReason or its coding of the wrong JSON type is reported", () => {
+  const report = "fhirr4:absentReasonNotCarried";
+  assert.deepEqual(withValue("dataAbsentReason", "unknown").notes["/dataAbsentReason"], { [report]: "unknown" });
+  assert.deepEqual(withValue("dataAbsentReason", { coding: "unknown" }).notes["/dataAbsentReason/coding"], { [report]: "unknown" });
+});

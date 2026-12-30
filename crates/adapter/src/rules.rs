@@ -434,7 +434,7 @@ impl Rule for RecordLink {
 
 /// **specimen-collected.** When a specimen was collected, `collection.collected[x]`: its
 /// `collectedDateTime`, else the start of its `collectedPeriod`, whose end is refused under the
-/// row's gap. A specimen that states both is not valid R4: each is refused and neither is read.
+/// row's gap, as is a `collection` or a `collectedPeriod` that is no object. A specimen that states both is not valid R4: each is refused and neither is read.
 struct SpecimenCollected {
     predicate: String,
     gap: String,
@@ -460,8 +460,17 @@ impl Rule for SpecimenCollected {
 
     fn apply<'t>(&'t self, resource: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         let collection = member(resource, "collection");
+        if let Some(held) = collection.filter(|held| !held.is_object()) {
+            let at = format!("{pointer}/collection");
+            out.refuse(&self.gap, &at, literal(held));
+            return;
+        }
         let moment = collection.and_then(|held| member(held, "collectedDateTime"));
         let period = collection.and_then(|held| member(held, "collectedPeriod"));
+        if let Some(held) = period.filter(|held| !held.is_object()) {
+            let at = format!("{pointer}/collection/collectedPeriod");
+            out.refuse(&self.gap, &at, literal(held));
+        }
         let bound = |name: &str| {
             let time = period.and_then(|period| member(period, name))?;
             Some((format!("{pointer}/collection/collectedPeriod/{name}"), time))

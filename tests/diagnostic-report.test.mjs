@@ -633,3 +633,19 @@ test("DiagnosticReport/category of text alone names no code, and is reported hol
   assert.deepEqual(made.version["cascade:reportCategory"], version["cascade:reportCategory"]);
   assert.deepEqual(made.notes["/category/2/text"], { "fhirr4:reportCategoryWithoutCoding": "Laboratory" });
 });
+
+test("DiagnosticReport/media/link to a contained resource is not written as a link, and is reported", () => {
+  const made = imaged({ comment: "Slide", link: { reference: "#m" } });
+  assert.deepEqual(mediaOf(made).map((media) => media["cascade:mediaComment"]), [["Slide"]]);
+  assert.equal(mediaOf(made)[0]["cascade:mediaLink"], undefined);
+  assert.deepEqual(made.notes["/media/0/link"], { "fhirr4:reportMediaNotCarried": "#m" });
+  const alone = imaged({ link: { reference: "#m" } });
+  assert.equal(alone.version["cascade:media"], undefined);
+  assert.deepEqual(alone.notes["/media/0/link"], { "fhirr4:reportMediaNotCarried": "#m" });
+});
+
+test("DiagnosticReport/media/comment that is not a string is reported, beside a link", () => {
+  const made = imaged({ comment: { text: "Slide" }, link: { reference: "Media/m1" } });
+  assert.equal(mediaOf(made)[0]["cascade:mediaComment"], undefined);
+  assert.ok("fhirr4:reportMediaNotCarried" in (made.notes["/media/0/comment"] ?? {}));
+});

@@ -665,6 +665,7 @@ struct Series<'v> {
     dimensions: u64,
     /// The factor and limits it states.
     numbers: Vec<(&'static str, String)>,
+    data: Option<term::Term>,
 }
 
 /// Each part of a series that cannot be read: its place within `valueSampledData` and what it
@@ -731,6 +732,13 @@ fn read_series(sampled: &Value) -> Result<Series<'_>, Unread> {
             }
         }
     }
+    let data = member(sampled, "data").and_then(|data| {
+        let read = data.as_str().filter(|words| !words.is_empty());
+        if read.is_none() {
+            unread.push(("/data".to_owned(), literal(data)));
+        }
+        read.and_then(|_| literal(data))
+    });
     if missing {
         let held = member(sampled, "data").and_then(literal);
         let held = held.unwrap_or_else(|| term::text("valueSampledData"));
@@ -742,6 +750,7 @@ fn read_series(sampled: &Value) -> Result<Series<'_>, Unread> {
             interval,
             dimensions,
             numbers,
+            data,
         }),
         _ => Err(unread),
     }
@@ -798,10 +807,8 @@ fn write_sampled<'t>(
         SAMPLED_DIMENSIONS,
         term::typed(series.dimensions.to_string(), XSD_INTEGER),
     );
-    if let Some(data) = member(sampled, "data").filter(|data| data.as_str() != Some("")) {
-        if let Some(data) = literal(data) {
-            out.write_on(on(), SAMPLED_VALUES, data);
-        }
+    if let Some(data) = series.data {
+        out.write_on(on(), SAMPLED_VALUES, data);
     }
     true
 }
@@ -1322,6 +1329,14 @@ fn write_absent<'t>(
     ctx: &Ctx,
     out: &mut Out<'_, 't>,
 ) -> bool {
+    if !concept.is_object() {
+        out.refuse(REASON_NOT_CARRIED, pointer, literal(concept));
+        return false;
+    }
+    if let Some(held) = member(concept, "coding").filter(|held| !held.is_array()) {
+        let at = format!("{pointer}/coding");
+        out.refuse(REASON_NOT_CARRIED, &at, literal(held));
+    }
     let with_value = VALUES.iter().any(|name| member(result, name).is_some());
     let codings = items(member(concept, "coding"));
     if codings.is_empty() {

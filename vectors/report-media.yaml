@@ -1,7 +1,8 @@
 # report-media: A key image of a report, a media item: a node of the version holding its comment
 # and, as written, the reference its link names. A link with no reference is refused at the link,
-# holding its display, else its identifier's value; an item with neither a comment nor a reference
-# is no node.
+# holding its display, else its identifier's value; a `#` reference at the link, holding it. A
+# comment that is no string is refused at the comment. An item with neither a comment nor a
+# reference is no node.
 #
 # Each node name is the vocabulary's naming rule for the node's lines, worked out by hand.
 

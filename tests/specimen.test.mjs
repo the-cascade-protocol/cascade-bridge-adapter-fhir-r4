@@ -129,3 +129,12 @@ test("Specimen contained in an Observation is the specimen's record the Observat
   assert.deepEqual(specimen.version["cascade:specimenTypeText"], ["Serum"]);
   assert.deepEqual(result.version["cascade:specimen"], [specimen.record.id]);
 });
+
+test("Specimen/collection or collectedPeriod that is not an object is reported", () => {
+  const period = changed("collection", { collectedPeriod: "2026" });
+  assert.equal(period.version[TIME], undefined);
+  assert.deepEqual(period.notes["/collection/collectedPeriod"], { [NOT_CARRIED]: "2026" });
+  const both = changed("collection", { collectedDateTime: "2026-04-14", collectedPeriod: "2026" });
+  assert.deepEqual(both.notes["/collection/collectedPeriod"], { [NOT_CARRIED]: "2026" });
+  assert.deepEqual(changed("collection", "2026").notes["/collection"], { [NOT_CARRIED]: "2026" });
+});
