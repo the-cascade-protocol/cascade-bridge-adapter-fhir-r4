@@ -18,7 +18,7 @@ const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
 const NOT_CARRIED = "fhirr4:observationComponentDataNotCarried";
 const DATE = "cascade:variantInterpretationDate";
 const LINK = "fhirr4:interpretationVariantLink";
-const ONLY_ONE_ORGANIZATION = "fhirr4:performerCarriedOnlyAsOneOrganizationRecord";
+const NOT_NAMED = "fhirr4:linkedRecordNotNamed";
 const CLASSIFICATION = "fhirr4:interpretationClassification";
 const COMPONENT_0 = "/component/0/valueCodeableConcept/coding/0";
 const IDENTIFIER_NOT_CARRIED = "fhirr4:businessIdentifierNotCarried";
@@ -231,20 +231,20 @@ test("Observation/performer/reference to an Organization the document names as c
   assert.deepEqual(entryAt(document, 0).version[ATTRIBUTED], [entryAt(document, 1).record.id]);
 });
 
-test("Observation/performer/reference to a urn:uuid no entry holds, or a Practitioner, is passed over beside one that is held, and reported", () => {
+test("Observation/performer/reference to a urn:uuid no entry holds, or a Practitioner, is passed over beside one that is held", () => {
   const bundle = performedBy(URN(9), URN(5), "Practitioner/p1");
   const attributed = entryAt(bundle, 0);
   assert.deepEqual(attributed.version[ATTRIBUTED], [entryAt(bundle, 1).record.id]);
-  assert.deepEqual(attributed.notes["/resource/performer/0/reference"], { [ONLY_ONE_ORGANIZATION]: URN(9) });
+  assert.deepEqual(attributed.notes["/resource/performer/0/reference"], { [NOT_NAMED]: URN(9) });
   assert.equal(attributed.notes["/resource/performer/1/reference"], undefined);
-  assert.deepEqual(attributed.notes["/resource/performer/2/reference"], { [ONLY_ONE_ORGANIZATION]: "Practitioner/p1" });
+  // Written alone from an entry held under a urn:uuid, FHIR gives the reference no meaning.
+  assert.deepEqual(attributed.notes["/resource/performer/2/reference"], { [NOT_NAMED]: "Practitioner/p1" });
 });
 
-test("Observation/performer/reference to the urn:uuids of two Organizations' entries attributes it to none, and is reported, each", () => {
+test("Observation/performer/reference to the urn:uuids of two Organizations' entries attributes it to none: each is a resultPerformer", () => {
   const two = entryAt(performedBy(URN(5), URN(6)), 0);
   assert.equal(two.version[ATTRIBUTED], undefined);
-  assert.deepEqual(two.notes["/resource/performer/0/reference"], { [ONLY_ONE_ORGANIZATION]: URN(5) });
-  assert.deepEqual(two.notes["/resource/performer/1/reference"], { [ONLY_ONE_ORGANIZATION]: URN(6) });
+  assert.equal(two.version["cascade:resultPerformer"]?.length, 2);
 });
 
 test("Observation/issued of a diagnostic implication is dct:issued, an instant, and not the variantInterpretationDate", () => {
@@ -442,10 +442,11 @@ test("A diagnostic implication's identifier with a system no IRI may be is repor
   assert.deepEqual(identified.notes["/identifier/0"], { [IDENTIFIER_NOT_CARRIED]: "ID-77" });
 });
 
-test("A variant's performer that is no Organization is reported, not carried", () => {
+test("A variant's performer is a resultPerformer", () => {
   const practitioner = variantWith("performer", [{ reference: "Practitioner/p1" }]);
-  const note = practitioner.notes["/performer/0"];
-  assert.deepEqual(note, { "fhirr4:performerCarriedOnlyAsOneOrganizationRecord": "Practitioner/p1" });
+  const participant = practitioner.node(practitioner.version["cascade:resultPerformer"]);
+  assert.equal(participant["cascade:participantPractitioner"]?.length, 1);
+  assert.equal(practitioner.version["prov:wasAttributedTo"], undefined);
 });
 
 test("A variant's interpretation flag is reported, not carried", () => {

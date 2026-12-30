@@ -404,3 +404,15 @@ test("MedicationStatement/category is a medicationCategory typed by its system",
   const made = convert({ ...source, category: { coding: [{ system, code: "patientspecified" }] } }, { facts });
   assert.deepEqual(made.version["cascade:medicationCategory"], [`patientspecified^^${system}`]);
 });
+
+test("MedicationStatement/informationSource is a participant by informationSource: its name and its practitioner", () => {
+  const made = convert(change(source, "informationSource", { reference: "Practitioner/p9", display: "Dr. Ana Reyes" }), { facts });
+  const participant = made.node(made.version["cascade:informationSource"]);
+  assert.deepEqual(participant["foaf:name"], ["Dr. Ana Reyes"]);
+  assert.equal(participant["cascade:participantPractitioner"]?.length, 1);
+});
+
+test("MedicationStatement/context is cascade:encounter, whether or not the document holds the visit", () => {
+  const made = convert(change(source, "context", { reference: "Encounter/gone" }), { facts });
+  assert.equal(made.version["cascade:encounter"]?.length, 1);
+});

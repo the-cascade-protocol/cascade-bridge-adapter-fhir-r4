@@ -574,3 +574,15 @@ for (const [name, made] of ABSENCES) {
     }
   });
 }
+
+test("Patient/generalPractitioner is a participant by generalPractitioner: its name and its practitioner", () => {
+  const made = convert(change(source, "generalPractitioner", [{ reference: "Practitioner/p9", display: "Dr. Ana Reyes" }]), { facts });
+  const participant = made.node(made.version["cascade:generalPractitioner"]);
+  assert.deepEqual(participant["foaf:name"], ["Dr. Ana Reyes"]);
+  assert.equal(participant["cascade:participantPractitioner"]?.length, 1);
+});
+
+test("Patient/managingOrganization links the organization's record", () => {
+  const made = convert(change(source, "managingOrganization", { reference: "Organization/o9" }), { facts });
+  assert.equal(made.version["cascade:managingOrganization"]?.length, 1);
+});

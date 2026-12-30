@@ -1,7 +1,3 @@
-MedicationDispense/context	5
-MedicationDispense/location	5
-MedicationDispense/performer/function	out: the vocabulary states no function of a dispense's performer (cascade-vocabulary#848)
-MedicationDispense/receiver	6
+MedicationDispense/performer/function/text	out: a participant states its type only as a code, so the words of a function are reported
 MedicationDispense/statusReasonReference	out: a DetectedIssue is neither a code nor a text of a status reason (cascade-vocabulary#848)
-MedicationDispense/substitution/responsibleParty	6
 MedicationDispense/type/coding/display	out: a coding's display repeats what its code names

@@ -1,2 +1,1 @@
-Medication/manufacturer	9
 Medication/status	out: a Medication's status is of its use in a drug database or inventory, never of the person's

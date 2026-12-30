@@ -724,3 +724,22 @@ test("AllergyIntolerance/reaction: every member of a reaction that gives nothing
     assert.ok(`/reaction/0${place}` in made.notes, `${label}: ${JSON.stringify(reportedOf(made))}`);
   }
 });
+
+test("AllergyIntolerance/recorder is a participant by recorder: its name and its practitioner", () => {
+  const made = convert(change(source, "recorder", { reference: "Practitioner/p9", display: "Dr. Ana Reyes" }), { facts });
+  const participant = made.node(made.version["cascade:recorder"]);
+  assert.deepEqual(participant["foaf:name"], ["Dr. Ana Reyes"]);
+  assert.equal(participant["cascade:participantPractitioner"]?.length, 1);
+});
+
+test("AllergyIntolerance/asserter is a participant by informationSource: its name and its practitioner", () => {
+  const made = convert(change(source, "asserter", { reference: "Practitioner/p9", display: "Dr. Ana Reyes" }), { facts });
+  const participant = made.node(made.version["cascade:informationSource"]);
+  assert.deepEqual(participant["foaf:name"], ["Dr. Ana Reyes"]);
+  assert.equal(participant["cascade:participantPractitioner"]?.length, 1);
+});
+
+test("AllergyIntolerance/encounter is cascade:encounter, whether or not the document holds the visit", () => {
+  const made = convert(change(source, "encounter", { reference: "Encounter/gone" }), { facts });
+  assert.equal(made.version["cascade:encounter"]?.length, 1);
+});

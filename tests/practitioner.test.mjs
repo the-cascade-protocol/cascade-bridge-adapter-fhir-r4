@@ -1,0 +1,130 @@
+// How each field of a FHIR Practitioner and PractitionerRole is carried: a test for each field, its
+// name starting with the field. A clinician is a record: named by the caller's server and its id,
+// else by an identifier. A role is none: the participant that names it takes what it says.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { change, convert, notCarried, reportedWithoutRecord } from "./small-tests.mjs";
+
+const facts = "fixtures/facts/meridian.ttl";
+const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
+const NPI = "http://hl7.org/fhir/sid/us-npi";
+const LOCAL = "http://example.org/staff";
+const TAX = "urn:oid:2.16.840.1.113883.4.2";
+const SNOMED = "http://snomed.info/sct";
+const PROVIDER = "http://nucc.org/provider-taxonomy";
+
+const practitioner = {
+  resourceType: "Practitioner",
+  id: "prac-1",
+  identifier: [{ system: NPI, value: "1111111112" }],
+  name: [
+    { use: "nickname", text: "Tom" },
+    { use: "official", prefix: ["Dr"], given: ["Tomas"], family: "Brightwater" },
+  ],
+  telecom: [{ system: "phone", value: "555-0100", use: "work" }],
+  address: [{ use: "work", city: "Springfield" }],
+  qualification: [{ code: { text: "MD" } }],
+};
+const bundled = (...resources) => ({
+  resourceType: "Bundle",
+  type: "collection",
+  entry: resources.map((resource) => ({ fullUrl: `${SERVER}/${resource.resourceType}/${resource.id}`, resource })),
+});
+const record = (made) => made.version["prov:specializationOf"][0];
+const fromServer = (resource) => convert(bundled(resource), { at: "/entry/0", facts });
+const fromDocument = (resource) => convert(resource);
+const identified = (identifier, members = {}) => ({ ...practitioner, identifier, ...members });
+
+test("Practitioner/name is foaf:name, the official one as written; every other is reported", () => {
+  const made = fromServer(practitioner);
+  assert.deepEqual(made.version["foaf:name"], ["Dr Tomas Brightwater"]);
+  assert.deepEqual(made.notes["/resource/name/0"], { "fhirr4:practitionerNameNotCarried": "Tom" });
+});
+
+test("Practitioner/identifier is dct:identifier", () => {
+  assert.deepEqual(fromServer(practitioner).version["dcterms:identifier"], [`1111111112^^${NPI}`]);
+});
+
+test("Practitioner/telecom, address and qualification are not carried", () => {
+  const places = Object.keys(notCarried(bundled(practitioner), { facts }));
+  for (const member of ["telecom", "address", "qualification"]) {
+    assert.ok(places.some((place) => place.startsWith(`Practitioner/${member}`)), member);
+  }
+});
+
+test("Practitioner/identifier of an NPI names the record of one from no server, whatever else it says", () => {
+  const one = fromDocument(practitioner);
+  const other = fromDocument(identified([{ system: LOCAL, value: "7" }, { system: NPI, value: "1111111112" }], { id: "other" }));
+  assert.equal(record(one), record(other));
+});
+
+test("Practitioner/identifier of a tax id names nothing: a local number beside it does", () => {
+  const taxed = fromDocument(identified([{ system: TAX, value: "12-3456789" }, { system: LOCAL, value: "7" }]));
+  const local = fromDocument(identified([{ system: LOCAL, value: "7" }]));
+  assert.equal(record(taxed), record(local));
+});
+
+test("Practitioner/identifier of two different NPIs names by neither: the local number does", () => {
+  const two = fromDocument(
+    identified([{ system: NPI, value: "1111111112" }, { system: NPI, value: "1234567893" }, { system: LOCAL, value: "7" }]),
+  );
+  assert.equal(record(two), record(fromDocument(identified([{ system: LOCAL, value: "7" }]))));
+});
+
+test("Practitioner/identifier that can name none leaves no record", () => {
+  for (const identifier of [undefined, [{ value: "7" }], [{ system: TAX, value: "12-3456789" }], [{ system: "urn:ietf:rfc:3986", value: "urn:oid:2.16.840.1.113883.19" }]]) {
+    const reported = reportedWithoutRecord(identified(identifier));
+    assert.equal(reported[""]?.["fhirr4:resourceTypeNotMapped"], "Practitioner", JSON.stringify(identifier));
+  }
+});
+
+const role = {
+  resourceType: "PractitionerRole",
+  id: "role-1",
+  practitioner: { reference: "Practitioner/prac-1" },
+  organization: { reference: "Organization/org-1", display: "Larkspur Clinic" },
+  specialty: [{ text: "Family medicine", coding: [{ system: PROVIDER, code: "207Q00000X" }] }],
+};
+const clinic = { resourceType: "Organization", id: "org-1", name: "Larkspur Clinic" };
+const visit = {
+  resourceType: "Encounter",
+  id: "visit-1",
+  status: "finished",
+  class: { code: "AMB", system: "http://terminology.hl7.org/CodeSystem/v3-ActCode" },
+  participant: [{ individual: { reference: "PractitionerRole/role-1" } }],
+};
+const flattened = bundled(visit, role, practitioner, clinic);
+
+test("PractitionerRole/practitioner, organization and specialty are the participant's own", () => {
+  const made = convert(flattened, { at: "/entry/0", facts });
+  const participant = made.node(made.version["cascade:encounterParticipant"]);
+  assert.deepEqual(participant["foaf:name"], ["Dr Tomas Brightwater"]);
+  assert.deepEqual(participant["cascade:participantPractitioner"], [record(convert(flattened, { at: "/entry/2", facts }))]);
+  assert.deepEqual(participant["cascade:participantOrganization"], [record(convert(flattened, { at: "/entry/3", facts }))]);
+  assert.deepEqual(participant["cascade:participantOrganizationName"], ["Larkspur Clinic"]);
+  assert.deepEqual(participant["cascade:specialtyText"], ["Family medicine"]);
+  assert.deepEqual(participant["cascade:specialtyCodeInOtherSystem"], [`207Q00000X^^${PROVIDER}`]);
+});
+
+test("PractitionerRole that nothing names is reported whole", () => {
+  const alone = change(flattened, "entry[0].resource.participant", undefined);
+  assert.equal(reportedWithoutRecord(alone, { at: "/entry/1", facts })["/resource"]["fhirr4:resourceTypeNotMapped"], "PractitionerRole");
+});
+
+test("Practitioner that is no record is named by its participant, with no record link", () => {
+  const unnamed = bundled(
+    change(visit, "participant[0].individual", { reference: "#p" }),
+  );
+  unnamed.entry[0].resource.contained = [{ resourceType: "Practitioner", id: "p", name: [{ family: "Reyes", given: ["Ana"] }] }];
+  const made = convert(unnamed, { at: "/entry/0" });
+  const participant = made.node(made.version["cascade:encounterParticipant"]);
+  assert.deepEqual(participant["foaf:name"], ["Ana Reyes"]);
+  assert.equal(participant["cascade:participantPractitioner"], undefined);
+});
+
+test("PractitionerRole/specialty code of SNOMED CT is a specialtyCode", () => {
+  const snomed = change(flattened, "entry[1].resource.specialty", [{ coding: [{ system: SNOMED, code: "419772000" }] }]);
+  const made = convert(snomed, { at: "/entry/0", facts });
+  const participant = made.node(made.version["cascade:encounterParticipant"]);
+  assert.deepEqual(participant["cascade:specialtyCode"], ["http://snomed.info/id/419772000"]);
+});

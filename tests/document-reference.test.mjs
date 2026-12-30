@@ -13,8 +13,7 @@ const { version, record, notes, node } = convert(source, { facts });
 const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
 const LOINC = "http://loinc.org";
 const SNOMED_CT = "http://snomed.info/sct";
-const ONLY_ONE_ORGANIZATION = "fhirr4:performerCarriedOnlyAsOneOrganizationRecord";
-const NOTE_PART_NOT_CARRIED = "fhirr4:noteCategoryContextAndCustodianNotCarried";
+const NOT_NAMED = "fhirr4:linkedRecordNotNamed";
 const ABSENT_REASON = { url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: "unknown" };
 const UNKNOWN = "https://ns.cascadeprotocol.org/codes/data-absent-reason/unknown";
 const IHE_FORMATS = "http://ihe.net/fhir/ValueSet/IHE.FormatCode.codesystem";
@@ -180,17 +179,17 @@ test("DocumentReference/author/reference attributes the document to that Organiz
   assert.deepEqual(version["prov:wasAttributedTo"], [organization.record.id]);
 });
 
-test("DocumentReference/author/reference, from no known server, attributes nothing and is reported", () => {
+test("DocumentReference/author/reference, from no known server, attributes nothing and names no record", () => {
   const unplaced = convert(source);
   assert.equal(unplaced.version["prov:wasAttributedTo"], undefined);
-  assert.deepEqual(unplaced.notes["/author/0/reference"], { [ONLY_ONE_ORGANIZATION]: "Organization/clinic-1" });
+  assert.deepEqual(unplaced.notes["/author/0/reference"], { [NOT_NAMED]: "Organization/clinic-1" });
 });
 
-test("DocumentReference/author/reference to a Practitioner attributes nothing and is reported", () => {
+test("DocumentReference/author/reference to a Practitioner attributes nothing: the Practitioner is an author", () => {
   const practitioner = convert(change(source, "author", [{ reference: "Practitioner/p1" }]), { facts });
   assert.equal(practitioner.version["prov:wasAttributedTo"], undefined);
-  const reported = { "fhirr4:performerCarriedOnlyAsOneOrganizationRecord": "Practitioner/p1" };
-  assert.deepEqual(practitioner.notes["/author/0/reference"], reported);
+  assert.equal(practitioner.node(practitioner.version["cascade:author"])["cascade:participantPractitioner"]?.length, 1);
+  assert.equal(practitioner.notes["/author/0/reference"], undefined);
 });
 
 test("DocumentReference/description is noteOrDocumentDescription, never a title", () => {
@@ -315,10 +314,10 @@ test("DocumentReference/type/coding/code that is missing is not carried, and is 
   assert.deepEqual(codeless.notes["/type/coding/0/system"], { "fhirr4:codingNotCarried": LOINC });
 });
 
-test("DocumentReference/custodian is not carried, and is reported at the custodian", () => {
+test("DocumentReference/custodian is a participant by custodian: the organization's record", () => {
   const kept = convert(change(source, "custodian", { reference: "Organization/keeper" }), { facts });
-  assert.deepEqual(kept.version, version);
-  assert.deepEqual(kept.notes["/custodian"], { [NOTE_PART_NOT_CARRIED]: "Organization/keeper" });
+  assert.equal(kept.node(kept.version["cascade:custodian"])["cascade:participantOrganization"]?.length, 1);
+  assert.equal(kept.notes["/custodian/reference"], undefined);
 });
 
 test("DocumentReference/custodian naming a contained Organization makes no record of it, and reports it", () => {
@@ -327,10 +326,10 @@ test("DocumentReference/custodian naming a contained Organization makes no recor
   assert.deepEqual(convert(kept, { facts }).notes["/contained/0"], { "fhirr4:resourceTypeNotMapped": "Organization" });
 });
 
-test("DocumentReference/context/encounter is not carried, and is reported holding its reference", () => {
-  const visited = convert(change(source, "context", { encounter: [{ reference: "Encounter/e1" }] }), { facts });
-  assert.deepEqual(visited.version, version);
-  assert.deepEqual(visited.notes["/context/encounter"], { [NOTE_PART_NOT_CARRIED]: "Encounter/e1" });
+test("DocumentReference/context/encounter links each visit the note names", () => {
+  const encounter = [{ reference: "Encounter/e1" }, { reference: "Encounter/e2" }];
+  const visited = convert(change(source, "context", { encounter }), { facts });
+  assert.equal(visited.version["cascade:encounter"]?.length, 2);
 });
 
 test("DocumentReference/context/event, facilityType and practiceSetting are the documented acts, the facility and the setting", () => {
@@ -441,13 +440,11 @@ test("DocumentReference/type/coding/display is the second coding's when the firs
   assert.deepEqual(second.version["cascade:noteOrDocumentTypeName"], ["Second display"]);
 });
 
-test("DocumentReference/author/reference to two Organizations attributes nothing, and each is reported", () => {
+test("DocumentReference/author/reference to two Organizations attributes nothing: each is an author", () => {
   const authors = [{ reference: "Organization/clinic-1" }, { reference: "Organization/clinic-2" }];
   const two = convert(change(source, "author", authors), { facts });
-  const reported = (reference) => ({ "fhirr4:performerCarriedOnlyAsOneOrganizationRecord": reference });
   assert.equal(two.version["prov:wasAttributedTo"], undefined);
-  assert.deepEqual(two.notes["/author/0/reference"], reported("Organization/clinic-1"));
-  assert.deepEqual(two.notes["/author/1/reference"], reported("Organization/clinic-2"));
+  assert.equal(two.version["cascade:author"]?.length, 2);
 });
 
 test("DocumentReference/content/format/code: a structured C-CDA document is reported for nothing else it holds", () => {
@@ -456,4 +453,30 @@ test("DocumentReference/content/format/code: a structured C-CDA document is repo
   const undated = change(dateless, "_date", undefinedReason);
   const ccda = reportedWithoutRecord(change(undated, "type.coding", [{ code: "11506-3" }]), { facts });
   assert.deepEqual(Object.keys(ccda).sort(), ["", "/text/div"]);
+});
+
+test("DocumentReference/author is a participant by author: its name and its practitioner", () => {
+  const made = convert(change(source, "author", [{ reference: "Practitioner/p9", display: "Dr. Ana Reyes" }]), { facts });
+  const participant = made.node(made.version["cascade:author"]);
+  assert.deepEqual(participant["foaf:name"], ["Dr. Ana Reyes"]);
+  assert.equal(participant["cascade:participantPractitioner"]?.length, 1);
+});
+
+test("DocumentReference/authenticator is a participant by authenticator: its name and its practitioner", () => {
+  const made = convert(change(source, "authenticator", { reference: "Practitioner/p9", display: "Dr. Ana Reyes" }), { facts });
+  const participant = made.node(made.version["cascade:authenticator"]);
+  assert.deepEqual(participant["foaf:name"], ["Dr. Ana Reyes"]);
+  assert.equal(participant["cascade:participantPractitioner"]?.length, 1);
+});
+
+test("DocumentReference/custodian is a participant by custodian: an organization's name, never a person's", () => {
+  const made = convert(change(source, "custodian", { display: "Harrow Pharma" }), { facts });
+  const participant = made.node(made.version["cascade:custodian"]);
+  assert.deepEqual(participant["cascade:participantOrganizationName"], ["Harrow Pharma"]);
+  assert.equal(participant["foaf:name"], undefined);
+});
+
+test("DocumentReference/context/encounter is cascade:encounter, whether or not the document holds the visit", () => {
+  const made = convert(change(source, "context.encounter", [{ reference: "Encounter/gone" }]), { facts });
+  assert.equal(made.version["cascade:encounter"]?.length, 1);
 });

@@ -467,8 +467,10 @@ const PERFORMER_FUNCTION = "http://terminology.hl7.org/CodeSystem/medicationdisp
 const CODING_NOT_CARRIED = "fhirr4:codingNotCarried";
 const ABSENT_REASON_NOT_CARRIED = "fhirr4:absentReasonNotCarried";
 const STATUS_REASON_REFERENCE_NOT_CARRIED = "fhirr4:statusReasonReferenceNotCarried";
-const PERFORMER_NOT_CARRIED = "fhirr4:performerCarriedOnlyAsOneOrganizationRecord";
-const FUNCTION_NOT_CARRIED = "fhirr4:dispensePerformerFunctionNotCarried";
+const NOT_NAMED = "fhirr4:linkedRecordNotNamed";
+const KIND_NOT_CARRIED = "fhirr4:participantKindNotCarried";
+const PARTICIPANT_NOT_CARRIED = "fhirr4:participantNotCarried";
+const participants = (made) => (made.version["cascade:performer"] ?? []).map((id) => made.node(id));
 const notDone = (name, value) => convert(change(change(source, "status", "cancelled"), name, value), { facts });
 const typedAs = (type) => convert(change(source, "type", type), { facts });
 const performedBy = (...performers) => convert(change(source, "performer", performers), { facts });
@@ -538,25 +540,26 @@ test("MedicationDispense/performer/actor that is an Organization is who the disp
   assert.equal(version["prov:wasAttributedTo"], undefined);
 });
 
-test("MedicationDispense/performer/actor that is a Practitioner, a PractitionerRole, a Patient, a Device or a RelatedPerson is reported, not carried", () => {
+test("MedicationDispense/performer/actor that is a Practitioner is a performer; a role the document lacks, a Patient, a Device and a RelatedPerson are reported", () => {
   const references = ["Practitioner/p1", "PractitionerRole/pr1", "Patient/pat1", "Device/d1", "RelatedPerson/rp1"];
   const made = performedBy(...references.map((reference) => actor(reference)));
   assert.equal(made.version["prov:wasAttributedTo"], undefined);
-  references.forEach((reference, place) => assert.deepEqual(made.notes[`/performer/${place}/actor/reference`], { [PERFORMER_NOT_CARRIED]: reference }));
+  assert.equal(participants(made).length, 1);
+  assert.equal(made.notes["/performer/0/actor/reference"], undefined);
+  assert.deepEqual(made.notes["/performer/1/actor/reference"], { [NOT_NAMED]: "PractitionerRole/pr1" });
+  [2, 3, 4].forEach((place) => assert.deepEqual(made.notes[`/performer/${place}/actor/reference`], { [KIND_NOT_CARRIED]: references[place] }));
 });
 
 test("MedicationDispense/performer/actor that is no Organization leaves the Organization beside it attributing", () => {
   const made = performedBy(actor("Practitioner/p1"), actor("Organization/org-pharmacy-1"));
   assert.deepEqual(made.version["prov:wasAttributedTo"], [pharmacy.record.id]);
-  assert.deepEqual(made.notes["/performer/0/actor/reference"], { [PERFORMER_NOT_CARRIED]: "Practitioner/p1" });
-  assert.equal(made.notes["/performer/1/actor/reference"], undefined);
+  assert.equal(participants(made).length, 2);
 });
 
-test("MedicationDispense/performer that name two Organizations attribute the dispense to none, and are each reported", () => {
+test("MedicationDispense/performer that name two Organizations attribute the dispense to none: each is a performer", () => {
   const made = performedBy(actor("Organization/org-pharmacy-1"), actor("Organization/org-pharmacy-2"));
   assert.equal(made.version["prov:wasAttributedTo"], undefined);
-  assert.deepEqual(made.notes["/performer/0/actor/reference"], { [PERFORMER_NOT_CARRIED]: "Organization/org-pharmacy-1" });
-  assert.deepEqual(made.notes["/performer/1/actor/reference"], { [PERFORMER_NOT_CARRIED]: "Organization/org-pharmacy-2" });
+  assert.equal(participants(made).length, 2);
 });
 
 test("MedicationDispense/performer that name one Organization twice attribute the dispense to it, once", () => {
@@ -566,47 +569,47 @@ test("MedicationDispense/performer that name one Organization twice attribute th
   assert.equal(made.notes["/performer/1/actor/reference"], undefined);
 });
 
-test("MedicationDispense/performer/actor that is an Organization of another server, a contained one, or of no known server is reported, not carried", () => {
+test("MedicationDispense/performer/actor that is an Organization of another server, a contained one with no name, or of no known server is reported", () => {
   const elsewhere = "https://other.example/fhir/Organization/org-pharmacy-1";
   const other = performedBy(actor(elsewhere));
   assert.equal(other.version["prov:wasAttributedTo"], undefined);
-  assert.deepEqual(other.notes["/performer/0/actor/reference"], { [PERFORMER_NOT_CARRIED]: elsewhere });
+  assert.deepEqual(other.notes["/performer/0/actor/reference"], { [NOT_NAMED]: elsewhere });
   const contained = convert(change(change(source, "contained", [{ resourceType: "Organization", id: "lab" }]), "performer", [actor("#lab")]), { facts });
   assert.equal(contained.version["prov:wasAttributedTo"], undefined);
-  assert.deepEqual(contained.notes["/performer/0/actor/reference"], { [PERFORMER_NOT_CARRIED]: "#lab" });
+  assert.deepEqual(contained.notes["/performer/0/actor"], { [PARTICIPANT_NOT_CARRIED]: "#lab" });
   const unknown = convert(change(source, "performer", [actor("Organization/org-pharmacy-1")]));
   assert.equal(unknown.version["prov:wasAttributedTo"], undefined);
-  assert.deepEqual(unknown.notes["/performer/0/actor/reference"], { [PERFORMER_NOT_CARRIED]: "Organization/org-pharmacy-1" });
+  assert.deepEqual(unknown.notes["/performer/0/actor/reference"], { [NOT_NAMED]: "Organization/org-pharmacy-1" });
 });
 
-test("MedicationDispense/performer/actor with no reference is reported at the actor, holding what names it", () => {
+test("MedicationDispense/performer/actor with no reference is a performer by its display: an organization's where its type says so", () => {
   const made = performedBy({ actor: { type: "Organization", display: "Meridian Pharmacy" } }, { actor: { display: "Someone" } });
   assert.equal(made.version["prov:wasAttributedTo"], undefined);
-  assert.deepEqual(made.notes["/performer/0/actor"], { [PERFORMER_NOT_CARRIED]: "Organization" });
-  assert.deepEqual(made.notes["/performer/1/actor"], { [PERFORMER_NOT_CARRIED]: "Someone" });
+  const names = participants(made).map((node) => [node["cascade:participantOrganizationName"]?.[0], node["foaf:name"]?.[0]]);
+  assert.deepEqual(names.sort(), [["Meridian Pharmacy", undefined], [undefined, "Someone"]].sort());
 });
 
 test("MedicationDispense/performer/actor with only an identifier is reported at the actor, holding the identifier's value", () => {
   const made = performedBy({ actor: { identifier: { system: "http://hl7.org/fhir/sid/us-npi", value: "1234567893" } } });
   assert.equal(made.version["prov:wasAttributedTo"], undefined);
-  assert.deepEqual(made.notes["/performer/0/actor"], { [PERFORMER_NOT_CARRIED]: "1234567893" });
+  assert.deepEqual(made.notes["/performer/0/actor"], { [PARTICIPANT_NOT_CARRIED]: "1234567893" });
 });
 
-test("MedicationDispense/performer/function is reported at its place, holding its text else its first code, beside an Organization it does not stop attributing", () => {
+test("MedicationDispense/performer/function is the participant's participantTypeCode", () => {
   const made = performedBy(
     actor("Organization/org-pharmacy-1", { text: "Dispensing pharmacy", coding: [{ system: PERFORMER_FUNCTION, code: "packager" }] }),
     actor("Practitioner/p1", { coding: [{ system: PERFORMER_FUNCTION, code: "checker" }] }),
   );
   assert.deepEqual(made.version["prov:wasAttributedTo"], [pharmacy.record.id]);
-  assert.deepEqual(made.notes["/performer/0/function"], { [FUNCTION_NOT_CARRIED]: "Dispensing pharmacy" });
-  assert.deepEqual(made.notes["/performer/1/function"], { [FUNCTION_NOT_CARRIED]: "checker" });
+  const types = participants(made).map((node) => node["cascade:participantTypeCode"]?.[0]);
+  assert.deepEqual(types.sort(), [`checker^^${PERFORMER_FUNCTION}`, `packager^^${PERFORMER_FUNCTION}`]);
 });
 
-test("MedicationDispense/performer of a dispense is a performer, and what stands beside the actor's reference is not carried", () => {
+test("MedicationDispense/performer of a dispense is a performer, and its actor's reference and display are read", () => {
   const left = notCarried(change(source, "performer", [{ actor: { reference: "Organization/org-pharmacy-1", display: "Meridian Pharmacy" } }]), { facts });
   assert.equal(left["MedicationDispense/performer"], undefined);
   assert.equal(left["MedicationDispense/performer/actor/reference"], undefined);
-  assert.deepEqual(left["MedicationDispense/performer/actor/display"], { count: 1, first: "/performer/0/actor/display" });
+  assert.equal(left["MedicationDispense/performer/actor/display"], undefined);
 });
 
 test("MedicationDispense/note/text is addedNoteText, for every note", () => {
@@ -652,4 +655,36 @@ test("MedicationDispense/substitution with no wasSubstituted is no node, and is 
   const made = convert({ ...source, substitution: { reason: [{ text: "Formulary" }] } }, { facts });
   assert.equal(made.version["cascade:dispensedSubstitution"], undefined);
   assert.ok("/substitution" in made.notes);
+});
+
+test("MedicationDispense/performer/actor is a participant by performer: its name and its practitioner", () => {
+  const made = convert(change(source, "performer", [{ actor: { reference: "Practitioner/p9", display: "Dr. Ana Reyes" } }]), { facts });
+  const participant = made.node(made.version["cascade:performer"]);
+  assert.deepEqual(participant["foaf:name"], ["Dr. Ana Reyes"]);
+  assert.equal(participant["cascade:participantPractitioner"]?.length, 1);
+});
+
+test("MedicationDispense/receiver is a participant by medicationReceiver: its name and its practitioner", () => {
+  const made = convert(change(source, "receiver", [{ reference: "Practitioner/p9", display: "Dr. Ana Reyes" }]), { facts });
+  const participant = made.node(made.version["cascade:medicationReceiver"]);
+  assert.deepEqual(participant["foaf:name"], ["Dr. Ana Reyes"]);
+  assert.equal(participant["cascade:participantPractitioner"]?.length, 1);
+});
+
+test("MedicationDispense/substitution/responsibleParty is a participant of the substitution", () => {
+  const substitution = { wasSubstituted: true, responsibleParty: [{ reference: "Practitioner/p9", display: "Dr. Ana Reyes" }] };
+  const made = convert(change(source, "substitution", substitution), { facts });
+  const node = made.node(made.version["cascade:dispensedSubstitution"]);
+  const participant = made.node(node["cascade:substitutionResponsibleParty"]);
+  assert.deepEqual(participant["foaf:name"], ["Dr. Ana Reyes"]);
+});
+
+test("MedicationDispense/location is locationName: the reference's display", () => {
+  const made = convert(change(source, "location", { display: "Larkspur Clinic, Room 3" }), { facts });
+  assert.deepEqual(made.version["cascade:locationName"], ["Larkspur Clinic, Room 3"]);
+});
+
+test("MedicationDispense/context is cascade:encounter, whether or not the document holds the visit", () => {
+  const made = convert(change(source, "context", { reference: "Encounter/gone" }), { facts });
+  assert.equal(made.version["cascade:encounter"]?.length, 1);
 });

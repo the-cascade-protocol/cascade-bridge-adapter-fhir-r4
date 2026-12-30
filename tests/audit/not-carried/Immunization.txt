@@ -1,8 +1,5 @@
 Immunization/education	out: left out of epic 820 (#820 comment 8172404436)
-Immunization/encounter	5
 Immunization/fundingSource	out: left out of epic 820 (#820 comment 8172404436)
-Immunization/location	5
-Immunization/manufacturer	9
-Immunization/performer	6
+Immunization/performer/function/text	out: a participant states its type only as a code, so the words of a function are reported
 Immunization/programEligibility	out: left out of epic 820 (#820 comment 8172404436)
 Immunization/statusReason/coding/display	out: a coding's display repeats what its code names

@@ -1,10 +1,4 @@
-MedicationRequest/dispenseRequest/performer	6
 MedicationRequest/dosageInstruction/additionalInstruction/coding/display	out: a coding's display repeats what its code names
 MedicationRequest/dosageInstruction/method/coding/display	out: a coding's display repeats what its code names
 MedicationRequest/dosageInstruction/route/coding/display	out: a coding's display repeats what its code names
-MedicationRequest/encounter	5
 MedicationRequest/insurance	out: left out of epic 820 (#820 comment 8172404436)
-MedicationRequest/performer	6
-MedicationRequest/recorder	6
-MedicationRequest/reportedReference	6
-MedicationRequest/requester	6

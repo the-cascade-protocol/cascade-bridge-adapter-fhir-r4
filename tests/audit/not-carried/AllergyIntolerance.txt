@@ -1,3 +1,0 @@
-AllergyIntolerance/asserter	6
-AllergyIntolerance/encounter	5
-AllergyIntolerance/recorder	6

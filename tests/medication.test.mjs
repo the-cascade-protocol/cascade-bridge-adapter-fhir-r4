@@ -209,3 +209,10 @@ test("Medication/form that only says why it is unknown is a value absent for a r
   const unknown = requestOf(producing({ form: { coding: [{ system: ABSENT, code: "unknown" }] } }));
   assert.deepEqual(unknown.absent["cascade:medicationFormCode"], `${CODES}/data-absent-reason/unknown`);
 });
+
+test("Medication/manufacturer is the manufacturer of the version that names the Medication", () => {
+  const made = requestOf(change(source, "entry[1].resource.manufacturer", { display: "Harrow Pharma" }));
+  const participant = made.node(made.version["cascade:manufacturer"]);
+  assert.deepEqual(participant["cascade:participantOrganizationName"], ["Harrow Pharma"]);
+  assert.equal(participant["foaf:name"], undefined);
+});

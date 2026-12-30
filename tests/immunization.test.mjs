@@ -208,11 +208,6 @@ test("An Immunization's occurrenceDateTime that is not a FHIR date is not carrie
   assert.deepEqual(impossible.notes["/occurrenceDateTime"], { "fhirr4:dateNotCarried": "2026-02-30" });
 });
 
-test("An Immunization's encounter is not carried", () => {
-  const encountered = convert(change(source, "encounter", { reference: "Encounter/enc-1" }), { facts });
-  assert.deepEqual(encountered.version, version);
-});
-
 test("An Immunization with no id is named by what it holds: same content, same record; other, another", () => {
   const unnamed = change(source, "id", undefined);
   assert.equal(convert(unnamed).record.id, convert(unnamed).record.id);
@@ -368,4 +363,28 @@ test("Immunization/statusReason/coding/display, which no word is read from, is t
   const reason = { coding: [{ system: "urn:l", code: "z", display: "Patient refused" }] };
   const left = notCarried(change(source, "statusReason", reason), { facts });
   assert.deepEqual(left["Immunization/statusReason/coding/display"], { count: 1, first: "/statusReason/coding/0/display" });
+});
+
+test("Immunization/performer/actor is a participant by performer: its name and its practitioner", () => {
+  const made = convert(change(source, "performer", [{ actor: { reference: "Practitioner/p9", display: "Dr. Ana Reyes" } }]), { facts });
+  const participant = made.node(made.version["cascade:performer"]);
+  assert.deepEqual(participant["foaf:name"], ["Dr. Ana Reyes"]);
+  assert.equal(participant["cascade:participantPractitioner"]?.length, 1);
+});
+
+test("Immunization/manufacturer is a participant by manufacturer: an organization's name, never a person's", () => {
+  const made = convert(change(source, "manufacturer", { display: "Harrow Pharma" }), { facts });
+  const participant = made.node(made.version["cascade:manufacturer"]);
+  assert.deepEqual(participant["cascade:participantOrganizationName"], ["Harrow Pharma"]);
+  assert.equal(participant["foaf:name"], undefined);
+});
+
+test("Immunization/location is locationName: the reference's display", () => {
+  const made = convert(change(source, "location", { display: "Larkspur Clinic, Room 3" }), { facts });
+  assert.deepEqual(made.version["cascade:locationName"], ["Larkspur Clinic, Room 3"]);
+});
+
+test("Immunization/encounter is cascade:encounter, whether or not the document holds the visit", () => {
+  const made = convert(change(source, "encounter", { reference: "Encounter/gone" }), { facts });
+  assert.equal(made.version["cascade:encounter"]?.length, 1);
 });

@@ -1680,3 +1680,43 @@ test("MedicationRequest/dispenseRequest that is no object, or holds nothing, is 
     assert.ok("/dispenseRequest" in asked({ dispenseRequest }).notes, JSON.stringify(dispenseRequest));
   }
 });
+
+test("MedicationRequest/requester is a participant by requester: its name and its practitioner", () => {
+  const made = convert(change(source, "requester", { reference: "Practitioner/p9", display: "Dr. Ana Reyes" }), { facts });
+  const participant = made.node(made.version["cascade:requester"]);
+  assert.deepEqual(participant["foaf:name"], ["Dr. Ana Reyes"]);
+  assert.equal(participant["cascade:participantPractitioner"]?.length, 1);
+});
+
+test("MedicationRequest/performer is a participant by intendedPerformer: its name and its practitioner", () => {
+  const made = convert(change(source, "performer", { reference: "Practitioner/p9", display: "Dr. Ana Reyes" }), { facts });
+  const participant = made.node(made.version["cascade:intendedPerformer"]);
+  assert.deepEqual(participant["foaf:name"], ["Dr. Ana Reyes"]);
+  assert.equal(participant["cascade:participantPractitioner"]?.length, 1);
+});
+
+test("MedicationRequest/recorder is a participant by recorder: its name and its practitioner", () => {
+  const made = convert(change(source, "recorder", { reference: "Practitioner/p9", display: "Dr. Ana Reyes" }), { facts });
+  const participant = made.node(made.version["cascade:recorder"]);
+  assert.deepEqual(participant["foaf:name"], ["Dr. Ana Reyes"]);
+  assert.equal(participant["cascade:participantPractitioner"]?.length, 1);
+});
+
+test("MedicationRequest/reportedReference is a participant by informationSource", () => {
+  const reported = change(source, "reportedBoolean", undefined);
+  const made = convert(change(reported, "reportedReference", { reference: "Practitioner/p9", display: "Dr. Ana Reyes" }), { facts });
+  assert.deepEqual(made.node(made.version["cascade:informationSource"])["foaf:name"], ["Dr. Ana Reyes"]);
+});
+
+test("MedicationRequest/dispenseRequest/performer is the dispense request's intendedDispenser", () => {
+  const made = convert(change(source, "dispenseRequest", { performer: { display: "Harrow Pharma" } }), { facts });
+  const request = made.node(made.version["cascade:dispenseRequest"]);
+  const participant = made.node(request["cascade:intendedDispenser"]);
+  assert.deepEqual(participant["cascade:participantOrganizationName"], ["Harrow Pharma"]);
+  assert.equal(participant["foaf:name"], undefined);
+});
+
+test("MedicationRequest/encounter is cascade:encounter, whether or not the document holds the visit", () => {
+  const made = convert(change(source, "encounter", { reference: "Encounter/gone" }), { facts });
+  assert.equal(made.version["cascade:encounter"]?.length, 1);
+});

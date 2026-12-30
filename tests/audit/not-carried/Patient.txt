@@ -1,6 +1,4 @@
 Patient/active	out: whether a record is in active use is the server's record state
 Patient/communication/language/coding/display	out: a coding's display repeats what its code names
-Patient/generalPractitioner	6
 Patient/identifier/type	out: an identifier is its value typed by its system (cascade-vocabulary#820)
 Patient/identifier/use	out: an identifier is its value typed by its system (cascade-vocabulary#820)
-Patient/managingOrganization	6
