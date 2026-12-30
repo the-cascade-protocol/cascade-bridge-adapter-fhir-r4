@@ -1,6 +1,7 @@
 //! The rules of a medication: a request, a statement of use, a dispense, and the Medication one
 //! of them names by reference.
 
+use crate::allergy::says_absence;
 use crate::fields::is_element;
 use crate::product::{write_product, MEDICATION_MEMBERS};
 use crate::report::{attribute_to_one_organization, ONLY_ONE_ORGANIZATION};
@@ -340,12 +341,14 @@ fn resolved<'d>(written: &str, ctx: &Ctx<'d>) -> Option<&'d Value> {
         .value
 }
 
-/// A label: a concept's text, else the display of its first coding that has one.
-fn label(concept: Option<&Value>) -> Option<Term> {
+/// A label: a concept's text, else the display of its first coding that has one and does not say
+/// why a value is absent.
+fn label(concept: Option<&Value>, ctx: &Ctx) -> Option<Term> {
     let concept = concept?;
     member(concept, "text").and_then(literal).or_else(|| {
         items(member(concept, "coding"))
             .iter()
+            .filter(|coding| !says_absence(coding, ctx))
             .find_map(|coding| member(coding, "display").and_then(literal))
     })
 }
@@ -508,8 +511,8 @@ impl Rule for Medication {
                 Some(term::text(written)),
             );
         }
-        let name = label(concept)
-            .or_else(|| label(held.and_then(|held| member(held, "code"))))
+        let name = label(concept, ctx)
+            .or_else(|| label(held.and_then(|held| member(held, "code")), ctx))
             .or_else(|| {
                 member(resource, "medicationReference")
                     .and_then(|reference| member(reference, "display"))
