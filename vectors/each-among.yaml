@@ -1,0 +1,17 @@
+# each-among: Each string of a list that is one of the row's `among` is written; any other value
+# is refused, as is a value that is no list or is empty.
+
+- name: every listed word is written, and another is refused
+  row: &row { path: $.category, predicate: ex:category, rule: each-among, with: { among: food medication }, gap: ex:outside }
+  given: { category: [food, latex, medication] }
+  writes:
+    - version ex:category "food"
+    - version ex:category "medication"
+  findings:
+    - { at: /category/1, gap: ex:outside, holding: '"latex"' }
+
+- name: a value that is no list is refused
+  row: *row
+  given: { category: food }
+  findings:
+    - { at: /category, gap: ex:outside, holding: '"food"' }

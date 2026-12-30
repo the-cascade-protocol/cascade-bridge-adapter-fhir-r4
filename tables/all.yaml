@@ -7,7 +7,6 @@ gaps:
   instant: fhirr4:dateNotCarried
   day: fhirr4:dateNotCarried
   coding: fhirr4:codingNotCarried
-  coding-not-carried: fhirr4:codingNotCarried
   absent-reason: fhirr4:absentReasonNotCarried
   # A value of the wrong JSON type, or an empty one.
   label: fhirr4:elementNotRead

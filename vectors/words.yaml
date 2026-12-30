@@ -1,0 +1,19 @@
+# words: A string that is more than white space; anything else is refused.
+
+- name: words are written as they stand
+  row: &row { path: $.onsetString, predicate: ex:words, rule: words, gap: ex:unread }
+  given: { onsetString: in childhood }
+  writes:
+    - version ex:words "in childhood"
+
+- name: a value that is no string is refused
+  row: *row
+  given: { onsetString: 7 }
+  findings:
+    - { at: /onsetString, gap: ex:unread, holding: '"7"' }
+
+- name: a blank string is refused
+  row: *row
+  given: { onsetString: "  " }
+  findings:
+    - { at: /onsetString, gap: ex:unread, holding: '"  "' }

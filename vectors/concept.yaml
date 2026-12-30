@@ -1,0 +1,37 @@
+# concept: A CodeableConcept, or with `many` each of a list of them: its words (its text, else
+# the first display) as the row's predicate, and each coding's code under `code`, or under
+# `other` typed by its system. With `words: text` its text alone is its words. A concept that is
+# no object, a text that is no string or is blank, a coding that is no list and a concept that
+# gives nothing are refused.
+
+- name: words and codes, of a system with an IRI form and of one without
+  row: &row { path: $.outcome, predicate: ex:text, rule: concept, gap: ex:unread,
+              with: { code: ex:code, other: ex:other } }
+  given:
+    outcome:
+      text: Healed
+      coding:
+        - { system: http://snomed.info/sct, code: "385669000" }
+        - { system: http://example.org/codes, code: h }
+  writes:
+    - version ex:text "Healed"
+    - version ex:code <http://snomed.info/id/385669000>
+    - version ex:other "h"^^<http://example.org/codes>
+
+- name: with words of its text alone, a display is no word
+  row: { path: $.reason, predicate: ex:text, rule: concept, gap: ex:unread, with: { many: yes, words: text } }
+  given: { reason: [{ text: Pain }, { coding: [{ display: Not words }] }] }
+  writes:
+    - version ex:text "Pain"
+
+- name: a concept that is no object, or holds nothing, is refused
+  row: *row
+  given: { outcome: good }
+  findings:
+    - { at: /outcome, gap: ex:unread, holding: '"good"' }
+
+- name: a coding with no system is refused at its code
+  row: *row
+  given: { outcome: { coding: [{ code: h }] } }
+  findings:
+    - { at: /outcome/coding/0/code, gap: fhirr4:codingNotCarried, holding: '"h"' }

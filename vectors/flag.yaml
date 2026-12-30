@@ -1,0 +1,13 @@
+# flag: A JSON boolean as an xsd:boolean; anything else is refused.
+
+- name: false is written as stated
+  row: &row { path: $.isSubpotent, predicate: ex:flag, rule: flag, gap: ex:unread }
+  given: { isSubpotent: false }
+  writes:
+    - version ex:flag "false"^^xsd:boolean
+
+- name: a boolean written as a string is refused
+  row: *row
+  given: { isSubpotent: "true" }
+  findings:
+    - { at: /isSubpotent, gap: ex:unread, holding: '"true"' }
