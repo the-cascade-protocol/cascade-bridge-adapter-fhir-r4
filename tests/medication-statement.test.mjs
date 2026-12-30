@@ -236,7 +236,7 @@ test("MedicationStatement/dosage with a second doseAndRate that states the dose 
   const later = convert(change(dosed, "dosage[0].doseAndRate[1]", { doseQuantity: { value: 3 } }), { facts });
   assert.equal(later.version["cascade:structuredDosage"].length, 1);
   assert.equal(later.node(later.version["cascade:structuredDosage"])["cascade:dosageDoseQuantity"], undefined);
-  for (const nth of [0, 1]) assert.deepEqual(later.notes[`/dosage/0/doseAndRate/${nth}/doseQuantity`], { "fhirr4:doseAndRateNotCarried": undefined });
+  for (const nth of [0, 1]) assert.deepEqual(later.notes[`/dosage/0/doseAndRate/${nth}/doseQuantity`], { "fhirr4:doseAndRateNotCarried": ["2 tablet", "3"][nth] });
 });
 
 test("MedicationStatement/dosage carries as needed, a dose range and a maximum dose as a request's dosageInstruction does", () => {
