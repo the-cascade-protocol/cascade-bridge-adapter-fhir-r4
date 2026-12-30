@@ -1,16 +1,20 @@
 //! The rules FHIR alone needs.
 
 use crate::reference::{self, PatientBases, Server, Written};
+use crate::values::read_date;
 use crate::{regex, text, FROM_DOCUMENT, FROM_SERVER};
 use cascade_convert::rules::{as_text, items, member};
 use cascade_convert::term::{self, Term};
 use cascade_convert::{
-    literal, normalised_base_url, record_name, Ctx, Held, Make, Out, Params, Reads, Rule, Subject,
+    literal, normalised_base_url, record_name, write, Ctx, Held, Make, Out, Params, Reads, Rule,
+    Subject,
 };
 use regex::Regex;
 use serde_json::Value;
 use std::sync::LazyLock;
 
+const DATE_NOT_CARRIED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#dateNotCarried";
 const CATEGORY_REPEATED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#conditionOrAllergyCategoryRepeated";
 const NOT_TO_A_PATIENT: &str =
@@ -35,6 +39,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "repeated-id" => RepeatedId::make,
         "other-fhir-version" => OtherFhirVersion::make,
         "document-created" => DocumentCreated::make,
+        "extension-date" => ExtensionDate::make,
         other => {
             return crate::observation::named(other)
                 .or_else(|| crate::medication::named(other))
@@ -508,5 +513,88 @@ impl Rule for OtherFhirVersion {
         for stated in crate::other_versions(ctx.source) {
             out.refuse(&self.gap, pointer, Some(term::text(stated)));
         }
+    }
+}
+
+/// The one time of these, each where it stands, as `predicate`; or each reported under
+/// `differs` where they differ by what is written, and none carried. One that is no date is
+/// refused.
+pub(crate) fn write_one_time<'t>(
+    predicate: &'t str,
+    differs: &str,
+    times: &[(String, &Value)],
+    out: &mut Out<'_, 't>,
+) {
+    if times.windows(2).any(|pair| pair[0].1 != pair[1].1) {
+        for (at, time) in times {
+            out.refuse(differs, at, literal(time));
+        }
+        return;
+    }
+    let Some((at, time)) = times.first() else {
+        return;
+    };
+    let Some((read, padded)) = time.as_str().and_then(read_date) else {
+        out.refuse(DATE_NOT_CARRIED, at, literal(time));
+        return;
+    };
+    out.write(predicate, read);
+    if padded {
+        write::padded_time(predicate, time.as_str().unwrap_or_default(), out);
+    }
+}
+
+/// **extension-date.** The `valueDateTime` of the resource's extensions of the row's `url`, as
+/// the row's predicate. Times that differ are each reported under `differs` and none is carried.
+/// An extension of the URL with no `valueDateTime` is reported under `empty`, holding the URL.
+struct ExtensionDate {
+    predicate: String,
+    url: String,
+    differs: String,
+    empty: String,
+}
+
+impl ExtensionDate {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        let url = row.text("url")?;
+        let mut need = |name: &str| {
+            row.optional_iri(name)
+                .ok_or_else(|| format!("the rule extension-date needs `{name}`"))
+        };
+        let differs = need("differs")?;
+        let empty = need("empty")?;
+        Ok(Box::new(ExtensionDate {
+            predicate: row.predicate()?,
+            url,
+            differs,
+            empty,
+        }))
+    }
+}
+
+impl Rule for ExtensionDate {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&[])
+    }
+
+    fn apply<'t>(&'t self, resource: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        let extensions = items(member(resource, "extension"));
+        let mut times: Vec<(String, &Value)> = Vec::new();
+        for (place, extension) in extensions.iter().enumerate() {
+            if member(extension, "url").and_then(Value::as_str) != Some(self.url.as_str()) {
+                continue;
+            }
+            let at = format!("{pointer}/extension/{place}");
+            match member(extension, "valueDateTime") {
+                Some(time) => times.push((format!("{at}/valueDateTime"), time)),
+                None => out.refuse(&self.empty, &at, Some(term::text(self.url.as_str()))),
+            }
+        }
+        // Only where every extension was read: what is read is told by member names, so saying
+        // one was would hide every other.
+        if times.len() == extensions.len() && !times.is_empty() {
+            out.carried(&format!("{pointer}/extension"));
+        }
+        write_one_time(&self.predicate, &self.differs, &times, out);
     }
 }

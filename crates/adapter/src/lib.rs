@@ -37,6 +37,8 @@ const GAPS: &str = "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#";
 pub(crate) const FROM_DOCUMENT: &str =
     "https://ns.cascadeprotocol.org/cascade#RecordFromDocumentNamingRule";
 const CODE_SYSTEMS: &str = "vocab/fhir-code-systems.ttl";
+/// FHIR's vital signs, shipped with the adapter for a caller that asks which codes they are. No
+/// rule here reads it: an Observation's kind is what its category states.
 const VITAL_SIGNS: &str = "vocab/fhir-vital-signs.ttl";
 const ACMG: &str = "vocab/fhir-acmg-classifications.ttl";
 /// HL7's JSON Schema for FHIR R4. The adapter converts without it; it is read only for a
@@ -86,7 +88,7 @@ impl cascade_convert::Packaged for FhirR4 {
 
 impl FhirR4 {
     /// Makes the adapter from its files, each under its path from the adapter's folder:
-    /// `vocab/fhir-code-systems.ttl`, `vocab/fhir-vital-signs.ttl`,
+    /// `vocab/fhir-code-systems.ttl`,
     /// `vocab/fhir-acmg-classifications.ttl`, and one `tables/<kind>.yaml`
     /// per kind of record. `schema/fhir.schema.json` may be among them, or not.
     pub fn from_files(files: &BTreeMap<String, String>) -> Result<Self, String> {
@@ -100,10 +102,6 @@ impl FhirR4 {
             &format!("{GAPS}codeSystems"),
             &format!("{GAPS}absentReasonCodes"),
         )?;
-        codes.list(
-            observation::VITAL_SIGNS,
-            Scheme::read(read(VITAL_SIGNS)?, &format!("{GAPS}vitalSigns"))?.notations(),
-        );
         codes.list(
             observation::RANGE_MEANING_CODES,
             Scheme::read(
@@ -150,7 +148,7 @@ impl FhirR4 {
     ) -> Option<usize> {
         let resource_type = text(resource, "resourceType")?;
         let when = match resource_type {
-            "Observation" => Some(observation::kind(resource, &self.codes).to_owned()),
+            "Observation" => Some(observation::kind(resource).to_owned()),
             "Organization" => Some(organizations.kind(place).to_owned()),
             "DocumentReference" => Some(
                 if report::is_note(resource) {

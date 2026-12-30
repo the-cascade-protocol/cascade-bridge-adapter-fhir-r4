@@ -9,8 +9,7 @@ use crate::{contained, quantity, reference, text, top_of, COMPARATORS, SNOMED, U
 use cascade_convert::rules::{as_text, items, member, ndc_digits, read_decimal, read_whole_number};
 use cascade_convert::term::{self, Term};
 use cascade_convert::{
-    literal, write, Ctx, Finding, Held, Index, Make, Merged, Object, Out, Params, Reads, Rule,
-    Subject,
+    literal, Ctx, Finding, Held, Index, Make, Merged, Object, Out, Params, Reads, Rule, Subject,
 };
 use regex::Regex;
 use serde_json::Value;
@@ -162,16 +161,12 @@ const BOUNDS_END: &str = "https://ns.cascadeprotocol.org/cascade#dosageBoundsPer
 const DOSE_QUANTITY: &str = "https://ns.cascadeprotocol.org/cascade#dosageDoseQuantity";
 const EXPECTED_SUPPLY_DURATION: &str =
     "https://ns.cascadeprotocol.org/cascade#expectedSupplyDuration";
-const STATUS_CHANGED: &str = "https://ns.cascadeprotocol.org/cascade#statusChangedTime";
-/// R5's `MedicationRequest.statusChanged` as R4 carries it, as HL7's FHIR Cross-Version
-/// Extensions package for R4 from R5 defines it (hl7.fhir.uv.xver-r5.r4).
-const STATUS_CHANGED_EXTENSION: &str =
-    "http://hl7.org/fhir/5.0/StructureDefinition/extension-MedicationRequest.statusChanged";
+const PRIMARY_SOURCE: &str = "https://ns.cascadeprotocol.org/cascade#primarySource";
 const VALUE_ABSENT_FOR_REASON: &str = "https://ns.cascadeprotocol.org/cascade#valueAbsentForReason";
 const ABSENT_VALUE_PROPERTY: &str = "https://ns.cascadeprotocol.org/cascade#absentValueProperty";
 const ABSENT_REASON_CODE: &str = "https://ns.cascadeprotocol.org/cascade#absentReasonCode";
-const TIMES_DIFFER: &str =
-    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#statusChangedTimesDiffer";
+const REPORTED_BOTH_FORMS: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#medicationReportedBothForms";
 const DISPENSE_REQUEST: &str = "https://ns.cascadeprotocol.org/cascade#dispenseRequest";
 const DISPENSE_REQUEST_QUANTITY: &str =
     "https://ns.cascadeprotocol.org/cascade#dispenseRequestQuantity";
@@ -244,7 +239,6 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "course-of-therapy" => CourseOfTherapy::make,
         "dosages" => Dosages::make,
         "dispense-request" => DispenseRequest::make,
-        "status-changed" => StatusChanged::make,
         "dispensed-quantity" => DispensedQuantity::make,
         "dispense-performer" => DispensePerformer::make,
         _ => return None,
@@ -416,9 +410,13 @@ fn refuse_drug_code(read: &DrugCode, coding: &Value, at: &str, out: &mut Out) {
 
 /// **medication.** What a request, a statement of use and a dispense say of their drug.
 ///
-/// - Whether it was prescribed or reported, for a `request` or a `statement`: a statement is
-///   `reportedUse`, and so is a request whose `reportedBoolean` is true or that has a
-///   `reportedReference`; any other request is `prescribed`.
+/// - Whether it was prescribed or reported: a statement is `reportedUse`; a request is
+///   `prescribed`, a reported one too, since its `intent` (1..1) makes it a request.
+/// - For a request, whether its record is the primary one (`cascade:primarySource`): R4's
+///   `reported[x]`, "captured as a secondary 'reported' record rather than as an original primary
+///   source-of-truth record", says it is not where `reportedBoolean` is true or there is a
+///   `reportedReference`, and that it is where `reportedBoolean` is false. It is a choice of one,
+///   so both are refused and neither is read. Who reported it is not carried.
 /// - A request's intent, where it is one of R4's eight codes; any other, and none, is refused
 ///   at the intent.
 /// - The drug's name: the text of `medicationCodeableConcept`, else its first coding's
@@ -468,22 +466,18 @@ impl Rule for Medication {
             "medicationReference/reference",
             "medicationReference/display",
             "reportedBoolean",
-            "reportedReference",
             "intent",
         ])
     }
 
     fn apply<'t>(&'t self, resource: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        let reported = member(resource, "reportedBoolean")
-            .and_then(as_text)
-            .is_some_and(|reported| reported == "true")
-            || member(resource, "reportedReference").is_some();
         match self.kind {
             Kind::Dispense => {}
-            Kind::Request if !reported => {
+            Kind::Statement => out.write(PRESCRIBED_OR_REPORTED, term::text("reportedUse")),
+            Kind::Request => {
                 out.write(PRESCRIBED_OR_REPORTED, term::text("prescribed"));
+                write_primary_source(resource, pointer, out);
             }
-            _ => out.write(PRESCRIBED_OR_REPORTED, term::text("reportedUse")),
         }
         if self.kind == Kind::Request {
             let intent = member(resource, "intent");
@@ -565,6 +559,36 @@ impl Rule for Medication {
                 _ => {}
             }
         }
+    }
+}
+
+/// A request's `reported[x]` as whether its record is the primary source, which is its reverse.
+fn write_primary_source(request: &Value, pointer: &str, out: &mut Out) {
+    let boolean = member(request, "reportedBoolean");
+    let reference = member(request, "reportedReference");
+    let primary = match (boolean, reference) {
+        (Some(boolean), Some(reference)) => {
+            let at = format!("{pointer}/reportedBoolean");
+            out.refuse(REPORTED_BOTH_FORMS, &at, literal(boolean));
+            out.refuse(
+                REPORTED_BOTH_FORMS,
+                &format!("{pointer}/reportedReference"),
+                member(reference, "reference").and_then(literal),
+            );
+            None
+        }
+        (None, Some(_)) => Some(false),
+        (boolean, None) => match boolean.and_then(as_text).as_deref() {
+            Some("true") => Some(false),
+            Some("false") => Some(true),
+            _ => None,
+        },
+    };
+    if let Some(primary) = primary {
+        out.write(
+            PRIMARY_SOURCE,
+            term::typed(primary.to_string(), XSD_BOOLEAN),
+        );
     }
 }
 
@@ -1958,67 +1982,6 @@ fn write_absence<'t>(
         out.carried(&format!("{at}/extension"));
     }
     written
-}
-
-/// **status-changed.** When a request's status was changed (`cascade:statusChangedTime`), from
-/// R5's `statusChanged` in its cross-version extension and nothing else: a Provenance does not
-/// name the status it moved a request to, and R4's `eventHistory` leaves out the one of the
-/// current version. Times that differ are each reported and none is carried.
-struct StatusChanged;
-
-impl StatusChanged {
-    fn make(_: &mut Params) -> Result<Box<dyn Rule>, String> {
-        Ok(Box::new(StatusChanged))
-    }
-}
-
-impl Rule for StatusChanged {
-    fn reads(&self) -> Reads<'_> {
-        Reads::Members(&[])
-    }
-
-    fn apply<'t>(&'t self, request: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        let extensions = items(member(request, "extension"));
-        let is_sent = |extension: &Value| text(extension, "url") == Some(STATUS_CHANGED_EXTENSION);
-        let sent: Vec<(String, &Value)> = extensions
-            .iter()
-            .enumerate()
-            .filter(|(_, extension)| is_sent(extension))
-            .filter_map(|(place, extension)| {
-                let time = member(extension, "valueDateTime")?;
-                Some((format!("/extension/{place}/valueDateTime"), time))
-            })
-            .collect();
-        if sent.is_empty() {
-            return;
-        }
-        if extensions.iter().all(is_sent) {
-            out.carried("/extension");
-        }
-        write_status_time(&sent, out);
-    }
-}
-
-/// The one time of these as the version's status-changed time, or each reported where they
-/// differ, at its place.
-fn write_status_time(times: &[(String, &Value)], out: &mut Out) {
-    if times.windows(2).any(|pair| pair[0].1 != pair[1].1) {
-        for (at, time) in times {
-            out.refuse(TIMES_DIFFER, at, literal(time));
-        }
-        return;
-    }
-    let Some((at, time)) = times.first() else {
-        return;
-    };
-    let Some((read, padded)) = time.as_str().and_then(read_date) else {
-        out.refuse(DATE_NOT_CARRIED, at, literal(time));
-        return;
-    };
-    out.write(STATUS_CHANGED, read);
-    if padded {
-        write::padded_time(STATUS_CHANGED, time.as_str().unwrap_or_default(), out);
-    }
 }
 
 /// A dispense request's expected supply duration, a quantity node of the request: only in one of

@@ -542,6 +542,7 @@
         "status": "active",
         "intent": "order",
         "doNotPerform": true,
+        "reportedReference": { "reference": "Practitioner/prac-audit-1" },
         "medicationCodeableConcept": {
           "coding": [{ "system": "http://www.nlm.nih.gov/research/umls/rxnorm", "code": "310965", "display": "ibuprofen 200 MG Oral Tablet" }],
           "text": "Ibuprofen 200 mg tablet"

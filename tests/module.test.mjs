@@ -42,8 +42,8 @@ test("what a row refuses is a finding: its gap, its record and where in it, and 
 
 test("an adapter without one of its files is refused, naming the file", () => {
   const without = new Map(files);
-  without.delete("vocab/fhir-vital-signs.ttl");
-  assert.throws(() => new Adapter(without), /fhir-vital-signs\.ttl/);
+  without.delete("vocab/fhir-acmg-classifications.ttl");
+  assert.throws(() => new Adapter(without), /fhir-acmg-classifications\.ttl/);
 });
 
 test("a document that is not JSON is refused", () => {

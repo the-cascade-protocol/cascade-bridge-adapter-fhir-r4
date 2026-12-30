@@ -12,6 +12,7 @@ rows:
   - { path: $.recorded, predicate: cascade:recordedDate, rule: date }
   - { path: $._recorded, predicate: cascade:recordedDate, rule: absent-reason, with: { beside: recorded } }
   - { path: $.status, predicate: cascade:workflowStatus, rule: text }
+  - { path: $.primarySource, predicate: cascade:primarySource, rule: boolean }
   - { path: $.lotNumber, predicate: cascade:vaccineLotNumber, rule: text }
   - { path: $.doseQuantity, predicate: cascade:vaccineDoseQuantity, rule: dispensed-quantity,
       with: { node: vaccine-dose-quantity }, gap: fhirr4:vaccinationDoseQuantityNotCarried }

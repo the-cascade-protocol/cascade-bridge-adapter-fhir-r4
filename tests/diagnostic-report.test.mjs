@@ -30,7 +30,7 @@ const textAttachment = attachmentOf("text/plain");
 const narrated = (html) => {
   const div = `<div xmlns="http://www.w3.org/1999/xhtml">${html}</div>`;
   const unattached = change(source, "presentedForm", undefined);
-  return convert(change(unattached, "text", { status: "generated", div })).version["cascade:narrativeText"];
+  return convert(change(unattached, "text", { status: "additional", div })).version["cascade:narrativeText"];
 };
 
 // The Observation of a laboratory result with this id and LOINC code.
@@ -43,10 +43,18 @@ const observation = (id, code) => ({
   code: { coding: [{ system: LOINC, code }] },
 });
 
-test("DiagnosticReport/text/div is narrativeText when no attachment carries the text, without its markup", () => {
-  const unattached = convert(change(source, "presentedForm", undefined));
+test("DiagnosticReport/text/div of an additional narrative is narrativeText when no attachment carries the text, without its markup", () => {
+  const unattached = convert(change(change(source, "presentedForm", undefined), "text.status", "additional"));
   assert.deepEqual(unattached.version["cascade:narrativeText"], ["Vitamin B12 low."]);
   assert.equal(unattached.notes["/text/div"], undefined);
+});
+
+test("DiagnosticReport/text/status other than additional, or none: the div is not narrativeText, and is reported", () => {
+  for (const status of ["generated", "extensions", "empty", undefined]) {
+    const restated = convert(change(change(source, "presentedForm", undefined), "text.status", status));
+    assert.equal(restated.version["cascade:narrativeText"], undefined, String(status));
+    assert.deepEqual(restated.notes["/text/div"], { "fhirr4:narrative": "/text/div" }, String(status));
+  }
 });
 
 test("DiagnosticReport/text/div is not carried where a text attachment is the text, and is reported", () => {
@@ -335,11 +343,10 @@ test("DiagnosticReport/result/reference to a vital sign names its record", () =>
   assert.deepEqual(named.version[RESULT], [convert(bundleOf(held(resulting("Observation/hr-1")), held(HEART_RATE)), { at: "/entry/1", facts }).record.id]);
 });
 
-test("DiagnosticReport/result/reference to an Observation of a category that is no record names none, and is reported", () => {
+test("DiagnosticReport/result/reference to an Observation of any category names its record", () => {
   const exam = change(HEART_RATE, "category[0].coding[0].code", "exam");
-  const unnamed = reportedIn(held(resulting("Observation/hr-1")), held(exam));
-  assert.equal(unnamed.version[RESULT], undefined);
-  assert.deepEqual(unnamed.notes[AT_RESULT], notNamed("Observation/hr-1"));
+  const named = reportedIn(held(resulting("Observation/hr-1")), held(exam));
+  assert.deepEqual(named.version[RESULT], [convert(bundleOf(held(resulting("Observation/hr-1")), held(exam)), { at: "/entry/1", facts }).record.id]);
 });
 
 test("DiagnosticReport/result/reference to Observation/<id> of one held under a urn:uuid names no record", () => {

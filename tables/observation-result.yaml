@@ -1,5 +1,5 @@
 # The rows of a lab result and of an observation: what a result of either holds. A lab result is a
-# laboratory test's; an observation is a vital sign, a social-history item or a panel of either.
+# laboratory test's; an observation is any other: a vital sign, a survey answer, an exam finding.
 kind: all
 from:
   - { type: Observation, when: lab-result }

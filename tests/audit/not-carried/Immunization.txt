@@ -8,7 +8,6 @@ Immunization/location	5
 Immunization/manufacturer	9
 Immunization/occurrenceString	4
 Immunization/performer	6
-Immunization/primarySource	9
 Immunization/programEligibility	out: left out of epic 820 (#820 comment 8172404436)
 Immunization/protocolApplied	9
 Immunization/reaction	9

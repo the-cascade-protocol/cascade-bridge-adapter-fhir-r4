@@ -94,6 +94,14 @@ test("Immunization/recorded that is no date is not carried, and is reported", ()
   assert.deepEqual(impossible.notes["/recorded"], { "fhirr4:dateNotCarried": "2026-10-32" });
 });
 
+test("Immunization/primarySource is primarySource as it is sent", () => {
+  for (const sent of [true, false]) {
+    const made = convert(change(source, "primarySource", sent));
+    assert.deepEqual(made.version["cascade:primarySource"], [`${sent}^^xsd:boolean`]);
+  }
+  assert.equal(convert(change(source, "primarySource", undefined)).version["cascade:primarySource"], undefined);
+});
+
 test("Immunization/lotNumber is vaccineLotNumber", () => {
   assert.deepEqual(version["cascade:vaccineLotNumber"], [source.lotNumber]);
 });
@@ -199,11 +207,6 @@ test("An Immunization's occurrenceDateTime that is not a FHIR date is not carrie
 test("An Immunization's encounter is not carried", () => {
   const encountered = convert(change(source, "encounter", { reference: "Encounter/enc-1" }), { facts });
   assert.deepEqual(encountered.version, version);
-});
-
-test("An Immunization's primarySource is not carried", () => {
-  const sourced = convert(change(source, "primarySource", true), { facts });
-  assert.deepEqual(sourced.version, version);
 });
 
 test("An Immunization with no id is named by what it holds: same content, same record; other, another", () => {

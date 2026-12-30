@@ -11,8 +11,9 @@ use serde_json::Value;
 
 const SNOMED: &str = "http://snomed.info/sct";
 /// SNOMED CT's situations that say a person has no known allergy: of any kind, to a drug, to a
-/// food and to the environment, and cascade-vocabulary#827's "no known latex allergy". US Core 6.1
-/// AllergyIntolerance.code names the first.
+/// food, to the environment and to latex. US Core 6.1 AllergyIntolerance.code names the first;
+/// C-CDA on FHIR names the last as the "equivalent negated concept" of latex. Each is a statement
+/// that there is none, so none is read as an allergen.
 const NONE_KNOWN: [&str; 5] = [
     "716186003",
     "409137002",
@@ -108,11 +109,97 @@ const SEVERITY_OUTSIDE: &str =
 const SEVERITIES: [&str; 3] = ["mild", "moderate", "severe"];
 /// What starts the key of a reaction's node; the rest is the reaction's place in its record.
 const REACTION_KEY: &str = "reaction:";
+const XSD_BOOLEAN: &str = "http://www.w3.org/2001/XMLSchema#boolean";
+/// HL7's extension that states a substance and whether there is a known risk of a reaction to
+/// it, in the place of `AllergyIntolerance.code` (its inv-1).
+const EXPOSURE_RISK: &str =
+    "http://hl7.org/fhir/StructureDefinition/allergyintolerance-substanceExposureRisk";
+const RISKS: &str = "http://terminology.hl7.org/CodeSystem/allerg-intol-substance-exp-risk";
+const NO_KNOWN_RISK: &str = "no-known-reaction-risk";
+
+/// The `valueCodeableConcept` of an extension's part of this name, with its place among the parts.
+fn part<'v>(extension: &'v Value, name: &str) -> Option<(usize, &'v Value)> {
+    items(member(extension, "extension"))
+        .iter()
+        .enumerate()
+        .find(|(_, part)| member(part, "url").and_then(Value::as_str) == Some(name))
+        .and_then(|(place, part)| Some((place, member(part, "valueCodeableConcept")?)))
+}
+
+fn is_exposure_risk(extension: &Value) -> bool {
+    member(extension, "url").and_then(Value::as_str) == Some(EXPOSURE_RISK)
+}
+
+/// A concept's `text`, where it is more than white space and is none of what the codings set
+/// aside show: a display, or SNOMED CT's own term for the code ([`LABELS`]).
+fn own_text<'v>(concept: &'v Value, set_aside: &[&Value]) -> Option<&'v Value> {
+    let mut shown: Vec<&str> = Vec::new();
+    for coding in set_aside {
+        shown.extend(member(coding, "display").and_then(Value::as_str));
+        if let Some(code) = member(coding, "code").and_then(as_text) {
+            shown.extend(labels(code.trim()));
+        }
+    }
+    said(member(concept, "text")).filter(|text| {
+        text.as_str().is_some_and(|text| {
+            !shown
+                .iter()
+                .any(|shown| shown.trim().eq_ignore_ascii_case(text.trim()))
+        })
+    })
+}
+
+/// Whether a substance says what it is: that none is known, or an allergen's name or code. A
+/// coding that says the person was not asked, or why a value is absent, gives neither, nor does
+/// a text that only repeats it; a code gives one only with a system it can be written under.
+fn names_substance(substance: &Value, ctx: &Ctx) -> bool {
+    let codings = items(member(substance, "coding"));
+    if codings.iter().any(|coding| says(coding) == Says::NoneKnown) {
+        return true;
+    }
+    let (allergens, set_aside): (Vec<&Value>, Vec<&Value>) = codings
+        .iter()
+        .partition(|coding| says(coding) == Says::Allergen && !says_absence(coding, ctx));
+    own_text(substance, &set_aside).is_some()
+        || allergens.iter().any(|coding| {
+            let system = member(coding, "system")
+                .and_then(Value::as_str)
+                .and_then(|system| ctx.codes.read(system));
+            said(member(coding, "display")).is_some()
+                || (system.is_some() && said(member(coding, "code")).is_some())
+        })
+}
+
+/// The place of the extension an allergy is stated absent by: the first substanceExposureRisk
+/// whose substance says what it is ([`names_substance`]) and whose risk, in its code system, is no-known-reaction-risk and
+/// nothing else. None where the resource has a `code`, which the extension stands in place of.
+fn absent_by_exposure(resource: &Value, ctx: &Ctx) -> Option<usize> {
+    if member(resource, "code").is_some() {
+        return None;
+    }
+    items(member(resource, "extension"))
+        .iter()
+        .position(|extension| {
+            let risks =
+                items(part(extension, "exposureRisk").and_then(|(_, risk)| member(risk, "coding")));
+            let risks: Vec<Option<&str>> = risks
+                .iter()
+                .filter(|coding| member(coding, "system").and_then(Value::as_str) == Some(RISKS))
+                .map(|coding| member(coding, "code").and_then(Value::as_str))
+                .collect();
+            is_exposure_risk(extension)
+                && part(extension, "substance")
+                    .is_some_and(|(_, substance)| names_substance(substance, ctx))
+                && !risks.is_empty()
+                && risks.iter().all(|risk| *risk == Some(NO_KNOWN_RISK))
+        })
+}
 
 pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
         "allergy-code" => AllergyCode::make,
         "reactions" => Reactions::make,
+        "exposure-risk" => ExposureRisk::make,
         _ => return None,
     })
 }
@@ -166,6 +253,10 @@ struct AllergyCode {
 
 impl AllergyCode {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(AllergyCode::read(row)?))
+    }
+
+    fn read(row: &mut Params) -> Result<AllergyCode, String> {
         let mut need = |name: &str| {
             row.optional_iri(name)
                 .ok_or_else(|| format!("the rule allergy-code needs `{name}`"))
@@ -177,7 +268,7 @@ impl AllergyCode {
         let text_beside = need("text-beside")?;
         let other = need("other")?;
         let no_code = need("no-code")?;
-        Ok(Box::new(AllergyCode {
+        Ok(AllergyCode {
             name: Label {
                 predicate: row.predicate()?,
             },
@@ -188,7 +279,7 @@ impl AllergyCode {
             not_asked,
             beside,
             text_beside,
-        }))
+        })
     }
 }
 
@@ -201,27 +292,13 @@ impl Rule for AllergyCode {
         let codings = items(member(concept, "coding"));
         let says: Vec<Says> = codings.iter().map(says).collect();
         let none_known = says.contains(&Says::NoneKnown);
-        let mut set_aside: Vec<&str> = Vec::new();
-        for (coding, _) in codings
+        let set_aside: Vec<&Value> = codings
             .iter()
             .zip(&says)
             .filter(|(_, says)| **says != Says::Allergen)
-        {
-            set_aside.extend(member(coding, "display").and_then(Value::as_str));
-            if let Some(code) = member(coding, "code").and_then(as_text) {
-                set_aside.extend(labels(code.trim()));
-            }
-        }
-        let set_aside: Vec<&str> = set_aside.into_iter().map(str::trim).collect();
-        let text = member(concept, "text").filter(|text| {
-            text.as_str().is_some_and(|text| {
-                let text = text.trim();
-                !text.is_empty()
-                    && !set_aside
-                        .iter()
-                        .any(|shown| shown.eq_ignore_ascii_case(text))
-            })
-        });
+            .map(|(coding, _)| coding)
+            .collect();
+        let text = own_text(concept, &set_aside);
         if none_known {
             if let Some(text) = text {
                 out.refuse(&self.text_beside, &format!("{pointer}/text"), literal(text));
@@ -283,6 +360,78 @@ impl Rule for AllergyCode {
     }
 }
 
+/// **exposure-risk.** The substanceExposureRisk extension at no-known-reaction-risk, "No known
+/// risk of allergy or intolerance reaction upon exposure to the specified substance": the
+/// allergy to it is absent. Its substance is read as **allergy-code** reads a code, and the row's
+/// `stated-absent` is true, unless the substance's own coding already says none is known.
+///
+/// FHIR allows one such extension, and none beside a `code`. Every other one, and one of any
+/// other risk or whose substance gives no allergen name or code and does not say none is known,
+/// is refused under `refused` at the extension, holding its risk.
+struct ExposureRisk {
+    substance: AllergyCode,
+    stated_absent: String,
+    refused: String,
+}
+
+impl ExposureRisk {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        let mut need = |name: &str| {
+            row.optional_iri(name)
+                .ok_or_else(|| format!("the rule exposure-risk needs `{name}`"))
+        };
+        let stated_absent = need("stated-absent")?;
+        let refused = need("refused")?;
+        Ok(Box::new(ExposureRisk {
+            substance: AllergyCode::read(row)?,
+            stated_absent,
+            refused,
+        }))
+    }
+}
+
+impl Rule for ExposureRisk {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&[])
+    }
+
+    fn apply<'t>(&'t self, resource: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let extensions = items(member(resource, "extension"));
+        let absent = absent_by_exposure(resource, ctx);
+        for (place, extension) in extensions.iter().enumerate() {
+            if !is_exposure_risk(extension) || Some(place) == absent {
+                continue;
+            }
+            let risk = part(extension, "exposureRisk").map(|(_, risk)| risk);
+            let held = risk
+                .and_then(crate::first_code)
+                .or_else(|| risk.and_then(|risk| member(risk, "text")))
+                .and_then(literal)
+                .or_else(|| Some(term::text(EXPOSURE_RISK)));
+            out.refuse(&self.refused, &format!("{pointer}/extension/{place}"), held);
+        }
+        let Some(place) = absent else {
+            return;
+        };
+        let mut said_by_code = false;
+        if let Some((part, substance)) = part(&extensions[place], "substance") {
+            said_by_code = items(member(substance, "coding"))
+                .iter()
+                .any(|coding| says(coding) == Says::NoneKnown);
+            let at = format!("{pointer}/extension/{place}/extension/{part}/valueCodeableConcept");
+            self.substance.apply(substance, &at, ctx, out);
+        }
+        if !said_by_code {
+            out.write(&self.stated_absent, term::typed("true", XSD_BOOLEAN));
+        }
+        // Only where this is the one extension: what is read is told by member names, so saying
+        // it was read would hide every other.
+        if extensions.len() == 1 {
+            out.carried(&format!("{pointer}/extension"));
+        }
+    }
+}
+
 /// Whether a coding is in a system that says why a value is absent: its display says that and
 /// not what the manifestation was.
 fn says_absence(coding: &Value, ctx: &Ctx) -> bool {
@@ -311,7 +460,9 @@ fn says_absence(coding: &Value, ctx: &Ctx) -> bool {
 /// - A manifestation with no text (or one of white space) has its first coding that has a display
 ///   as its text, as an allergy's code does: the words are all the source gave. The display of a
 ///   coding that says why a value is absent is not read: it is refused with the coding.
-/// - An allergy that says none is known has no reaction (cascade-vocabulary M26): its reactions
+/// - An allergy that says none is known, or is stated absent by its substanceExposureRisk, has
+///   no reaction: R4's `reaction` is an "adverse reaction event linked to exposure to the
+///   identified substance", and it identifies none that there is an allergy to. Its reactions
 ///   are not written, and are refused together at `reaction` under `beside`, holding nothing.
 ///
 /// Its substance and exposure route are not read.
@@ -346,7 +497,7 @@ impl Rule for Reactions {
         let none_known = member(ctx.record.resource, "code")
             .map(|code| items(member(code, "coding")))
             .is_some_and(|codings| codings.iter().any(|coding| says(coding) == Says::NoneKnown));
-        if none_known {
+        if none_known || absent_by_exposure(ctx.record.resource, ctx).is_some() {
             out.refuse(&self.beside, pointer, None);
             return;
         }

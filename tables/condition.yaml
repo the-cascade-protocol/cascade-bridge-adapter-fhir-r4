@@ -23,5 +23,9 @@ rows:
       gap: fhirr4:businessIdentifierNotCarried }
   - { path: $.recordedDate, predicate: cascade:recordedDate, rule: date }
   - { path: $._recordedDate, predicate: cascade:recordedDate, rule: absent-reason, with: { beside: recordedDate } }
+  # "The date on which the existence of the Condition was first asserted or acknowledged."
+  - { predicate: cascade:assertedDate, rule: extension-date,
+      with: { url: http://hl7.org/fhir/StructureDefinition/condition-assertedDate,
+              differs: fhirr4:assertedDateTimesDiffer, empty: fhirr4:extensionWithoutDateTime } }
   - { path: $._onsetDateTime, predicate: cascade:onsetDate, rule: absent-reason, with: { beside: onsetDateTime } }
   - { path: $._abatementDateTime, predicate: cascade:abatementDate, rule: absent-reason, with: { beside: abatementDateTime } }

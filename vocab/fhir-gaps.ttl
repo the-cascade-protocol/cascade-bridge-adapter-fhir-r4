@@ -30,7 +30,7 @@ fhirr4:resourceIdRepeated a skos:Concept ;
   skos:broader bridge:idRepeated .
 
 fhirr4:narrative a skos:Concept ;
-  skos:prefLabel "A DiagnosticReport's or a DocumentReference's narrative is carried only as the text of a report or a note, and where a text attachment is read instead or the reference makes no note, it is not carried."@en ;
+  skos:prefLabel "A DiagnosticReport's or a DocumentReference's narrative is carried only as the text of a report or a note whose narrative status is additional: where the status is any other, where a text attachment is read instead, or where the reference makes no note, it is not carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -70,14 +70,20 @@ fhirr4:referenceNotToAPatient a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
-fhirr4:observationNotLabResult a skos:Concept ;
-  skos:prefLabel "An Observation makes no record: its category is none of laboratory, vital-signs and social-history, or, where it has none, it has no LOINC code, and nothing in it is carried."@en ;
+fhirr4:observationMemberNotNamed a skos:Concept ;
+  skos:prefLabel "A panel's member references no lab result or observation record: one on another server, a variant or a diagnostic implication, a resource that is no Observation, the panel itself, a contained resource that is no record, or a reference that resolves to no one entry, so the link is not carried."@en ;
   skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:elementNotCarried ;
+  skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
-fhirr4:observationMemberNotNamed a skos:Concept ;
-  skos:prefLabel "A panel's member references no lab result or observation record: one on another server, an Observation that is no record, a resource that is no Observation, the panel itself, a contained resource that is no record, or a reference that resolves to no one entry, so the link is not carried."@en ;
+fhirr4:observationCategoryWithoutCoding a skos:Concept ;
+  skos:prefLabel "A category of an Observation has a text and no coding, so it names no code of any system and is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:labResultOtherCategoryNotCarried a skos:Concept ;
+  skos:prefLabel "A lab result states a category coding other than the laboratory one of HL7's observation categories, and a lab result states no category, so the coding is not carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
@@ -150,13 +156,19 @@ fhirr4:allergyPatientNotAsked a skos:Concept ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:valueNotMapped .
 
+fhirr4:allergyExposureRiskNotCarried a skos:Concept ;
+  skos:prefLabel "An allergy's substanceExposureRisk extension is not carried: it names no substance, or its risk is not no-known-reaction-risk of HL7's code system, or it stands beside a code, which it takes the place of, or is a second one, where FHIR allows one."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:valueNotMapped ;
+  sh:resultSeverity sh:Warning .
+
 fhirr4:allergyCodingBesideNoneKnown a skos:Concept ;
   skos:prefLabel "An allergy's code states that none is known and also holds a coding of a substance. An allergy that has none known names no allergen, so the coding of a substance is not carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:allergyReactionBesideNoneKnown a skos:Concept ;
-  skos:prefLabel "An allergy's code states that none is known and the allergy also states reactions. An allergy that has none known has no reaction (cascade-vocabulary M26), so its reactions are not carried."@en ;
+  skos:prefLabel "An allergy states that none is known, or that there is no known risk of a reaction to its substance, and also states reactions. A reaction is one linked to exposure to the identified substance, and it has no such allergy, so its reactions are not carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -222,12 +234,6 @@ fhirr4:labResultValueCode a skos:Concept ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
-fhirr4:variantNotPresent a skos:Concept ;
-  skos:prefLabel "A genetic variant assessment states a value other than Present, and a variant record says the person has the variant, so the assessment is no record."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:valueNotMapped ;
-  sh:resultSeverity sh:Warning .
-
 fhirr4:variantHgvsGeneOrProtein a skos:Concept ;
   skos:prefLabel "A variant's c.HGVS expression names a gene in parentheses or a protein change after the change, and the normal form carries neither."@en ;
   skos:inScheme fhirr4:gaps ;
@@ -259,6 +265,12 @@ fhirr4:variantClinvarNotVariation a skos:Concept ;
 
 fhirr4:variantClinvarRepeated a skos:Concept ;
   skos:prefLabel "A variant states more than one different ClinVar variation ID, and a variant states one, so none is carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:valueNotMapped ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:variantPresenceNotCarried a skos:Concept ;
+  skos:prefLabel "A genetic variant assessment states a value that is none of LOINC's four answers for whether a variant is present (LL1971-2), or states two of them that differ, or states more than one value, so no presence is carried from it."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:valueNotMapped ;
   sh:resultSeverity sh:Warning .
@@ -324,6 +336,36 @@ fhirr4:statusChangedTimesDiffer a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
+fhirr4:assertedDateTimesDiffer a skos:Concept ;
+  skos:prefLabel "A Condition's condition-assertedDate extensions give more than one date it was first asserted and they differ, so none is carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:extensionWithoutDateTime a skos:Concept ;
+  skos:prefLabel "An extension that gives a date a record carries holds no valueDateTime, so no date is read from it."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:attachmentCreationTimesDiffer a skos:Concept ;
+  skos:prefLabel "A DocumentReference's attachments give more than one time they were created and they differ, so the note is given no date it was written."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:medicationEffectiveBothForms a skos:Concept ;
+  skos:prefLabel "A statement of medication use states an effective dateTime and an effective period, of which FHIR's effective[x] is one, so neither is carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:medicationReportedBothForms a skos:Concept ;
+  skos:prefLabel "A request states reported as a Boolean and as a reference, of which FHIR's reported[x] is one, so neither is read and the record is not said to be a primary source or not one."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
 fhirr4:absentReasonNotCarried a skos:Concept ;
   skos:prefLabel "A value FHIR says is absent gives a reason in a code system other than FHIR's data absent reasons and v3 NullFlavor, or a code its system does not define, and that reason is not carried; the absence is, where another reason is given. A reason given beside a value the source states is not carried either, the value being. A variant's data absent reason is not carried at all, a variant stating a value and no absence, nor is a coding of a prescription's or a procedure's reason, of a status reason or of a dispense's type in either system, which gives no reason or no type, nor is one of a dosage's route, timing code, as-needed reason, site, method, additional instruction or dose and rate type, which states no such thing."@en ;
   skos:inScheme fhirr4:gaps ;
@@ -346,7 +388,7 @@ fhirr4:userSelectedNotCarried a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:codingNotCarried a skos:Concept ;
-  skos:prefLabel "A coding of a lab result's, an observation's or a component's test, a medication's drug or a dosage's route, timing code, as-needed reason, site, method, additional instruction or dose and rate type, a condition, a procedure, a prescription's or a procedure's reason, a report's code or category or a note's type states no system, a system that is no absolute URI or holds a character an IRI may not, or no code, or a code of blanks, so its code is not carried; nor is a code of a report's conclusion in a system with no stem for its IRIs, nor a coding of an allergy's code, a reaction's manifestation, or a reference range type or applies-to that states no system or no code."@en ;
+  skos:prefLabel "A coding of a lab result's, an observation's or a component's test, a medication's drug or a dosage's route, timing code, as-needed reason, site, method, additional instruction or dose and rate type, a condition, a procedure, a prescription's or a procedure's reason, a report's code or category, an observation's category or a note's type states no system, a system that is no absolute URI or holds a character an IRI may not, or no code, or a code of blanks, so its code is not carried; nor is a code of a report's conclusion in a system with no stem for its IRIs, nor a coding of an allergy's code, a reaction's manifestation, or a reference range type or applies-to that states no system or no code."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -498,7 +540,7 @@ fhirr4:noteCategoryContextAndCustodianNotCarried a skos:Concept ;
   skos:broader bridge:noPredicate .
 
 fhirr4:observationComponentDataNotCarried a skos:Concept ;
-  skos:prefLabel "A component of an Observation that makes no record, or of a variant that is not present, carries a coding whose code or display no Cascade predicate carries."@en ;
+  skos:prefLabel "A component of a genetic variant or a diagnostic implication carries a coding whose code or display no Cascade predicate carries."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:noPredicate .
 

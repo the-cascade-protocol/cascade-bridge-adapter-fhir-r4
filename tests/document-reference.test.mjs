@@ -32,10 +32,16 @@ const formatted = (system, code) => {
   return change(source, "content", [{ attachment, format: { system, code } }]);
 };
 
-test("DocumentReference/text/div is narrativeText when no attachment carries the text, without its markup", () => {
-  const unattached = convert(change(source, "content", undefined));
+test("DocumentReference/text/div of an additional narrative is narrativeText when no attachment carries the text, without its markup", () => {
+  const unattached = convert(change(change(source, "content", undefined), "text.status", "additional"));
   assert.deepEqual(unattached.version["cascade:narrativeText"], ["Visit note, 2 July."]);
   assert.equal(unattached.notes["/text/div"], undefined);
+});
+
+test("DocumentReference/text/status generated: the div restates the elements, so it is no narrativeText, and is reported", () => {
+  const generated = convert(change(source, "content", undefined));
+  assert.equal(generated.version["cascade:narrativeText"], undefined);
+  assert.deepEqual(generated.notes["/text/div"], { "fhirr4:narrative": "/text/div" });
 });
 
 test("DocumentReference/text/div is not carried where a text attachment is the text, and is reported", () => {
@@ -112,8 +118,30 @@ test("DocumentReference/subject/reference to a Group links nothing and is report
   assert.deepEqual(toGroup.notes["/subject/reference"], { "fhirr4:referenceNotToAPatient": "Group/g1" });
 });
 
-test("DocumentReference/date is noteOrDocumentDate", () => {
-  assert.deepEqual(version["cascade:noteOrDocumentDate"], [`${source.date}^^xsd:dateTime`]);
+test("DocumentReference/date is noteOrDocumentIndexedDate, never noteOrDocumentDate", () => {
+  assert.deepEqual(version["cascade:noteOrDocumentIndexedDate"], [`${source.date}^^xsd:dateTime`]);
+  assert.equal(version["cascade:noteOrDocumentDate"], undefined);
+});
+
+const created = (...times) =>
+  convert(change(source, "content", times.map((creation) => ({ attachment: { contentType: "text/plain", data: base64("A"), creation } }))));
+
+test("DocumentReference/content/attachment/creation is noteOrDocumentDate, the same twice as once", () => {
+  assert.deepEqual(created("2026-07-01T09:00:00Z").version["cascade:noteOrDocumentDate"], ["2026-07-01T09:00:00Z^^xsd:dateTime"]);
+  assert.deepEqual(created("2026-07-01", "2026-07-01").version["cascade:noteOrDocumentDate"], ["2026-07-01^^xsd:date"]);
+});
+
+test("DocumentReference/content/attachment/creation: times that differ are each reported, and none is carried", () => {
+  const two = created("2026-07-01", "2026-07-02");
+  assert.equal(two.version["cascade:noteOrDocumentDate"], undefined);
+  assert.deepEqual(two.notes["/content/0/attachment/creation"], { "fhirr4:attachmentCreationTimesDiffer": "2026-07-01" });
+  assert.deepEqual(two.notes["/content/1/attachment/creation"], { "fhirr4:attachmentCreationTimesDiffer": "2026-07-02" });
+});
+
+test("DocumentReference/content/attachment/creation that is no date is reported, not carried", () => {
+  const impossible = created("2026-02-30");
+  assert.equal(impossible.version["cascade:noteOrDocumentDate"], undefined);
+  assert.deepEqual(impossible.notes["/content/0/attachment/creation"], { "fhirr4:dateNotCarried": "2026-02-30" });
 });
 
 test("DocumentReference/date that is not a date is not carried, and is reported", () => {
@@ -122,10 +150,10 @@ test("DocumentReference/date that is not a date is not carried, and is reported"
   assert.deepEqual(impossible.notes["/date"], { "fhirr4:dateNotCarried": "2026-13-02" });
 });
 
-test("DocumentReference/_date/extension: a data-absent-reason says why there is no noteOrDocumentDate", () => {
+test("DocumentReference/_date/extension: a data-absent-reason says why there is no noteOrDocumentIndexedDate", () => {
   const withoutDate = change(source, "date", undefined);
   const unknown = convert(change(withoutDate, "_date", { extension: [ABSENT_REASON] }));
-  assert.deepEqual(unknown.absent, { "cascade:noteOrDocumentDate": UNKNOWN });
+  assert.deepEqual(unknown.absent, { "cascade:noteOrDocumentIndexedDate": UNKNOWN });
 });
 
 const LOST = "urn:uuid:7d2f4c0e-3b9a-4e51-8c6d-1a5b9e0f3c27";
@@ -164,12 +192,13 @@ test("DocumentReference/author/reference to a Practitioner attributes nothing an
   assert.deepEqual(practitioner.notes["/author/0/reference"], reported);
 });
 
-test("DocumentReference/description is noteOrDocumentTitle", () => {
-  assert.deepEqual(version["cascade:noteOrDocumentTitle"], [source.description]);
+test("DocumentReference/description is noteOrDocumentDescription, never a title", () => {
+  assert.deepEqual(version["cascade:noteOrDocumentDescription"], [source.description]);
+  assert.equal(version["cascade:noteOrDocumentTitle"], undefined);
 });
 
 test("DocumentReference/description that is empty is not carried", () => {
-  assert.equal(convert(change(source, "description", "")).version["cascade:noteOrDocumentTitle"], undefined);
+  assert.equal(convert(change(source, "description", "")).version["cascade:noteOrDocumentDescription"], undefined);
 });
 
 test("DocumentReference/content/attachment: each is an attachment node named by what it holds, not by its place", () => {
@@ -353,7 +382,7 @@ test("DocumentReference/type/text that is empty leaves no TypeName, though a cod
 test("DocumentReference/date written to the minute keeps what was written on its padded node", () => {
   const minute = convert(change(source, "date", "2026-07-02T16:00Z"));
   const padded = minute.node(minute.version["cascade:paddedDateTime"]);
-  assert.deepEqual(padded["cascade:paddedDateTimeProperty"], ["cascade:noteOrDocumentDate"]);
+  assert.deepEqual(padded["cascade:paddedDateTimeProperty"], ["cascade:noteOrDocumentIndexedDate"]);
   assert.deepEqual(padded["cascade:timeAsWritten"], ["2026-07-02T16:00Z"]);
 });
 

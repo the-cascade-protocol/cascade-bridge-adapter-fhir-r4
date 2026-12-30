@@ -13,5 +13,6 @@ MedicationRequest/performer	6
 MedicationRequest/priority	9
 MedicationRequest/reasonCode	9
 MedicationRequest/recorder	6
+MedicationRequest/reportedReference	6
 MedicationRequest/requester	6
 MedicationRequest/substitution	9

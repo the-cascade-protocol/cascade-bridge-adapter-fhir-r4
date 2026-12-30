@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert } from "./small-tests.mjs";
+import { change, convert, notCarried } from "./small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./allergy-intolerance.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
@@ -395,6 +395,94 @@ test("AllergyIntolerance/reaction: a reaction states no rdf:type, and the versio
   const made = convert(source, { facts });
   assert.equal(made.version["cascade:reaction"].length, 3);
   for (const node of reactionsOf(made)) assert.equal(node["rdf:type"], undefined);
+});
+
+// The other form of a negated allergy: the substanceExposureRisk extension, which stands in place of the code.
+const EXPOSURE = "http://hl7.org/fhir/StructureDefinition/allergyintolerance-substanceExposureRisk";
+const RISKS = "http://terminology.hl7.org/CodeSystem/allerg-intol-substance-exp-risk";
+const RISK_REPORTED = "fhirr4:allergyExposureRiskNotCarried";
+const LATEX = { coding: [{ system: SNOMED, code: "111088007", display: "Latex" }] };
+const exposure = (risk, substance = LATEX, system = RISKS) => ({
+  url: EXPOSURE,
+  extension: [
+    { url: "substance", valueCodeableConcept: substance },
+    { url: "exposureRisk", valueCodeableConcept: { coding: [{ system, code: risk }] } },
+  ],
+});
+const codeless = change(change(source, "code", undefined), "reaction", undefined);
+const exposed = (...extensions) => convert(change(codeless, "extension", extensions), { facts });
+const allergenOf = (made) => [made.version["cascade:allergenName"], made.version["cascade:allergenCode"], made.version["cascade:statedAbsent"]];
+
+test("AllergyIntolerance/extension substanceExposureRisk at no-known-reaction-risk: the substance is the allergen, stated absent", () => {
+  const made = exposed(exposure("no-known-reaction-risk"));
+  assert.deepEqual(allergenOf(made), [["Latex"], ["http://snomed.info/id/111088007"], ["true^^xsd:boolean"]]);
+  assert.equal(made.notes["/extension/0"], undefined);
+  assert.equal(notCarried(change(codeless, "extension", [exposure("no-known-reaction-risk")]))[EXPOSURE], undefined);
+});
+
+test("AllergyIntolerance/extension substanceExposureRisk at any other risk is reported, and nothing is read from it", () => {
+  for (const [risk, system] of [["known-reaction-risk", RISKS], ["no-known-reaction-risk", OTHER]]) {
+    const made = exposed(exposure(risk, LATEX, system));
+    assert.deepEqual(allergenOf(made), [undefined, undefined, undefined], risk);
+    assert.deepEqual(made.notes["/extension/0"], { [RISK_REPORTED]: risk });
+  }
+});
+
+test("AllergyIntolerance/extension substanceExposureRisk with no substance says nothing is absent, and is reported", () => {
+  const bare = { url: EXPOSURE, extension: exposure("no-known-reaction-risk").extension.filter((part) => part.url !== "substance") };
+  const made = exposed(bare);
+  assert.deepEqual(allergenOf(made), [undefined, undefined, undefined]);
+  assert.deepEqual(made.notes["/extension/0"], { [RISK_REPORTED]: "no-known-reaction-risk" });
+});
+
+const substanceUnnamed = (substance) => {
+  const made = exposed(exposure("no-known-reaction-risk", substance));
+  assert.deepEqual(allergenOf(made), [undefined, undefined, undefined], JSON.stringify(substance));
+  assert.deepEqual(made.notes["/extension/0"], { [RISK_REPORTED]: "no-known-reaction-risk" }, JSON.stringify(substance));
+};
+
+test("AllergyIntolerance/extension substanceExposureRisk whose substance is empty, or a blank text, says nothing is absent, and is reported", () => {
+  for (const substance of [{}, { text: " " }]) substanceUnnamed(substance);
+});
+
+test("AllergyIntolerance/extension substanceExposureRisk whose substance is patient not asked says nothing is absent, and is reported", () => {
+  substanceUnnamed({ coding: [{ system: SNOMED, code: "1631000175102" }] });
+  substanceUnnamed({ coding: [{ system: SNOMED, code: "1631000175102", display: "Patient not asked" }], text: "Patient not asked" });
+});
+
+test("AllergyIntolerance/extension substanceExposureRisk whose substance is a data-absent-reason says nothing is absent, and is reported", () => {
+  const unknown = { system: "http://terminology.hl7.org/CodeSystem/data-absent-reason", code: "unknown", display: "Unknown" };
+  substanceUnnamed({ coding: [unknown] });
+  substanceUnnamed({ coding: [unknown], text: "Unknown" });
+});
+
+test("AllergyIntolerance/extension substanceExposureRisk whose substance is a code with no system says nothing is absent, and is reported", () => {
+  substanceUnnamed({ coding: [{ code: "111088007" }] });
+});
+
+test("AllergyIntolerance/extension substanceExposureRisk whose substance is only a text names the allergen, stated absent", () => {
+  const made = exposed(exposure("no-known-reaction-risk", { text: "Peanut" }));
+  assert.deepEqual(allergenOf(made), [["Peanut"], undefined, ["true^^xsd:boolean"]]);
+});
+
+test("AllergyIntolerance/extension substanceExposureRisk beside a code, which it replaces: the code is read, the extension reported", () => {
+  const made = convert(change(source, "extension", [exposure("no-known-reaction-risk")]), { facts });
+  assert.equal(made.version["cascade:statedAbsent"], undefined);
+  assert.deepEqual(made.version["cascade:allergenName"], version["cascade:allergenName"]);
+  assert.deepEqual(made.notes["/extension/0"], { [RISK_REPORTED]: "no-known-reaction-risk" });
+});
+
+test("AllergyIntolerance/extension substanceExposureRisk twice, of which FHIR allows one: the first absent one is read, the other reported", () => {
+  const penicillin = { text: "Penicillin" };
+  const made = exposed(exposure("no-known-reaction-risk"), exposure("no-known-reaction-risk", penicillin));
+  assert.deepEqual(made.version["cascade:allergenName"], ["Latex"]);
+  assert.deepEqual(made.notes["/extension/1"], { [RISK_REPORTED]: "no-known-reaction-risk" });
+});
+
+test("AllergyIntolerance/reaction of an allergy stated absent is not written, and is reported", () => {
+  const made = convert(change(change(source, "code", undefined), "extension", [exposure("no-known-reaction-risk")]), { facts });
+  assert.equal(made.version["cascade:reaction"], undefined);
+  assert.deepEqual(made.notes["/reaction"], { "fhirr4:allergyReactionBesideNoneKnown": undefined });
 });
 
 // Beyond the fields: what the vocabulary has no term for, reported at the place that holds it.

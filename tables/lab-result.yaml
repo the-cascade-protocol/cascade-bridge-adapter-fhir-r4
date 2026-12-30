@@ -3,4 +3,8 @@ from: { type: Observation, when: lab-result }
 becomes: cascade:LaboratoryTestResult
 told_by: [category/coding/system, category/coding/code]
 
-rows: []
+# A lab result states no observationCategory, whose domain is an observation that is no lab result, so
+# each of its category codings but the laboratory one that makes it is reported.
+rows:
+  - { path: "$.category[*].coding[?@.system != 'http://terminology.hl7.org/CodeSystem/observation-category' || @.code != 'laboratory']",
+      rule: not-carried, with: { holding: code }, gap: fhirr4:labResultOtherCategoryNotCarried }

@@ -25,9 +25,7 @@ const REASON = "https://ns.cascadeprotocol.org/codes/";
 const TIME = "cascade:resultClinicallyRelevantTime";
 const END = "cascade:resultClinicallyRelevantEndTime";
 const TEST_CODE = "cascade:testCode";
-const NOT_A_LAB_RESULT = "fhirr4:observationNotLabResult";
 const ONLY_ONE_ORGANIZATION = "fhirr4:performerCarriedOnlyAsOneOrganizationRecord";
-const COMPONENT_NOT_CARRIED = "fhirr4:observationComponentDataNotCarried";
 const OUTSIDE_UCUM = "fhirr4:labResultUnitCodeOutsideUcum";
 const NUMBER_REFUSED = "fhirr4:labResultNumberRefused";
 const BOUND_COMPARATOR = "fhirr4:labResultBoundWithComparator";
@@ -114,15 +112,43 @@ test("Observation/status is workflowStatus", () => {
   assert.deepEqual(version["cascade:workflowStatus"], [source.status]);
 });
 
-test("Observation/category/coding/system: a laboratory code of another system makes no lab result, reported", () => {
-  const other = change(source, "category[0].coding[0].system", "http://example.org/categories");
-  assert.deepEqual(reportedWithoutRecord(other)[""], { [NOT_A_LAB_RESULT]: "laboratory" });
+const CATEGORY = "cascade:observationCategory";
+const CATEGORIES = "http://terminology.hl7.org/CodeSystem/observation-category";
+const LOCAL = "http://example.org/categories";
+
+test("Observation/category/coding/system: a laboratory code of another system makes no lab result, and is an observationCategory", () => {
+  const other = changed("category[0].coding[0].system", LOCAL);
+  assert.deepEqual(other.record["rdf:type"], ["cascade:Observation"]);
+  assert.deepEqual(other.version[CATEGORY], [`laboratory^^${LOCAL}`]);
 });
 
-test("Observation/category/coding/code: laboratory makes a lab result; vital-signs an observation; another category none, reported", () => {
+test("Observation/category/coding/code: laboratory makes a lab result; any other category an observation", () => {
   assert.deepEqual(record["rdf:type"], ["cascade:LaboratoryTestResult"]);
-  assert.deepEqual(convert(vitalSigns).record["rdf:type"], ["cascade:Observation"]);
-  assert.deepEqual(reportedWithoutRecord(exam)[""], { [NOT_A_LAB_RESULT]: "exam" });
+  for (const code of ["vital-signs", "social-history", "survey", "exam", "imaging", "procedure", "therapy", "activity"]) {
+    const other = changed("category[0].coding[0].code", code);
+    assert.deepEqual(other.record["rdf:type"], ["cascade:Observation"], code);
+    assert.deepEqual(other.version[CATEGORY], [`${code}^^${CATEGORIES}`], code);
+    assert.equal(other.notes["/category/0/coding/0/code"], undefined, code);
+  }
+});
+
+test("Observation/category: every coding of every category of an observation is an observationCategory; a lab result states none", () => {
+  const two = changed("category", [{ coding: [{ system: CATEGORIES, code: "exam" }, { system: LOCAL, code: "9" }] }, { coding: [{ system: CATEGORIES, code: "survey" }] }]);
+  assert.deepEqual(two.version[CATEGORY], [`9^^${LOCAL}`, `exam^^${CATEGORIES}`, `survey^^${CATEGORIES}`]);
+  assert.equal(version[CATEGORY], undefined);
+});
+
+test("Observation/category/coding/system that is missing is not carried, and is reported at the code", () => {
+  const unsystemed = changed("category", [{ coding: [{ code: "exam" }] }]);
+  assert.equal(unsystemed.version[CATEGORY], undefined);
+  assert.deepEqual(unsystemed.notes["/category/0/coding/0/code"], { [NO_CODING]: "exam" });
+});
+
+test("Observation/category of text alone names no code, and is reported holding the text", () => {
+  const texted = changed("category", [{ text: "Bedside" }]);
+  assert.deepEqual(texted.record["rdf:type"], ["cascade:Observation"]);
+  assert.equal(texted.version[CATEGORY], undefined);
+  assert.deepEqual(texted.notes["/category/0/text"], { "fhirr4:observationCategoryWithoutCoding": "Bedside" });
 });
 
 test("Observation/code/coding/system: a LOINC or SNOMED CT code is a testCode; another's is kept as it is", () => {
@@ -772,16 +798,13 @@ test("An Observation's referenceRange that is a string, a number or a boolean is
   assert.deepEqual(rangeNotes(empty), {});
 });
 
-test("An Observation with no category is a lab result when it has a LOINC code that is no vital sign's, else an observation", () => {
-  assert.deepEqual(convert(uncategorised).record["rdf:type"], ["cascade:LaboratoryTestResult"]);
-  assert.deepEqual(convert(uncategorised).version[TEST_CODE], version[TEST_CODE]);
-  const heartRate = convert(change(uncategorised, "code.coding[0].code", "8867-4"));
-  assert.deepEqual(heartRate.record["rdf:type"], ["cascade:Observation"]);
-});
-
-test("An Observation with no category and no LOINC code is no lab result, and is reported by its type", () => {
-  const snomed = change(uncategorised, "code.coding", [{ system: SNOMED, code: "166900001" }]);
-  assert.deepEqual(reportedWithoutRecord(snomed)[""], { [NOT_A_LAB_RESULT]: "Observation" });
+test("An Observation with no category is a cascade:Observation, whatever its code, and states no category", () => {
+  const codes = [[{ system: LOINC, code: "2345-7" }], [{ system: LOINC, code: "8867-4" }], [{ system: SNOMED, code: "166900001" }], undefined];
+  for (const coding of codes) {
+    const unstated = convert(change(uncategorised, "code.coding", coding));
+    assert.deepEqual(unstated.record["rdf:type"], ["cascade:Observation"], String(coding?.[0].code));
+    assert.equal(unstated.version["cascade:observationCategory"], undefined);
+  }
 });
 
 test("An Observation with members in the laboratory category is a lab result: its kind follows its category, not its members", () => {
@@ -793,6 +816,18 @@ test("An Observation with members in the laboratory category is a lab result: it
 test("An Observation with a laboratory category among others is a lab result", () => {
   const both = changed("category", [vitalSigns.category[0], source.category[0]]);
   assert.deepEqual(both.version[TEST_CODE], version[TEST_CODE]);
+});
+
+test("A lab result's categories other than laboratory are not written, and each coding is reported", () => {
+  const epic = { system: "urn:oid:1.2.840.114350", code: "Lab" };
+  const several = changed("category", [source.category[0], { coding: [{ system: CATEGORIES, code: "exam" }, epic] }]);
+  assert.deepEqual(several.record["rdf:type"], ["cascade:LaboratoryTestResult"]);
+  assert.equal(several.version["cascade:observationCategory"], undefined);
+  assert.equal(several.notes["/category/0/coding/0"], undefined);
+  assert.deepEqual(several.notes["/category/1/coding/0"], { "fhirr4:labResultOtherCategoryNotCarried": "exam" });
+  assert.deepEqual(several.notes["/category/1/coding/1"], { "fhirr4:labResultOtherCategoryNotCarried": "Lab" });
+  const local = changed("category[1]", { coding: [{ system: LOCAL, code: "laboratory" }] });
+  assert.deepEqual(local.notes["/category/1/coding/0"], { "fhirr4:labResultOtherCategoryNotCarried": "laboratory" });
 });
 
 test("An Observation with no id is named by what it holds: same content, same record; other, another", () => {
@@ -972,51 +1007,6 @@ test("An Observation's dataAbsentReason text is not carried", () => {
   assert.equal(JSON.stringify(unsaid.version).includes("Not done"), false);
 });
 
-test("An Observation that is no lab result reports each component's code, not carried", () => {
-  const pressure = reportedWithoutRecord(change(exam, "component", [SYSTOLIC]));
-  assert.deepEqual(pressure["/component/0/code/coding/0/code"], { [COMPONENT_NOT_CARRIED]: "8480-6" });
-});
-
-const MEAN_CODE = { coding: [{ system: LOINC, code: "8478-0" }, { system: SNOMED, code: "6797001" }] };
-
-test("An Observation that is no lab result reports each coding of a component's code", () => {
-  const reported = reportedWithoutRecord(change(exam, "component", [{ ...SYSTOLIC, code: MEAN_CODE }]));
-  assert.deepEqual(reported["/component/0/code/coding/0/code"], { [COMPONENT_NOT_CARRIED]: "8478-0" });
-  assert.deepEqual(reported["/component/0/code/coding/1/code"], { [COMPONENT_NOT_CARRIED]: "6797001" });
-});
-
-const SITTING = { coding: [{ system: SNOMED, code: "33586001", display: "Sitting position" }] };
-const ANSWER_AT = "/component/0/valueCodeableConcept/coding/0";
-const SITTING_SYSTOLIC = { ...SYSTOLIC, valueCodeableConcept: SITTING };
-const answered = reportedWithoutRecord(change(exam, "component", [SITTING_SYSTOLIC]));
-
-test("An Observation that is no lab result reports the code of each coding of a component's answer", () => {
-  assert.deepEqual(answered[`${ANSWER_AT}/code`], { [COMPONENT_NOT_CARRIED]: "33586001" });
-});
-
-test("An Observation that is no lab result reports the display of each coding of a component's answer", () => {
-  assert.deepEqual(answered[`${ANSWER_AT}/display`], { [COMPONENT_NOT_CARRIED]: "Sitting position" });
-});
-
-const QUANTITY = { value: 90, comparator: "<", unit: "mmHg", system: UCUM, code: "mm[Hg]" };
-const VALUES = [{ valueQuantity: QUANTITY }, { valueString: "seventy-six" }, { valueRange: { low: QUANTITY } }];
-const reportedForEachValue = VALUES.map((value) => {
-  const reported = reportedWithoutRecord(change(exam, "component", [{ code: SYSTOLIC.code, ...value }]));
-  return Object.keys(reported).filter(Boolean);
-});
-
-test("An Observation that is no lab result reports a component at its code alone, whatever its value", () => {
-  assert.deepEqual(reportedForEachValue, VALUES.map(() => ["/component/0/code/coding/0/code"]));
-});
-
-const POSTURE = { code: { text: "Posture" }, valueCodeableConcept: { text: "Sitting" } };
-const TEXTED = { code: { ...SYSTOLIC.code, text: "Systolic" }, valueQuantity: SYSTOLIC.valueQuantity };
-
-test("An Observation that is no lab result reports no component's text, beside a coding or alone", () => {
-  const reported = reportedWithoutRecord(change(exam, "component", [POSTURE, TEXTED]));
-  assert.deepEqual(Object.keys(reported).filter(Boolean), ["/component/1/code/coding/0/code"]);
-});
-
 test("An Observation's flag in the system v3's OID names is read as that system's", () => {
   const oid = changed("interpretation[0].coding[0].system", "urn:oid:2.16.840.1.113883.5.83");
   assert.deepEqual(oid.version["cascade:resultInterpretationCode"], [`${FLAG}H`]);
@@ -1032,9 +1022,4 @@ test("An Observation's contained resource held under a key, not in a list, is ca
   const keyed = change(source, "contained", { k: { ...source, effectiveDateTime: "2026-02-31" } });
   assert.deepEqual(convert(keyed, { at: "/contained/k" }).version[TEST_CODE], version[TEST_CODE]);
   assert.deepEqual(convert(keyed).notes["/contained/k/effectiveDateTime"], { "fhirr4:dateNotCarried": "2026-02-31" });
-});
-
-test("An Observation that is no record has no meta/lastUpdated reported: nothing maps an arrival of it", () => {
-  const undated = change(exam, "meta.lastUpdated", "2026-05-04");
-  assert.equal(reportedWithoutRecord(undated)["/meta/lastUpdated"], undefined);
 });

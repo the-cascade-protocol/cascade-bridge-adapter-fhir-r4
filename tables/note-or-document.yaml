@@ -7,12 +7,16 @@ rows:
   - { path: $.type, predicate: cascade:noteOrDocumentTypeName, rule: label }
   - { path: "$.type.coding[*]", predicate: cascade:noteOrDocumentTypeCode, rule: coding,
       with: { iris: "http://loinc.org", other: cascade:noteOrDocumentTypeCodeInOtherSystem, reasons: as-codes } }
-  - { path: $.description, predicate: cascade:noteOrDocumentTitle, rule: said }
+  - { path: $.description, predicate: cascade:noteOrDocumentDescription, rule: said }
   - { path: $.masterIdentifier, predicate: cascade:noteOrDocumentMasterIdentifier, rule: business-identifier }
   - { path: $.docStatus, predicate: cascade:noteOrDocumentContentStatus, rule: said }
   - { path: $.status, predicate: cascade:workflowStatus, rule: text }
-  - { path: $.date, predicate: cascade:noteOrDocumentDate, rule: date }
-  - { path: $._date, predicate: cascade:noteOrDocumentDate, rule: absent-reason, with: { beside: date } }
+  # R4 DocumentReference.date is "When the document reference was created"; Attachment.creation is
+  # "The date that the attachment was first created", which is when the note was written.
+  - { path: $.date, predicate: cascade:noteOrDocumentIndexedDate, rule: date }
+  - { path: $._date, predicate: cascade:noteOrDocumentIndexedDate, rule: absent-reason, with: { beside: date } }
+  - { predicate: cascade:noteOrDocumentDate, rule: attachment-created,
+      with: { list: content, within: attachment, differs: fhirr4:attachmentCreationTimesDiffer } }
   - { path: "$.identifier[*]", rule: not-carried, with: { holding: value }, gap: fhirr4:businessIdentifierNotCarried }
   - { path: "$.category[*]", rule: not-carried, with: { holding: coding/0/code text }, gap: fhirr4:noteCategoryContextAndCustodianNotCarried }
   - { path: $.custodian, rule: not-carried, with: { holding: reference display },
