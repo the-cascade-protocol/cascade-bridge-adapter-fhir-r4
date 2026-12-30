@@ -12,6 +12,7 @@ const facts = "fixtures/facts/meridian.ttl";
 const { version, record, notes, node } = convert(source, { facts });
 const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
 const LOINC = "http://loinc.org";
+const SNOMED_CT = "http://snomed.info/sct";
 const ONLY_ONE_ORGANIZATION = "fhirr4:performerCarriedOnlyAsOneOrganizationRecord";
 const NOTE_PART_NOT_CARRIED = "fhirr4:noteCategoryContextAndCustodianNotCarried";
 const ABSENT_REASON = { url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: "unknown" };
@@ -326,12 +327,28 @@ test("DocumentReference/custodian naming a contained Organization makes no recor
   assert.deepEqual(convert(kept, { facts }).notes["/contained/0"], { "fhirr4:resourceTypeNotMapped": "Organization" });
 });
 
-test("DocumentReference/context/encounter and practiceSetting are not carried, and are reported holding a reference or code", () => {
-  const setting = { coding: [{ system: "http://snomed.info/sct", code: "394802001" }] };
-  const visited = convert(change(source, "context", { encounter: [{ reference: "Encounter/e1" }], practiceSetting: setting }), { facts });
+test("DocumentReference/context/encounter is not carried, and is reported holding its reference", () => {
+  const visited = convert(change(source, "context", { encounter: [{ reference: "Encounter/e1" }] }), { facts });
   assert.deepEqual(visited.version, version);
   assert.deepEqual(visited.notes["/context/encounter"], { [NOTE_PART_NOT_CARRIED]: "Encounter/e1" });
-  assert.deepEqual(visited.notes["/context/practiceSetting"], { [NOTE_PART_NOT_CARRIED]: "394802001" });
+});
+
+test("DocumentReference/context/event, facilityType and practiceSetting are the documented acts, the facility and the setting", () => {
+  const context = {
+    event: [{ text: "Colonoscopy" }, { coding: [{ system: SNOMED_CT, code: "80146002" }] }],
+    facilityType: { text: "Clinic" },
+    practiceSetting: { coding: [{ system: SNOMED_CT, code: "394802001", display: "General medicine" }] },
+  };
+  const visited = convert(change(source, "context", context), { facts });
+  assert.deepEqual(visited.version["cascade:documentedActText"], ["Colonoscopy"]);
+  assert.deepEqual(visited.version["cascade:documentedActCode"], ["http://snomed.info/id/80146002"]);
+  assert.deepEqual(visited.version["cascade:facilityTypeText"], ["Clinic"]);
+  assert.deepEqual(visited.version["cascade:practiceSettingText"], ["General medicine"]);
+  assert.deepEqual(visited.version["cascade:practiceSettingCode"], ["http://snomed.info/id/394802001"]);
+});
+
+test("DocumentReference/context that is no object is reported", () => {
+  assert.ok("/context" in convert(change(source, "context", "visit"), { facts }).notes);
 });
 
 test("DocumentReference/context/period/start and end are documentServicePeriodStart and End, typed by how precisely they were written", () => {
@@ -361,10 +378,39 @@ test("DocumentReference/context/period/start that is no date is not carried, and
   assert.deepEqual(impossible.notes["/context/period/end"], { "fhirr4:dateNotCarried": "2026-13-01" });
 });
 
-test("DocumentReference/category is not carried, and is reported holding its first code", () => {
-  const sorted = convert(change(source, "category", [{ coding: [{ system: "http://loinc.org", code: "47039-3" }] }]), { facts });
-  assert.deepEqual(sorted.version, version);
-  assert.deepEqual(sorted.notes["/category/0"], { [NOTE_PART_NOT_CARRIED]: "47039-3" });
+test("DocumentReference/category is a noteOrDocumentCategory typed by its system, and one with no coding is reported", () => {
+  const sorted = convert(change(source, "category", [{ coding: [{ system: "http://loinc.org", code: "47039-3" }] }, { text: "Letters" }]), { facts });
+  assert.deepEqual(sorted.version["cascade:noteOrDocumentCategory"], ["47039-3^^http://loinc.org"]);
+  assert.deepEqual(sorted.notes["/category/1"], { "fhirr4:elementNotRead": "Letters" });
+});
+
+const related = (code, target) => convert(change(source, "relatesTo", [{ code, target }]), { facts });
+const OLDER = { reference: "DocumentReference/doc-0" };
+
+test("DocumentReference/relatesTo replaces and appends name the other document's record", () => {
+  const record = convert(change(source, "id", "doc-0"), { facts }).record.id;
+  assert.deepEqual(related("replaces", OLDER).version["dcterms:replaces"], [record]);
+  assert.deepEqual(related("appends", OLDER).version["cascade:appends"], [record]);
+});
+
+test("DocumentReference/relatesTo a target given only by an identifier states the identifier", () => {
+  const target = { identifier: { system: "urn:example", value: "d-0" } };
+  assert.deepEqual(related("replaces", target).version["cascade:replacesDocumentIdentifier"], ["d-0^^urn:example"]);
+  assert.deepEqual(related("appends", target).version["cascade:appendsToDocumentIdentifier"], ["d-0^^urn:example"]);
+});
+
+test("DocumentReference/relatesTo transforms and signs are reported, and write nothing", () => {
+  for (const code of ["transforms", "signs"]) {
+    const made = related(code, OLDER);
+    assert.deepEqual(made.version, version);
+    assert.deepEqual(made.notes["/relatesTo/0"], { "fhirr4:documentRelationNotCarried": code });
+  }
+});
+
+test("DocumentReference/relatesTo that names no document and gives no identifier is reported", () => {
+  const made = related("replaces", { display: "The old note" });
+  assert.equal(made.version["dcterms:replaces"], undefined);
+  assert.ok("/relatesTo/0/target" in made.notes);
 });
 
 test("DocumentReference/identifier is a dcterms:identifier typed by its system", () => {

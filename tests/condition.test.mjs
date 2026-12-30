@@ -604,3 +604,12 @@ test("Condition/onsetDateTime that is no string is reported", () => {
   assert.equal(made.version["cascade:onsetDate"], undefined);
   assert.ok("/onsetDateTime" in made.notes);
 });
+
+test("Condition/onsetAge and onsetRange in no UCUM unit of time are reported, and write no node", () => {
+  const stated = change(undated, "onsetAge", { value: 40, unit: "years" });
+  const made = convert(change(stated, "abatementRange", { low: { value: 41, system: UCUM, code: "mg" } }), { facts });
+  assert.equal(made.version["cascade:ageAtOnset"], undefined);
+  assert.equal(made.version["cascade:ageAtAbatementRangeLow"], undefined);
+  assert.deepEqual(made.notes["/onsetAge"], { "fhirr4:ageNotCarried": "40" });
+  assert.deepEqual(made.notes["/abatementRange/low"], { "fhirr4:ageNotCarried": "41" });
+});

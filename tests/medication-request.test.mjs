@@ -1584,3 +1584,93 @@ test("MedicationRequest/reasonCode of a wrong JSON type, or with an empty text, 
     assert.ok(Object.keys(conversion.notes).some((place) => place.startsWith("/reasonCode")), JSON.stringify(value));
   }
 });
+
+// category, priority, substitution, the first fill and the interval.
+
+const asked = (members) => convert({ ...source, ...members }, { facts });
+const CATEGORY = "http://terminology.hl7.org/CodeSystem/medicationrequest-category";
+const days = (value) => ({ value, unit: "days", system: UCUM, code: "d" });
+
+test("MedicationRequest/category is a medicationCategory typed by its system, and one with no coding is reported", () => {
+  const made = asked({ category: [{ coding: [{ system: CATEGORY, code: "community" }] }, { text: "Home" }] });
+  assert.deepEqual(made.version["cascade:medicationCategory"], [`community^^${CATEGORY}`]);
+  assert.deepEqual(made.notes["/category/1"], { "fhirr4:elementNotRead": "Home" });
+});
+
+test("MedicationRequest/priority is written only where stated, another word as it is written", () => {
+  assert.equal(version["cascade:medicationRequestPriority"], undefined);
+  assert.deepEqual(asked({ priority: "urgent" }).version["cascade:medicationRequestPriority"], ["urgent"]);
+  assert.deepEqual(asked({ priority: "soon" }).version["cascade:medicationRequestPriority"], ["soon"]);
+});
+
+test("MedicationRequest/substitution/allowedBoolean and reason are a requestedSubstitution", () => {
+  const made = asked({ substitution: { allowedBoolean: false, reason: { text: "Formulary" } } });
+  const node = made.node(made.version["cascade:requestedSubstitution"]);
+  assert.deepEqual(node["cascade:substitutionAllowed"], ["false^^xsd:boolean"]);
+  assert.deepEqual(node["cascade:substitutionReasonText"], ["Formulary"]);
+});
+
+test("MedicationRequest/substitution/allowedCodeableConcept is what is allowed, as text and code", () => {
+  const made = asked({ substitution: { allowedCodeableConcept: { text: "Generic only", coding: [{ system: "urn:example", code: "G" }] } } });
+  const node = made.node(made.version["cascade:requestedSubstitution"]);
+  assert.deepEqual(node["cascade:substitutionAllowedText"], ["Generic only"]);
+  assert.deepEqual(node["cascade:substitutionAllowedCodeInOtherSystem"], ["G^^urn:example"]);
+});
+
+test("MedicationRequest/substitution that says nothing of what is allowed is no node, and is reported", () => {
+  const made = asked({ substitution: { reason: { text: "Formulary" } } });
+  assert.equal(made.version["cascade:requestedSubstitution"], undefined);
+  assert.ok("/substitution" in made.notes);
+});
+
+test("MedicationRequest/substitution in both forms of allowed carries the first and reports the other", () => {
+  const made = asked({ substitution: { allowedBoolean: true, allowedCodeableConcept: { text: "Generic only" } } });
+  const node = made.node(made.version["cascade:requestedSubstitution"]);
+  assert.equal(node["cascade:substitutionAllowedText"], undefined);
+  assert.ok("/substitution/allowedCodeableConcept" in made.notes);
+});
+
+test("MedicationRequest/dispenseRequest/initialFill holds its duration and its quantity on one node", () => {
+  const fill = { quantity: { value: 7, unit: "tablet" }, duration: days(7) };
+  const made = asked({ dispenseRequest: { initialFill: fill, dispenseInterval: days(30) } });
+  const request = made.node(made.version["cascade:dispenseRequest"]);
+  const initial = made.node(request["cascade:initialFill"]);
+  assert.deepEqual(made.node(initial["cascade:initialFillDuration"])["cascade:ucumUnit"], ["d"]);
+  assert.deepEqual(made.node(initial["cascade:initialFillQuantity"])["cascade:writtenValue"], ["7"]);
+  assert.deepEqual(made.node(request["cascade:dispenseInterval"])["cascade:decimalValue"], ["30^^xsd:decimal"]);
+});
+
+test("MedicationRequest/dispenseRequest/initialFill of a quantity alone is carried", () => {
+  const made = asked({ dispenseRequest: { initialFill: { quantity: { value: 7, unit: "tablet" } } } });
+  const initial = made.node(made.node(made.version["cascade:dispenseRequest"])["cascade:initialFill"]);
+  assert.equal(initial["cascade:initialFillDuration"], undefined);
+  assert.equal(initial["cascade:initialFillQuantity"].length, 1);
+});
+
+test("MedicationRequest/dispenseRequest/initialFill and dispenseInterval in no unit of time are reported", () => {
+  const made = asked({ dispenseRequest: { initialFill: { duration: { value: 7, unit: "fills" } }, dispenseInterval: { value: 30, unit: "days" } } });
+  assert.equal(made.version["cascade:dispenseRequest"], undefined);
+  assert.ok("/dispenseRequest/initialFill/duration" in made.notes);
+  assert.ok("/dispenseRequest/dispenseInterval" in made.notes);
+});
+
+test("Dosage/doseAndRate: every ordered entry is combined, whatever else its type says", () => {
+  const ordered = (more) => ({ coding: [{ system: DOSE_RATE_TYPE, code: "ordered" }, ...more] });
+  const rate = { value: 100, unit: "mL/h" };
+  const made = alone({ doseAndRate: [{ type: ordered([]), doseQuantity: TABLET(1) }, { type: ordered([{ system: SNOMED, code: "26643006" }]), rateQuantity: rate }] });
+  const dosage = onlyDosage(made);
+  assert.equal(dosage["cascade:dosageRateQuantity"].length, 1);
+  assert.deepEqual(dosage["cascade:dosageDoseRateTypeCode"], ["http://snomed.info/id/26643006"]);
+  assert.deepEqual(made.notes, {});
+});
+
+test("Dosage/doseAndRate: an entry that states two forms of one element reports each that is not carried", () => {
+  const both = { doseQuantity: TABLET(1), doseRange: { low: TABLET(1), high: TABLET(2) } };
+  const differ = alone({ doseAndRate: [both, { doseQuantity: TABLET(3) }] });
+  assert.ok("/dosageInstruction/0/doseAndRate/0/doseRange" in differ.notes);
+  const alike = alone({ doseAndRate: [{ doseQuantity: TABLET(1) }, both] });
+  assert.ok("/dosageInstruction/0/doseAndRate/1/doseRange" in alike.notes);
+  const loose = alone({ doseAndRate: [{ type: typed("ordered"), doseQuantity: TABLET(1) }, both] });
+  assert.ok("/dosageInstruction/0/doseAndRate/1/doseRange" in loose.notes);
+  assert.ok("/dosageInstruction/0/doseAndRate/1/doseQuantity" in loose.notes);
+});

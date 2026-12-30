@@ -398,3 +398,9 @@ test("MedicationStatement/reasonCode of a wrong JSON type, or with an empty text
     assert.ok(Object.keys(conversion.notes).some((place) => place.startsWith("/reasonCode")), JSON.stringify(value));
   }
 });
+
+test("MedicationStatement/category is a medicationCategory typed by its system", () => {
+  const system = "http://terminology.hl7.org/CodeSystem/medication-statement-category";
+  const made = convert({ ...source, category: { coding: [{ system, code: "patientspecified" }] } }, { facts });
+  assert.deepEqual(made.version["cascade:medicationCategory"], [`patientspecified^^${system}`]);
+});
