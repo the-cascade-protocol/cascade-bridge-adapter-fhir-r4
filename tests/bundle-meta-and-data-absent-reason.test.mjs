@@ -242,6 +242,13 @@ test("Bundle/timestamp of a Bundle whose entries are all kinds with no record is
   assert.deepEqual(notCarried(nothing)["Bundle/timestamp"], { count: 1, first: "/timestamp" });
 });
 
+test("Bundle/timestamp is stated by the first entry that can state it, past one with no record and an organization", () => {
+  const passed = [{ resourceType: "Basic", id: "b1" }, { resourceType: "Organization", id: "o1", name: "Clinic" }].map((resource) => ({ resource }));
+  const later = { ...stamped("collection"), entry: [...passed, ...source.entry] };
+  assert.equal(stating(later, GATHERED_ON), 1);
+  assert.equal(notCarried(later)["Bundle/timestamp"], undefined);
+});
+
 // This test holds a suspected defect: a blank versionId is carried as written.
 test("A resource's meta/versionId is carried as written, a blank one too", () => {
   const blank = convert(change(source, "entry[0].resource.meta.versionId", " "), { at: "/entry/0" });
