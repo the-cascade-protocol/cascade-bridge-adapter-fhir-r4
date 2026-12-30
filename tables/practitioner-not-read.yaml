@@ -1,0 +1,7 @@
+# A Practitioner from no server with no identifier to be named by is no record.
+kind: PractitionerNotRead
+from: { type: Practitioner, when: not-read }
+
+rows:
+  - { rule: practitioner-held }
+  - { rule: repeated-clinician }

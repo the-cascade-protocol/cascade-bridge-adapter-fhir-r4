@@ -1,4 +1,1 @@
-DocumentReference/authenticator	6
-DocumentReference/context/encounter	5
-DocumentReference/custodian	6
 DocumentReference/securityLabel	out: left out of epic 820 (#820 comment 8172404436)

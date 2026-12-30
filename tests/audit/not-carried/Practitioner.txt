@@ -1,1 +1,5 @@
-Practitioner	6
+Practitioner/active	out: a clinician's record states a name and identifiers alone; the rest is the directory's, not the person's record
+Practitioner/address	out: a clinician's record states a name and identifiers alone; the rest is the directory's, not the person's record
+Practitioner/gender	out: a clinician's record states a name and identifiers alone; the rest is the directory's, not the person's record
+Practitioner/qualification	out: a clinician's record states a name and identifiers alone; the rest is the directory's, not the person's record
+Practitioner/telecom	out: a clinician's record states a name and identifiers alone; the rest is the directory's, not the person's record

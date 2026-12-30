@@ -1,0 +1,12 @@
+# A Practitioner that is a record: one from a server, named by its server and id, or one named
+# by an identifier, which has none of the rows every kind has.
+kind: Practitioner
+from:
+  - { type: Practitioner, when: from-server }
+  - { type: Practitioner, when: named, alone: true }
+becomes: cascade:HealthcarePractitioner
+
+rows:
+  - { path: $.name, predicate: foaf:name, rule: practitioner-name }
+  - { rule: repeated-clinician }
+  - { path: $.identifier, predicate: dct:identifier, rule: business-identifier, with: { many: yes, system: required } }

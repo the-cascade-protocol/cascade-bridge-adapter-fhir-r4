@@ -22,6 +22,9 @@ gaps:
   vaccination-reactions: fhirr4:elementNotRead
   focal-devices: fhirr4:elementNotRead
   record-links: fhirr4:linkedRecordNotNamed
+  record-link: fhirr4:linkedRecordNotNamed
+  participants: fhirr4:participantNotCarried
+  places: fhirr4:participantNotCarried
   business-identifier: fhirr4:businessIdentifierNotCarried
 
 rows:

@@ -2,8 +2,9 @@
 //! package amount of the Medication a reference names, and a request's and a dispense's
 //! substitution.
 
-use crate::fields::{is_element, refuse_unless, words, write_terms, Terms};
+use crate::fields::{is_element, listed, refuse_unless, words, write_terms, Terms};
 use crate::medication::{write_absence, write_date_on};
+use crate::participant::{write_participant, How, Scope};
 use crate::values::{label, read_date, DATA_ABSENT_REASON, DATA_ABSENT_REASON_EXTENSION};
 use crate::{first_code, quantity, text, UCUM};
 use cascade_convert::rules::{as_text, items, member};
@@ -19,6 +20,9 @@ const XSD_BOOLEAN: &str = "http://www.w3.org/2001/XMLSchema#boolean";
 
 /// What is read of a Medication a reference names.
 pub(crate) const MEDICATION_MEMBERS: &[&str] = &[
+    "manufacturer/reference",
+    "manufacturer/display",
+    "manufacturer/type",
     "code/coding/system",
     "code/coding/code",
     "code/coding/display",
@@ -69,11 +73,12 @@ pub(crate) fn named(name: &str) -> Option<Make> {
 /// The product a Medication says it is, written on the version that names it: its form, a node
 /// each ingredient, its batch, and its amount as the package amount. With `quiet` nothing is
 /// refused: a Medication is no record, so what is not carried of it is refused where it stands.
-pub(crate) fn write_product<'t>(
+pub(crate) fn write_product<'a, 't>(
     medication: &Value,
     pointer: &str,
     quiet: bool,
-    ctx: &Ctx,
+    scope: Scope<'a>,
+    ctx: &Ctx<'a>,
     out: &mut Out<'_, 't>,
 ) {
     if let Some(form) = member(medication, "form") {
@@ -113,6 +118,17 @@ pub(crate) fn write_product<'t>(
         ];
         let at = format!("{pointer}/amount");
         write_ratio(amount, &at, terms, &Subject::Version, quiet, out);
+    }
+    if let Some(manufacturer) = member(medication, "manufacturer") {
+        let how = How {
+            predicate: cascade!("manufacturer"),
+            actor: None,
+            types: None,
+            organization: true,
+        };
+        let at = format!("{pointer}/manufacturer");
+        let on = Subject::Version;
+        write_participant(manufacturer, &at, &how, &on, scope, quiet, ctx, out);
     }
 }
 
@@ -470,6 +486,9 @@ impl Rule for DispensedSubstitution {
             "reason/coding/system",
             "reason/coding/code",
             "reason/coding/display",
+            "responsibleParty/reference",
+            "responsibleParty/display",
+            "responsibleParty/type",
         ])
     }
 
@@ -519,6 +538,21 @@ impl Rule for DispensedSubstitution {
             }
             for (place, reason) in items(Some(reasons)).iter().enumerate() {
                 write_reason(reason, &format!("{at}/{place}"), &on, ctx, out);
+            }
+        }
+        if let Some(parties) = member(value, "responsibleParty") {
+            let how = How {
+                predicate: cascade!("substitutionResponsibleParty"),
+                actor: None,
+                types: None,
+                organization: false,
+            };
+            let at = format!("{pointer}/responsibleParty");
+            let parties = listed(parties, &at, ELEMENT_NOT_READ, out);
+            for (place, party) in parties.iter().enumerate() {
+                let at = format!("{at}/{place}");
+                let scope = Scope::of(ctx);
+                write_participant(party, &at, &how, &on, scope, false, ctx, out);
             }
         }
         let link = cascade!("dispensedSubstitution");

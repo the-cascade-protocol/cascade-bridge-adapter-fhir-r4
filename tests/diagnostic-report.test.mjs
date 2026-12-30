@@ -12,7 +12,7 @@ const { version, record, notes, node } = convert(source, { facts });
 const SERVER = "https://fhir.meridian.example/api/FHIR/R4";
 const LOINC = "http://loinc.org";
 const V2_0074 = "http://terminology.hl7.org/CodeSystem/v2-0074";
-const ONLY_ONE_ORGANIZATION = "fhirr4:performerCarriedOnlyAsOneOrganizationRecord";
+const NOT_NAMED = "fhirr4:linkedRecordNotNamed";
 const ABSENT_REASON = { url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: "unknown" };
 const UNKNOWN = "https://ns.cascadeprotocol.org/codes/data-absent-reason/unknown";
 const base64 = (text) => Buffer.from(text).toString("base64");
@@ -264,17 +264,17 @@ test("DiagnosticReport/performer/reference attributes the report to that Organiz
   assert.deepEqual(version["prov:wasAttributedTo"], [organization.record.id]);
 });
 
-test("DiagnosticReport/performer/reference, from no known server, attributes nothing and is reported", () => {
+test("DiagnosticReport/performer/reference, from no known server, attributes nothing and names no record", () => {
   const unplaced = convert(source);
   assert.equal(unplaced.version["prov:wasAttributedTo"], undefined);
-  assert.deepEqual(unplaced.notes["/performer/0/reference"], { [ONLY_ONE_ORGANIZATION]: "Organization/lab-1" });
+  assert.deepEqual(unplaced.notes["/performer/0/reference"], { [NOT_NAMED]: "Organization/lab-1" });
 });
 
-test("DiagnosticReport/performer/reference to a Practitioner attributes nothing and is reported", () => {
+test("DiagnosticReport/performer/reference to a Practitioner attributes nothing: the Practitioner is a reportIssuer", () => {
   const practitioner = convert(change(source, "performer", [{ reference: "Practitioner/p1" }]), { facts });
   assert.equal(practitioner.version["prov:wasAttributedTo"], undefined);
-  const reported = { "fhirr4:performerCarriedOnlyAsOneOrganizationRecord": "Practitioner/p1" };
-  assert.deepEqual(practitioner.notes["/performer/0/reference"], reported);
+  assert.equal(practitioner.node(practitioner.version["cascade:reportIssuer"])["cascade:participantPractitioner"]?.length, 1);
+  assert.equal(practitioner.notes["/performer/0/reference"], undefined);
 });
 
 test("DiagnosticReport/result/reference to Observation/<id> links the report to that Observation's record", () => {
@@ -382,13 +382,13 @@ test("DiagnosticReport/result/reference to a urn:uuid that two entries hold name
 test("DiagnosticReport/performer/reference to an Organization held under a urn:uuid attributes nothing", () => {
   const unnamed = reportedIn(held(source), held(LAB, URN));
   assert.equal(unnamed.version["prov:wasAttributedTo"], undefined);
-  assert.deepEqual(unnamed.notes["/resource/performer/0/reference"], { [ONLY_ONE_ORGANIZATION]: "Organization/lab-1" });
+  assert.deepEqual(unnamed.notes["/resource/performer/0/reference"], { [NOT_NAMED]: "Organization/lab-1" });
 });
 
-test("DiagnosticReport/performer/reference to an id that two Organizations hold attributes nothing, and is reported", () => {
+test("DiagnosticReport/performer/reference to an id that two Organizations hold attributes nothing: the issuer is still that id's organization", () => {
   const unnamed = reportedIn(held(source), held(LAB), held(LAB));
   assert.equal(unnamed.version["prov:wasAttributedTo"], undefined);
-  assert.deepEqual(unnamed.notes["/resource/performer/0/reference"], { [ONLY_ONE_ORGANIZATION]: "Organization/lab-1" });
+  assert.equal(unnamed.node(unnamed.version["cascade:reportIssuer"])["cascade:participantOrganization"]?.length, 1);
 });
 
 test("DiagnosticReport/conclusion is reportConclusion", () => {
@@ -658,4 +658,23 @@ test("DiagnosticReport/basedOn is written to an order of a kind with no table, c
   const held = convert(bundle, { at: "/entry/0", facts });
   assert.equal(held.version["cascade:basedOn"]?.length, 1);
   assert.equal(held.notes["/basedOn/0/reference"], undefined);
+});
+
+test("DiagnosticReport/performer is a participant by reportIssuer: its name and its practitioner", () => {
+  const made = convert(change(source, "performer", [{ reference: "Practitioner/p9", display: "Dr. Ana Reyes" }]), { facts });
+  const participant = made.node(made.version["cascade:reportIssuer"]);
+  assert.deepEqual(participant["foaf:name"], ["Dr. Ana Reyes"]);
+  assert.equal(participant["cascade:participantPractitioner"]?.length, 1);
+});
+
+test("DiagnosticReport/resultsInterpreter is a participant by resultsInterpreter: its name and its practitioner", () => {
+  const made = convert(change(source, "resultsInterpreter", [{ reference: "Practitioner/p9", display: "Dr. Ana Reyes" }]), { facts });
+  const participant = made.node(made.version["cascade:resultsInterpreter"]);
+  assert.deepEqual(participant["foaf:name"], ["Dr. Ana Reyes"]);
+  assert.equal(participant["cascade:participantPractitioner"]?.length, 1);
+});
+
+test("DiagnosticReport/encounter is cascade:encounter, whether or not the document holds the visit", () => {
+  const made = convert(change(source, "encounter", { reference: "Encounter/gone" }), { facts });
+  assert.equal(made.version["cascade:encounter"]?.length, 1);
 });

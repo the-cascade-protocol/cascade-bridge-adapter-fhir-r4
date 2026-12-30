@@ -233,6 +233,14 @@ impl Typed<'_> {
 pub(crate) struct ContainedIds(HashMap<String, HashMap<String, Vec<String>>>);
 
 impl ContainedIds {
+    /// The pointers to the resources of this id the top resource at `selector` contains.
+    pub(crate) fn pointers(&self, selector: &str, id: &str) -> &[String] {
+        self.0
+            .get(selector)
+            .and_then(|ids| ids.get(id))
+            .map_or(&[], Vec::as_slice)
+    }
+
     pub(crate) fn read(&mut self, selector: &str, top: &Value) {
         for (step, held) in contained(top) {
             let Some(id) = text(held, "id") else { continue };

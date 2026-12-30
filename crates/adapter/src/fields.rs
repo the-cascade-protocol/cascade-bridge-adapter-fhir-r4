@@ -72,6 +72,11 @@ pub(crate) fn is_element(value: &Value, at: &str, gap: &str, out: &mut Out) -> b
     held
 }
 
+/// A string that states nothing: empty, or white space.
+pub(crate) fn blank(value: &Value) -> bool {
+    value.as_str().is_some_and(|words| words.trim().is_empty())
+}
+
 /// Words: a string that is more than white space.
 pub(crate) fn words(value: &Value) -> Option<&str> {
     value.as_str().filter(|words| !words.trim().is_empty())

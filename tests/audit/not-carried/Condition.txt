@@ -1,3 +1,0 @@
-Condition/asserter	6
-Condition/encounter	5
-Condition/recorder	6

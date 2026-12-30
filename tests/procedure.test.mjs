@@ -244,11 +244,6 @@ test("A Procedure's codings of one system are every one carried", () => {
   ]);
 });
 
-test("A Procedure's encounter is not carried", () => {
-  const encountered = convert(change(source, "encounter", { reference: "Encounter/enc-1" }), { facts });
-  assert.deepEqual(encountered.version, version);
-});
-
 test("A Procedure's category given as text alone is not carried", () => {
   const texted = convert(change(source, "category", { text: "Surgical procedure" }), { facts });
   assert.deepEqual(texted.version, version);
@@ -417,4 +412,70 @@ test("Procedure/statusReason/coding/display, which no word is read from, is told
   const reason = { coding: [{ system: "urn:l", code: "z", display: "Patient refused" }] };
   const left = notCarried(change(source, "statusReason", reason), { facts });
   assert.deepEqual(left["Procedure/statusReason/coding/display"], { count: 1, first: "/statusReason/coding/0/display" });
+});
+
+test("Procedure/performer/actor is a participant by performer: its name and its practitioner", () => {
+  const made = convert(change(source, "performer", [{ actor: { reference: "Practitioner/p9", display: "Dr. Ana Reyes" } }]), { facts });
+  const participant = made.node(made.version["cascade:performer"]);
+  assert.deepEqual(participant["foaf:name"], ["Dr. Ana Reyes"]);
+  assert.equal(participant["cascade:participantPractitioner"]?.length, 1);
+});
+
+test("Procedure/performer/function of one who ordered the act is no performer, and is reported", () => {
+  const function_ = { coding: [{ system: "http://terminology.hl7.org/CodeSystem/v2-0443", code: "OP" }] };
+  const made = convert(change(source, "performer", [{ function: function_, actor: { reference: "Practitioner/p9", display: "Dr. Ana Reyes" } }]), { facts });
+  assert.equal(made.version["cascade:performer"], undefined);
+  assert.ok(made.notes["/performer/0"]?.["fhirr4:performerDidNotAct"]);
+});
+
+test("Procedure/performer/onBehalfOf is the performer's organization", () => {
+  const behalf = { actor: { reference: "Practitioner/p9", display: "Dr. Ana Reyes" }, onBehalfOf: { display: "Harrow Pharma" } };
+  const made = convert(change(source, "performer", [behalf]), { facts });
+  const participant = made.node(made.version["cascade:performer"]);
+  assert.deepEqual(participant["foaf:name"], ["Dr. Ana Reyes"]);
+  assert.deepEqual(participant["cascade:participantOrganizationName"], ["Harrow Pharma"]);
+});
+
+test("Procedure/performer/actor that says only an identifier is reported, and is no participant", () => {
+  const actor = { type: "Practitioner", identifier: { value: "1111111112" } };
+  const made = convert(change(source, "performer", [{ actor }]), { facts });
+  assert.equal(made.version["cascade:performer"], undefined);
+  assert.deepEqual(made.notes["/performer/0/actor"], { "fhirr4:participantNotCarried": "1111111112" });
+});
+
+test("Procedure/recorder is a participant by recorder: its name and its practitioner", () => {
+  const made = convert(change(source, "recorder", { reference: "Practitioner/p9", display: "Dr. Ana Reyes" }), { facts });
+  const participant = made.node(made.version["cascade:recorder"]);
+  assert.deepEqual(participant["foaf:name"], ["Dr. Ana Reyes"]);
+  assert.equal(participant["cascade:participantPractitioner"]?.length, 1);
+});
+
+test("Procedure/asserter is a participant by asserter: its name and its practitioner", () => {
+  const made = convert(change(source, "asserter", { reference: "Practitioner/p9", display: "Dr. Ana Reyes" }), { facts });
+  const participant = made.node(made.version["cascade:asserter"]);
+  assert.deepEqual(participant["foaf:name"], ["Dr. Ana Reyes"]);
+  assert.equal(participant["cascade:participantPractitioner"]?.length, 1);
+});
+
+test("Procedure/location is locationName: the reference's display", () => {
+  const made = convert(change(source, "location", { display: "Larkspur Clinic, Room 3" }), { facts });
+  assert.deepEqual(made.version["cascade:locationName"], ["Larkspur Clinic, Room 3"]);
+});
+
+test("Procedure/encounter is cascade:encounter, whether or not the document holds the visit", () => {
+  const made = convert(change(source, "encounter", { reference: "Encounter/gone" }), { facts });
+  assert.equal(made.version["cascade:encounter"]?.length, 1);
+});
+
+test("Procedure/performer/actor many contained references are followed without walking everything contained for each", () => {
+  const count = 20000;
+  // What is contained beside the one target makes no record, so the graph stays small.
+  const others = Array.from({ length: count }, (_, n) => ({ resourceType: "Basic", id: `b${n}` }));
+  const target = { resourceType: "Practitioner", id: "p", name: [{ text: "Dr. Ana Reyes" }] };
+  const performer = others.map(() => ({ actor: { reference: "#p" } }));
+  const started = Date.now();
+  const made = convert({ ...source, contained: [...others, target], performer }, { facts });
+  const seconds = (Date.now() - started) / 1000;
+  assert.ok(made.version["cascade:performer"]);
+  assert.ok(seconds < 30, `${seconds} s`);
 });

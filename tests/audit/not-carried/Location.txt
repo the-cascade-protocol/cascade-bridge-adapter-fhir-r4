@@ -1,1 +1,3 @@
-Location	5
+Location/address	out: a Location is no record; the place that names it carries its name alone
+Location/managingOrganization	out: a Location is no record; the place that names it carries its name alone
+Location/status	out: a Location is no record; the place that names it carries its name alone

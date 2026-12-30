@@ -79,6 +79,16 @@ test("Medication/code/text is drugName, before any display", () => {
   assert.deepEqual(version["cascade:drugName"], ["Lipitor 10 mg tablet"]);
 });
 
+test("Medication/code/coding/display of a null flavor names no drug, under any of its URIs", () => {
+  const systems = ["http://terminology.hl7.org/CodeSystem/v3-NullFlavor", "http://hl7.org/fhir/v3/NullFlavor", "urn:oid:2.16.840.1.113883.5.1008", "http://terminology.hl7.org/CodeSystem/data-absent-reason"];
+  for (const system of systems) {
+    const code = { coding: [{ system, code: "UNK", display: "Unknown" }] };
+    assert.equal(requestOf(change(source, "entry[1].resource.code", code)).version["cascade:drugName"], undefined, system);
+    const own = change(source, "entry[0].resource.medicationCodeableConcept", code);
+    assert.deepEqual(requestOf(own).version["cascade:drugName"], ["Lipitor 10 mg tablet"], system);
+  }
+});
+
 // What the adapter chooses, and what it reports at the place that holds what it leaves out.
 
 test("A reference to the fullUrl of a Medication's entry names that Medication, whatever its id", () => {
@@ -198,4 +208,11 @@ test("Medication/amount is the package amount, a numerator and a denominator of 
 test("Medication/form that only says why it is unknown is a value absent for a reason", () => {
   const unknown = requestOf(producing({ form: { coding: [{ system: ABSENT, code: "unknown" }] } }));
   assert.deepEqual(unknown.absent["cascade:medicationFormCode"], `${CODES}/data-absent-reason/unknown`);
+});
+
+test("Medication/manufacturer is the manufacturer of the version that names the Medication", () => {
+  const made = requestOf(change(source, "entry[1].resource.manufacturer", { display: "Harrow Pharma" }));
+  const participant = made.node(made.version["cascade:manufacturer"]);
+  assert.deepEqual(participant["cascade:participantOrganizationName"], ["Harrow Pharma"]);
+  assert.equal(participant["foaf:name"], undefined);
 });

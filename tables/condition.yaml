@@ -60,3 +60,6 @@ rows:
   - { path: $.abatementPeriod, predicate: cascade:abatementPeriodStart, rule: stated-period,
       with: { end: cascade:abatementPeriodEnd } }
   - { path: $.abatementString, predicate: cascade:abatementText, rule: words }
+  - { path: $.encounter, predicate: cascade:encounter, rule: record-link, with: { types: Encounter } }
+  - { path: $.recorder, predicate: cascade:recorder, rule: participants }
+  - { path: $.asserter, predicate: cascade:asserter, rule: participants }

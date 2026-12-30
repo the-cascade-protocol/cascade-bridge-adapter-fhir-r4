@@ -18,7 +18,7 @@ rows:
       with: { beside: performedDateTime, beside-gap: fhirr4:performedPeriodStartBesideDate } }
   - { path: $.performedPeriod._end, predicate: cascade:procedureEndDate, rule: absent-reason,
       with: { beside: performedPeriod/end performedDateTime } }
-  - { path: $.status, predicate: cascade:workflowStatus, rule: text }
+  - { path: $.status, predicate: cascade:workflowStatus, rule: words }
   - { path: "$.reasonReference[*].reference", predicate: cascade:reasonCondition, rule: record-reference,
       with: { type: Condition }, gap: fhirr4:reasonConditionNotNamed }
   - { path: $.note, predicate: cascade:addedNoteText, rule: note }
@@ -47,3 +47,8 @@ rows:
   - { path: $.performedRange, predicate: cascade:ageAtProcedureRangeLow, rule: stated-range,
       with: { high: cascade:ageAtProcedureRangeHigh } }
   - { path: $.performedString, predicate: cascade:procedurePerformedText, rule: words }
+  - { path: $.encounter, predicate: cascade:encounter, rule: record-link, with: { types: Encounter } }
+  - { path: $.performer, predicate: cascade:performer, rule: participants, with: { actor: actor, many: yes } }
+  - { path: $.recorder, predicate: cascade:recorder, rule: participants }
+  - { path: $.asserter, predicate: cascade:asserter, rule: participants }
+  - { path: $.location, predicate: cascade:locationName, rule: places }

@@ -1,0 +1,6 @@
+# A PractitionerRole is no record: the participant that names it takes what it says.
+kind: PractitionerRole
+from: { type: PractitionerRole }
+
+rows:
+  - { rule: practitioner-role }

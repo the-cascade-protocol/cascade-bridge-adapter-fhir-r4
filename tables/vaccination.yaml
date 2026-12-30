@@ -12,7 +12,7 @@ rows:
       with: { beside: occurrenceDateTime } }
   - { path: $.recorded, predicate: cascade:recordedDate, rule: date }
   - { path: $._recorded, predicate: cascade:recordedDate, rule: absent-reason, with: { beside: recorded } }
-  - { path: $.status, predicate: cascade:workflowStatus, rule: text }
+  - { path: $.status, predicate: cascade:workflowStatus, rule: words }
   - { path: $.primarySource, predicate: cascade:primarySource, rule: boolean }
   - { path: $.lotNumber, predicate: cascade:vaccineLotNumber, rule: text }
   - { path: $.doseQuantity, predicate: cascade:vaccineDoseQuantity, rule: dispensed-quantity,
@@ -37,3 +37,7 @@ rows:
       with: { code: cascade:reportOriginCode, other: cascade:reportOriginCodeInOtherSystem } }
   - { path: $.protocolApplied, rule: vaccination-protocols }
   - { path: $.reaction, rule: vaccination-reactions }
+  - { path: $.encounter, predicate: cascade:encounter, rule: record-link, with: { types: Encounter } }
+  - { path: $.performer, predicate: cascade:performer, rule: participants, with: { actor: actor, many: yes } }
+  - { path: $.manufacturer, predicate: cascade:manufacturer, rule: participants, with: { organization: yes } }
+  - { path: $.location, predicate: cascade:locationName, rule: places }

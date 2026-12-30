@@ -277,3 +277,52 @@ test("Organization/contact and alias that only a duplicate holds are reported", 
     assert.deepEqual(reportedOf({ ...copy, [member]: held }), duplicate, member);
   }
 });
+
+// A Procedure at a RESTful URL, from no server, that names Organization/1, and the Organizations held.
+const OWN = "https://fhir.meridian.example/api/FHIR/R4";
+const OTHER = "https://o.example/fhir";
+const clinic = (base, name, npi) => ({
+  fullUrl: `${base}/Organization/1`,
+  resource: { resourceType: "Organization", id: "1", name, identifier: [{ system: NPI, value: npi }] },
+});
+const operation = (fullUrl, ...organizations) => ({
+  resourceType: "Bundle",
+  type: "collection",
+  entry: [
+    {
+      fullUrl,
+      resource: {
+        resourceType: "Procedure",
+        id: "p",
+        status: "completed",
+        code: { text: "c" },
+        performer: [{ actor: { reference: "Organization/1", display: "St Mary" } }],
+      },
+    },
+    ...organizations,
+  ],
+});
+const performerOf = (document) => {
+  const made = convert(document, { at: "/entry/0" });
+  return { ...made, participant: made.node(made.version["cascade:performer"]) };
+};
+const recordOf = (document, at) => convert(document, { at }).version["prov:specializationOf"][0];
+
+test("Organization of another base is not the one a relative reference names, with no server", () => {
+  const { participant, notes } = performerOf(operation(`${OWN}/Procedure/p`, clinic(OTHER, "Other Clinic", "1234567893")));
+  assert.equal(participant["cascade:participantOrganization"], undefined);
+  assert.deepEqual(participant["cascade:participantOrganizationName"], ["St Mary"]);
+  assert.deepEqual(notes["/resource/performer/0/actor/reference"], { "fhirr4:linkedRecordNotNamed": "Organization/1" });
+});
+
+test("Organization of the referring entry's base is linked, beside one of another base with its id", () => {
+  const document = operation(`${OWN}/Procedure/p`, clinic(OWN, "St Mary", "1111111112"), clinic(OTHER, "Other Clinic", "1234567893"));
+  assert.deepEqual(performerOf(document).participant["cascade:participantOrganization"], [recordOf(document, "/entry/1")]);
+});
+
+test("Organization is not named by a relative reference from a urn entry, with no server", () => {
+  const urn = "urn:uuid:aaaaaaaa-1111-4111-8111-111111111111";
+  const { participant } = performerOf(operation(urn, clinic(OTHER, "Other Clinic", "1234567893")));
+  assert.equal(participant["cascade:participantOrganization"], undefined);
+  assert.deepEqual(participant["cascade:participantOrganizationName"], ["St Mary"]);
+});

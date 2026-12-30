@@ -25,7 +25,7 @@ const REASON = "https://ns.cascadeprotocol.org/codes/";
 const TIME = "cascade:resultClinicallyRelevantTime";
 const END = "cascade:resultClinicallyRelevantEndTime";
 const TEST_CODE = "cascade:testCode";
-const ONLY_ONE_ORGANIZATION = "fhirr4:performerCarriedOnlyAsOneOrganizationRecord";
+const NOT_NAMED = "fhirr4:linkedRecordNotNamed";
 const OUTSIDE_UCUM = "fhirr4:labResultUnitCodeOutsideUcum";
 const NUMBER_REFUSED = "fhirr4:labResultNumberRefused";
 const BOUND_COMPARATOR = "fhirr4:labResultBoundWithComparator";
@@ -866,29 +866,31 @@ test("Observation/_issued/extension: a data-absent-reason says why there is no d
   assert.deepEqual(convert(change(source, "_issued", { extension: [reason] })).absent, {});
 });
 
-test("An Observation's performer that is no Organization is reported", () => {
+test("An Observation's performer that is no Organization is a resultPerformer too", () => {
   assert.equal(source.performer.length, 1);
-  assert.deepEqual(beside.notes["/performer/1/reference"], { [ONLY_ONE_ORGANIZATION]: "Practitioner/p1" });
+  assert.equal(beside.version["cascade:resultPerformer"]?.length, 2);
+  assert.equal(beside.notes["/performer/1/reference"], undefined);
 });
 
 test("An Observation's performer that is no Organization leaves the Organization beside it attributing", () => {
   assert.deepEqual(beside.version["prov:wasAttributedTo"], version["prov:wasAttributedTo"]);
 });
 
-test("An Observation's performers that name two Organizations attribute it to none, and are each reported", () => {
-  assert.equal(two.version["prov:wasAttributedTo"], undefined);
-  assert.deepEqual(two.notes["/performer/0/reference"], { [ONLY_ONE_ORGANIZATION]: "Organization/org-lab-1" });
-  assert.deepEqual(two.notes["/performer/1/reference"], { [ONLY_ONE_ORGANIZATION]: "Organization/org-lab-2" });
+test("An Observation's performers that name two Organizations attribute it to none: each is a resultPerformer", () => {
+  const performer = [...source.performer, { reference: "Organization/org-lab-2" }];
+  const both = convert(change(source, "performer", performer), { facts });
+  assert.equal(both.version["prov:wasAttributedTo"], undefined);
+  assert.equal(both.version["cascade:resultPerformer"]?.length, 2);
 });
 
 test("An Observation's performer on a server of its own names no Organization, and is reported", () => {
   const named = performedBy(ELSEWHERE, { facts });
   assert.equal(named.version["prov:wasAttributedTo"], undefined);
-  assert.deepEqual(named.notes["/performer/0/reference"], { [ONLY_ONE_ORGANIZATION]: ELSEWHERE });
+  assert.deepEqual(named.notes["/performer/0/reference"], { [NOT_NAMED]: ELSEWHERE });
 });
 
 test("An Observation's performer with no server known names no Organization, and is reported", () => {
-  const reported = { [ONLY_ONE_ORGANIZATION]: "Organization/org-lab-1" };
+  const reported = { [NOT_NAMED]: "Organization/org-lab-1" };
   assert.equal(convert(source).version["prov:wasAttributedTo"], undefined);
   assert.deepEqual(convert(source).notes["/performer/0/reference"], reported);
 });
@@ -905,7 +907,7 @@ const LAB_URL = `${SERVER}/Organization/org-lab-1`;
 const labsTwice = [labNamed(LAB_URL, "A"), labNamed(LAB_URL, "B")];
 
 test("An Observation's performer that names an Organization held under a urn:uuid names none, and is reported", () => {
-  const reported = { [ONLY_ONE_ORGANIZATION]: "Organization/org-lab-1" };
+  const reported = { [NOT_NAMED]: "Organization/org-lab-1" };
   assert.equal(performedIn(labNamed(URN, "Lab")).version["prov:wasAttributedTo"], undefined);
   assert.deepEqual(performedIn(labNamed(URN, "Lab")).notes["/resource/performer/0/reference"], reported);
 });
@@ -918,10 +920,10 @@ test("An Organization held under a urn:uuid that nothing names by it is no recor
   });
 });
 
-test("An Observation's performer that names an id two Organizations of its Bundle hold names none, and is reported", () => {
-  const reported = { [ONLY_ONE_ORGANIZATION]: "Organization/org-lab-1" };
-  assert.equal(performedIn(...labsTwice).version["prov:wasAttributedTo"], undefined);
-  assert.deepEqual(performedIn(...labsTwice).notes["/resource/performer/0/reference"], reported);
+test("An Observation's performer that names an id two Organizations of its Bundle hold attributes nothing: it still names that id's organization", () => {
+  const twice = performedIn(...labsTwice);
+  assert.equal(twice.version["prov:wasAttributedTo"], undefined);
+  assert.equal(twice.node(twice.version["cascade:resultPerformer"])["cascade:participantOrganization"]?.length, 1);
 });
 
 test("Two Organizations of one Bundle with one id are no record, and each reports the id", () => {
@@ -932,9 +934,11 @@ test("Two Organizations of one Bundle with one id are no record, and each report
 const containedLab = { resourceType: "Organization", id: "lab", name: "Contained Lab" };
 const performedByContained = convert(change(change(source, "contained", [containedLab]), "performer[0].reference", "#lab"), { facts });
 
-test("An Observation's performer that is a contained Organization names no Organization, and is reported", () => {
+test("An Observation's performer that is a contained Organization attributes nothing: its name is the performer's", () => {
   assert.equal(performedByContained.version["prov:wasAttributedTo"], undefined);
-  assert.deepEqual(performedByContained.notes["/performer/0/reference"], { [ONLY_ONE_ORGANIZATION]: "#lab" });
+  const participant = performedByContained.node(performedByContained.version["cascade:resultPerformer"]);
+  assert.deepEqual(participant["cascade:participantOrganizationName"], ["Contained Lab"]);
+  assert.equal(participant["foaf:name"], undefined);
 });
 
 test("An Observation's contained Organization is no record, and is reported at its place", () => {
@@ -1408,3 +1412,21 @@ for (const [place, made] of ABSENT_PLACES) {
     }
   });
 }
+
+test("Observation/performer is a participant by resultPerformer: its name and its practitioner", () => {
+  const made = convert(change(source, "performer", [{ reference: "Practitioner/p9", display: "Dr. Ana Reyes" }]), { facts });
+  const participant = made.node(made.version["cascade:resultPerformer"]);
+  assert.deepEqual(participant["foaf:name"], ["Dr. Ana Reyes"]);
+  assert.equal(participant["cascade:participantPractitioner"]?.length, 1);
+});
+
+test("Observation/encounter is cascade:encounter, whether or not the document holds the visit", () => {
+  const made = convert(change(source, "encounter", { reference: "Encounter/gone" }), { facts });
+  assert.equal(made.version["cascade:encounter"]?.length, 1);
+});
+
+test("a blank status writes no workflowStatus, and is reported", () => {
+  const made = convert({ resourceType: "Observation", status: " ", code: { text: "Glucose" }, valueString: "a" });
+  assert.equal(made.version["cascade:workflowStatus"], undefined);
+  assert.ok("fhirr4:elementNotRead" in (made.notes["/status"] ?? {}));
+});

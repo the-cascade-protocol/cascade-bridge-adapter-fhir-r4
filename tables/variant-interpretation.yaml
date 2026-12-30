@@ -5,7 +5,7 @@ becomes: cascade:VariantInterpretation
 told_by: [code/coding/system, code/coding/code]
 
 rows:
-  - { path: $.status, predicate: cascade:workflowStatus, rule: text }
+  - { path: $.status, predicate: cascade:workflowStatus, rule: words }
   - { path: $.component, rule: acmg-classification }
   - { path: $.component, rule: components-not-read, with: { of: interpretation } }
   - { path: $.issued, predicate: dct:issued, rule: instant, with: { form: canonical, zone: required } }
@@ -19,3 +19,5 @@ rows:
   - { rule: subject-variant }
   - { path: $.performer, rule: interpreting-lab }
   - { path: $.identifier, predicate: dct:identifier, rule: business-identifier, with: { many: yes, system: required } }
+  - { path: $.encounter, predicate: cascade:encounter, rule: record-link, with: { types: Encounter } }
+  - { path: $.performer, predicate: cascade:resultPerformer, rule: participants, with: { many: yes } }

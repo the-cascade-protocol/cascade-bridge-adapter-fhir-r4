@@ -1,3 +1,1 @@
-MedicationStatement/context	5
 MedicationStatement/derivedFrom	out: left out of epic 820 (#820 comment 8172404436)
-MedicationStatement/informationSource	6

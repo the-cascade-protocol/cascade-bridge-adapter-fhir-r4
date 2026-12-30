@@ -4,7 +4,7 @@ becomes: cascade:MedicationDispense
 
 rows:
   - { rule: medication, with: { kind: dispense } }
-  - { path: $.status, predicate: cascade:workflowStatus, rule: text }
+  - { path: $.status, predicate: cascade:workflowStatus, rule: words }
   - { path: $.category, predicate: cascade:medicationCategory, rule: stated-concept, with: { typed: yes },
       gap: fhirr4:elementNotRead }
   - { path: $.substitution, rule: dispensed-substitution, gap: fhirr4:substitutionNotCarried }
@@ -17,8 +17,7 @@ rows:
   - { path: "$.type.coding[*]", predicate: cascade:dispenseTypeCode, rule: coding,
       with: { other: cascade:dispenseTypeCodeInOtherSystem, reasons: fhirr4:absentReasonNotCarried } }
   - { path: $.performer, rule: dispense-performer }
-  - { path: "$.performer[*].function", rule: not-carried, with: { holding: text coding/0/code },
-      gap: fhirr4:dispensePerformerFunctionNotCarried }
+  - { path: $.performer, predicate: cascade:performer, rule: participants, with: { actor: actor, many: yes } }
   - { path: $.whenPrepared, predicate: cascade:dispensePreparedTime, rule: date }
   - { path: $._whenPrepared, predicate: cascade:dispensePreparedTime, rule: absent-reason, with: { beside: whenPrepared } }
   - { path: $.whenHandedOver, predicate: cascade:dispenseHandedOverTime, rule: date }
@@ -32,3 +31,6 @@ rows:
   - { path: $.dosageInstruction, rule: dosages }
   - { path: $.note, predicate: cascade:addedNoteText, rule: note }
   - { path: $.identifier, predicate: dct:identifier, rule: business-identifier, with: { many: yes, system: required } }
+  - { path: $.context, predicate: cascade:encounter, rule: record-link, with: { types: Encounter } }
+  - { path: $.receiver, predicate: cascade:medicationReceiver, rule: participants, with: { many: yes } }
+  - { path: $.location, predicate: cascade:locationName, rule: places }

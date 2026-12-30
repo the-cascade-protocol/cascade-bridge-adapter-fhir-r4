@@ -1,0 +1,29 @@
+kind: Encounter
+from: { type: Encounter }
+becomes: cascade:HealthcareEncounter
+
+rows:
+  - { rule: visit-times }
+  - { path: $.class, predicate: cascade:encounterClassCode, rule: visit-class }
+  - { path: $.type, predicate: cascade:encounterTypeName, rule: stated-concept, gap: fhirr4:elementNotRead,
+      with: { many: yes, code: cascade:encounterTypeCode, other: cascade:encounterTypeCodeInOtherSystem,
+              absent: cascade:encounterTypeCode } }
+  - { path: $.hospitalization, rule: element, gap: fhirr4:elementNotRead }
+  - { path: $.hospitalization.dischargeDisposition, predicate: cascade:encounterDischargeDispositionText,
+      rule: stated-concept, gap: fhirr4:elementNotRead,
+      with: { code: cascade:encounterDischargeDispositionCode, other: cascade:encounterDischargeDispositionCodeInOtherSystem,
+              absent: cascade:encounterDischargeDispositionCode } }
+  - { path: $.reasonCode, predicate: cascade:reasonText, rule: concept, with: { many: yes, words: text } }
+  - { path: "$.reasonCode[*].coding[*]", predicate: cascade:reasonCode, rule: coding,
+      with: { other: cascade:reasonCodeInOtherSystem, reasons: fhirr4:absentReasonNotCarried } }
+  - { path: "$.reasonReference[*].reference", predicate: cascade:reasonCondition, rule: record-reference,
+      with: { type: Condition }, gap: fhirr4:reasonConditionNotNamed }
+  - { path: "$.diagnosis[*].condition", predicate: cascade:encounterDiagnosis, rule: record-link,
+      with: { types: Condition } }
+  - { path: $.serviceProvider, predicate: prov:wasAttributedTo, rule: organization-link,
+      gap: fhirr4:linkedRecordNotNamed }
+  - { path: $.partOf, predicate: dct:isPartOf, rule: record-link, with: { types: Encounter } }
+  - { path: $.participant, predicate: cascade:encounterParticipant, rule: participants,
+      with: { actor: individual, many: yes } }
+  - { path: $.location, predicate: cascade:locationName, rule: places, with: { each: location } }
+  - { path: $.identifier, predicate: dct:identifier, rule: business-identifier, with: { many: yes, system: required } }

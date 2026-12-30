@@ -662,6 +662,31 @@ test("Condition/code: a null flavor's display under another URI names no conditi
   }
 });
 
+test("Condition/recorder is a participant by recorder: its name and its practitioner", () => {
+  const made = convert(change(source, "recorder", { reference: "Practitioner/p9", display: "Dr. Ana Reyes" }), { facts });
+  const participant = made.node(made.version["cascade:recorder"]);
+  assert.deepEqual(participant["foaf:name"], ["Dr. Ana Reyes"]);
+  assert.equal(participant["cascade:participantPractitioner"]?.length, 1);
+});
+
+test("Condition/asserter is a participant by asserter: its name and its practitioner", () => {
+  const made = convert(change(source, "asserter", { reference: "Practitioner/p9", display: "Dr. Ana Reyes" }), { facts });
+  const participant = made.node(made.version["cascade:asserter"]);
+  assert.deepEqual(participant["foaf:name"], ["Dr. Ana Reyes"]);
+  assert.equal(participant["cascade:participantPractitioner"]?.length, 1);
+});
+
+test("Condition/encounter is cascade:encounter, whether or not the document holds the visit", () => {
+  const made = convert(change(source, "encounter", { reference: "Encounter/gone" }), { facts });
+  assert.equal(made.version["cascade:encounter"]?.length, 1);
+});
+
+test("Condition/encounter that names an EpisodeOfCare is no visit, and is reported", () => {
+  const made = convert(change(source, "encounter", { reference: "EpisodeOfCare/e1" }), { facts });
+  assert.equal(made.version["cascade:encounter"], undefined);
+  assert.deepEqual(made.notes["/encounter/reference"], { "fhirr4:linkedRecordNotNamed": "EpisodeOfCare/e1" });
+});
+
 test("Condition/onsetAge with a UCUM code that is no UCUM unit keeps the number and the unit's words, and reports the code", () => {
   for (const [code, unit, words] of [["yr", "years", "years"], ["years", "years", "years"], ["yr", undefined, "yr"]]) {
     const coded = { value: 45, unit, system: UCUM, code };

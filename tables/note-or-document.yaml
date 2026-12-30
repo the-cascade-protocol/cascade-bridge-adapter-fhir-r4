@@ -10,7 +10,7 @@ rows:
   - { path: $.description, predicate: cascade:noteOrDocumentDescription, rule: said }
   - { path: $.masterIdentifier, predicate: cascade:noteOrDocumentMasterIdentifier, rule: business-identifier }
   - { path: $.docStatus, predicate: cascade:noteOrDocumentContentStatus, rule: said }
-  - { path: $.status, predicate: cascade:workflowStatus, rule: text }
+  - { path: $.status, predicate: cascade:workflowStatus, rule: words }
   # R4 DocumentReference.date is "When the document reference was created"; Attachment.creation is
   # "The date that the attachment was first created", which is when the note was written.
   - { path: $.date, predicate: cascade:noteOrDocumentIndexedDate, rule: date }
@@ -20,8 +20,7 @@ rows:
   - { path: $.identifier, predicate: dct:identifier, rule: business-identifier, with: { many: yes, system: required } }
   - { path: $.category, predicate: cascade:noteOrDocumentCategory, rule: stated-concept, with: { typed: yes, many: yes },
       gap: fhirr4:elementNotRead }
-  - { path: $.custodian, rule: not-carried, with: { holding: reference display },
-      gap: fhirr4:noteCategoryContextAndCustodianNotCarried }
+  - { path: $.custodian, predicate: cascade:custodian, rule: participants, with: { organization: yes } }
   - { path: $.context, rule: element, gap: fhirr4:elementNotRead }
   - { path: $.context.event, predicate: cascade:documentedActText, rule: stated-concept, gap: fhirr4:elementNotRead,
       with: { many: yes, code: cascade:documentedActCode, other: cascade:documentedActCodeInOtherSystem,
@@ -32,12 +31,15 @@ rows:
   - { path: $.context.practiceSetting, predicate: cascade:practiceSettingText, rule: stated-concept, gap: fhirr4:elementNotRead,
       with: { code: cascade:practiceSettingCode, other: cascade:practiceSettingCodeInOtherSystem,
               absent: cascade:practiceSettingCode } }
-  - { path: "$.context['encounter','sourcePatientInfo','related']",
+  - { path: "$.context['sourcePatientInfo','related']",
       rule: not-carried, with: { holding: reference 0/reference },
       gap: fhirr4:noteCategoryContextAndCustodianNotCarried }
+  - { path: $.context.encounter, predicate: cascade:encounter, rule: record-links, with: { types: Encounter } }
   - { path: $.relatesTo, rule: document-relations, gap: fhirr4:documentRelationNotCarried }
   - { path: $.context.period.start, predicate: cascade:documentServicePeriodStart, rule: date }
   - { path: $.context.period.end, predicate: cascade:documentServicePeriodEnd, rule: date }
   - { path: $.author, rule: organization-reference }
+  - { path: $.author, predicate: cascade:author, rule: participants, with: { many: yes } }
+  - { path: $.authenticator, predicate: cascade:authenticator, rule: participants }
   - { rule: attachments, with: { list: content, within: attachment } }
   - { rule: narrative-text, with: { list: content, within: attachment } }

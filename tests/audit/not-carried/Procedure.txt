@@ -1,8 +1,4 @@
-Procedure/asserter	6
 Procedure/basedOn	out: left out of epic 820 (#820 comment 8172404436)
 Procedure/category/text	out: the vocabulary holds a procedure's category as codes alone (cascade-vocabulary#820)
-Procedure/encounter	5
-Procedure/location	5
 Procedure/partOf	out: left out of epic 820 (#820 comment 8172404436)
-Procedure/performer	6
-Procedure/recorder	6
+Procedure/performer/function/text	out: a participant states its type only as a code, so the words of a function are reported

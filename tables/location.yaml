@@ -1,0 +1,6 @@
+# A Location is no record: the place that names it takes its name.
+kind: Location
+from: { type: Location }
+
+rows:
+  - { rule: location-held }

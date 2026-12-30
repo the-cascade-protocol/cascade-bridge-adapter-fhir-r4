@@ -19,7 +19,7 @@ fhirr4:administrativeGenderNotMapped a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:resourceTypeNotMapped a skos:Concept ;
-  skos:prefLabel "A Medication that no reference resolves to, or an Organization this release of the adapter makes no record of, is not carried, and nothing in it is."@en ;
+  skos:prefLabel "A Medication that no reference resolves to, an Organization this release of the adapter makes no record of, or a PractitionerRole, a Location or a Practitioner with no record that nothing names, is not carried, and nothing in it is."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:elementNotCarried ;
   sh:resultSeverity sh:Warning .
@@ -298,12 +298,6 @@ fhirr4:interpretationVariantLink a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
-fhirr4:performerCarriedOnlyAsOneOrganizationRecord a skos:Concept ;
-  skos:prefLabel "A performer or an author is carried only as the one organization record it names: a diagnostic implication's, an Organization of its document, and a lab result's, an observation's or a report's performer, a dispense's performer actor and a note's author from a server, an Organization of that server by type and id; one whose performers or authors name no organization record, or more than one, is attributed to none, and any other (a dispense's Practitioner, PractitionerRole, Patient, Device or RelatedPerson actor, which wait for part 6, or an actor with no reference), a variant's among them, is not carried."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:carriedWithLoss ;
-  sh:resultSeverity sh:Warning .
-
 fhirr4:businessIdentifierNotCarried a skos:Concept ;
   skos:prefLabel "A business identifier with no value, or with no system on any record but a lab result or an observation, is not carried; nor is a specimen's accession identifier."@en ;
   skos:inScheme fhirr4:gaps ;
@@ -399,7 +393,7 @@ fhirr4:protocolAuthorityNotCarried a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:linkedRecordNotNamed a skos:Concept ;
-  skos:prefLabel "A reference of a condition's stage or evidence, a vaccination's reaction a procedure's complication or report, or what an organization is part of, names no record of a kind it may name."@en ;
+  skos:prefLabel "A reference names no record of a kind its place may name, or none the document or its server can tell apart: a participant keeps the name it was given, and nothing else is written of it."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
@@ -549,7 +543,7 @@ fhirr4:labResultEffectivePeriodStartBesideDateTime a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:noteCategoryContextAndCustodianNotCarried a skos:Concept ;
-  skos:prefLabel "A note's custodian, and of the context it was written in its encounter, source patient and related resources, are not carried: no Cascade predicate of a note carries them."@en ;
+  skos:prefLabel "Of the context a note was written in, its source patient and related resources are not carried: no Cascade predicate of a note carries them."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:noPredicate .
 
@@ -560,11 +554,6 @@ fhirr4:observationComponentDataNotCarried a skos:Concept ;
 
 fhirr4:statusReasonReferenceNotCarried a skos:Concept ;
   skos:prefLabel "A MedicationDispense's statusReasonReference, a DetectedIssue that says why the dispense was not performed, is not carried: it is no code and no text, and the vocabulary has no term for it."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:noPredicate .
-
-fhirr4:dispensePerformerFunctionNotCarried a skos:Concept ;
-  skos:prefLabel "A MedicationDispense performer's function, which distinguishes the type of performer in the dispense, is not carried: the vocabulary states no function of a dispense's performer."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:noPredicate .
 
@@ -734,4 +723,58 @@ fhirr4:familyHistoryReasonNotCarried a skos:Concept ;
   skos:prefLabel "Why a family history was taken is not carried: the reason terms are of the person's own records."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:noPredicate ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:participantNotCarried a skos:Concept ;
+  skos:prefLabel "An element that names who took part, or where, says no name, organization, practitioner, type or specialty, is not of the kind its place may name, or is no element, and is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:participantKindNotCarried a skos:Concept ;
+  skos:prefLabel "Who took part is a patient, a related person, a device or another resource that is no practitioner and no organization: the name the reference gives it is carried, and which resource it is is not."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:noPredicate ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:performerDidNotAct a skos:Concept ;
+  skos:prefLabel "A performer whose function says they ordered, entered, referred or transcribed did not do the act, and is not carried as its performer."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:noPredicate ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:participantFunctionNotCarried a skos:Concept ;
+  skos:prefLabel "A function or a participant type that is words alone, with no code of a system, is not carried: a participant states its type only as a code."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:noPredicate ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:participantOrganizationNotCarried a skos:Concept ;
+  skos:prefLabel "An organization a performer acted on behalf of is not carried where the performer is itself an organization or names none, and a role's organization is not carried where the performer acted on behalf of another."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:practitionerNameNotCarried a skos:Concept ;
+  skos:prefLabel "A practitioner's record states one name: every other, and the name of a practitioner with no record where no participant states it, is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:encounterStatusNotCarried a skos:Concept ;
+  skos:prefLabel "A visit's status that is none of FHIR's EncounterStatus codes is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:valueNotMapped ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:plannedVisitEndNotCarried a skos:Concept ;
+  skos:prefLabel "The end of a planned visit is not carried: a planned visit states only when it is planned to begin."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:noPredicate ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:encounterClassNotCarried a skos:Concept ;
+  skos:prefLabel "A visit's class that gives no code and no reason it is absent is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
