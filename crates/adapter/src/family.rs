@@ -341,7 +341,7 @@ fn write_condition<'t>(condition: &Value, at: &str, ctx: &Ctx, out: &mut Out<'_,
         write_terms(code, &format!("{at}/code"), to, &on, ctx, false, out)
     });
     if !named {
-        let code = member(condition, "code").and_then(label);
+        let code = member(condition, "code").and_then(|code| label(code, ctx));
         out.refuse(
             CONDITION_NOT_CARRIED,
             at,

@@ -322,13 +322,13 @@ fn absence<'t>(
 }
 
 /// The words of a reason, or of another concept, that its substitution is not carried with.
-fn first_words(concept: Option<&Value>) -> Option<Term> {
+fn first_words(concept: Option<&Value>, ctx: &Ctx) -> Option<Term> {
     let concept = concept?;
     let one = concept
         .as_array()
         .and_then(|list| list.first())
         .unwrap_or(concept);
-    label(one).or_else(|| literal(one))
+    label(one, ctx).or_else(|| literal(one))
 }
 
 /// **requested-substitution.** A request's `substitution`, one node of the version: whether it is
@@ -388,7 +388,7 @@ impl Rule for RequestedSubstitution {
         if let Some(concept) = member(value, "allowedCodeableConcept") {
             let at = format!("{pointer}/allowedCodeableConcept");
             if allowed {
-                out.refuse(ELEMENT_NOT_READ, &at, first_words(Some(concept)));
+                out.refuse(ELEMENT_NOT_READ, &at, first_words(Some(concept), ctx));
             } else {
                 let to = Terms::coded(
                     cascade!("substitutionAllowedText"),
@@ -400,7 +400,7 @@ impl Rule for RequestedSubstitution {
         }
         let reason = member(value, "reason");
         if !allowed {
-            out.refuse(&self.gap, pointer, first_words(reason));
+            out.refuse(&self.gap, pointer, first_words(reason, ctx));
             return;
         }
         if let Some(reason) = reason {
@@ -474,8 +474,8 @@ impl Rule for DispensedSubstitution {
             said |= write_absence(&node, property, element, made.is_some(), &at, ctx, out);
         }
         if !said {
-            let reason = first_words(member(value, "reason"));
-            let held = reason.or_else(|| first_words(member(value, "type")));
+            let reason = first_words(member(value, "reason"), ctx);
+            let held = reason.or_else(|| first_words(member(value, "type"), ctx));
             out.refuse(&self.gap, pointer, held);
             return;
         }

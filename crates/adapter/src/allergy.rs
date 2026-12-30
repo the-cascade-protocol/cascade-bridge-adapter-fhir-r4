@@ -345,7 +345,7 @@ impl Rule for AllergyCode {
                 named.insert("text".to_owned(), text.clone());
             }
             named.insert("coding".to_owned(), Value::Array(kept));
-            if let Some(name) = label(&Value::Object(named)) {
+            if let Some(name) = label(&Value::Object(named), ctx) {
                 out.write(&self.name, name);
             }
         }

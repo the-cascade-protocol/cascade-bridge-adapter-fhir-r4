@@ -644,3 +644,11 @@ test("Condition/severity/coding with only a display, beside other words, is repo
   assert.equal(second.notes["/severity/coding/0"], undefined);
   assert.deepEqual(second.notes["/severity/coding/1"], { "fhirr4:codingNotCarried": "E" });
 });
+
+test("Condition/code: a null flavor's display under another URI names no condition, as under its own", () => {
+  const named = (system) =>
+    convert(change(source, "code", { coding: [{ system, code: "UNK", display: "unknown" }] }), { facts }).version["cascade:conditionName"];
+  for (const system of ["http://terminology.hl7.org/CodeSystem/v3-NullFlavor", "http://hl7.org/fhir/v3/NullFlavor"]) {
+    assert.equal(named(system), undefined, system);
+  }
+});
