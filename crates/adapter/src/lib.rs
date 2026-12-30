@@ -32,7 +32,6 @@ mod reference;
 mod report;
 mod rules;
 mod schema;
-mod ucum;
 mod values;
 
 use cascade_convert::rules::{items, member};

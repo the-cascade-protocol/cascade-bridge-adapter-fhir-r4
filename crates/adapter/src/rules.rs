@@ -275,7 +275,7 @@ pub(crate) fn link<'t>(
         Written::Typed(typed) => Some(typed.kind.to_owned()),
         Written::Urn(urn) => reference::entry(ctx, urn).map(|held| held.kind.to_owned()),
         Written::Contained(id) => reference::contained_of(id, ctx)
-            .next()
+            .first()
             .and_then(|held| text(held, "resourceType").map(str::to_owned)),
         Written::Other => None,
     };
