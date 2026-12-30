@@ -653,3 +653,10 @@ test("MedicationDispense/substitution with no wasSubstituted is no node, and is 
   assert.equal(made.version["cascade:dispensedSubstitution"], undefined);
   assert.ok("/substitution" in made.notes);
 });
+
+test("MedicationDispense/substitution refused whole holds its type and every reason", () => {
+  const act = "http://terminology.hl7.org/CodeSystem/v3-ActCode";
+  const substitution = { type: { coding: [{ system: act, code: "G" }] }, reason: [{ text: "Patient declined" }, { text: "Out of stock" }] };
+  const made = convert({ ...source, substitution }, { facts });
+  assert.deepEqual(made.notes["/substitution"], { "fhirr4:substitutionNotCarried": "G; Patient declined; Out of stock" });
+});
