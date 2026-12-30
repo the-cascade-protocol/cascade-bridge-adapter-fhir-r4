@@ -539,10 +539,6 @@ test("MedicationRequest/intent outside the eight is not carried, and is reported
   assert.deepEqual(outside.notes["/intent"], { "fhirr4:medicationRequestIntentNotMapped": "refill" });
 });
 
-test("MedicationRequest/note/text is not carried", () => {
-  assert.deepEqual(convert(change(source, "note", undefined), { facts }).version, version);
-});
-
 test("MedicationRequest/medicationReference/reference that names no Medication of the document is reported", () => {
   const unresolved = convert(referringTo("Medication/m9"), { facts });
   const note = unresolved.notes["/medicationReference/reference"];
@@ -825,11 +821,6 @@ test("MedicationRequest/subject/reference to a Group names no patient, and is re
   const toGroup = convert(change(source, "subject.reference", "Group/g1"), { facts });
   assert.equal(toGroup.version["cascade:patient"], undefined);
   assert.deepEqual(toGroup.notes["/subject/reference"], { "fhirr4:referenceNotToAPatient": "Group/g1" });
-});
-
-test("MedicationRequest/identifier is not carried", () => {
-  const identified = convert(change(source, "identifier", [{ system: "urn:x", value: "rx-77" }]), { facts });
-  assert.deepEqual(identified.version, convert(change(source, "identifier", undefined), { facts }).version);
 });
 
 test("MedicationRequest contained in another resource is read at its place in it, as a request on its own is", () => {
@@ -1560,4 +1551,36 @@ test("MedicationRequest/dispenseRequest/validityPeriod/_start and _end: a data-a
   const unknown = convert(change(source, "dispenseRequest", { validityPeriod: { _end: reason("because") } }), { facts });
   assert.equal(unknown.version["cascade:dispenseRequest"], undefined);
   assert.deepEqual(unknown.notes["/dispenseRequest/validityPeriod/_end/extension/0/valueCode"], { [ABSENT_REASON_NOT_CARRIED]: "because" });
+});
+
+test("MedicationRequest/note/text is addedNoteText, for every note", () => {
+  const noted = convert(change(source, "note", [{ text: "Take with food." }, { text: "Ask again." }]), { facts });
+  assert.deepEqual(noted.version["cascade:addedNoteText"], ["Ask again.", "Take with food."]);
+});
+
+test("MedicationRequest/note/text of a wrong JSON type, or empty, is reported and writes no addedNoteText", () => {
+  for (const value of ["x", [{ text: 7 }], [{ text: "" }]]) {
+    const conversion = convert(change(source, "note", value), { facts });
+    assert.equal(conversion.version["cascade:addedNoteText"], undefined, JSON.stringify(value));
+    assert.ok(Object.keys(conversion.notes).some((place) => place.startsWith("/note")), JSON.stringify(value));
+  }
+});
+
+test("MedicationRequest/identifier is a dcterms:identifier typed by its system; with none it is reported", () => {
+  const identified = convert(change(source, "identifier", [{ system: "urn:example", value: "RX-1" }, { value: "RX-2" }]), { facts });
+  assert.deepEqual(identified.version["dcterms:identifier"], ["RX-1^^urn:example"]);
+  assert.deepEqual(identified.notes["/identifier/1"], { "fhirr4:businessIdentifierNotCarried": "RX-2" });
+});
+
+test("MedicationRequest/reasonCode/text is reasonText, one per reason", () => {
+  const reasons = convert(change(source, "reasonCode", [{ text: "Pain" }, { text: "Fever" }]), { facts });
+  assert.deepEqual(reasons.version["cascade:reasonText"], ["Fever", "Pain"]);
+});
+
+test("MedicationRequest/reasonCode of a wrong JSON type, or with an empty text, is reported and writes no reasonText", () => {
+  for (const value of ["pain", {}, [{}], [{ text: " " }]]) {
+    const conversion = convert(change(source, "reasonCode", value), { facts });
+    assert.equal(conversion.version["cascade:reasonText"], undefined, JSON.stringify(value));
+    assert.ok(Object.keys(conversion.notes).some((place) => place.startsWith("/reasonCode")), JSON.stringify(value));
+  }
 });

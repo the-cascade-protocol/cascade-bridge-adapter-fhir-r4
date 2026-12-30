@@ -1,0 +1,44 @@
+# categories: Each coding, in a list of CodeableConcepts, that the row's `among` lists as
+# `system|code` is written as its code. A category with none is refused, holding the code of its
+# first coding, else its text; every other coding of a category that has one is refused at itself.
+
+- name: every listed code of every category is carried
+  row: &row { path: $.category, predicate: ex:category, rule: categories, gap: ex:outside,
+              with: { among: "http://example.org/c|problem http://example.org/c|encounter" } }
+  given:
+    category:
+      - { coding: [{ system: http://example.org/c, code: problem }] }
+      - { coding: [{ system: http://example.org/c, code: encounter }] }
+  writes:
+    - version ex:category "problem"
+    - version ex:category "encounter"
+
+- name: a category with no listed coding is refused, holding its first code, else its text
+  row: *row
+  given:
+    category:
+      - { coding: [{ system: http://example.org/other, code: local }] }
+      - { coding: [{ system: http://example.org/c, code: unlisted }] }
+      - { text: Something else }
+  findings:
+    - { at: /category/0, gap: ex:outside, holding: '"local"' }
+    - { at: /category/1, gap: ex:outside, holding: '"unlisted"' }
+    - { at: /category/2, gap: ex:outside, holding: '"Something else"' }
+
+- name: another coding of a carried category is refused at itself
+  row: *row
+  given:
+    category:
+      - coding:
+          - { system: http://example.org/other, code: local }
+          - { system: http://example.org/c, code: problem }
+  writes:
+    - version ex:category "problem"
+  findings:
+    - { at: /category/0/coding/0, gap: ex:outside, holding: '"local"' }
+
+- name: a value that is no list is refused
+  row: *row
+  given: { category: problem }
+  findings:
+    - { at: /category, gap: ex:outside, holding: '"problem"' }

@@ -1,7 +1,4 @@
-AllergyIntolerance/category/1 fhirr4:conditionOrAllergyCategoryRepeated	9
-Condition/category/1 fhirr4:conditionOrAllergyCategoryRepeated	9
-Condition/identifier/0 fhirr4:businessIdentifierNotCarried	9
-DiagnosticReport/identifier/0 fhirr4:businessIdentifierNotCarried	9
+AllergyIntolerance/reaction/1/_onset/extension/0/valueCode fhirr4:absentReasonNotCarried	out: the fixture states an onset beside the reason it is absent, and the onset is carried
 DocumentReference/author/0/reference fhirr4:performerCarriedOnlyAsOneOrganizationRecord	6
 DocumentReference/category/0 fhirr4:noteCategoryContextAndCustodianNotCarried	9
 DocumentReference/context/encounter fhirr4:noteCategoryContextAndCustodianNotCarried	5
@@ -9,9 +6,6 @@ DocumentReference/context/event fhirr4:noteCategoryContextAndCustodianNotCarried
 DocumentReference/context/facilityType fhirr4:noteCategoryContextAndCustodianNotCarried	9
 DocumentReference/context/practiceSetting fhirr4:noteCategoryContextAndCustodianNotCarried	9
 DocumentReference/custodian fhirr4:noteCategoryContextAndCustodianNotCarried	6
-DocumentReference/identifier/0 fhirr4:businessIdentifierNotCarried	9
-Immunization/route/coding/0/code fhirr4:vaccinationRouteCodingNotCarried	9
-Immunization/site/coding/0/code fhirr4:vaccinationSiteCodingNotCarried	9
 MedicationDispense/performer/0/actor/reference fhirr4:performerCarriedOnlyAsOneOrganizationRecord	6
 MedicationDispense/performer/0/function fhirr4:dispensePerformerFunctionNotCarried	out: the vocabulary states no function of a dispense's performer (cascade-vocabulary#848)
 MedicationDispense/performer/1/function fhirr4:dispensePerformerFunctionNotCarried	out: the vocabulary states no function of a dispense's performer (cascade-vocabulary#848)
@@ -28,3 +22,4 @@ Observation/referenceRange/2 fhirr4:referenceRangeNotCarried	out: its only type 
 Organization fhirr4:resourceTypeNotMapped	9
 Patient/name/0/given/1 fhirr4:patientNameRepeated	9
 Patient/name/1 fhirr4:patientNameRepeated	9
+Procedure/category fhirr4:procedureCategoryWithoutCoding	out: the vocabulary holds a procedure's category as codes alone (cascade-vocabulary#820)

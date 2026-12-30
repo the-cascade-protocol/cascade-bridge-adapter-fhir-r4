@@ -1,21 +1,7 @@
 Immunization/education	out: left out of epic 820 (#820 comment 8172404436)
 Immunization/encounter	5
-Immunization/expirationDate	9
 Immunization/fundingSource	out: left out of epic 820 (#820 comment 8172404436)
-Immunization/identifier	9
-Immunization/isSubpotent	9
 Immunization/location	5
 Immunization/manufacturer	9
-Immunization/occurrenceString	4
 Immunization/performer	6
 Immunization/programEligibility	out: left out of epic 820 (#820 comment 8172404436)
-Immunization/protocolApplied	9
-Immunization/reaction	9
-Immunization/reasonCode	9
-Immunization/reportOrigin	9
-Immunization/route/coding/code	9
-Immunization/route/coding/system	9
-Immunization/site/coding/code	9
-Immunization/site/coding/system	9
-Immunization/statusReason	9
-Immunization/subpotentReason	9

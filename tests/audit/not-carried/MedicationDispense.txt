@@ -1,8 +1,6 @@
 MedicationDispense/category	9
 MedicationDispense/context	5
-MedicationDispense/identifier	9
 MedicationDispense/location	5
-MedicationDispense/note	9
 MedicationDispense/performer/function	out: the vocabulary states no function of a dispense's performer (cascade-vocabulary#848)
 MedicationDispense/receiver	6
 MedicationDispense/statusReasonReference	out: a DetectedIssue is neither a code nor a text of a status reason (cascade-vocabulary#848)

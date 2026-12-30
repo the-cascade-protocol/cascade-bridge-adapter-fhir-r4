@@ -430,14 +430,14 @@ test("A variant's effective time that is absent for a reason is reported at the 
   assert.deepEqual(unknown.notes["/_effectiveDateTime"], { "fhirr4:variantTimeNotCarried": "unknown" });
 });
 
-test("A variant's identifier is not carried, and is reported at the identifier", () => {
-  const identifier = [{ system: "urn:oid:1.2.3.4", value: "ID-77" }];
+test("A variant's identifier with a system no IRI may be is reported at the identifier", () => {
+  const identifier = [{ system: "local", value: "ID-77" }];
   const identified = variantWith("identifier", identifier);
   assert.deepEqual(identified.notes["/identifier/0"], { [IDENTIFIER_NOT_CARRIED]: "ID-77" });
 });
 
-test("A diagnostic implication's identifier is not carried, and is reported at the identifier", () => {
-  const identifier = [{ system: "urn:oid:1.2.3.4", value: "ID-77" }];
+test("A diagnostic implication's identifier with a system no IRI may be is reported at the identifier", () => {
+  const identifier = [{ system: "local", value: "ID-77" }];
   const identified = implicationWith("identifier", identifier);
   assert.deepEqual(identified.notes["/identifier/0"], { [IDENTIFIER_NOT_CARRIED]: "ID-77" });
 });

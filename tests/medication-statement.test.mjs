@@ -289,10 +289,6 @@ test("MedicationStatement/subject/reference to a Group names no patient, and is 
   assert.deepEqual(toGroup.notes["/subject/reference"], { "fhirr4:referenceNotToAPatient": "Group/g1" });
 });
 
-test("MedicationStatement/note/text is not carried", () => {
-  assert.deepEqual(convert(change(source, "note", undefined), { facts }).version, version);
-});
-
 test("MedicationStatement/dosage/text of every dosage is its dosageText, and none is reported", () => {
   const texts = version["cascade:structuredDosage"].map((name) => convert(source, { facts }).node(name)["cascade:dosageText"][0]);
   assert.deepEqual(texts.sort(), source.dosage.map((dosage) => dosage.text).sort());
@@ -369,4 +365,36 @@ test("MedicationStatement/statusReason of only a data-absent-reason extension is
   const reason = { url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: "unknown" };
   const left = notCarried(change(change(source, "status", "stopped"), "statusReason", [{ extension: [reason] }]), { facts });
   assert.deepEqual(left["MedicationStatement/statusReason"], { count: 1, first: "/statusReason/0" });
+});
+
+test("MedicationStatement/note/text is addedNoteText, for every note", () => {
+  const noted = convert(change(source, "note", [{ text: "Take with food." }, { text: "Ask again." }]), { facts });
+  assert.deepEqual(noted.version["cascade:addedNoteText"], ["Ask again.", "Take with food."]);
+});
+
+test("MedicationStatement/note/text of a wrong JSON type, or empty, is reported and writes no addedNoteText", () => {
+  for (const value of ["x", [{ text: 7 }], [{ text: "" }]]) {
+    const conversion = convert(change(source, "note", value), { facts });
+    assert.equal(conversion.version["cascade:addedNoteText"], undefined, JSON.stringify(value));
+    assert.ok(Object.keys(conversion.notes).some((place) => place.startsWith("/note")), JSON.stringify(value));
+  }
+});
+
+test("MedicationStatement/identifier is a dcterms:identifier typed by its system; with none it is reported", () => {
+  const identified = convert(change(source, "identifier", [{ system: "urn:example", value: "RX-1" }, { value: "RX-2" }]), { facts });
+  assert.deepEqual(identified.version["dcterms:identifier"], ["RX-1^^urn:example"]);
+  assert.deepEqual(identified.notes["/identifier/1"], { "fhirr4:businessIdentifierNotCarried": "RX-2" });
+});
+
+test("MedicationStatement/reasonCode/text is reasonText, one per reason", () => {
+  const reasons = convert(change(source, "reasonCode", [{ text: "Pain" }, { text: "Fever" }]), { facts });
+  assert.deepEqual(reasons.version["cascade:reasonText"], ["Fever", "Pain"]);
+});
+
+test("MedicationStatement/reasonCode of a wrong JSON type, or with an empty text, is reported and writes no reasonText", () => {
+  for (const value of ["pain", {}, [{}], [{ text: " " }]]) {
+    const conversion = convert(change(source, "reasonCode", value), { facts });
+    assert.equal(conversion.version["cascade:reasonText"], undefined, JSON.stringify(value));
+    assert.ok(Object.keys(conversion.notes).some((place) => place.startsWith("/reasonCode")), JSON.stringify(value));
+  }
 });

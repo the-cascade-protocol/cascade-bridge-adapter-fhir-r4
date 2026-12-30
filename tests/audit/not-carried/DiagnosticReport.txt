@@ -1,5 +1,4 @@
 DiagnosticReport/conclusionCode/coding/display	out: a coding's display repeats what its code names
 DiagnosticReport/encounter	5
-DiagnosticReport/identifier	9
 DiagnosticReport/imagingStudy	out: left out of epic 820 (#820 comment 8172404436)
 DiagnosticReport/resultsInterpreter	6

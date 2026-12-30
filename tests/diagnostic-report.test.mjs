@@ -226,10 +226,10 @@ test("DiagnosticReport/effectivePeriod/end beside an effectiveDateTime is not ca
   assert.deepEqual(both.notes["/effectivePeriod/end"], { "fhirr4:reportEffectivePeriodStartBesideDateTime": "2026-08-16" });
 });
 
-test("DiagnosticReport/identifier is not carried, and is reported holding its value", () => {
+test("DiagnosticReport/identifier is a dcterms:identifier typed by its system", () => {
   const identified = convert(change(source, "identifier", [{ system: "urn:example", value: "r-1" }]), { facts });
-  assert.deepEqual(identified.version, version);
-  assert.deepEqual(identified.notes["/identifier/0"], { "fhirr4:businessIdentifierNotCarried": "r-1" });
+  assert.deepEqual(identified.version["dcterms:identifier"], ["r-1^^urn:example"]);
+  assert.equal(identified.notes["/identifier/0"], undefined);
 });
 
 test("DiagnosticReport/issued is dct:issued, an instant, and no longer reportIssuedTime", () => {
@@ -475,11 +475,6 @@ test("Attachment/data of a second text attachment is not carried, and is reporte
 });
 
 // What the adapter chooses, and what it reports.
-
-test("DiagnosticReport/identifier is not carried", () => {
-  const identified = convert(change(source, "identifier", [{ system: "urn:example", value: "r-1" }]));
-  assert.equal(JSON.stringify(identified.version).includes('"r-1"'), false);
-});
 
 test("DiagnosticReport/conclusion that is empty is not carried", () => {
   assert.equal(convert(change(source, "conclusion", "")).version["cascade:reportConclusion"], undefined);

@@ -367,10 +367,10 @@ test("DocumentReference/category is not carried, and is reported holding its fir
   assert.deepEqual(sorted.notes["/category/0"], { [NOTE_PART_NOT_CARRIED]: "47039-3" });
 });
 
-test("DocumentReference/identifier is not carried, and is reported holding its value", () => {
+test("DocumentReference/identifier is a dcterms:identifier typed by its system", () => {
   const identified = convert(change(source, "identifier", [{ system: "urn:example", value: "d-1" }]), { facts });
-  assert.deepEqual(identified.version, convert(change(source, "identifier", undefined), { facts }).version);
-  assert.deepEqual(identified.notes["/identifier/0"], { "fhirr4:businessIdentifierNotCarried": "d-1" });
+  assert.deepEqual(identified.version["dcterms:identifier"], ["d-1^^urn:example"]);
+  assert.equal(identified.notes["/identifier/0"], undefined);
 });
 
 // This test holds a suspected defect: an empty type/text should not hide a coding's display.

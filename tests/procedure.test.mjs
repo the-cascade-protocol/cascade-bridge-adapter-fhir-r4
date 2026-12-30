@@ -282,3 +282,133 @@ test("A Procedure's meta is not the arrival of its contained Condition, a blank 
   const blank = change(change(reasoned, "meta.versionId", ""), "meta.lastUpdated", "2025-06-11T10:00:00Z");
   assert.deepEqual(convert(blank, { at: "/contained/0", facts }).arrival["pav:version"], undefined);
 });
+
+const UNREAD = "fhirr4:elementNotRead";
+const made = (name, value) => convert(change(source, name, value), { facts });
+const nodesOf = (conversion, term) => (conversion.version[term] ?? []).map((name) => conversion.node(name));
+const said = (text, code) => ({ text, coding: [{ system: SNOMED, code }] });
+const UCUM = "http://unitsofmeasure.org";
+const years = (value) => ({ value, unit: "a", system: UCUM, code: "a" });
+const undated = change(source, "performedDateTime", undefined);
+
+test("Procedure/identifier is a dcterms:identifier typed by its system; with none it is reported", () => {
+  const identified = made("identifier", [{ system: "urn:example", value: "P-1" }, { value: "P-2" }]);
+  assert.deepEqual(identified.version["dcterms:identifier"], ["P-1^^urn:example"]);
+  assert.deepEqual(identified.notes["/identifier/1"], { "fhirr4:businessIdentifierNotCarried": "P-2" });
+});
+
+test("Procedure/note/text is addedNoteText, for every note", () => {
+  const noted = made("note", [{ text: "Uneventful." }, { text: "Repeat in ten years." }]);
+  assert.deepEqual(noted.version["cascade:addedNoteText"], ["Repeat in ten years.", "Uneventful."]);
+});
+
+test("Procedure/reasonCode/text is reasonText, one per reason", () => {
+  const reasons = made("reasonCode", [{ text: "Screening" }, { text: "Family history" }]);
+  assert.deepEqual(reasons.version["cascade:reasonText"], ["Family history", "Screening"]);
+});
+
+test("Procedure/statusReason is statusReasonText and statusReasonCode", () => {
+  const reason = made("statusReason", said("Not tolerated", "1"));
+  assert.deepEqual(reason.version["cascade:statusReasonText"], ["Not tolerated"]);
+  assert.deepEqual(reason.version["cascade:statusReasonCode"], ["http://snomed.info/id/1"]);
+});
+
+test("Procedure/bodySite is bodySiteText and bodySiteCode, for every site", () => {
+  const sites = made("bodySite", [said("Sigmoid colon", "60184004"), { text: "Rectum" }]);
+  assert.deepEqual(sites.version["cascade:bodySiteText"], ["Rectum", "Sigmoid colon"]);
+  assert.deepEqual(sites.version["cascade:bodySiteCode"], ["http://snomed.info/id/60184004"]);
+});
+
+test("Procedure/category/coding is a procedureCategory typed by its system, one per coding", () => {
+  const category = { text: "Surgical", coding: [{ system: SNOMED, code: "387713003" }, { system: "http://example.org/c", code: "s" }] };
+  assert.deepEqual(made("category", category).version["cascade:procedureCategory"], ["387713003^^http://snomed.info/sct", "s^^http://example.org/c"]);
+});
+
+test("Procedure/category with no coding, or a coding with no system, is reported and not written", () => {
+  const worded = made("category", { text: "Surgical procedure" });
+  assert.equal(worded.version["cascade:procedureCategory"], undefined);
+  assert.deepEqual(worded.notes["/category"], { "fhirr4:procedureCategoryWithoutCoding": "Surgical procedure" });
+  const unsystemed = made("category", { coding: [{ code: "s" }] });
+  assert.deepEqual(unsystemed.notes["/category/coding/0/code"], { "fhirr4:codingNotCarried": "s" });
+});
+
+test("Procedure/outcome, complication, followUp and usedCode are their texts and codes", () => {
+  for (const [name, term, many] of [
+    ["outcome", "procedureOutcome", false], ["complication", "procedureComplication", true],
+    ["followUp", "procedureFollowUp", true], ["usedCode", "procedureUsed", true],
+  ]) {
+    const concepts = [said("One", "1"), said("Two", "2")];
+    const conversion = made(name, many ? concepts : concepts[0]);
+    assert.deepEqual(conversion.version[`cascade:${term}Text`], many ? ["One", "Two"] : ["One"], name);
+    assert.equal(conversion.version[`cascade:${term}Code`].length, many ? 2 : 1, name);
+  }
+});
+
+test("Procedure/complicationDetail is a procedureComplicationCondition naming the condition's record", () => {
+  const detailed = made("complicationDetail", [{ reference: "Condition/c1" }]);
+  assert.ok(detailed.version["cascade:procedureComplicationCondition"][0].startsWith("urn:uuid:"));
+  const other = made("complicationDetail", [{ reference: "Observation/o1" }]);
+  assert.equal(other.version["cascade:procedureComplicationCondition"], undefined);
+  assert.ok("/complicationDetail/0/reference" in other.notes);
+});
+
+test("Procedure/report is a procedureReport naming the record of a report or a note", () => {
+  const reports = made("report", [{ reference: "DiagnosticReport/r1" }, { reference: "DocumentReference/d1" }]);
+  assert.equal(reports.version["cascade:procedureReport"].length, 2);
+});
+
+test("Procedure/focalDevice is a focalDevice node: its action, and the manipulated device's words and reference", () => {
+  const device = { action: said("Removed", "1"), manipulated: { reference: "Device/d1", display: "Biopsy forceps" } };
+  const [node] = nodesOf(made("focalDevice", [device]), "cascade:focalDevice");
+  assert.deepEqual(node["cascade:focalDeviceActionText"], ["Removed"]);
+  assert.deepEqual(node["cascade:focalDeviceActionCode"], ["http://snomed.info/id/1"]);
+  assert.deepEqual(node["cascade:focalDeviceText"], ["Biopsy forceps"]);
+  assert.deepEqual(node["cascade:focalDeviceLink"], ["Device/d1^^xsd:anyURI"]);
+});
+
+test("Procedure/focalDevice/manipulated that is a contained device is its words; the # reference is reported", () => {
+  const contained = [{ resourceType: "Device", id: "d1" }];
+  const document = change(change(source, "contained", contained), "focalDevice", [{ manipulated: { reference: "#d1", display: "Clip" } }]);
+  const conversion = convert(document, { facts });
+  const [node] = nodesOf(conversion, "cascade:focalDevice");
+  assert.equal(node["cascade:focalDeviceLink"], undefined);
+  assert.deepEqual(node["cascade:focalDeviceText"], ["Clip"]);
+  assert.ok("/focalDevice/0/manipulated/reference" in conversion.notes);
+});
+
+test("Procedure/focalDevice of a wrong JSON type, or empty, is reported and writes no node", () => {
+  for (const value of ["x", [], {}, ["x"], [{}], [{ action: {} }], [{ manipulated: "x" }], [{ manipulated: {} }],
+    [{ manipulated: { display: 7 } }], [{ manipulated: { identifier: { value: "D-1" } } }]]) {
+    const conversion = made("focalDevice", value);
+    assert.equal(conversion.version["cascade:focalDevice"], undefined, JSON.stringify(value));
+    assert.ok(Object.keys(conversion.notes).some((place) => place.startsWith("/focalDevice")), JSON.stringify(value));
+  }
+});
+
+test("Procedure/focalDevice: two that differ only in it stay two versions", () => {
+  const using = (display) => made("focalDevice", [{ manipulated: { display } }]).version.id;
+  assert.notEqual(using("Clip"), using("Snare"));
+});
+
+test("Procedure/performedAge and performedRange are the ages at the procedure; performedString its words", () => {
+  const at = (name, value) => convert(change(undated, name, value), { facts });
+  const age = at("performedAge", years(50));
+  assert.deepEqual(age.node(age.version["cascade:ageAtProcedure"])["cascade:decimalValue"], ["50^^xsd:decimal"]);
+  const range = at("performedRange", { low: years(49), high: years(51) });
+  assert.ok(range.version["cascade:ageAtProcedureRangeLow"] && range.version["cascade:ageAtProcedureRangeHigh"]);
+  assert.deepEqual(at("performedString", "in the nineties").version["cascade:procedurePerformedText"], ["in the nineties"]);
+});
+
+test("Procedure's new fields of a wrong JSON type, or empty, are reported and not written", () => {
+  for (const [name, term, value] of [
+    ["performedAge", "ageAtProcedure", {}], ["performedAge", "ageAtProcedure", 50], ["performedRange", "ageAtProcedureRangeLow", {}],
+    ["performedString", "procedurePerformedText", 7], ["performedString", "procedurePerformedText", " "],
+    ["outcome", "procedureOutcomeText", "good"], ["outcome", "procedureOutcomeText", {}], ["complication", "procedureComplicationText", {}],
+    ["followUp", "procedureFollowUpText", []], ["usedCode", "procedureUsedText", [{}]], ["category", "procedureCategory", "surgical"],
+    ["bodySite", "bodySiteText", [{ text: 7 }]], ["report", "procedureReport", [{}]], ["complicationDetail", "procedureComplicationCondition", {}],
+  ]) {
+    const conversion = made(name, value);
+    assert.equal(conversion.version[`cascade:${term}`], undefined, `${name} ${JSON.stringify(value)}`);
+    assert.ok(Object.keys(conversion.notes).some((place) => place.startsWith(`/${name}`)), `${name} ${JSON.stringify(value)}`);
+  }
+});
