@@ -333,8 +333,8 @@ test("A searchset's matches are records, as a collection's entries are", () => {
 });
 
 test("A resource of a type no row reads is no record, and its meta/lastUpdated is not reported", () => {
-  const encounter = { resourceType: "Encounter", id: "e1", meta: { lastUpdated: "2026-05-04T08:45" } };
-  assert.equal(reportedWithoutRecord(encounter, { facts })["/meta/lastUpdated"], undefined);
+  const unread = { resourceType: "Basic", id: "b1", meta: { lastUpdated: "2026-05-04T08:45" } };
+  assert.equal(reportedWithoutRecord(unread, { facts })["/meta/lastUpdated"], undefined);
 });
 
 test("Bundle/entry/request and search are not reported: they are the entry's, not the resource's", () => {
