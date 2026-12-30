@@ -305,13 +305,13 @@ fn entries(document: &Value) -> &[Value] {
     }
 }
 
-/// The time a Bundle says it was made, where it is a document, a search result or a history and
-/// the time is an instant.
+/// The time a Bundle says it was made, where it is a document, a search result, a history or a
+/// collection and the time is an instant.
 fn created(document: &Value) -> Option<cascade_convert::Term> {
     if text(document, "resourceType") != Some("Bundle")
         || !matches!(
             text(document, "type"),
-            Some("document" | "searchset" | "history")
+            Some("document" | "searchset" | "history" | "collection")
         )
     {
         return None;

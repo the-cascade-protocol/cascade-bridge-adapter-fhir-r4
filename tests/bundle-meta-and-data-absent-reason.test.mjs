@@ -189,7 +189,7 @@ for (const written of ["2026-04-08", "2026-02-30T13:05:00Z"]) {
 const TIMESTAMP = "2026-04-08T13:05:00.5+00:00";
 const stamped = (type, timestamp = TIMESTAMP) => change(change(source, "type", type), "timestamp", timestamp);
 
-for (const type of ["document", "searchset", "history"]) {
+for (const type of ["document", "searchset", "history", "collection"]) {
   test(`Bundle/timestamp of a ${type} Bundle is the document's dct:created, canonical, and is not reported`, () => {
     const made = convert(stamped(type), AT_PATIENT);
     assert.deepEqual(made.document.created, ["2026-04-08T13:05:00.5Z^^xsd:dateTime"]);
@@ -202,7 +202,7 @@ test("Bundle/timestamp is stated once of the document, by one record", () => {
   assert.equal(graph.split("\n").filter((line) => line.includes("<http://purl.org/dc/terms/created>")).length, 1);
 });
 
-for (const type of ["collection", "batch", "transaction", "batch-response", "transaction-response", "message"]) {
+for (const type of ["batch", "transaction", "batch-response", "transaction-response", "message"]) {
   test(`Bundle/timestamp of a ${type} Bundle is not carried, and is not a date of the document`, () => {
     const unmade = stamped(type);
     assert.deepEqual(convert(unmade, AT_PATIENT).document.created, []);
