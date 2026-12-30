@@ -18,4 +18,4 @@ rows:
   - { path: $.effectivePeriod.start, rule: not-a-date, gap: fhirr4:dateNotCarried }
   - { rule: subject-variant }
   - { path: $.performer, rule: interpreting-lab }
-  - { path: "$.identifier[*]", rule: not-carried, with: { holding: value }, gap: fhirr4:businessIdentifierNotCarried }
+  - { path: $.identifier, predicate: dct:identifier, rule: business-identifier, with: { many: yes, system: required } }

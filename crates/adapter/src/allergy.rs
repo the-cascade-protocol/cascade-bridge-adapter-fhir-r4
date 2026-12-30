@@ -1,9 +1,10 @@
 //! The rules of an allergy: its code, which can name a substance or say there is none, and its
 //! reactions.
 
-use crate::medication::write_date_on;
+use crate::fields::{listed, write_concept, Codes, Concept};
+use crate::medication::{write_absence, write_date_on};
 use crate::rules::said;
-use crate::values::{is_absence, write_coding, CodingTo, Label};
+use crate::values::{is_absence, label, write_coding, CodingTo};
 use cascade_convert::rules::{as_text, items, member};
 use cascade_convert::term;
 use cascade_convert::{literal, Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
@@ -103,10 +104,28 @@ const CODING_NOT_CARRIED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#codingNotCarried";
 const ABSENT_REASON_NOT_CARRIED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#absentReasonNotCarried";
+const ELEMENT_NOT_READ: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#elementNotRead";
 const SEVERITY_OUTSIDE: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#allergyReactionSeverityOutsideItsValueSet";
 /// FHIR's AllergyIntoleranceSeverity, bound to `AllergyIntolerance.reaction.severity` as required.
 const SEVERITIES: [&str; 3] = ["mild", "moderate", "severe"];
+/// The concepts of a reaction: each its member, the predicate of its words, of a code written as
+/// an IRI and of a code of any other system.
+const REACTION_CONCEPTS: [(&str, &str, &str, &str); 2] = [
+    (
+        "substance",
+        "https://ns.cascadeprotocol.org/cascade#reactionSubstanceText",
+        "https://ns.cascadeprotocol.org/cascade#reactionSubstanceCode",
+        "https://ns.cascadeprotocol.org/cascade#reactionSubstanceCodeInOtherSystem",
+    ),
+    (
+        "exposureRoute",
+        "https://ns.cascadeprotocol.org/cascade#reactionExposureRouteText",
+        "https://ns.cascadeprotocol.org/cascade#reactionExposureRouteCode",
+        "https://ns.cascadeprotocol.org/cascade#reactionExposureRouteCodeInOtherSystem",
+    ),
+];
 /// What starts the key of a reaction's node; the rest is the reaction's place in its record.
 const REACTION_KEY: &str = "reaction:";
 const XSD_BOOLEAN: &str = "http://www.w3.org/2001/XMLSchema#boolean";
@@ -241,7 +260,7 @@ fn says(coding: &Value) -> Says {
 ///   absolute URI, or no code, is refused under `no-code`: at its code, or at its system where
 ///   it is the code that is missing.
 struct AllergyCode {
-    name: Label,
+    name: String,
     code: String,
     other: String,
     no_code: String,
@@ -269,9 +288,7 @@ impl AllergyCode {
         let other = need("other")?;
         let no_code = need("no-code")?;
         Ok(AllergyCode {
-            name: Label {
-                predicate: row.predicate()?,
-            },
+            name: row.predicate()?,
             code,
             other,
             no_code,
@@ -289,6 +306,21 @@ impl Rule for AllergyCode {
     }
 
     fn apply<'t>(&'t self, concept: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        if !concept
+            .as_object()
+            .is_some_and(|members| !members.is_empty())
+        {
+            out.refuse(&self.no_code, pointer, literal(concept));
+            return;
+        }
+        let stated = member(concept, "text")
+            .filter(|text| text.as_str().is_none_or(|text| text.trim().is_empty()));
+        if let Some(stated) = stated {
+            out.refuse(&self.no_code, &format!("{pointer}/text"), literal(stated));
+        }
+        if let Some(coding) = member(concept, "coding").filter(|coding| !coding.is_array()) {
+            out.refuse(&self.no_code, &format!("{pointer}/coding"), literal(coding));
+        }
         let codings = items(member(concept, "coding"));
         let says: Vec<Says> = codings.iter().map(says).collect();
         let none_known = says.contains(&Says::NoneKnown);
@@ -315,7 +347,9 @@ impl Rule for AllergyCode {
                 named.insert("text".to_owned(), text.clone());
             }
             named.insert("coding".to_owned(), Value::Array(kept));
-            self.name.apply(&Value::Object(named), pointer, ctx, out);
+            if let Some(name) = label(&Value::Object(named)).filter(|_| stated.is_none()) {
+                out.write(&self.name, name);
+            }
         }
         for (place, (coding, says)) in codings.iter().zip(&says).enumerate() {
             let at = format!("{pointer}/coding/{place}");
@@ -456,6 +490,11 @@ fn says_absence(coding: &Value, ctx: &Ctx) -> bool {
 ///   no date is refused at the onset.
 /// - Its description, where it is more than white space, is the node's `reactionDescription`.
 /// - Each of its notes' text, where it is more than white space, is the node's `addedNoteText`.
+/// - Its substance and its exposure route are each a concept: words and codes of the node.
+/// - A data-absent-reason on its onset, where it has none, is why the node's `onsetDate` is
+///   absent.
+/// - A reaction that is no object or holds nothing is refused, and no node is written that would
+///   hold nothing.
 ///
 /// - A manifestation with no text (or one of white space) has its first coding that has a display
 ///   as its text, as an allergy's code does: the words are all the source gave. The display of a
@@ -464,8 +503,6 @@ fn says_absence(coding: &Value, ctx: &Ctx) -> bool {
 ///   no reaction: R4's `reaction` is an "adverse reaction event linked to exposure to the
 ///   identified substance", and it identifies none that there is an allergy to. Its reactions
 ///   are not written, and are refused together at `reaction` under `beside`, holding nothing.
-///
-/// Its substance and exposure route are not read.
 struct Reactions {
     beside: String,
 }
@@ -490,6 +527,14 @@ impl Rule for Reactions {
             "onset",
             "description",
             "note/text",
+            "substance/text",
+            "substance/coding/display",
+            "substance/coding/system",
+            "substance/coding/code",
+            "exposureRoute/text",
+            "exposureRoute/coding/display",
+            "exposureRoute/coding/system",
+            "exposureRoute/coding/code",
         ])
     }
 
@@ -501,11 +546,19 @@ impl Rule for Reactions {
             out.refuse(&self.beside, pointer, None);
             return;
         }
-        for (place, reaction) in items(Some(reactions)).iter().enumerate() {
+        let reactions = listed(reactions, pointer, ELEMENT_NOT_READ, out);
+        for (place, reaction) in reactions.iter().enumerate() {
             let at = format!("{pointer}/{place}");
+            if !reaction
+                .as_object()
+                .is_some_and(|members| !members.is_empty())
+            {
+                out.refuse(ELEMENT_NOT_READ, &at, literal(reaction));
+                continue;
+            }
             let node = format!("{REACTION_KEY}{at}");
             let on = || Subject::Node(node.clone());
-            out.write_on(Subject::Version, REACTION, Object::Node(node.clone()));
+            let mut wrote = false;
             for (nth, manifestation) in items(member(reaction, "manifestation")).iter().enumerate()
             {
                 let described = || {
@@ -517,9 +570,10 @@ impl Rule for Reactions {
                 let text = said(member(manifestation, "text")).or_else(described);
                 if let Some(text) = text.and_then(literal) {
                     out.write_on(on(), MANIFESTATION_TEXT, text);
+                    wrote = true;
                 }
                 for (code, coding) in items(member(manifestation, "coding")).iter().enumerate() {
-                    write_coding(
+                    wrote |= write_coding(
                         coding,
                         &format!("{at}/manifestation/{nth}/coding/{code}"),
                         &CodingTo {
@@ -542,21 +596,57 @@ impl Rule for Reactions {
                 {
                     if let Some(written) = literal(severity) {
                         out.write_on(on(), REACTION_SEVERITY, written);
+                        wrote = true;
                     }
                 } else if let Some(held) = literal(severity) {
                     out.refuse(SEVERITY_OUTSIDE, &format!("{at}/severity"), Some(held));
                 }
             }
-            if let Some(onset) = member(reaction, "onset") {
-                write_date_on(&node, ONSET_DATE, onset, &format!("{at}/onset"), out);
+            let onset = member(reaction, "onset");
+            if let Some(onset) = onset {
+                wrote |= write_date_on(&node, ONSET_DATE, onset, &format!("{at}/onset"), out);
+            }
+            if let Some(element) = member(reaction, "_onset") {
+                let at = format!("{at}/_onset");
+                if element
+                    .as_object()
+                    .is_some_and(|members| !members.is_empty())
+                {
+                    let stated = onset.is_some();
+                    wrote |= write_absence(&node, ONSET_DATE, element, stated, &at, ctx, out);
+                } else {
+                    out.refuse(ELEMENT_NOT_READ, &at, literal(element));
+                }
+            }
+            for (name, text, iri, other) in REACTION_CONCEPTS {
+                let Some(concept) = member(reaction, name) else {
+                    continue;
+                };
+                let to = Concept {
+                    text: Some(text),
+                    text_alone: false,
+                    codes: Some(Codes {
+                        iri,
+                        other,
+                        typed: false,
+                    }),
+                    gap: ELEMENT_NOT_READ,
+                };
+                let at = format!("{at}/{name}");
+                wrote |= write_concept(concept, &at, to, &on(), ctx, out);
             }
             if let Some(description) = said(member(reaction, "description")).and_then(literal) {
                 out.write_on(on(), REACTION_DESCRIPTION, description);
+                wrote = true;
             }
             for note in items(member(reaction, "note")) {
                 if let Some(text) = said(member(note, "text")).and_then(as_text) {
                     out.write_on(on(), ADDED_NOTE_TEXT, term::text(text));
+                    wrote = true;
                 }
+            }
+            if wrote {
+                out.write_on(Subject::Version, REACTION, Object::Node(node.clone()));
             }
         }
     }

@@ -2,6 +2,7 @@
 //! alone needs.
 
 mod allergy;
+mod fields;
 mod genomics;
 mod medication;
 mod observation;
@@ -514,6 +515,13 @@ impl Adapter for FhirR4 {
                 });
             }
         }
+        index.keep(rules::Records(
+            records
+                .iter()
+                .filter(|record| self.tables[record.table].class.is_some())
+                .map(|record| record.place.clone())
+                .collect(),
+        ));
         (records, index)
     }
 
@@ -534,8 +542,8 @@ impl Adapter for FhirR4 {
         &[("extension", "url"), ("modifierExtension", "url")]
     }
 
-    /// A resource of a kind with no table, by its type, and each member of a Bundle and of its
-    /// entries but an entry's `fullUrl` and `resource`, as `Bundle/` and its member names.
+    /// A resource of a kind with no table, by its type, one contained in another included, and
+    /// each member of a Bundle and of its entries but an entry's `fullUrl` and `resource`, as `Bundle/` and its member names.
     fn left_beside_records(
         &self,
         document: &Value,
@@ -550,11 +558,17 @@ impl Adapter for FhirR4 {
             .kept::<organization::Standings>()
             .unwrap_or(&no_organizations);
         let created = index.kept::<rules::Created>().is_some();
-        let mut resource = |resource: &Value, place: &str| {
+        let mut one = |resource: &Value, place: &str| {
             if let Some(resource_type) = text(resource, "resourceType") {
                 if self.table_of(resource, place, organizations).is_none() {
                     found(resource_type, place);
                 }
+            }
+        };
+        let mut resource = |resource: &Value, place: &str| {
+            one(resource, place);
+            for (inside, held) in contained(resource) {
+                one(held, &format!("{place}{inside}"));
             }
         };
         if text(document, "resourceType") != Some("Bundle") {

@@ -12,6 +12,7 @@ rows:
   - { path: "$.interpretation[*].coding[*]", predicate: cascade:resultInterpretationCode, rule: coding,
       with: { iris: "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation", reasons: as-codes },
       gap: fhirr4:labResultInterpretationNotCarried }
+  - { path: $.interpretation, rule: list }
   - { path: "$.interpretation[*]", predicate: cascade:resultInterpretationText, rule: label }
   - { path: $.method, predicate: cascade:observationMethodText, rule: label }
   - { path: "$.method.coding[*]", predicate: cascade:observationMethodCode, rule: coding,
@@ -43,7 +44,7 @@ rows:
   - { path: $._issued, predicate: dct:issued, rule: absent-reason, with: { beside: issued } }
   - { path: $.performer, rule: organization-reference }
   - { path: $.referenceRange, rule: reference-range }
-  - { path: "$.identifier[*]", predicate: dct:identifier, rule: business-identifier }
+  - { path: $.identifier, predicate: dct:identifier, rule: business-identifier, with: { many: yes } }
   - { path: $.dataAbsentReason, rule: lab-absent-reason }
   - { path: $._effectiveDateTime, predicate: cascade:resultClinicallyRelevantTime, rule: absent-reason,
       with: { beside: effectiveDateTime effectivePeriod } }

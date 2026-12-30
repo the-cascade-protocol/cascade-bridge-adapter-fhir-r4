@@ -17,7 +17,7 @@ rows:
   - { path: $._date, predicate: cascade:noteOrDocumentIndexedDate, rule: absent-reason, with: { beside: date } }
   - { predicate: cascade:noteOrDocumentDate, rule: attachment-created,
       with: { list: content, within: attachment, differs: fhirr4:attachmentCreationTimesDiffer } }
-  - { path: "$.identifier[*]", rule: not-carried, with: { holding: value }, gap: fhirr4:businessIdentifierNotCarried }
+  - { path: $.identifier, predicate: dct:identifier, rule: business-identifier, with: { many: yes, system: required } }
   - { path: "$.category[*]", rule: not-carried, with: { holding: coding/0/code text }, gap: fhirr4:noteCategoryContextAndCustodianNotCarried }
   - { path: $.custodian, rule: not-carried, with: { holding: reference display },
       gap: fhirr4:noteCategoryContextAndCustodianNotCarried }

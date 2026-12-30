@@ -25,7 +25,8 @@ rows:
       gap: fhirr4:statusCodeOutsideItsSystem }
   - { path: $.type, predicate: cascade:allergyType, rule: text }
   - { path: $.criticality, predicate: cascade:allergyCriticality, rule: text }
-  - { path: $.category, predicate: cascade:allergyCategory, rule: first, gap: fhirr4:conditionOrAllergyCategoryRepeated }
+  - { path: $.category, predicate: cascade:allergyCategory, rule: each-among,
+      with: { among: food medication environment biologic }, gap: fhirr4:allergyCategoryOutsideItsValueSet }
   - { path: $.onsetDateTime, predicate: cascade:onsetDate, rule: date }
   - { path: $._onsetDateTime, predicate: cascade:onsetDate, rule: absent-reason, with: { beside: onsetDateTime } }
   - { path: $.recordedDate, predicate: cascade:recordedDate, rule: date }
@@ -33,4 +34,12 @@ rows:
   - { path: $.lastOccurrence, predicate: cascade:lastReactionDate, rule: date }
   - { path: $._lastOccurrence, predicate: cascade:lastReactionDate, rule: absent-reason, with: { beside: lastOccurrence } }
   - { path: $.reaction, rule: reactions, with: { beside: fhirr4:allergyReactionBesideNoneKnown } }
-  - { path: "$.note[*].text", predicate: cascade:addedNoteText, rule: text }
+  - { path: $.note, predicate: cascade:addedNoteText, rule: note }
+  - { path: $.identifier, predicate: dct:identifier, rule: business-identifier, with: { many: yes, system: required } }
+  - { rule: allergy-abatement }
+  - { path: $.onsetAge, predicate: cascade:ageAtOnset, rule: stated-age }
+  - { path: $.onsetRange, predicate: cascade:ageAtOnsetRangeLow, rule: stated-range,
+      with: { high: cascade:ageAtOnsetRangeHigh } }
+  - { path: $.onsetPeriod, predicate: cascade:onsetPeriodStart, rule: stated-period,
+      with: { end: cascade:onsetPeriodEnd } }
+  - { path: $.onsetString, predicate: cascade:onsetText, rule: words }

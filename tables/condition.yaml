@@ -13,14 +13,26 @@ rows:
   - { path: "$.verificationStatus.coding[*]", predicate: cascade:verificationStatus, rule: code-in-system,
       with: { system: http://terminology.hl7.org/CodeSystem/condition-ver-status },
       gap: fhirr4:statusCodeOutsideItsSystem }
-  - { path: $.category, predicate: cascade:conditionCategory, rule: first-category-in-system,
-      with: { system: http://terminology.hl7.org/CodeSystem/condition-category },
-      gap: fhirr4:conditionCategoryOutsideConditionCategorySystem }
+  # HL7's condition categories, and of US Core's, health-concern and the screening-assessment ones
+  # (hl7.org/fhir/us/core/STU6.1, CodeSystem condition-category and ValueSet
+  # us-core-screening-assessment-condition-category, read 2026-12-29).
+  - path: $.category
+    predicate: cascade:conditionCategory
+    rule: categories
+    with:
+      among: >-
+        http://terminology.hl7.org/CodeSystem/condition-category|problem-list-item
+        http://terminology.hl7.org/CodeSystem/condition-category|encounter-diagnosis
+        http://hl7.org/fhir/us/core/CodeSystem/condition-category|health-concern
+        http://hl7.org/fhir/us/core/CodeSystem/us-core-category|sdoh
+        http://hl7.org/fhir/us/core/CodeSystem/us-core-category|functional-status
+        http://hl7.org/fhir/us/core/CodeSystem/us-core-category|disability-status
+        http://hl7.org/fhir/us/core/CodeSystem/us-core-category|cognitive-status
+    gap: fhirr4:conditionCategoryOutsideConditionCategorySystem
   - { path: $.onsetDateTime, predicate: cascade:onsetDate, rule: date }
   - { path: $.abatementDateTime, predicate: cascade:abatementDate, rule: date }
-  - { path: "$.note[*].text", predicate: cascade:addedNoteText, rule: text }
-  - { path: "$.identifier[*]", rule: not-carried, with: { holding: value },
-      gap: fhirr4:businessIdentifierNotCarried }
+  - { path: $.note, predicate: cascade:addedNoteText, rule: note }
+  - { path: $.identifier, predicate: dct:identifier, rule: business-identifier, with: { many: yes, system: required } }
   - { path: $.recordedDate, predicate: cascade:recordedDate, rule: date }
   - { path: $._recordedDate, predicate: cascade:recordedDate, rule: absent-reason, with: { beside: recordedDate } }
   # "The date on which the existence of the Condition was first asserted or acknowledged."
@@ -29,3 +41,22 @@ rows:
               differs: fhirr4:assertedDateTimesDiffer, empty: fhirr4:extensionWithoutDateTime } }
   - { path: $._onsetDateTime, predicate: cascade:onsetDate, rule: absent-reason, with: { beside: onsetDateTime } }
   - { path: $._abatementDateTime, predicate: cascade:abatementDate, rule: absent-reason, with: { beside: abatementDateTime } }
+  - { path: $.severity, predicate: cascade:conditionSeverityText, rule: concept,
+      with: { code: cascade:conditionSeverityCode, other: cascade:conditionSeverityCodeInOtherSystem } }
+  - { path: $.bodySite, predicate: cascade:bodySiteText, rule: concept,
+      with: { many: yes, code: cascade:bodySiteCode, other: cascade:bodySiteCodeInOtherSystem } }
+  - { path: $.stage, rule: condition-stages }
+  - { path: $.evidence, rule: condition-evidence }
+  # A date the source gives as an age, a range of ages, a period or words is none of those above.
+  - { path: $.onsetAge, predicate: cascade:ageAtOnset, rule: stated-age }
+  - { path: $.onsetRange, predicate: cascade:ageAtOnsetRangeLow, rule: stated-range,
+      with: { high: cascade:ageAtOnsetRangeHigh } }
+  - { path: $.onsetPeriod, predicate: cascade:onsetPeriodStart, rule: stated-period,
+      with: { end: cascade:onsetPeriodEnd } }
+  - { path: $.onsetString, predicate: cascade:onsetText, rule: words }
+  - { path: $.abatementAge, predicate: cascade:ageAtAbatement, rule: stated-age }
+  - { path: $.abatementRange, predicate: cascade:ageAtAbatementRangeLow, rule: stated-range,
+      with: { high: cascade:ageAtAbatementRangeHigh } }
+  - { path: $.abatementPeriod, predicate: cascade:abatementPeriodStart, rule: stated-period,
+      with: { end: cascade:abatementPeriodEnd } }
+  - { path: $.abatementString, predicate: cascade:abatementText, rule: words }

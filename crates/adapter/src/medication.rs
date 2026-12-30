@@ -1412,9 +1412,7 @@ pub(crate) fn write_date_on<'t>(
             true
         }
         None => {
-            if let Some(written) = literal(when) {
-                out.refuse(DATE_NOT_CARRIED, place, Some(written));
-            }
+            out.refuse(DATE_NOT_CARRIED, place, literal(when));
             false
         }
     }
@@ -1935,7 +1933,7 @@ impl Rule for DispenseRequest {
 /// Why a node has no value for `property`: the data-absent-reason on the primitive's `element`, a
 /// node under it. A reason its system does not define, one beside a `stated` value and any after
 /// the first is refused. Whether it was written.
-fn write_absence<'t>(
+pub(crate) fn write_absence<'t>(
     node: &str,
     property: &'t str,
     element: &Value,

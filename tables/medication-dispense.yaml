@@ -27,3 +27,5 @@ rows:
   - { path: "$.authorizingPrescription[*].reference", predicate: cascade:authorizingPrescription, rule: record-reference,
       with: { type: MedicationRequest }, gap: fhirr4:authorizingPrescriptionNotNamed }
   - { path: $.dosageInstruction, rule: dosages }
+  - { path: $.note, predicate: cascade:addedNoteText, rule: note }
+  - { path: $.identifier, predicate: dct:identifier, rule: business-identifier, with: { many: yes, system: required } }
