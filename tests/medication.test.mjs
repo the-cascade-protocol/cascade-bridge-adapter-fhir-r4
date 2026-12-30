@@ -120,3 +120,82 @@ test("Medication/code/coding with no system is reported at the Medication's entr
   const reported = reportedWithoutRecord(noSystem, { at: "/entry/1", facts });
   assert.deepEqual(reported["/resource/code/coding/0/code"], { "fhirr4:codingNotCarried": "617312" });
 });
+
+// What the named Medication says of the product itself, written on the version that names it. A Medication
+// is no record, so what is not carried of it is reported at the Medication.
+
+const UCUM = "http://unitsofmeasure.org";
+const SNOMED = "http://snomed.info/sct";
+const ABSENT = "http://terminology.hl7.org/CodeSystem/data-absent-reason";
+const mg = (value) => ({ value, unit: "mg", system: UCUM, code: "mg" });
+const PRODUCT = {
+  form: { text: "Tablet", coding: [{ system: SNOMED, code: "385055001" }] },
+  ingredient: [
+    { itemCodeableConcept: { text: "Atorvastatin calcium" }, isActive: true, strength: { numerator: mg(10), denominator: { value: 1, unit: "tablet" } } },
+    { itemCodeableConcept: { text: "Lactose" }, isActive: false },
+  ],
+  batch: { lotNumber: "B-5521", expirationDate: "2027-09-30" },
+  amount: { numerator: { value: 30, unit: "tablet" }, denominator: { value: 1, unit: "bottle" } },
+};
+const producing = (members) => ({ ...source, entry: [source.entry[0], { ...source.entry[1], resource: { ...source.entry[1].resource, ...members } }] });
+const made = requestOf(producing(PRODUCT));
+const ingredients = () => made.version["cascade:ingredient"].map((id) => made.node(id));
+const called = (name) => ingredients().find((held) => held["cascade:ingredientText"]?.[0] === name);
+const medicationNotes = (members, at = "/entry/1") => {
+  const bundle = producing(members);
+  return reportedWithoutRecord(bundle, { at, facts });
+};
+
+test("Medication/form is the medicationFormText and code of the version that names it", () => {
+  assert.deepEqual(made.version["cascade:medicationFormText"], ["Tablet"]);
+  assert.deepEqual(made.version["cascade:medicationFormCode"], ["http://snomed.info/id/385055001"]);
+  assert.equal(version["cascade:medicationFormText"], undefined);
+});
+
+test("Medication/ingredient is a node with its name, whether it is active, and its strength as two quantities", () => {
+  const active = called("Atorvastatin calcium");
+  assert.deepEqual(active["cascade:ingredientIsActive"], ["true^^xsd:boolean"]);
+  assert.deepEqual(made.node(active["cascade:ingredientStrengthNumerator"])["cascade:ucumUnit"], ["mg"]);
+  assert.deepEqual(made.node(active["cascade:ingredientStrengthDenominator"])["cascade:unitText"], ["tablet"]);
+  assert.deepEqual(called("Lactose")["cascade:ingredientIsActive"], ["false^^xsd:boolean"]);
+});
+
+test("Medication/ingredient/itemReference to a Substance is named by its display, and links no record", () => {
+  const referred = requestOf(producing({ ingredient: [{ itemReference: { reference: "Substance/s1", display: "Talc" } }] }));
+  assert.deepEqual(referred.node(referred.version["cascade:ingredient"])["cascade:ingredientText"], ["Talc"]);
+});
+
+test("Medication/ingredient that names nothing is no node, and is reported at the Medication", () => {
+  const unnamed = { ingredient: [{ isActive: true }] };
+  assert.equal(requestOf(producing(unnamed)).version["cascade:ingredient"], undefined);
+  assert.ok("/resource/ingredient/0" in medicationNotes(unnamed));
+});
+
+test("Medication/ingredient/strength with one part is carried in neither, and is reported at the Medication", () => {
+  const half = { ingredient: [{ itemCodeableConcept: { text: "Talc" }, strength: { numerator: mg(10) } }] };
+  const kept = requestOf(producing(half));
+  assert.equal(kept.node(kept.version["cascade:ingredient"])["cascade:ingredientStrengthNumerator"], undefined);
+  assert.deepEqual(medicationNotes(half)["/resource/ingredient/0/strength/numerator"], { "fhirr4:ratioNotCarried": "10" });
+});
+
+test("Medication/batch is one node of the lot number and the expiration date", () => {
+  const batch = made.node(made.version["cascade:batch"]);
+  assert.deepEqual(batch["cascade:batchLotNumber"], ["B-5521"]);
+  assert.deepEqual(batch["cascade:batchExpirationDate"], ["2027-09-30^^xsd:date"]);
+});
+
+test("Medication/batch with a blank lot number and nothing else is no node, and is reported", () => {
+  const blank = { batch: { lotNumber: " " } };
+  assert.equal(requestOf(producing(blank)).version["cascade:batch"], undefined);
+  assert.ok("/resource/batch/lotNumber" in medicationNotes(blank));
+});
+
+test("Medication/amount is the package amount, a numerator and a denominator of the version", () => {
+  assert.deepEqual(made.node(made.version["cascade:medicationPackageAmountNumerator"])["cascade:writtenValue"], ["30"]);
+  assert.deepEqual(made.node(made.version["cascade:medicationPackageAmountDenominator"])["cascade:unitText"], ["bottle"]);
+});
+
+test("Medication/form that only says why it is unknown is a value absent for a reason", () => {
+  const unknown = requestOf(producing({ form: { coding: [{ system: ABSENT, code: "unknown" }] } }));
+  assert.deepEqual(unknown.absent["cascade:medicationFormCode"], `${CODES}/data-absent-reason/unknown`);
+});

@@ -1,10 +1,6 @@
 AllergyIntolerance/reaction/1/_onset/extension/0/valueCode fhirr4:absentReasonNotCarried	out: the fixture states an onset beside the reason it is absent, and the onset is carried
 DocumentReference/author/0/reference fhirr4:performerCarriedOnlyAsOneOrganizationRecord	6
-DocumentReference/category/0 fhirr4:noteCategoryContextAndCustodianNotCarried	9
 DocumentReference/context/encounter fhirr4:noteCategoryContextAndCustodianNotCarried	5
-DocumentReference/context/event fhirr4:noteCategoryContextAndCustodianNotCarried	9
-DocumentReference/context/facilityType fhirr4:noteCategoryContextAndCustodianNotCarried	9
-DocumentReference/context/practiceSetting fhirr4:noteCategoryContextAndCustodianNotCarried	9
 DocumentReference/custodian fhirr4:noteCategoryContextAndCustodianNotCarried	6
 MedicationDispense/performer/0/actor/reference fhirr4:performerCarriedOnlyAsOneOrganizationRecord	6
 MedicationDispense/performer/0/function fhirr4:dispensePerformerFunctionNotCarried	out: the vocabulary states no function of a dispense's performer (cascade-vocabulary#848)

@@ -2,7 +2,7 @@
 //! a report names, and the organization one is attributed to.
 
 use crate::reference::{self, Written};
-use crate::rules::{said, write_one_time};
+use crate::rules::{carried_identifier, link, said, write_one_time, Link, ABSOLUTE_URI};
 use crate::values::names_text;
 use crate::{regex, text, ATTRIBUTED_TO, SPACE};
 use cascade_convert::rules::{as_text, items, member, text_from_base64};
@@ -21,6 +21,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "report-media" => ReportMedia::make,
         "organization-reference" => OrganizationReference::make,
         "not-a-note" => NotANote::make,
+        "document-relations" => DocumentRelations::make,
         _ => return None,
     })
 }
@@ -495,6 +496,84 @@ impl Rule for NotANote {
         if member(resource, "text").is_some_and(|narrative| member(narrative, "div").is_some()) {
             let at = format!("{pointer}/text/div");
             out.refuse(NARRATIVE, &at, Some(div_path(ctx)));
+        }
+    }
+}
+
+/// **document-relations.** Each of a DocumentReference's `relatesTo` that replaces or appends
+/// another document: a link to its record where the target's reference names one, else the
+/// target's identifier. One with another code, or whose target gives neither, is refused.
+struct DocumentRelations {
+    gap: String,
+}
+
+impl DocumentRelations {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(DocumentRelations { gap: row.gap()? }))
+    }
+}
+
+impl Rule for DocumentRelations {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&[
+            "code",
+            "target/reference",
+            "target/identifier/system",
+            "target/identifier/value",
+        ])
+    }
+
+    fn apply<'t>(&'t self, relations: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let Some(relations) = relations.as_array().filter(|list| !list.is_empty()) else {
+            out.refuse(&self.gap, pointer, literal(relations));
+            return;
+        };
+        for (place, relation) in relations.iter().enumerate() {
+            let at = format!("{pointer}/{place}");
+            let code = member(relation, "code");
+            let (linked, identified) = match code.and_then(Value::as_str) {
+                Some("replaces") => (
+                    "http://purl.org/dc/terms/replaces",
+                    cascade!("replacesDocumentIdentifier"),
+                ),
+                Some("appends") => (cascade!("appends"), cascade!("appendsToDocumentIdentifier")),
+                _ => {
+                    out.refuse(&self.gap, &at, code.and_then(literal));
+                    continue;
+                }
+            };
+            let Some(target) = member(relation, "target") else {
+                out.refuse(&self.gap, &at, code.and_then(literal));
+                continue;
+            };
+            let at = format!("{at}/target");
+            let identifier = member(target, "identifier");
+            // Only an identifier that dct:identifier could hold: a value and an absolute system.
+            let typed = identifier.filter(|held| {
+                text(held, "system").is_some_and(|system| ABSOLUTE_URI.is_match(system))
+                    && text(held, "value").is_some_and(|value| !value.trim().is_empty())
+            });
+            let written = member(target, "reference").is_some();
+            let named = written && {
+                let to = Link {
+                    types: &["DocumentReference"],
+                    predicate: linked,
+                    gap: &self.gap,
+                };
+                link(target, &at, to, Subject::Version, ctx, out)
+            };
+            match typed.and_then(carried_identifier) {
+                Some(identifier) if !named => out.write(identified, identifier),
+                _ => {
+                    if let Some(identifier) = identifier {
+                        let held = member(identifier, "value").and_then(literal);
+                        out.refuse(&self.gap, &format!("{at}/identifier"), held);
+                    } else if !written {
+                        let shown = member(target, "display").and_then(literal);
+                        out.refuse(&self.gap, &at, shown.or_else(|| literal(target)));
+                    }
+                }
+            }
         }
     }
 }

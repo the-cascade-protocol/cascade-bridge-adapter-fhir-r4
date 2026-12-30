@@ -5,6 +5,9 @@ becomes: cascade:MedicationDispense
 rows:
   - { rule: medication, with: { kind: dispense } }
   - { path: $.status, predicate: cascade:workflowStatus, rule: text }
+  - { path: $.category, predicate: cascade:medicationCategory, rule: stated-concept, with: { typed: yes },
+      gap: fhirr4:elementNotRead }
+  - { path: $.substitution, rule: dispensed-substitution, gap: fhirr4:substitutionNotCarried }
   - { path: $.statusReasonCodeableConcept.text, predicate: cascade:statusReasonText, rule: said }
   - { path: "$.statusReasonCodeableConcept.coding[*]", predicate: cascade:statusReasonCode, rule: coding,
       with: { other: cascade:statusReasonCodeInOtherSystem, reasons: fhirr4:absentReasonNotCarried } }

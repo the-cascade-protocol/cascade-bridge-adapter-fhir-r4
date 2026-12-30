@@ -371,7 +371,7 @@ fn write_value<'t>(
         .collect();
     if stated.len() > 1 {
         for name in stated {
-            let held = Some(term::text(words(resource, name)));
+            let held = Some(term::text(words(resource, name, ctx)));
             out.refuse(VALUE_REPEATED, &format!("{pointer}/{name}"), held);
         }
         return false;
@@ -421,7 +421,7 @@ fn write_value<'t>(
             let coded = coded?;
             member(coded, "text")
                 .and_then(literal)
-                .or_else(|| display(coded).and_then(literal))
+                .or_else(|| display(coded, ctx).and_then(literal))
         })
     };
     if let Some(text) = text {
@@ -448,7 +448,7 @@ fn write_value<'t>(
 }
 
 /// What a value holds, in words, for a finding.
-fn words(resource: &Value, name: &str) -> String {
+fn words(resource: &Value, name: &str, ctx: &Ctx) -> String {
     let Some(value) = member(resource, name) else {
         return name.to_owned();
     };
@@ -463,7 +463,7 @@ fn words(resource: &Value, name: &str) -> String {
     let read = as_text(value).or_else(|| match name {
         "valueQuantity" => quantity(value),
         "valueCodeableConcept" => of(value, "text")
-            .or_else(|| display(value).and_then(as_text))
+            .or_else(|| display(value, ctx).and_then(as_text))
             .or_else(|| {
                 items(member(value, "coding"))
                     .first()
@@ -1360,8 +1360,9 @@ fn write_absent<'t>(
         let code = member(coding, "code");
         let reason = member(coding, "system")
             .and_then(Value::as_str)
+            .and_then(|system| ctx.codes.read(system))
             .zip(code.and_then(as_text))
-            .and_then(|(system, code)| ctx.codes.code_iri(system, &code))
+            .and_then(|(system, code)| ctx.codes.code_iri(&system, &code))
             .filter(|reason| !with_value && ctx.codes.is_absent_reason(reason));
         match reason {
             Some(reason) => {
@@ -1532,7 +1533,7 @@ impl Rule for Components {
             let holder = Holder::component(&key);
             let mut wrote = false;
             let code = member(component, "code");
-            if let Some(name) = code.and_then(label) {
+            if let Some(name) = code.and_then(|code| label(code, ctx)) {
                 holder.write(out, TEST_NAME, name);
                 wrote = true;
             }
@@ -1550,7 +1551,7 @@ impl Rule for Components {
                 .iter()
                 .enumerate()
             {
-                if let Some(words) = label(flag) {
+                if let Some(words) = label(flag, ctx) {
                     holder.write(out, INTERPRETATION_TEXT, words);
                     wrote = true;
                 }

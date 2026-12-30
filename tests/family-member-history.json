@@ -1,0 +1,31 @@
+{
+  "resourceType": "FamilyMemberHistory",
+  "id": "fam-aunt-1",
+  "status": "partial",
+  "patient": { "reference": "Patient/pat-conformance-1" },
+  "name": "Aunt Susan",
+  "relationship": {
+    "text": "Maternal aunt",
+    "coding": [{ "system": "http://terminology.hl7.org/CodeSystem/v3-RoleCode", "code": "MAUNT" }]
+  },
+  "sex": { "coding": [{ "system": "http://hl7.org/fhir/administrative-gender", "code": "female" }] },
+  "bornDate": "1948-05",
+  "estimatedAge": true,
+  "ageAge": { "value": 66, "unit": "a", "system": "http://unitsofmeasure.org", "code": "a" },
+  "deceasedBoolean": true,
+  "note": [{ "text": "Lived abroad." }],
+  "identifier": [{ "system": "urn:example", "value": "f-1" }],
+  "condition": [
+    {
+      "code": {
+        "text": "Breast cancer",
+        "coding": [{ "system": "http://snomed.info/sct", "code": "254837009" }]
+      },
+      "outcome": { "text": "Died of it" },
+      "contributedToDeath": true,
+      "onsetAge": { "value": 58, "unit": "a", "system": "http://unitsofmeasure.org", "code": "a" },
+      "note": [{ "text": "Found on screening." }]
+    },
+    { "code": { "text": "Diabetes" }, "onsetString": "in middle age" }
+  ]
+}

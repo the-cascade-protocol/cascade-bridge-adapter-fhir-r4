@@ -1379,3 +1379,32 @@ test("Observation/basedOn is written to an order of a kind with no table, contai
   assert.equal(held.version["cascade:basedOn"]?.length, 1);
   assert.equal(held.notes["/basedOn/0/reference"], undefined);
 });
+
+// HL7 writes its two systems of absent values under other URIs too; each is read as the system itself.
+const UNDER_OTHER_URIS = [
+  ["http://hl7.org/fhir/v3/NullFlavor", NULL_FLAVOR, "UNK"],
+  ["urn:oid:2.16.840.1.113883.5.1008", NULL_FLAVOR, "UNK"],
+  ["http://hl7.org/fhir/data-absent-reason", DAR, "unknown"],
+];
+const ABSENT_PLACES = [
+  ["valueCodeableConcept", (held) => withValue("valueCodeableConcept", { coding: [{ ...held, display: "unknown" }] })],
+  ["dataAbsentReason", (held) => withValue("dataAbsentReason", { coding: [held] })],
+  ["component", (held) => changed("component", [{ code: { coding: [{ ...held, display: "unknown" }, SYSTOLIC.code.coding[0]] },
+    interpretation: [{ coding: [{ ...held, display: "unknown" }] }], valueQuantity: { value: 1 } }])],
+];
+for (const [place, made] of ABSENT_PLACES) {
+  test(`Observation/${place}: a null flavor or data absent reason under another URI is that system's`, () => {
+    // Without the record's own names, which are the document's: each node is what it says.
+    const said = ({ version: { id: _, "prov:specializationOf": __, ...version }, absent, notes, node }) => {
+      const of = (value) => {
+        if (!value.startsWith("ni:")) return value;
+        const { id: _, ...held } = node(value);
+        return Object.fromEntries(Object.entries(held).map(([term, values]) => [term, values.map(of)]));
+      };
+      return { absent, notes, version: Object.entries(version).map(([term, values]) => [term, values.map(of)]) };
+    };
+    for (const [uri, system, code] of UNDER_OTHER_URIS) {
+      assert.deepEqual(said(made({ system: uri, code })), said(made({ system, code })), uri);
+    }
+  });
+}

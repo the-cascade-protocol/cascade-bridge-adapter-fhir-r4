@@ -4,7 +4,7 @@ use crate::{contained, source_version, text, top_name, top_of, CONTAINED, FROM_D
 use cascade_convert::{normalised_base_url, record_name, Ctx, Held};
 use regex::Regex;
 use serde_json::Value;
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::LazyLock;
 
 // An id or a version is read at any length: FHIR caps it at 64 characters, and a server that
@@ -226,6 +226,46 @@ impl Typed<'_> {
     }
 }
 
+/// The ids of what each top resource contains, under the top resource's selector: each with the
+/// JSON Pointers from the top resource to the resources of that id. Read once, so that following
+/// a `#` reference does not walk everything contained.
+#[derive(Default)]
+pub(crate) struct ContainedIds(HashMap<String, HashMap<String, Vec<String>>>);
+
+impl ContainedIds {
+    pub(crate) fn read(&mut self, selector: &str, top: &Value) {
+        for (step, held) in contained(top) {
+            let Some(id) = text(held, "id") else { continue };
+            // A step's last part is a place, or a member name, which a pointer escapes.
+            let name = step.trim_start_matches("/contained/");
+            let pointer = format!("/contained/{}", name.replace('~', "~0").replace('/', "~1"));
+            self.0
+                .entry(selector.to_owned())
+                .or_default()
+                .entry(id.to_owned())
+                .or_default()
+                .push(pointer);
+        }
+    }
+}
+
+/// The resources of this id the record's top resource contains, in the order it holds them: by
+/// [`ContainedIds`] where the adapter read the document's, else (a rule run on its own) by
+/// walking them.
+pub(crate) fn contained_of<'a>(id: &str, ctx: &Ctx<'a>) -> Vec<&'a Value> {
+    let top = top_of(ctx.record);
+    let Some(ids) = ctx.index.kept::<ContainedIds>() else {
+        let held = contained(top).into_iter().map(|(_, held)| held);
+        return held.filter(|held| text(held, "id") == Some(id)).collect();
+    };
+    let pointers = ids.0.get(&ctx.record.selector).and_then(|ids| ids.get(id));
+    pointers
+        .into_iter()
+        .flatten()
+        .filter_map(|pointer| top.pointer(pointer))
+        .collect()
+}
+
 /// The name of the record of a resource the record's top resource contains.
 fn contained_name(id: &str, ctx: &Ctx) -> String {
     let record = ctx.record;
@@ -263,9 +303,9 @@ pub(crate) fn record(
             .then(|| record_name(FROM_DOCUMENT, &[ctx.source.name, &held.selector]))
     };
     match read(written) {
-        Written::Contained(id) => contained(top_of(ctx.record))
-            .iter()
-            .any(|(_, held)| text(held, "id") == Some(id) && of_kind(held))
+        Written::Contained(id) => contained_of(id, ctx)
+            .into_iter()
+            .any(of_kind)
             .then(|| contained_name(id, ctx)),
         Written::Urn(urn) => entry(ctx, urn).and_then(in_document),
         Written::Typed(typed) if typed.kind == kind => match ctx.source.facts.server() {

@@ -17,12 +17,14 @@ macro_rules! fhirr4 {
 }
 
 mod allergy;
+mod family;
 mod fields;
 mod genomics;
 mod medication;
 mod observation;
 mod organization;
 mod person;
+mod product;
 mod quantity;
 mod reference;
 mod report;
@@ -468,7 +470,9 @@ impl Adapter for FhirR4 {
         let tops = tops(document);
         let mut medications = medication::Medications::default();
         let mut organizations = organization::Organizations::default();
+        let mut contained_ids = reference::ContainedIds::default();
         for top in &tops {
+            contained_ids.read(&top.selector, top.resource);
             if let Some(resource_type) = text(top.resource, "resourceType") {
                 let typed = text(top.resource, "id").map(|id| reference::key(resource_type, id));
                 let url = text(top.envelope, "fullUrl").map(str::to_owned);
@@ -485,6 +489,7 @@ impl Adapter for FhirR4 {
         index.keep(reference::PatientBases::read(document));
         index.keep(organizations.settle(source.facts.server()));
         index.keep(medications);
+        index.keep(contained_ids);
         let no_organizations = organization::Standings::default();
         let organizations = index
             .kept::<organization::Standings>()

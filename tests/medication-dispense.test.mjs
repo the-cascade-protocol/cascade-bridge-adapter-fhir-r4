@@ -181,9 +181,9 @@ test("MedicationDispense/dosageInstruction of two dosages that differ only in si
   assert.deepEqual(same.notes["/dosageInstruction/1"], { "fhirr4:dosagesIdentical": undefined });
 });
 
-test("MedicationDispense/type, category, performer and the other elements no row reads are not carried", () => {
-  const elements = ["type", "category", "statusReasonCodeableConcept", "statusReasonReference", "partOf", "context",
-    "supportingInformation", "performer", "location", "destination", "receiver", "substitution",
+test("MedicationDispense/performer and the other elements no row reads are not carried", () => {
+  const elements = ["type", "statusReasonCodeableConcept", "statusReasonReference", "partOf", "context",
+    "supportingInformation", "performer", "location", "destination", "receiver",
     "detectedIssue", "eventHistory"];
   let stated = source;
   for (const element of elements) stated = change(stated, element, [{ text: "x" }]);
@@ -626,4 +626,37 @@ test("MedicationDispense/identifier is a dcterms:identifier typed by its system;
   const identified = convert(change(source, "identifier", [{ system: "urn:example", value: "RX-1" }, { value: "RX-2" }]), { facts });
   assert.deepEqual(identified.version["dcterms:identifier"], ["RX-1^^urn:example"]);
   assert.deepEqual(identified.notes["/identifier/1"], { "fhirr4:businessIdentifierNotCarried": "RX-2" });
+});
+
+test("MedicationDispense/category is a medicationCategory typed by its system", () => {
+  const system = "http://terminology.hl7.org/CodeSystem/medicationdispense-category";
+  const made = convert({ ...source, category: { coding: [{ system, code: "community" }] } }, { facts });
+  assert.deepEqual(made.version["cascade:medicationCategory"], [`community^^${system}`]);
+});
+
+test("MedicationDispense/substitution that was not made keeps its type and every reason", () => {
+  const act = "http://terminology.hl7.org/CodeSystem/v3-ActCode";
+  const substitution = {
+    wasSubstituted: false,
+    type: { coding: [{ system: act, code: "G" }] },
+    reason: [{ text: "Patient declined" }, { text: "Out of stock" }],
+  };
+  const made = convert({ ...source, substitution }, { facts });
+  const node = made.node(made.version["cascade:dispensedSubstitution"]);
+  assert.deepEqual(node["cascade:wasSubstituted"], ["false^^xsd:boolean"]);
+  assert.deepEqual(node["cascade:substitutionTypeCodeInOtherSystem"], [`G^^${act}`]);
+  assert.deepEqual(node["cascade:substitutionReasonText"], ["Out of stock", "Patient declined"]);
+});
+
+test("MedicationDispense/substitution with no wasSubstituted is no node, and is reported", () => {
+  const made = convert({ ...source, substitution: { reason: [{ text: "Formulary" }] } }, { facts });
+  assert.equal(made.version["cascade:dispensedSubstitution"], undefined);
+  assert.ok("/substitution" in made.notes);
+});
+
+test("MedicationDispense/substitution refused whole holds its type and every reason", () => {
+  const act = "http://terminology.hl7.org/CodeSystem/v3-ActCode";
+  const substitution = { type: { coding: [{ system: act, code: "G" }] }, reason: [{ text: "Patient declined" }, { text: "Out of stock" }] };
+  const made = convert({ ...source, substitution }, { facts });
+  assert.deepEqual(made.notes["/substitution"], { "fhirr4:substitutionNotCarried": "G; Patient declined; Out of stock" });
 });

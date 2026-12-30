@@ -47,6 +47,8 @@ pub(crate) fn named(name: &str) -> Option<Make> {
                 .or_else(|| crate::allergy::named(other))
                 .or_else(|| crate::fields::named(other))
                 .or_else(|| crate::person::named(other))
+                .or_else(|| crate::product::named(other))
+                .or_else(|| crate::family::named(other))
         }
     })
 }
@@ -270,10 +272,9 @@ pub(crate) fn link<'t>(
     let kind = match reference::read(written) {
         Written::Typed(typed) => Some(typed.kind.to_owned()),
         Written::Urn(urn) => reference::entry(ctx, urn).map(|held| held.kind.to_owned()),
-        Written::Contained(id) => crate::contained(crate::top_of(ctx.record))
-            .iter()
-            .find(|(_, held)| text(held, "id") == Some(id))
-            .and_then(|(_, held)| text(held, "resourceType").map(str::to_owned)),
+        Written::Contained(id) => reference::contained_of(id, ctx)
+            .first()
+            .and_then(|held| text(held, "resourceType").map(str::to_owned)),
         Written::Other => None,
     };
     let name = kind
@@ -395,7 +396,8 @@ impl Rule for SpecimenCollected {
 pub(crate) const NPI_OID: &str = "urn:oid:2.16.840.1.113883.4.6";
 pub(crate) const NPI: &str = "http://hl7.org/fhir/sid/us-npi";
 pub(crate) const RFC_3986: &str = "urn:ietf:rfc:3986";
-static ABSOLUTE_URI: LazyLock<Regex> = LazyLock::new(|| regex(r"^[A-Za-z][A-Za-z0-9+.-]*:"));
+pub(crate) static ABSOLUTE_URI: LazyLock<Regex> =
+    LazyLock::new(|| regex(r"^[A-Za-z][A-Za-z0-9+.-]*:"));
 
 /// A text beginning `prefix`, in any case, with the prefix in lower case.
 fn folded_prefix(text: &str, prefix: &str) -> Option<String> {
@@ -502,7 +504,7 @@ impl Rule for BusinessIdentifier {
 const ID_REPEATED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#resourceIdRepeated";
 
-const REPORTED_WHEN_REPEATED: [&str; 11] = [
+const REPORTED_WHEN_REPEATED: [&str; 12] = [
     "AllergyIntolerance",
     "Condition",
     "Immunization",
@@ -514,6 +516,7 @@ const REPORTED_WHEN_REPEATED: [&str; 11] = [
     "Observation",
     "Organization",
     "Specimen",
+    "FamilyMemberHistory",
 ];
 
 /// **repeated-id.** A top resource whose type and id another top resource has is reported at

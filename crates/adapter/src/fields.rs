@@ -3,7 +3,8 @@
 //! empty one, and writes no node that holds nothing.
 
 use crate::allergy::says_absence;
-use crate::medication::{write_absence, write_date_on};
+use crate::medication::{is_ucum_time, write_absence, write_date_on};
+use crate::person::{concept_reasons, has_code, reason_iri, refuse_reasons, write_reasons};
 use crate::rules::{link, said, Link};
 use crate::values::{read_date, write_coding, CodingTo};
 use crate::{quantity, text, COMPARATORS, UCUM};
@@ -29,6 +30,8 @@ pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
         "note" => Note::make,
         "concept" => ConceptRule::make,
+        "stated-concept" => StatedConcept::make,
+        "element" => Element::make,
         "words" => Words::make,
         "flag" => Flag::make,
         "positive-integer" => PositiveInteger::make,
@@ -236,15 +239,17 @@ pub(crate) fn write_concept<'t>(
     wrote
 }
 
-/// The Quantity that is an age, or a bound of a range of ages, as a node of the version. A
-/// Quantity with no number, or a comparator that is none of R4's four or stands on a bound, is
-/// refused; a unit code of a system other than UCUM is refused beside the node. Whether the node
-/// was written.
-fn write_age<'t>(
+/// The Quantity that is an age, or a bound of a range of ages, as a node under `on`. A Quantity
+/// with no number, or a comparator that is none of R4's four or stands on a bound, is refused. A
+/// unit code of a system other than UCUM, or a UCUM code that is no unit of time, is refused
+/// beside the node, which keeps the unit as written; with no unit written, that UCUM code is the
+/// unit as written. Whether the node was written.
+pub(crate) fn write_age<'t>(
     predicate: &'t str,
     value: &Value,
     at: &str,
     bound: bool,
+    on: &Subject,
     out: &mut Out<'_, 't>,
 ) -> bool {
     if !is_element(value, at, AGE_NOT_CARRIED, out) {
@@ -277,6 +282,19 @@ fn write_age<'t>(
             read
         }
     };
+    // A UCUM code that is no unit of time is no code of an age: it is told beside the unit's words,
+    // or stands in their place.
+    let bad = quantity::ucum(value).filter(|code| !code.as_str().is_some_and(is_ucum_time));
+    let said = member(value, "unit").and_then(words);
+    let bad_words = bad.and_then(words);
+    if bad.is_some() && bad_words.or(said).is_none() {
+        out.refuse(
+            AGE_NOT_CARRIED,
+            at,
+            member(value, "value").and_then(literal),
+        );
+        return false;
+    }
     let mut quantity = value.clone();
     for name in ["unit", "system", "code"] {
         if let Some(held) = member(value, name).filter(|held| words(held).is_none()) {
@@ -286,44 +304,72 @@ fn write_age<'t>(
             }
         }
     }
+    if let Some(code) = bad_words {
+        out.refuse(
+            AGE_NOT_CARRIED,
+            &format!("{at}/code"),
+            Some(term::text(code)),
+        );
+        if let Some(members) = quantity.as_object_mut() {
+            members.remove("code");
+            members
+                .entry("unit")
+                .or_insert_with(|| Value::String(code.to_owned()));
+        }
+    }
+    let node = format!("{}:{at}", write::local(predicate));
     if let Some(code) =
         member(&quantity, "code").filter(|_| text(&quantity, "system") != Some(UCUM))
     {
         out.refuse(AGE_NOT_CARRIED, &format!("{at}/code"), literal(code));
     }
-    let node = format!("{}:{at}", write::local(predicate));
-    out.write_on(Subject::Version, predicate, Object::Node(node.clone()));
+    out.write_on(on.clone(), predicate, Object::Node(node.clone()));
     quantity::write(&node, &quantity, &written, &canonical, comparator, out);
     true
 }
 
-/// A Range of ages: its low and its high bound, each on its own.
-fn write_range<'t>(low: &'t str, high: &'t str, value: &Value, at: &str, out: &mut Out<'_, 't>) {
+/// A Range of ages: its low and its high bound, each on its own. Whether either was written.
+pub(crate) fn write_range<'t>(
+    low: &'t str,
+    high: &'t str,
+    value: &Value,
+    at: &str,
+    on: &Subject,
+    out: &mut Out<'_, 't>,
+) -> bool {
     if !is_element(value, at, AGE_NOT_CARRIED, out) {
-        return;
+        return false;
     }
-    let mut bounds = false;
+    let (mut bounds, mut wrote) = (false, false);
     for (name, predicate) in [("low", low), ("high", high)] {
         if let Some(bound) = member(value, name) {
             bounds = true;
-            write_age(predicate, bound, &format!("{at}/{name}"), true, out);
+            wrote |= write_age(predicate, bound, &format!("{at}/{name}"), true, on, out);
         }
     }
     if !bounds {
         out.refuse(AGE_NOT_CARRIED, at, None);
     }
+    wrote
 }
 
 /// A date of the version, typed by how precisely it was written; anything else is refused.
-fn write_date<'t>(predicate: &'t str, value: &Value, at: &str, out: &mut Out<'_, 't>) {
+/// Whether it was written.
+pub(crate) fn write_date<'t>(
+    predicate: &'t str,
+    value: &Value,
+    at: &str,
+    out: &mut Out<'_, 't>,
+) -> bool {
     let Some((read, padded)) = value.as_str().and_then(read_date) else {
         out.refuse(DATE_NOT_CARRIED, at, literal(value));
-        return;
+        return false;
     };
     out.write(predicate, read);
     if padded {
         write::padded_time(predicate, value.as_str().unwrap_or_default(), out);
     }
+    true
 }
 
 /// A Period: its start and its end, each a date of the version.
@@ -452,6 +498,251 @@ impl Rule for ConceptRule {
             let at = format!("{pointer}/{place}");
             write_concept(concept, &at, to, &Subject::Version, ctx, out);
         }
+    }
+}
+
+/// The terms a concept is written under on one subject.
+#[derive(Clone, Copy)]
+pub(crate) struct Terms<'t> {
+    /// Of its words; with none, it has codes alone.
+    pub text: Option<&'t str>,
+    /// Of a code written as an IRI.
+    pub code: &'t str,
+    /// Of a code written as a literal typed by its system.
+    pub other: &'t str,
+    /// Every code is such a literal.
+    pub typed: bool,
+    /// The term a coding or an extension that says why a value is absent is written for; with
+    /// none, it is refused.
+    pub absent: Option<&'t str>,
+}
+
+impl<'t> Terms<'t> {
+    /// Words, a code IRI and a code of another system, the reason it is absent standing for the
+    /// code.
+    pub(crate) fn coded(text: &'t str, code: &'t str, other: &'t str) -> Terms<'t> {
+        Terms {
+            text: Some(text),
+            code,
+            other,
+            typed: false,
+            absent: Some(code),
+        }
+    }
+}
+
+/// Refuses, unless `quiet`: what is read of a resource for another record is reported where the
+/// resource itself is read.
+pub(crate) fn refuse_unless(
+    quiet: bool,
+    gap: &str,
+    at: &str,
+    holding: Option<Term>,
+    out: &mut Out,
+) {
+    if !quiet {
+        out.refuse(gap, at, holding);
+    }
+}
+
+/// Writes a CodeableConcept on `on`: its words (its text, else the display of its first coding
+/// that has one), each coding as a code, and why it holds no code. A concept that is no object or
+/// holds nothing, a `text` that is no string or is blank, a `coding` that is no list or is empty,
+/// a coding with only a display that is not the words, and a concept that gives nothing are
+/// refused. Whether anything was written.
+pub(crate) fn write_terms<'t>(
+    concept: &Value,
+    at: &str,
+    to: Terms<'t>,
+    on: &Subject,
+    ctx: &Ctx,
+    quiet: bool,
+    out: &mut Out<'_, 't>,
+) -> bool {
+    if !concept
+        .as_object()
+        .is_some_and(|members| !members.is_empty())
+    {
+        refuse_unless(quiet, ELEMENT_NOT_READ, at, literal(concept), out);
+        return false;
+    }
+    let (mut wrote, mut refused) = (false, false);
+    let stated = member(concept, "text");
+    if let Some(stated) = stated.filter(|stated| words(stated).is_none()) {
+        let at = format!("{at}/text");
+        refuse_unless(quiet, ELEMENT_NOT_READ, &at, literal(stated), out);
+        refused = true;
+    }
+    let codings = match member(concept, "coding") {
+        Some(Value::Array(codings)) if !codings.is_empty() => codings.as_slice(),
+        Some(other) => {
+            let at = format!("{at}/coding");
+            refuse_unless(quiet, ELEMENT_NOT_READ, &at, literal(other), out);
+            refused = true;
+            &[]
+        }
+        None => &[],
+    };
+    // Without a `text`, the words are the first display that says something.
+    let mut said = None;
+    if let Some(predicate) = to.text {
+        let shown = || {
+            codings
+                .iter()
+                .filter(|coding| !says_absence(coding, ctx))
+                .find_map(|coding| member(coding, "display").and_then(words))
+        };
+        said = stated.and_then(words).or_else(shown);
+        if let Some(said) = said {
+            out.write_on(on.clone(), predicate, term::text(said));
+            wrote = true;
+        }
+    }
+    let mut reasons = concept_reasons(concept, at, ctx, out);
+    for (place, coding) in codings.iter().enumerate() {
+        let at = format!("{at}/coding/{place}");
+        if !coding.is_object() {
+            refuse_unless(quiet, CODING_NOT_CARRIED, &at, literal(coding), out);
+            refused = true;
+            continue;
+        }
+        if says_absence(coding, ctx) {
+            continue;
+        }
+        let code = member(coding, "code");
+        if member(coding, "system").is_none() && code.is_none() {
+            // A display alone is carried only where it is the concept's words.
+            let display = member(coding, "display");
+            if said.is_none() || display.and_then(words) != said {
+                let held = display.and_then(literal);
+                refuse_unless(quiet, CODING_NOT_CARRIED, &at, held, out);
+                refused = true;
+            }
+            continue;
+        }
+        let writable = text(coding, "system")
+            .and_then(|system| ctx.codes.read(system))
+            .is_some()
+            && code
+                .and_then(cascade_convert::rules::as_text)
+                .is_some_and(|code| !code.trim().is_empty());
+        if writable || !quiet {
+            let code = CodingTo {
+                iri: to.code,
+                other: to.other,
+                only: to.typed.then_some(""),
+                gap: CODING_NOT_CARRIED,
+                absent: None,
+            };
+            let written = write_coding(coding, &at, &code, &|| on.clone(), ctx, out);
+            wrote |= written;
+            refused |= !written;
+        }
+    }
+    let stated_code = has_code(concept, ctx);
+    let said_why = !reasons.is_empty();
+    if quiet {
+        reasons.retain(|reason| !stated_code && to.absent.is_some() && reason_iri(reason, ctx));
+    }
+    match to.absent {
+        Some(property) => {
+            wrote |= write_reasons(&reasons, stated_code, on, property, ctx, out);
+        }
+        None => refuse_reasons(&reasons, out),
+    }
+    if !wrote && !refused && !said_why {
+        refuse_unless(quiet, ELEMENT_NOT_READ, at, stated.and_then(literal), out);
+    }
+    wrote
+}
+
+/// **stated-concept.** A CodeableConcept, or with `many` each of a list of them, as [`write_terms`]
+/// says: with `code`, its words as the row's predicate and its codes under `code` and `other`;
+/// without it, each code a literal typed by its system under the row's predicate, and no words.
+/// With `typed`, every code is such a literal. With `absent`, why it holds no code is written for
+/// that term; without it, that is refused.
+struct StatedConcept {
+    text: Option<String>,
+    code: String,
+    other: String,
+    typed: bool,
+    absent: Option<String>,
+    many: bool,
+    gap: String,
+}
+
+impl StatedConcept {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        let predicate = row.predicate()?;
+        let typed = row.optional("typed").is_some();
+        let (text, code, other) = match row.optional_iri("code") {
+            Some(code) => {
+                let other = row.optional_iri("other").unwrap_or_else(|| code.clone());
+                (Some(predicate), code, other)
+            }
+            None if typed => (None, predicate.clone(), predicate),
+            None => return Err("the rule stated-concept needs `code` or `typed`".to_owned()),
+        };
+        Ok(Box::new(StatedConcept {
+            text,
+            code,
+            other,
+            typed,
+            absent: row.optional_iri("absent"),
+            many: row.optional("many").is_some(),
+            gap: row.gap()?,
+        }))
+    }
+}
+
+impl Rule for StatedConcept {
+    fn reads(&self) -> Reads<'_> {
+        if self.text.is_some() {
+            Reads::Members(&["text", "coding/display", "coding/system", "coding/code"])
+        } else {
+            Reads::Members(&["coding/system", "coding/code"])
+        }
+    }
+
+    fn apply<'t>(&'t self, value: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let to = Terms {
+            text: self.text.as_deref(),
+            code: &self.code,
+            other: &self.other,
+            typed: self.typed,
+            absent: self.absent.as_deref(),
+        };
+        let on = Subject::Version;
+        if !self.many {
+            write_terms(value, pointer, to, &on, ctx, false, out);
+            return;
+        }
+        for (place, concept) in listed(value, pointer, &self.gap, out).iter().enumerate() {
+            let at = format!("{pointer}/{place}");
+            write_terms(concept, &at, to, &on, ctx, false, out);
+        }
+    }
+}
+
+/// **element.** Nothing is written; a value that is no object or holds nothing, where other rows
+/// read its members, is refused.
+struct Element {
+    gap: String,
+}
+
+impl Element {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(Element { gap: row.gap()? }))
+    }
+}
+
+impl Rule for Element {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Nothing
+    }
+
+    fn apply<'t>(&'t self, value: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        is_element(value, pointer, &self.gap, out);
     }
 }
 
@@ -732,7 +1023,8 @@ impl Rule for StatedAge {
     }
 
     fn apply<'t>(&'t self, value: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        write_age(&self.predicate, value, pointer, false, out);
+        let on = Subject::Version;
+        write_age(&self.predicate, value, pointer, false, &on, out);
     }
 }
 
@@ -771,7 +1063,8 @@ impl Rule for StatedRange {
     }
 
     fn apply<'t>(&'t self, value: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        write_range(&self.low, &self.high, value, pointer, out);
+        let on = Subject::Version;
+        write_range(&self.low, &self.high, value, pointer, &on, out);
     }
 }
 
@@ -848,17 +1141,23 @@ impl Rule for AllergyAbatement {
             Some((name, value)) => {
                 let at = format!("{at}/{name}");
                 match name {
-                    "valueDateTime" => write_date(cascade!("abatementDate"), value, &at, out),
-                    "valueAge" => {
-                        write_age(cascade!("ageAtAbatement"), value, &at, false, out);
+                    "valueDateTime" => {
+                        write_date(cascade!("abatementDate"), value, &at, out);
                     }
-                    "valueRange" => write_range(
-                        cascade!("ageAtAbatementRangeLow"),
-                        cascade!("ageAtAbatementRangeHigh"),
-                        value,
-                        &at,
-                        out,
-                    ),
+                    "valueAge" => {
+                        let predicate = cascade!("ageAtAbatement");
+                        write_age(predicate, value, &at, false, &Subject::Version, out);
+                    }
+                    "valueRange" => {
+                        write_range(
+                            cascade!("ageAtAbatementRangeLow"),
+                            cascade!("ageAtAbatementRangeHigh"),
+                            value,
+                            &at,
+                            &Subject::Version,
+                            out,
+                        );
+                    }
                     "valuePeriod" => write_period(
                         cascade!("abatementPeriodStart"),
                         cascade!("abatementPeriodEnd"),

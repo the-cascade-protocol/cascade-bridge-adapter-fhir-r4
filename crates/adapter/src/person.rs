@@ -223,7 +223,7 @@ fn write_node_period<'t>(
 
 /// Why a value is absent, as a source says it: a coding of a data absent reason or a null
 /// flavor, or a data-absent-reason extension.
-struct Reason<'v> {
+pub(crate) struct Reason<'v> {
     system: String,
     code: &'v Value,
     /// Where the code stands.
@@ -236,7 +236,7 @@ fn system_of(coding: &Value, ctx: &Ctx) -> Option<String> {
 }
 
 /// Whether a coding says why a value is absent.
-fn says_absent(coding: &Value, ctx: &Ctx) -> bool {
+pub(crate) fn says_absent(coding: &Value, ctx: &Ctx) -> bool {
     system_of(coding, ctx).is_some_and(|system| is_absence(&system))
 }
 
@@ -252,7 +252,11 @@ fn coding_reason<'v>(coding: &'v Value, at: &str, ctx: &Ctx) -> Option<Reason<'v
 
 /// The reasons the data-absent-reason extensions of an element give. What is read is told by
 /// member names, so its extensions are read only where every one is a reason.
-fn extension_reasons<'v>(element: &'v Value, at: &str, out: &mut Out) -> Vec<Reason<'v>> {
+pub(crate) fn extension_reasons<'v>(
+    element: &'v Value,
+    at: &str,
+    out: &mut Out,
+) -> Vec<Reason<'v>> {
     let extensions = items(member(element, "extension"));
     let reasons: Vec<Reason> = extensions
         .iter()
@@ -273,7 +277,12 @@ fn extension_reasons<'v>(element: &'v Value, at: &str, out: &mut Out) -> Vec<Rea
 }
 
 /// The reasons a CodeableConcept gives, in its codings and its extensions.
-fn concept_reasons<'v>(concept: &'v Value, at: &str, ctx: &Ctx, out: &mut Out) -> Vec<Reason<'v>> {
+pub(crate) fn concept_reasons<'v>(
+    concept: &'v Value,
+    at: &str,
+    ctx: &Ctx,
+    out: &mut Out,
+) -> Vec<Reason<'v>> {
     let codings = items(member(concept, "coding"));
     let mut reasons: Vec<Reason> = codings
         .iter()
@@ -286,7 +295,7 @@ fn concept_reasons<'v>(concept: &'v Value, at: &str, ctx: &Ctx, out: &mut Out) -
 
 /// Writes why a property of a subject, the version or a node, has no value. A reason its system
 /// does not define, and one beside a `stated` value, is refused. Whether any was written.
-fn write_reasons<'t>(
+pub(crate) fn write_reasons<'t>(
     reasons: &[Reason],
     stated: bool,
     on: &Subject,
@@ -318,15 +327,22 @@ fn write_reasons<'t>(
     written
 }
 
+/// Whether a reason is one its system defines.
+pub(crate) fn reason_iri(held: &Reason, ctx: &Ctx) -> bool {
+    as_text(held.code)
+        .and_then(|code| ctx.codes.code_iri(&held.system, code.trim()))
+        .is_some_and(|reason| ctx.codes.is_absent_reason(&reason))
+}
+
 /// Refuses every reason: what holds it has no place for why a value is absent.
-fn refuse_reasons(reasons: &[Reason], out: &mut Out) {
+pub(crate) fn refuse_reasons(reasons: &[Reason], out: &mut Out) {
     for held in reasons {
         out.refuse(ABSENT_REASON_NOT_CARRIED, &held.at, literal(held.code));
     }
 }
 
 /// Whether a concept holds a coding that is a code.
-fn has_code(concept: &Value, ctx: &Ctx) -> bool {
+pub(crate) fn has_code(concept: &Value, ctx: &Ctx) -> bool {
     items(member(concept, "coding")).iter().any(|coding| {
         !says_absent(coding, ctx)
             && system_of(coding, ctx).is_some()

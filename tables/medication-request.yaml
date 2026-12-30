@@ -5,6 +5,10 @@ becomes: cascade:PrescribedOrReportedMedication
 rows:
   - { rule: medication, with: { kind: request } }
   - { path: $.status, predicate: cascade:workflowStatus, rule: text }
+  - { path: $.category, predicate: cascade:medicationCategory, rule: stated-concept, with: { typed: yes, many: yes },
+      gap: fhirr4:elementNotRead }
+  - { path: $.priority, predicate: cascade:medicationRequestPriority, rule: words }
+  - { path: $.substitution, rule: requested-substitution, gap: fhirr4:substitutionNotCarried }
   # When the status was changed: R5's statusChanged, and nothing else. A Provenance does not name the
   # status it moved a request to, and R4's eventHistory leaves out the one of the current version.
   - { predicate: cascade:statusChangedTime, rule: extension-date,

@@ -600,8 +600,9 @@ test("Dosage/doseAndRate of two untyped entries that state the dose differently 
   const doses = [source.dosageInstruction[0].doseAndRate[0], { doseQuantity: { value: 3, unit: "tablet" } }];
   const later = convert(firstDosageAlone(change(source, `${DOSAGE}.doseAndRate`, doses)), { facts });
   assert.equal(onlyDosage(later)["cascade:dosageDoseQuantity"], undefined);
-  for (const nth of [0, 1]) {
-    assert.deepEqual(later.notes[`/dosageInstruction/0/doseAndRate/${nth}/doseQuantity`], { "fhirr4:doseAndRateNotCarried": undefined });
+  const { value, unit } = doses[0].doseQuantity;
+  for (const [nth, held] of [`${value} ${unit}`, "3 tablet"].entries()) {
+    assert.deepEqual(later.notes[`/dosageInstruction/0/doseAndRate/${nth}/doseQuantity`], { "fhirr4:doseAndRateNotCarried": held });
   }
 });
 
@@ -990,7 +991,7 @@ test("Dosage/doseAndRate/type: the ordered one is carried, as is the one with no
   assert.deepEqual(dose["cascade:decimalValue"], ["1^^xsd:decimal"]);
   assert.deepEqual(onlyDosage(made)["cascade:dosageDoseRateTypeCodeInOtherSystem"], [`ordered^^${DOSE_RATE_TYPE}`]);
   assert.deepEqual(made.notes["/dosageInstruction/0/doseAndRate/0"], { "fhirr4:doseAndRateNotCarried": "calculated" });
-  assert.deepEqual(made.notes["/dosageInstruction/0/doseAndRate/2/doseQuantity"], { "fhirr4:doseAndRateNotCarried": undefined });
+  assert.deepEqual(made.notes["/dosageInstruction/0/doseAndRate/2/doseQuantity"], { "fhirr4:doseAndRateNotCarried": "2 tablet" });
   assert.equal(made.notes["/dosageInstruction/0/doseAndRate/1"], undefined);
   const only = alone({ doseAndRate: [calculated] });
   assert.equal(onlyDosage(only)["cascade:dosageDoseQuantity"], undefined);
@@ -1356,8 +1357,8 @@ test("Dosage/doseAndRate of untyped entries that state one element in different 
   for (const entries of [[one, plain], [plain, one]]) {
     const made = alone({ doseAndRate: entries });
     assert.equal(onlyDosage(made)["cascade:dosageDoseQuantity"], undefined);
-    assert.deepEqual(made.notes["/dosageInstruction/0/doseAndRate/0/doseQuantity"], { "fhirr4:doseAndRateNotCarried": undefined });
-    assert.deepEqual(made.notes["/dosageInstruction/0/doseAndRate/1/doseQuantity"], { "fhirr4:doseAndRateNotCarried": undefined });
+    assert.deepEqual(made.notes["/dosageInstruction/0/doseAndRate/0/doseQuantity"], { "fhirr4:doseAndRateNotCarried": `${entries[0].doseQuantity.value} tablet` });
+    assert.deepEqual(made.notes["/dosageInstruction/0/doseAndRate/1/doseQuantity"], { "fhirr4:doseAndRateNotCarried": `${entries[1].doseQuantity.value} tablet` });
   }
 });
 
@@ -1367,8 +1368,8 @@ test("Dosage/doseAndRate of untyped entries that state the dose or the rate diff
   assert.equal(dosage["cascade:dosageDoseQuantity"], undefined);
   assert.equal(dosage["cascade:dosageDoseRangeLow"], undefined);
   assert.equal(dosage["cascade:dosageRateQuantity"].length, 1);
-  assert.deepEqual(made.notes["/dosageInstruction/0/doseAndRate/0/doseQuantity"], { "fhirr4:doseAndRateNotCarried": undefined });
-  assert.deepEqual(made.notes["/dosageInstruction/0/doseAndRate/1/doseRange"], { "fhirr4:doseAndRateNotCarried": undefined });
+  assert.deepEqual(made.notes["/dosageInstruction/0/doseAndRate/0/doseQuantity"], { "fhirr4:doseAndRateNotCarried": "1 tablet" });
+  assert.deepEqual(made.notes["/dosageInstruction/0/doseAndRate/1/doseRange"], { "fhirr4:doseAndRateNotCarried": "1-2 tablet" });
   assert.equal(made.notes["/dosageInstruction/0/doseAndRate/0/rateQuantity"], undefined);
 });
 
@@ -1382,8 +1383,8 @@ test("Dosage/doseAndRate of a typed and an untyped entry: each element not state
   const dosage = onlyDosage(both);
   assert.deepEqual(quantity(both, dosage, "cascade:dosageDoseQuantity")["cascade:decimalValue"], ["1^^xsd:decimal"]);
   assert.equal(dosage["cascade:dosageRateQuantity"].length, 1);
-  assert.deepEqual(both.notes["/dosageInstruction/0/doseAndRate/1/rateQuantity"], { "fhirr4:doseAndRateNotCarried": undefined });
-  assert.deepEqual(both.notes["/dosageInstruction/0/doseAndRate/1/doseQuantity"], { "fhirr4:doseAndRateNotCarried": undefined });
+  assert.deepEqual(both.notes["/dosageInstruction/0/doseAndRate/1/rateQuantity"], { "fhirr4:doseAndRateNotCarried": "100 mL/h" });
+  assert.deepEqual(both.notes["/dosageInstruction/0/doseAndRate/1/doseQuantity"], { "fhirr4:doseAndRateNotCarried": "2 tablet" });
   assert.equal(both.notes["/dosageInstruction/0/doseAndRate/1"], undefined);
   const calculated = alone({ doseAndRate: [{ type: typed("ordered"), doseQuantity: TABLET(1) }, { type: typed("calculated"), doseQuantity: TABLET(2) }] });
   assert.deepEqual(calculated.notes["/dosageInstruction/0/doseAndRate/1"], { "fhirr4:doseAndRateNotCarried": "calculated" });
@@ -1395,7 +1396,7 @@ test("Dosage/doseAndRate: two ordered entries that state the dose differently ca
   const clash = alone({ doseAndRate: [ordered(TABLET(1)), ordered(TABLET(2)), rate] });
   assert.equal(onlyDosage(clash)["cascade:dosageDoseQuantity"], undefined);
   assert.equal(onlyDosage(clash)["cascade:dosageRateQuantity"].length, 1);
-  for (const nth of [0, 1]) assert.deepEqual(clash.notes[`/dosageInstruction/0/doseAndRate/${nth}/doseQuantity`], { "fhirr4:doseAndRateNotCarried": undefined });
+  for (const nth of [0, 1]) assert.deepEqual(clash.notes[`/dosageInstruction/0/doseAndRate/${nth}/doseQuantity`], { "fhirr4:doseAndRateNotCarried": `${nth + 1} tablet` });
   const alike = alone({ doseAndRate: [ordered(TABLET(1)), ordered(TABLET(1))] });
   assert.equal(onlyDosage(alike)["cascade:dosageDoseQuantity"].length, 1);
   assert.deepEqual(alike.notes, {});
@@ -1583,4 +1584,124 @@ test("MedicationRequest/reasonCode of a wrong JSON type, or with an empty text, 
     assert.equal(conversion.version["cascade:reasonText"], undefined, JSON.stringify(value));
     assert.ok(Object.keys(conversion.notes).some((place) => place.startsWith("/reasonCode")), JSON.stringify(value));
   }
+});
+
+// category, priority, substitution, the first fill and the interval.
+
+const asked = (members) => convert({ ...source, ...members }, { facts });
+const CATEGORY = "http://terminology.hl7.org/CodeSystem/medicationrequest-category";
+const days = (value) => ({ value, unit: "days", system: UCUM, code: "d" });
+
+test("MedicationRequest/category is a medicationCategory typed by its system, and one with no coding is reported", () => {
+  const made = asked({ category: [{ coding: [{ system: CATEGORY, code: "community" }] }, { text: "Home" }] });
+  assert.deepEqual(made.version["cascade:medicationCategory"], [`community^^${CATEGORY}`]);
+  assert.deepEqual(made.notes["/category/1"], { "fhirr4:elementNotRead": "Home" });
+});
+
+test("MedicationRequest/priority is written only where stated, another word as it is written", () => {
+  assert.equal(version["cascade:medicationRequestPriority"], undefined);
+  assert.deepEqual(asked({ priority: "urgent" }).version["cascade:medicationRequestPriority"], ["urgent"]);
+  assert.deepEqual(asked({ priority: "soon" }).version["cascade:medicationRequestPriority"], ["soon"]);
+});
+
+test("MedicationRequest/substitution/allowedBoolean and reason are a requestedSubstitution", () => {
+  const made = asked({ substitution: { allowedBoolean: false, reason: { text: "Formulary" } } });
+  const node = made.node(made.version["cascade:requestedSubstitution"]);
+  assert.deepEqual(node["cascade:substitutionAllowed"], ["false^^xsd:boolean"]);
+  assert.deepEqual(node["cascade:substitutionReasonText"], ["Formulary"]);
+});
+
+test("MedicationRequest/substitution/allowedCodeableConcept is what is allowed, as text and code", () => {
+  const made = asked({ substitution: { allowedCodeableConcept: { text: "Generic only", coding: [{ system: "urn:example", code: "G" }] } } });
+  const node = made.node(made.version["cascade:requestedSubstitution"]);
+  assert.deepEqual(node["cascade:substitutionAllowedText"], ["Generic only"]);
+  assert.deepEqual(node["cascade:substitutionAllowedCodeInOtherSystem"], ["G^^urn:example"]);
+});
+
+test("MedicationRequest/substitution that says nothing of what is allowed is no node, and is reported", () => {
+  const made = asked({ substitution: { reason: { text: "Formulary" } } });
+  assert.equal(made.version["cascade:requestedSubstitution"], undefined);
+  assert.ok("/substitution" in made.notes);
+});
+
+test("MedicationRequest/substitution in both forms of allowed carries the first and reports the other", () => {
+  const made = asked({ substitution: { allowedBoolean: true, allowedCodeableConcept: { text: "Generic only" } } });
+  const node = made.node(made.version["cascade:requestedSubstitution"]);
+  assert.equal(node["cascade:substitutionAllowedText"], undefined);
+  assert.ok("/substitution/allowedCodeableConcept" in made.notes);
+});
+
+test("MedicationRequest/dispenseRequest/initialFill holds its duration and its quantity on one node", () => {
+  const fill = { quantity: { value: 7, unit: "tablet" }, duration: days(7) };
+  const made = asked({ dispenseRequest: { initialFill: fill, dispenseInterval: days(30) } });
+  const request = made.node(made.version["cascade:dispenseRequest"]);
+  const initial = made.node(request["cascade:initialFill"]);
+  assert.deepEqual(made.node(initial["cascade:initialFillDuration"])["cascade:ucumUnit"], ["d"]);
+  assert.deepEqual(made.node(initial["cascade:initialFillQuantity"])["cascade:writtenValue"], ["7"]);
+  assert.deepEqual(made.node(request["cascade:dispenseInterval"])["cascade:decimalValue"], ["30^^xsd:decimal"]);
+});
+
+test("MedicationRequest/dispenseRequest/initialFill of a quantity alone is carried", () => {
+  const made = asked({ dispenseRequest: { initialFill: { quantity: { value: 7, unit: "tablet" } } } });
+  const initial = made.node(made.node(made.version["cascade:dispenseRequest"])["cascade:initialFill"]);
+  assert.equal(initial["cascade:initialFillDuration"], undefined);
+  assert.equal(initial["cascade:initialFillQuantity"].length, 1);
+});
+
+test("MedicationRequest/dispenseRequest/initialFill and dispenseInterval in no unit of time are reported", () => {
+  const made = asked({ dispenseRequest: { initialFill: { duration: { value: 7, unit: "fills" } }, dispenseInterval: { value: 30, unit: "days" } } });
+  assert.equal(made.version["cascade:dispenseRequest"], undefined);
+  assert.ok("/dispenseRequest/initialFill/duration" in made.notes);
+  assert.ok("/dispenseRequest/dispenseInterval" in made.notes);
+});
+
+test("Dosage/doseAndRate: every ordered entry is combined, whatever else its type says", () => {
+  const ordered = (more) => ({ coding: [{ system: DOSE_RATE_TYPE, code: "ordered" }, ...more] });
+  const rate = { value: 100, unit: "mL/h" };
+  const made = alone({ doseAndRate: [{ type: ordered([]), doseQuantity: TABLET(1) }, { type: ordered([{ system: SNOMED, code: "26643006" }]), rateQuantity: rate }] });
+  const dosage = onlyDosage(made);
+  assert.equal(dosage["cascade:dosageRateQuantity"].length, 1);
+  assert.deepEqual(dosage["cascade:dosageDoseRateTypeCode"], ["http://snomed.info/id/26643006"]);
+  assert.deepEqual(made.notes, {});
+});
+
+test("Dosage/doseAndRate: an entry that states two forms of one element reports each that is not carried", () => {
+  const both = { doseQuantity: TABLET(1), doseRange: { low: TABLET(1), high: TABLET(2) } };
+  const differ = alone({ doseAndRate: [both, { doseQuantity: TABLET(3) }] });
+  assert.ok("/dosageInstruction/0/doseAndRate/0/doseRange" in differ.notes);
+  const alike = alone({ doseAndRate: [{ doseQuantity: TABLET(1) }, both] });
+  assert.ok("/dosageInstruction/0/doseAndRate/1/doseRange" in alike.notes);
+  const loose = alone({ doseAndRate: [{ type: typed("ordered"), doseQuantity: TABLET(1) }, both] });
+  assert.ok("/dosageInstruction/0/doseAndRate/1/doseRange" in loose.notes);
+  assert.ok("/dosageInstruction/0/doseAndRate/1/doseQuantity" in loose.notes);
+});
+
+test("MedicationRequest/dispenseRequest that is no object, or holds nothing, is reported", () => {
+  for (const dispenseRequest of ["x", [], {}]) {
+    assert.ok("/dispenseRequest" in asked({ dispenseRequest }).notes, JSON.stringify(dispenseRequest));
+  }
+});
+
+test("Dosage/doseAndRate of two ordered entries that state the dose differently: each finding holds its value, and no type is written", () => {
+  const entry = (kind, dose) => ({ type: { coding: [{ system: DOSE_RATE_TYPE, code: "ordered" }, { system: SNOMED, code: kind }] }, ...dose });
+  const cases = [
+    [{ doseQuantity: { value: 10, unit: "mg" } }, { doseQuantity: { value: 20, system: UCUM, code: "mg" } }, "doseQuantity", "10 mg", "20 mg"],
+    [{ doseRange: { low: TABLET(1), high: TABLET(2) } }, { doseRange: { high: TABLET(3) } }, "doseRange", "1-2 tablet", "<=3 tablet"],
+  ];
+  for (const [first, second, name, held, other] of cases) {
+    const made = alone({ doseAndRate: [entry("1", first), entry("2", second)] });
+    const dosage = onlyDosage(made);
+    assert.equal(dosage["cascade:dosageDoseQuantity"], undefined);
+    assert.equal(dosage["cascade:dosageDoseRateTypeCode"], undefined);
+    assert.equal(dosage["cascade:dosageDoseRateTypeCodeInOtherSystem"], undefined);
+    for (const [nth, value] of [held, other].entries()) {
+      assert.deepEqual(made.notes[`/dosageInstruction/0/doseAndRate/${nth}/${name}`], { "fhirr4:doseAndRateNotCarried": value });
+    }
+  }
+});
+
+test("Dosage/doseAndRate/type of an entry that carries nothing is not written", () => {
+  const made = alone({ doseAndRate: [{ type: typed("ordered") }] });
+  assert.equal(onlyDosage(made)["cascade:dosageDoseRateTypeCodeInOtherSystem"], undefined);
+  assert.deepEqual(made.notes["/dosageInstruction/0/doseAndRate/0"], { "fhirr4:doseAndRateNotCarried": "ordered" });
 });

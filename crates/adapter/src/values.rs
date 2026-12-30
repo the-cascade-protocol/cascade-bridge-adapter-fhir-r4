@@ -1,6 +1,7 @@
 //! The rules that read FHIR's own data types: a date, an instant, a coding, a CodeableConcept,
 //! a Quantity, and the reason a value is absent. Each is a name, one sentence and its vectors.
 
+use crate::allergy::says_absence;
 use cascade_convert::rules::{as_text, items, member, SPACE};
 use cascade_convert::term::{self, Term};
 use cascade_convert::{literal, write, Ctx, Make, Out, Params, Reads, Rule, Subject};
@@ -207,7 +208,7 @@ impl Rule for Label {
         Reads::Members(&["text", "coding/display"])
     }
 
-    fn apply<'t>(&'t self, value: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+    fn apply<'t>(&'t self, value: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         if !value.as_object().is_some_and(|members| !members.is_empty()) {
             out.refuse(&self.gap, pointer, literal(value));
             return;
@@ -221,7 +222,7 @@ impl Rule for Label {
             out.refuse(&self.gap, &format!("{pointer}/coding"), literal(coding));
         }
         if let Some(label) = text
-            .or_else(|| display(value))
+            .or_else(|| display(value, ctx))
             .filter(|words| words.as_str() != Some(""))
             .and_then(literal)
         {
@@ -232,20 +233,16 @@ impl Rule for Label {
 
 /// The display of a CodeableConcept's first coding that has one and does not say why a value is
 /// absent.
-pub(crate) fn display(concept: &Value) -> Option<&Value> {
+pub(crate) fn display<'v>(concept: &'v Value, ctx: &Ctx) -> Option<&'v Value> {
     items(member(concept, "coding"))
         .iter()
-        .filter(|coding| {
-            !member(coding, "system")
-                .and_then(Value::as_str)
-                .is_some_and(is_absence)
-        })
+        .filter(|coding| !says_absence(coding, ctx))
         .find_map(|coding| member(coding, "display"))
 }
 
 /// A CodeableConcept's text, else its [`display`], where it is not empty.
-pub(crate) fn label(concept: &Value) -> Option<Term> {
-    let label = member(concept, "text").or_else(|| display(concept));
+pub(crate) fn label(concept: &Value, ctx: &Ctx) -> Option<Term> {
+    let label = member(concept, "text").or_else(|| display(concept, ctx));
     label
         .filter(|label| label.as_str() != Some(""))
         .and_then(literal)

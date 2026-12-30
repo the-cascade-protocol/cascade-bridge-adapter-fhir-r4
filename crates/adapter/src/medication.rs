@@ -1,6 +1,8 @@
 //! The rules of a medication: a request, a statement of use, a dispense, and the Medication one
 //! of them names by reference.
 
+use crate::fields::is_element;
+use crate::product::{write_product, MEDICATION_MEMBERS};
 use crate::report::{attribute_to_one_organization, ONLY_ONE_ORGANIZATION};
 use crate::values::{
     read_date, write_coding, CodingTo, DATA_ABSENT_REASON, DATA_ABSENT_REASON_EXTENSION,
@@ -207,6 +209,9 @@ const PERIOD_UNIT_NOT_CARRIED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#dosageRepeatPeriodUnitNotCarried";
 const DATE_NOT_CARRIED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#dateNotCarried";
+const ELEMENT_NOT_READ: &str = fhirr4!("elementNotRead");
+const DISPENSE_INTERVAL_NOT_CARRIED: &str = fhirr4!("dispenseIntervalNotCarried");
+const INITIAL_FILL_NOT_CARRIED: &str = fhirr4!("initialFillNotCarried");
 const DOSE_QUANTITY_NOT_CARRIED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#doseQuantityNotCarried";
 const DOSE_UNIT_OUTSIDE_UCUM: &str =
@@ -559,6 +564,9 @@ impl Rule for Medication {
                 _ => {}
             }
         }
+        if let Some(held) = held {
+            write_product(held, pointer, true, ctx, out);
+        }
     }
 }
 
@@ -594,7 +602,8 @@ fn write_primary_source(request: &Value, pointer: &str, out: &mut Out) {
 
 /// **medication-held.** A Medication is no record. Where a reference of the document names it
 /// and no other, each coding of its code that a medication would not carry is refused, as
-/// `medication` refuses one; a Medication no reference names is reported whole.
+/// `medication` refuses one, and what of its product is not carried; a Medication no reference
+/// names is reported whole. Its product is written by `medication`, on the version that names it.
 struct MedicationHeld;
 
 impl MedicationHeld {
@@ -627,12 +636,7 @@ impl MedicationHeld {
 
 impl Rule for MedicationHeld {
     fn reads(&self) -> Reads<'_> {
-        Reads::Members(&[
-            "code/coding/system",
-            "code/coding/code",
-            "code/coding/display",
-            "code/text",
-        ])
+        Reads::Members(MEDICATION_MEMBERS)
     }
 
     fn apply<'t>(&'t self, resource: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
@@ -649,6 +653,7 @@ impl Rule for MedicationHeld {
             let at = format!("{pointer}/code/coding/{place}");
             refuse_drug_code(&drug_code(coding, ctx), coding, &at, out);
         }
+        write_product(resource, pointer, false, ctx, out);
     }
 }
 
@@ -1343,7 +1348,7 @@ fn write_bounds(repeat: Option<&Value>, node: &str, at: &str, out: &mut Out) {
 
 /// UCUM's units of time: the second with each metric prefix, and the minute, hour, day, week,
 /// month and year with their calendar variants.
-fn is_ucum_time(code: &str) -> bool {
+pub(crate) fn is_ucum_time(code: &str) -> bool {
     const PREFIXES: [&str; 21] = [
         "", "Y", "Z", "E", "P", "T", "G", "M", "k", "h", "da", "d", "c", "m", "u", "n", "p", "f",
         "a", "z", "y",
@@ -1483,22 +1488,6 @@ fn is_ordered(entry: &Value) -> bool {
     })
 }
 
-/// What an entry's type states: each coding's system and code, in order. Entries with the same
-/// are of one kind.
-fn kind_of(entry: &Value) -> Vec<(Option<String>, Option<String>)> {
-    let mut kind: Vec<_> = items(member(entry, "type").and_then(|kind| member(kind, "coding")))
-        .iter()
-        .map(|coding| {
-            (
-                member(coding, "system").and_then(as_text),
-                member(coding, "code").and_then(as_text),
-            )
-        })
-        .collect();
-    kind.sort();
-    kind
-}
-
 /// What a quantity, a range or a ratio states, as one text to compare: its numbers as written,
 /// so "1.0" and "1" are two statements.
 fn stated(of: &Value) -> String {
@@ -1546,52 +1535,30 @@ fn form_of<'v>(entry: &'v Value, forms: &[&'static str]) -> Option<(&'static str
 fn write_doses(dosage: &Value, node: &str, at: &str, ctx: &Ctx, out: &mut Out) {
     let entries = items(member(dosage, "doseAndRate"));
     let untyped = |entry: &Value| member(entry, "type").is_none();
-    let chosen = entries.iter().find(|entry| is_ordered(entry)).map(kind_of);
     let mut typed = Vec::new();
     let mut loose = Vec::new();
     for (nth, entry) in entries.iter().enumerate() {
         let entry_at = format!("{at}/doseAndRate/{nth}");
         if untyped(entry) {
             loose.push((entry, entry_at));
-        } else if chosen
-            .as_ref()
-            .is_some_and(|kind| is_ordered(entry) && &kind_of(entry) == kind)
-        {
+        } else if is_ordered(entry) {
             typed.push((entry, entry_at));
         } else {
-            let kind = member(entry, "type")
-                .and_then(|kind| member(kind, "coding"))
-                .and_then(|codings| items(Some(codings)).iter().find_map(|c| member(c, "code")))
-                .and_then(literal);
-            out.refuse(DOSE_AND_RATE_NOT_CARRIED, &entry_at, kind);
+            out.refuse(DOSE_AND_RATE_NOT_CARRIED, &entry_at, type_code(entry));
         }
     }
-    if let Some((first, first_at)) = typed.first() {
-        write_codings_absent(
-            member(first, "type"),
-            &format!("{first_at}/type"),
-            (DOSE_RATE_TYPE_CODE, DOSE_RATE_TYPE_CODE_IN_OTHER_SYSTEM),
-            Some(ABSENT_REASON_NOT_CARRIED),
-            node,
-            ctx,
-            out,
-        );
-    }
-    for forms in [
-        ["doseQuantity", "doseRange"].as_slice(),
-        ["rateQuantity", "rateRatio", "rateRange"].as_slice(),
-    ] {
+    const DOSES: [&str; 2] = ["doseQuantity", "doseRange"];
+    const RATES: [&str; 3] = ["rateQuantity", "rateRatio", "rateRange"];
+    // The places of the entries whose dose or rate the dosage carries.
+    let mut carriers = HashSet::new();
+    for forms in [DOSES.as_slice(), RATES.as_slice()] {
         let by_type = stating_in(&typed, forms);
         let by_none = stating_in(&loose, forms);
         let stating = if by_type.is_empty() {
             by_none
         } else {
-            for (_, entry_at, name, _) in &by_none {
-                out.refuse(
-                    DOSE_AND_RATE_NOT_CARRIED,
-                    &format!("{entry_at}/{name}"),
-                    None,
-                );
+            for (entry, entry_at, _, _) in &by_none {
+                refuse_forms(entry, entry_at, forms, out);
             }
             by_type
         };
@@ -1602,17 +1569,98 @@ fn write_doses(dosage: &Value, node: &str, at: &str, ctx: &Ctx, out: &mut Out) {
             .iter()
             .all(|(_, _, name, other)| *name == stating[0].2 && stated(other) == stated(held));
         if alike {
-            write_form(entry, entry_at, forms, node, out);
+            if write_form(entry, entry_at, forms, node, out) {
+                carriers.extend(stating.iter().map(|(_, at, _, _)| at.clone()));
+            }
+            for (other, other_at, first, _) in &stating[1..] {
+                for name in forms.iter().filter(|name| *name != first) {
+                    if let Some(held) = member(other, name) {
+                        refuse_other_form(held, &format!("{other_at}/{name}"), out);
+                    }
+                }
+            }
         } else {
-            for (_, entry_at, name, _) in &stating {
-                out.refuse(
-                    DOSE_AND_RATE_NOT_CARRIED,
-                    &format!("{entry_at}/{name}"),
-                    None,
-                );
+            for (entry, entry_at, _, _) in &stating {
+                refuse_forms(entry, entry_at, forms, out);
             }
         }
     }
+    // A type is the kind of a dose or rate that is carried. An entry that states neither is told
+    // whole, its type with it; one whose dose or rate is not carried is told there.
+    for (entry, entry_at) in &typed {
+        if carriers.contains(entry_at) {
+            write_codings_absent(
+                member(entry, "type"),
+                &format!("{entry_at}/type"),
+                (DOSE_RATE_TYPE_CODE, DOSE_RATE_TYPE_CODE_IN_OTHER_SYSTEM),
+                Some(ABSENT_REASON_NOT_CARRIED),
+                node,
+                ctx,
+                out,
+            );
+        } else if form_of(entry, &DOSES).is_none() && form_of(entry, &RATES).is_none() {
+            out.refuse(DOSE_AND_RATE_NOT_CARRIED, entry_at, type_code(entry));
+        }
+    }
+}
+
+/// The first code of a `doseAndRate` entry's type, for a gap to hold.
+fn type_code(entry: &Value) -> Option<Term> {
+    let codings = member(entry, "type").and_then(|kind| member(kind, "coding"));
+    items(codings)
+        .iter()
+        .find_map(|coding| member(coding, "code"))
+        .and_then(literal)
+}
+
+/// Every form of a dose, or of a rate, that an entry states, where none of them is carried.
+fn refuse_forms(entry: &Value, entry_at: &str, forms: &[&str], out: &mut Out) {
+    for name in forms {
+        if let Some(held) = member(entry, name) {
+            let at = format!("{entry_at}/{name}");
+            out.refuse(DOSE_AND_RATE_NOT_CARRIED, &at, whole_value(held));
+        }
+    }
+}
+
+/// What a dose or a rate states as one value: a quantity as its comparator, number and unit
+/// (else code), a range as its bounds and unit, a ratio as its two quantities; else the first
+/// thing it states.
+fn whole_value(held: &Value) -> Option<Term> {
+    let quantity = |of: &Value| {
+        let number = quantity::written(of)?;
+        let comparator = member(of, "comparator")
+            .and_then(as_text)
+            .unwrap_or_default();
+        Some(
+            match member(of, "unit")
+                .or_else(|| member(of, "code"))
+                .and_then(as_text)
+            {
+                Some(unit) => format!("{comparator}{number} {unit}"),
+                None => format!("{comparator}{number}"),
+            },
+        )
+    };
+    let ratio = || {
+        let part = |name| member(held, name).and_then(quantity);
+        Some(format!("{}/{}", part("numerator")?, part("denominator")?))
+    };
+    quantity(held)
+        .or_else(|| quantity::bounds_as_written(member(held, "low"), member(held, "high")))
+        .or_else(ratio)
+        .map(term::text)
+        .or_else(|| held_in(held))
+        .or_else(|| first_stated(held).and_then(literal))
+}
+
+/// A form stated beside the one that is carried.
+fn refuse_other_form(held: &Value, at: &str, out: &mut Out) {
+    out.refuse(
+        DOSE_QUANTITY_NOT_CARRIED,
+        at,
+        held_in(held).or_else(|| first_stated(held).and_then(literal)),
+    );
 }
 
 /// The entries among `of` that state a dose, or a rate: each with its place, the form and what it holds.
@@ -1629,24 +1677,27 @@ fn stating_in<'v>(
 
 /// The dose or the rate one `doseAndRate` entry states: of its `forms`, the first it states is
 /// carried, and each other is reported, never carried beside it.
-fn write_form(entry: &Value, entry_at: &str, forms: &[&'static str], node: &str, out: &mut Out) {
+fn write_form(
+    entry: &Value,
+    entry_at: &str,
+    forms: &[&'static str],
+    node: &str,
+    out: &mut Out,
+) -> bool {
     let Some((first, _)) = form_of(entry, forms) else {
-        return;
+        return false;
     };
+    let mut wrote = false;
     for name in forms {
         let Some(held) = member(entry, name) else {
             continue;
         };
         let form_at = format!("{entry_at}/{name}");
         if *name != first {
-            out.refuse(
-                DOSE_QUANTITY_NOT_CARRIED,
-                &form_at,
-                held_in(held).or_else(|| first_stated(held).and_then(literal)),
-            );
+            refuse_other_form(held, &form_at, out);
             continue;
         }
-        match *name {
+        wrote = match *name {
             "doseQuantity" => {
                 write_quantity(DOSE_QUANTITY, "dose-quantity", held, node, &form_at, out)
             }
@@ -1683,6 +1734,7 @@ fn write_form(entry: &Value, entry_at: &str, forms: &[&'static str], node: &str,
             ),
         }
     }
+    wrote
 }
 
 /// The bounds of a range, each a quantity node under the dosage with no comparator.
@@ -1692,12 +1744,14 @@ fn write_range(
     node: &str,
     at: &str,
     out: &mut Out,
-) {
+) -> bool {
+    let mut wrote = false;
     for (side, (link, key)) in [("low", low), ("high", high)] {
         if let Some(bound) = member(range, side) {
-            write_quantity(link, key, bound, node, &format!("{at}/{side}"), out);
+            wrote |= write_quantity(link, key, bound, node, &format!("{at}/{side}"), out);
         }
     }
+    wrote
 }
 
 /// A dosage's maximum dose per period, a ratio, and per administration and per lifetime, each a quantity.
@@ -1757,12 +1811,13 @@ fn write_quantity(
     node: &str,
     at: &str,
     out: &mut Out,
-) {
+) -> bool {
     let Some(read) = quantity::carried(quantity, true) else {
         refuse_quantity(quantity, at, out);
-        return;
+        return false;
     };
     put_quantity(link, key, quantity, &read, node, at, out);
+    true
 }
 
 fn put_quantity(
@@ -1810,7 +1865,7 @@ fn write_ratio(
     node: &str,
     at: &str,
     out: &mut Out,
-) {
+) -> bool {
     let part = |name: &str| member(ratio, name);
     let read =
         |name: &str| part(name).map(|quantity| (quantity, quantity::carried(quantity, false)));
@@ -1834,6 +1889,7 @@ fn write_ratio(
                 &format!("{at}/denominator"),
                 out,
             );
+            true
         }
         _ => {
             for name in ["numerator", "denominator"] {
@@ -1841,6 +1897,7 @@ fn write_ratio(
                     refuse_quantity(quantity, &format!("{at}/{name}"), out);
                 }
             }
+            false
         }
     }
 }
@@ -1875,10 +1932,28 @@ impl Rule for DispenseRequest {
             "quantity/unit",
             "quantity/system",
             "quantity/code",
+            "dispenseInterval/value",
+            "dispenseInterval/comparator",
+            "dispenseInterval/unit",
+            "dispenseInterval/system",
+            "dispenseInterval/code",
+            "initialFill/duration/value",
+            "initialFill/duration/comparator",
+            "initialFill/duration/unit",
+            "initialFill/duration/system",
+            "initialFill/duration/code",
+            "initialFill/quantity/value",
+            "initialFill/quantity/comparator",
+            "initialFill/quantity/unit",
+            "initialFill/quantity/system",
+            "initialFill/quantity/code",
         ])
     }
 
     fn apply<'t>(&'t self, request: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        if !is_element(request, pointer, ELEMENT_NOT_READ, out) {
+            return;
+        }
         let node = format!("dispense-request:{pointer}");
         let mut wrote = false;
         if let Some(repeats) = member(request, "numberOfRepeatsAllowed") {
@@ -1924,10 +1999,77 @@ impl Rule for DispenseRequest {
             };
             wrote |= write_quantity_node(to, quantity, &at, out);
         }
+        if let Some(interval) = member(request, "dispenseInterval") {
+            let at = format!("{pointer}/dispenseInterval");
+            wrote |= write_interval(&node, interval, &at, out);
+        }
+        if let Some(fill) = member(request, "initialFill") {
+            let at = format!("{pointer}/initialFill");
+            wrote |= write_initial_fill(&node, fill, &at, out);
+        }
         if wrote {
             out.write_on(Subject::Version, DISPENSE_REQUEST, Object::Node(node));
         }
     }
+}
+
+/// A dispense request's minimum interval between dispenses, a quantity node of the request, only
+/// in a UCUM unit of time. Whether it was written.
+fn write_interval<'t>(request: &str, interval: &Value, at: &str, out: &mut Out<'_, 't>) -> bool {
+    if !is_element(interval, at, DISPENSE_INTERVAL_NOT_CARRIED, out) {
+        return false;
+    }
+    let timed = quantity::ucum(interval)
+        .and_then(Value::as_str)
+        .is_some_and(is_ucum_time);
+    if !timed {
+        let held = first_stated(interval).and_then(literal);
+        out.refuse(DISPENSE_INTERVAL_NOT_CARRIED, at, held);
+        return false;
+    }
+    let to = QuantityNode {
+        subject: Subject::Node(request.to_owned()),
+        predicate: cascade!("dispenseInterval"),
+        gap: DISPENSE_INTERVAL_NOT_CARRIED,
+        node: format!("{request}/interval"),
+        time_only: false,
+    };
+    write_quantity_node(to, interval, at, out)
+}
+
+/// A dispense request's first fill, one node of the request: how long it is expected to last, in
+/// one of UCUM's seven units of time, and how much is supplied, each where it is stated. Whether
+/// the node was written.
+fn write_initial_fill<'t>(request: &str, fill: &Value, at: &str, out: &mut Out<'_, 't>) -> bool {
+    if !is_element(fill, at, INITIAL_FILL_NOT_CARRIED, out) {
+        return false;
+    }
+    let node = format!("{request}/initial-fill");
+    let mut wrote = false;
+    for (name, predicate, time_only) in [
+        ("duration", cascade!("initialFillDuration"), true),
+        ("quantity", cascade!("initialFillQuantity"), false),
+    ] {
+        let Some(quantity) = member(fill, name) else {
+            continue;
+        };
+        let at = format!("{at}/{name}");
+        if is_element(quantity, &at, INITIAL_FILL_NOT_CARRIED, out) {
+            let to = QuantityNode {
+                subject: Subject::Node(node.clone()),
+                predicate,
+                gap: INITIAL_FILL_NOT_CARRIED,
+                node: format!("{node}/{name}"),
+                time_only,
+            };
+            wrote |= write_quantity_node(to, quantity, &at, out);
+        }
+    }
+    if wrote {
+        let link = cascade!("initialFill");
+        out.write_on(Subject::Node(request.to_owned()), link, Object::Node(node));
+    }
+    wrote
 }
 
 /// Why a node has no value for `property`: the data-absent-reason on the primitive's `element`, a

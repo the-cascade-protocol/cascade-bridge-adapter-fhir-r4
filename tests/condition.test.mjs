@@ -620,6 +620,24 @@ test("Condition/onsetDateTime that is no string is reported", () => {
   assert.ok("/onsetDateTime" in made.notes);
 });
 
+test("Condition/onsetAge and abatementRange with a UCUM code of no unit of time and no unit in words keep the code as the unit written, and report it", () => {
+  const coded = (value) => ({ value, system: UCUM, code: "mg" });
+  const made = convert(change(change(undated, "onsetAge", coded(40)), "abatementRange", { low: coded(41) }), { facts });
+  for (const term of ["cascade:ageAtOnset", "cascade:ageAtAbatementRangeLow"]) {
+    const age = made.node(made.version[term]);
+    assert.deepEqual([age["cascade:unitText"], age["cascade:ucumUnit"]], [["mg"], undefined], term);
+  }
+  assert.deepEqual(made.notes["/onsetAge/code"], { "fhirr4:ageNotCarried": "mg" });
+  assert.deepEqual(made.notes["/abatementRange/low/code"], { "fhirr4:ageNotCarried": "mg" });
+});
+
+test("Condition/onsetAge with a unit in words and no UCUM code keeps the unit as written", () => {
+  const made = convert(change(undated, "onsetAge", { value: 40, unit: "years" }), { facts });
+  const age = made.node(made.version["cascade:ageAtOnset"]);
+  assert.deepEqual(age["cascade:unitText"], ["years"]);
+  assert.equal(age["cascade:ucumUnit"], undefined);
+});
+
 test("Condition/code/text that is blank is reported, and the first display is the condition's name", () => {
   for (const text of ["", " ", 7]) {
     const made = convert(change(source, "code", { text, coding: [{ system: "http://snomed.info/sct", code: "1", display: "Asthma" }] }), { facts });
@@ -634,4 +652,38 @@ test("Condition/severity/coding with only a display, beside other words, is repo
   const second = convert(change(source, "severity", { coding: [{ display: "D" }, { display: "E" }] }), { facts });
   assert.equal(second.notes["/severity/coding/0"], undefined);
   assert.deepEqual(second.notes["/severity/coding/1"], { "fhirr4:codingNotCarried": "E" });
+});
+
+test("Condition/code: a null flavor's display under another URI names no condition, as under its own", () => {
+  const named = (system) =>
+    convert(change(source, "code", { coding: [{ system, code: "UNK", display: "unknown" }] }), { facts }).version["cascade:conditionName"];
+  for (const system of ["http://terminology.hl7.org/CodeSystem/v3-NullFlavor", "http://hl7.org/fhir/v3/NullFlavor"]) {
+    assert.equal(named(system), undefined, system);
+  }
+});
+
+test("Condition/onsetAge with a UCUM code that is no UCUM unit keeps the number and the unit's words, and reports the code", () => {
+  for (const [code, unit, words] of [["yr", "years", "years"], ["years", "years", "years"], ["yr", undefined, "yr"]]) {
+    const coded = { value: 45, unit, system: UCUM, code };
+    const made = convert(change(change(undated, "onsetAge", coded), "abatementRange", { high: coded }), { facts });
+    for (const term of ["cascade:ageAtOnset", "cascade:ageAtAbatementRangeHigh"]) {
+      const age = made.node(made.version[term]);
+      assert.deepEqual(age["cascade:decimalValue"], ["45^^xsd:decimal"]);
+      assert.deepEqual(age["cascade:unitText"], [words]);
+      assert.equal(age["cascade:ucumUnit"], undefined);
+    }
+    assert.deepEqual(made.notes["/onsetAge/code"], { "fhirr4:ageNotCarried": code });
+    assert.deepEqual(made.notes["/abatementRange/high/code"], { "fhirr4:ageNotCarried": code });
+  }
+});
+
+test("Condition/onsetAge with a UCUM unit of no time keeps the number and the unit's words, and reports the code", () => {
+  for (const code of ["kg", "mm[Hg]", "%", "/min"]) {
+    const made = convert(change(undated, "onsetAge", { value: 45, unit: "years", system: UCUM, code }), { facts });
+    const age = made.node(made.version["cascade:ageAtOnset"]);
+    assert.deepEqual([age["cascade:unitText"], age["cascade:ucumUnit"]], [["years"], undefined], code);
+    assert.deepEqual(made.notes["/onsetAge/code"], { "fhirr4:ageNotCarried": code });
+  }
+  const blank = convert(change(undated, "onsetAge", { value: 45, system: UCUM, code: " " }), { facts });
+  assert.equal(blank.version["cascade:ageAtOnset"], undefined);
 });
