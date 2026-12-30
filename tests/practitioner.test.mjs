@@ -71,6 +71,23 @@ test("Practitioner/identifier of two different NPIs names by neither: the local 
   assert.equal(record(two), record(fromDocument(identified([{ system: LOCAL, value: "7" }]))));
 });
 
+// The vocabulary's own vectors of PractitionerNamingRule (its tests/vectors/naming/manifest.ttl).
+test("Practitioner/identifier names a record as the vocabulary's vectors do", () => {
+  const OWN = { system: "urn:oid:2.16.840.1.113883.19.5.99999.456", value: "4471" };
+  const uri = (value) => ({ system: "urn:ietf:rfc:3986", value });
+  const vectors = [
+    [[{ system: NPI, value: "1234567893" }], "urn:uuid:a6d27bd7-5351-83ef-9730-c089a4b7d992"],
+    [[OWN], "urn:uuid:6111512f-d592-893a-a1f6-f3d48549d4d3"],
+    [[{ ...OWN, value: "44%71|B" }], "urn:uuid:a8a6dbd2-8269-8b10-8129-1a51c36e88df"],
+    [[{ system: TAX, value: "12-3456789" }, OWN], "urn:uuid:6111512f-d592-893a-a1f6-f3d48549d4d3"],
+    [[{ system: NPI, value: "1234567893" }, { system: NPI, value: "1111111112" }, OWN], "urn:uuid:6111512f-d592-893a-a1f6-f3d48549d4d3"],
+    [[uri("urn:oid:2.16.840.1.113883.19.5.99999.456"), uri("urn:uuid:7c2d9e41-5a8b-4c3d-9e1f-2a3b4c5d6e7f")], "urn:uuid:d17f5808-d5e0-8590-91ad-2b81e30c721d"],
+  ];
+  for (const [identifier, name] of vectors) {
+    assert.equal(record(fromDocument(identified(identifier))), name, JSON.stringify(identifier));
+  }
+});
+
 test("Practitioner/identifier that can name none leaves no record", () => {
   for (const identifier of [undefined, [{ value: "7" }], [{ system: TAX, value: "12-3456789" }], [{ system: "urn:ietf:rfc:3986", value: "urn:oid:2.16.840.1.113883.19" }]]) {
     const reported = reportedWithoutRecord(identified(identifier));
