@@ -134,12 +134,6 @@ fhirr4:derivedFromNotCarried a skos:Concept ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:noPredicate .
 
-fhirr4:patientNameRepeated a skos:Concept ;
-  skos:prefLabel "A patient states more than one name, or a name more than one given name, and a patient has one family name, one given name and one name: only the family name and text of the first name with something in it whose use is official, else of the first name with something in it, and its first given name that is not blank, are carried."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:carriedWithLoss ;
-  sh:resultSeverity sh:Warning .
-
 fhirr4:allergyCategoryOutsideItsValueSet a skos:Concept ;
   skos:prefLabel "An allergy's category is none of FHIR's four, which its binding requires, so it is not carried."@en ;
   skos:inScheme fhirr4:gaps ;
@@ -372,7 +366,7 @@ fhirr4:absentReasonNotCarried a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:duplicateOrganizationNotCarried a skos:Concept ;
-  skos:prefLabel "Two Organizations of one document carry the identifier one organization record is named by, and the record's one version is read from the one a custodian names, else the first: a name, an identifier or an address only the other holds is not carried."@en ;
+  skos:prefLabel "Two Organizations of one document carry the identifier one organization record is named by, and the record's one version is read from the one a custodian names, else the first: a name, an identifier, an address, a contact point, a type, what it is part of, a contact or an alias that only the other holds is not carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -405,7 +399,7 @@ fhirr4:protocolAuthorityNotCarried a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:linkedRecordNotNamed a skos:Concept ;
-  skos:prefLabel "A reference of a condition's stage or evidence, a vaccination's reaction or a procedure's complication or report names no record of a kind it may name."@en ;
+  skos:prefLabel "A reference of a condition's stage or evidence, a vaccination's reaction a procedure's complication or report, or what an organization is part of, names no record of a kind it may name."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
@@ -626,4 +620,58 @@ fhirr4:specimenElementNotCarried a skos:Concept ;
   skos:prefLabel "A specimen's collector, duration, quantity, method, body site and fasting status, the end of its collection period, its received time, parents, requests, processing, containers, conditions and notes, and a collection time stated twice, are not carried: no Cascade term of a specimen carries them."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:noPredicate ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:contactCodeNotMapped a skos:Concept ;
+  skos:prefLabel "A name's, an address's or a contact point's use, an address's type or a contact point's system is not one of the codes FHIR gives it, so it is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:contactPointWithoutSystem a skos:Concept ;
+  skos:prefLabel "A contact point states a value with no system FHIR gives it, which FHIR requires of a value (cpt-2), so the contact point is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:patientNameNotCarried a skos:Concept ;
+  skos:prefLabel "A name with no family name, given name or text is no name, so its prefix, suffix, period and use are not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:languageNotCarried a skos:Concept ;
+  skos:prefLabel "A communication's language is carried as one BCP 47 tag, read from a coding of urn:ietf:bcp:47: another coding, the text of a language with no such tag, and a preference of no language are not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:patientProficiencyNotCarried a skos:Concept ;
+  skos:prefLabel "The patient-proficiency extension of a communication is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:extensionPartNotCarried a skos:Concept ;
+  skos:prefLabel "A part of a US Core patient extension that the extension does not define, or a second of one it gives once, is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:contactPersonNotCarried a skos:Concept ;
+  skos:prefLabel "A patient's contact's gender or organization is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:organizationContactNotCarried a skos:Concept ;
+  skos:prefLabel "An organization's own contact and alias are not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:sexCodeNotMapped a skos:Concept ;
+  skos:prefLabel "A code of US Core's sex or birth sex extension is not one its value set holds, so no system is known for it and it is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:valueNotMapped ;
   sh:resultSeverity sh:Warning .

@@ -1,11 +1,6 @@
-Patient/active	none
-Patient/address	9
-Patient/communication	9
+Patient/active	out: whether a record is in active use is the server's record state
+Patient/communication/language/coding/display	out: a coding's display repeats what its code names
 Patient/generalPractitioner	6
-Patient/identifier	9
+Patient/identifier/type	out: an identifier is its value typed by its system (cascade-vocabulary#820)
+Patient/identifier/use	out: an identifier is its value typed by its system (cascade-vocabulary#820)
 Patient/managingOrganization	6
-Patient/maritalStatus	9
-Patient/multipleBirthBoolean	9
-Patient/name/period	9
-Patient/name/suffix	9
-Patient/telecom	9

@@ -20,6 +20,5 @@ Observation/performer/1/reference fhirr4:performerCarriedOnlyAsOneOrganizationRe
 Observation/referenceRange/1/type/coding/0/code fhirr4:referenceRangeCodingNotCarried	out: HL7 defines no critical code in referencerange-meaning; the range keeps its v3 LL type and only the critical coding is lost (cascade-vocabulary#845)
 Observation/referenceRange/2 fhirr4:referenceRangeNotCarried	out: its only type is a code HL7 does not define in referencerange-meaning (invalid FHIR); written untyped it would read as the normal range, so it is refused whole and reported (cascade-vocabulary#820, 2026-12-29)
 Organization fhirr4:resourceTypeNotMapped	9
-Patient/name/0/given/1 fhirr4:patientNameRepeated	9
-Patient/name/1 fhirr4:patientNameRepeated	9
+Organization/name fhirr4:resourceTypeNotMapped	out: an organization with no identifier and no server is no record, and its name is reported
 Procedure/category fhirr4:procedureCategoryWithoutCoding	out: the vocabulary holds a procedure's category as codes alone (cascade-vocabulary#820)

@@ -1,0 +1,19 @@
+# positive-integer: A whole number from 1, as an xsd:integer; anything else is refused.
+
+- name: a number from 1 is written
+  row: &row { path: $.multipleBirthInteger, predicate: ex:order, rule: positive-integer, gap: ex:unread }
+  given: { multipleBirthInteger: 3 }
+  writes:
+    - version ex:order "3"^^xsd:integer
+
+- name: zero and a value of the wrong JSON type are reported
+  row: *row
+  given: { multipleBirthInteger: 0 }
+  findings:
+    - { at: /multipleBirthInteger, gap: ex:unread, holding: '"0"' }
+
+- name: an empty string is reported
+  row: *row
+  given: { multipleBirthInteger: "" }
+  findings:
+    - { at: /multipleBirthInteger, gap: ex:unread, holding: '""' }

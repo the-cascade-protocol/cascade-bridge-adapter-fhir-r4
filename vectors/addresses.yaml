@@ -1,0 +1,20 @@
+# addresses: Every Address of a list is a node: its lines as one string, its city, district,
+# state, postal code, country and text as written, its use, type and period.
+
+- name: an address is a node of its parts
+  row: &row { path: $.address, rule: addresses }
+  given: { address: [{ use: home, line: [1 Elm St, Apt 2], city: Mounds, district: Creek }] }
+  writes:
+    - version cascade:address version#address-gXYw2NjBLMijg5of
+    - version#address-gXYw2NjBLMijg5of cascade:addressDistrict "Creek"
+    - version#address-gXYw2NjBLMijg5of cascade:addressUse "home"
+    - version#address-gXYw2NjBLMijg5of vcard:locality "Mounds"
+    - version#address-gXYw2NjBLMijg5of vcard:street-address "1 Elm St\nApt 2"
+
+- name: a value of the wrong JSON type, a use FHIR does not give and an empty address are reported
+  row: *row
+  given: { address: [{ city: 4, use: legal }, {}] }
+  findings:
+    - { at: /address/0/city, gap: fhirr4:elementNotRead, holding: '"4"' }
+    - { at: /address/0/use, gap: fhirr4:contactCodeNotMapped, holding: '"legal"' }
+    - { at: /address/1, gap: fhirr4:elementNotRead }

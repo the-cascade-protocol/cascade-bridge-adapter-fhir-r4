@@ -14,6 +14,7 @@ gaps:
   words: fhirr4:elementNotRead
   note: fhirr4:elementNotRead
   flag: fhirr4:elementNotRead
+  positive-integer: fhirr4:elementNotRead
   list: fhirr4:elementNotRead
   condition-stages: fhirr4:elementNotRead
   condition-evidence: fhirr4:elementNotRead

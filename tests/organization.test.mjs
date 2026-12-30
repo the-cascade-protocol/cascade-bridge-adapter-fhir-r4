@@ -35,8 +35,6 @@ const named = (organizations, custodian) => ({
   ],
 });
 const asCustodian = (organization) => convert(named([organization], organization), { at: "/entry/1" });
-const addressOf = (parts) =>
-  convert(change(source, "address", [parts]), { facts }).version["cascade:organizationAddress"];
 const custodian = asCustodian(source);
 
 test("Organization/id is the record's sourceRecordId, and the end of its sourceUrl", () => {
@@ -72,46 +70,73 @@ test("Organization/name is foaf:name; a blank name is not carried", () => {
   assert.equal(convert(change(source, "name", ""), { facts }).version["foaf:name"], undefined);
 });
 
-test("Organization/address/text is the address, when there is one", () => {
-  assert.deepEqual(addressOf({ text: "Whole text", city: "Elsewhere" }), ["Whole text"]);
+// What the one node a term links says, without its name.
+function nodeOf(of, term) {
+  assert.equal(of.version[term]?.length, 1, term);
+  const { id: _, ...said } = of.node(of.version[term]);
+  return said;
+}
+const organization = (path, value) => convert(change(source, path, value), { facts });
+
+test("Organization/address: a node of its parts as written, every line, and none built from another", () => {
+  const address = { line: ["a", "b", "c", "d", "e"], city: "Portsmouth", text: "Whole text" };
+  assert.deepEqual(nodeOf(organization("address", [address]), "cascade:address"), {
+    "vcard:street-address": ["a\nb\nc\nd\ne"],
+    "vcard:locality": ["Portsmouth"],
+    "cascade:addressText": ["Whole text"],
+  });
 });
 
-// This test holds a suspected defect: the fifth and later lines of an address are lost without a word.
-test("Organization/address/line is the address's first four lines, one to a line; a fifth is not carried", () => {
-  assert.deepEqual(addressOf({ line: ["a", "b", "c", "d", "e"] }), ["a\nb\nc\nd"]);
+test("Organization/telecom: a node of its system and value", () => {
+  const made = organization("telecom", [{ system: "phone", value: "555-0100" }]);
+  assert.deepEqual(nodeOf(made, "cascade:contactPoint"), {
+    "cascade:contactPointSystem": ["phone"],
+    "cascade:contactPointValue": ["555-0100"],
+  });
 });
 
-test("Organization/address/city is a line of the address, after its lines", () => {
-  assert.deepEqual(addressOf({ line: ["12 Quay Street"], city: "Portsmouth" }), ["12 Quay Street\nPortsmouth"]);
+const TYPE = "http://terminology.hl7.org/CodeSystem/organization-type";
+
+test("Organization/type: its words and its codes, one text for each type", () => {
+  const made = organization("type", [{ coding: [{ system: TYPE, code: "prov" }], text: "Clinic" }, { text: "Lab" }]);
+  assert.deepEqual(made.version["cascade:organizationTypeText"], ["Clinic", "Lab"]);
+  assert.deepEqual(made.version["cascade:organizationTypeCodeInOtherSystem"], [`prov^^${TYPE}`]);
 });
 
-test("Organization/address/state is a line of the address, after its city", () => {
-  assert.deepEqual(addressOf({ city: "Portsmouth", state: "NH" }), ["Portsmouth\nNH"]);
+test("Organization/type: a value that is no list and an empty type are reported", () => {
+  assert.ok("fhirr4:elementNotRead" in organization("type", "prov").notes["/type"]);
+  assert.ok("fhirr4:elementNotRead" in organization("type", [{}]).notes["/type/0"]);
 });
 
-test("Organization/address/postalCode is a line of the address, after its state", () => {
-  assert.deepEqual(addressOf({ state: "NH", postalCode: "03801" }), ["NH\n03801"]);
+test("Organization/partOf is dct:isPartOf the organization of that id on the server", () => {
+  const made = organization("partOf", { reference: "Organization/org-parent" });
+  const parent = convert({ ...source, id: "org-parent" }, { facts });
+  assert.deepEqual(made.version["dcterms:isPartOf"], [parent.record.id]);
 });
 
-test("Organization/address/country is the last line of the address", () => {
-  assert.deepEqual(addressOf({ postalCode: "03801", country: "US" }), ["03801\nUS"]);
+test("Organization/partOf that names no organization record is reported", () => {
+  const display = organization("partOf", { display: "Parent Group" });
+  assert.equal(display.version["dcterms:isPartOf"], undefined);
+  assert.deepEqual(display.notes["/partOf"], { "fhirr4:linkedRecordNotNamed": "Parent Group" });
+  const other = organization("partOf", { reference: "Practitioner/x" });
+  assert.deepEqual(other.notes["/partOf/reference"], { "fhirr4:linkedRecordNotNamed": "Practitioner/x" });
+  assert.ok("fhirr4:linkedRecordNotNamed" in organization("partOf", {}).notes["/partOf"]);
+});
+
+test("Organization/contact and alias are reported", () => {
+  const made = organization("contact", [{ name: { family: "Shaw" } }]);
+  assert.ok("fhirr4:organizationContactNotCarried" in made.notes["/contact"]);
+  assert.deepEqual(organization("alias", ["HMG"]).notes["/alias"], {
+    "fhirr4:organizationContactNotCarried": "HMG",
+  });
 });
 
 // What the adapter chooses between, and what it reports and does not carry.
 
-test("An Organization's address with no text and no part is no address", () => {
-  assert.equal(addressOf({ text: "", city: "" }), undefined);
-});
-
-test("An Organization's contact points are not carried", () => {
-  const contacts = [{ system: "phone", value: "555-0100" }, { system: "email", value: " " }, { system: "fax" }];
-  const contacted = convert(change(source, "telecom", contacts), { facts });
-  assert.deepEqual(contacted.version, convert(change(source, "telecom", undefined), { facts }).version);
-});
-
-test("An Organization a document names does not carry its contact points either", () => {
-  const contacted = asCustodian(change(source, "telecom", [{ system: "email", value: "records@example.org" }]));
-  assert.deepEqual(contacted.version, custodian.version);
+test("An Organization's address of blank words is no address, and each is reported", () => {
+  const made = organization("address", [{ text: "", city: "" }]);
+  assert.equal(made.version["cascade:address"], undefined);
+  assert.ok("fhirr4:elementNotRead" in made.notes["/address/0/city"]);
 });
 
 test("A document's Composition is no record", () => {
@@ -125,7 +150,10 @@ test("An Organization's meta/lastUpdated that is no FHIR instant is not carried,
 });
 
 test("An Organization from no server is no record unless a document's custodian or author names it", () => {
-  assert.deepEqual(reportedWithoutRecord(source), { "": { "fhirr4:resourceTypeNotMapped": "Organization" } });
+  assert.deepEqual(reportedWithoutRecord(source), {
+    "": { "fhirr4:resourceTypeNotMapped": "Organization" },
+    "/name": { "fhirr4:resourceTypeNotMapped": source.name },
+  });
 });
 
 test("An Organization a document names, from no server, carries neither sourceUrl nor sourceRecordId", () => {
@@ -143,10 +171,12 @@ test("An Organization a document names with another NPI is another record", () =
   assert.notEqual(asCustodian(otherNpi).record.id, custodian.record.id);
 });
 
-test("An Organization a document names carries its name, identifiers and address", () => {
+test("An Organization a document names carries its name, identifiers, address and contact points", () => {
+  const phoned = asCustodian(change(source, "telecom", [{ system: "email", value: "records@example.org" }]));
+  assert.equal(phoned.version["cascade:contactPoint"].length, 1);
   assert.deepEqual(custodian.version["foaf:name"], [source.name]);
   assert.deepEqual(custodian.version["org:identifier"], version["org:identifier"]);
-  assert.deepEqual(custodian.version["cascade:organizationAddress"], version["cascade:organizationAddress"]);
+  assert.deepEqual(custodian.version["cascade:address"].length, version["cascade:address"].length);
 });
 
 // This test holds a suspected defect: the meta of a named Organization is lost, and nothing reports it.
@@ -168,7 +198,10 @@ test("An Organization a document names is named by its NPI, whatever its other i
 test("An Organization a document names, with no identifier to name it by, is no record, and is reported whole", () => {
   const nameless = change(source, "identifier", undefined);
   const reported = reportedWithoutRecord(named([nameless], nameless), { at: "/entry/1" });
-  assert.deepEqual(reported, { "/resource": { "fhirr4:resourceTypeNotMapped": "Organization" } });
+  assert.deepEqual(reported, {
+    "/resource": { "fhirr4:resourceTypeNotMapped": "Organization" },
+    "/resource/name": { "fhirr4:resourceTypeNotMapped": source.name },
+  });
 });
 
 test("A contained Organization a Composition names as its custodian is a record named by its identifier", () => {
@@ -202,4 +235,45 @@ test("An Organization whose record another gives the version of is reported wher
 test("An Organization whose record another gives the version of is reported where it holds more identifiers", () => {
   const more = [...source.identifier, { system: "http://example.org/ids", value: "HL-99" }];
   assert.deepEqual(reportedOf({ ...copy, identifier: more }), duplicate);
+});
+
+test("An Organization whose record another gives the version of is reported where it holds another telecom", () => {
+  assert.deepEqual(reportedOf({ ...copy, telecom: [{ system: "phone", value: "555-0100" }] }), duplicate);
+});
+
+test("Organization/type: a null flavor under another URI is that system's", () => {
+  const flavor = (system) => organization("type", [{ coding: [{ system, code: "UNK" }] }]);
+  const said = ({ version: { id: _, ...of }, absent, notes }) => ({ of, absent, notes });
+  const canonical = said(flavor("http://terminology.hl7.org/CodeSystem/v3-NullFlavor"));
+  for (const uri of ["http://hl7.org/fhir/v3/NullFlavor", "urn:oid:2.16.840.1.113883.5.1008"]) {
+    assert.deepEqual(said(flavor(uri)), canonical, uri);
+  }
+});
+
+test("Organization/partOf links the record a duplicate parent is a duplicate of", () => {
+  const child = {
+    ...change(source, "identifier[0].value", "1234567808"),
+    id: "org-child",
+    partOf: { reference: `Organization/${copy.id}` },
+  };
+  const document = named([child, source, copy], source);
+  for (const entry of document.entry.slice(1)) entry.fullUrl = `http://other.example/Organization/${entry.resource.id}`;
+  const linked = convert(document, { at: "/entry/1" }).version["dcterms:isPartOf"];
+  assert.deepEqual(linked, [convert(document, { at: "/entry/2" }).record.id]);
+});
+
+test("Organization/partOf links a parent sent twice as it links one nobody sent", () => {
+  const child = change(source, "partOf", { reference: "Organization/org-parent" });
+  const parent = { ...source, id: "org-parent" };
+  const bundle = { resourceType: "Bundle", type: "collection", entry: [child, parent, parent].map((resource) => ({ resource })) };
+  assert.deepEqual(
+    convert(bundle, { at: "/entry/0", facts }).version["dcterms:isPartOf"],
+    convert(child, { facts }).version["dcterms:isPartOf"],
+  );
+});
+
+test("Organization/contact and alias that only a duplicate holds are reported", () => {
+  for (const [member, held] of [["contact", [{ name: { family: "Shaw" } }]], ["alias", ["HMG"]]]) {
+    assert.deepEqual(reportedOf({ ...copy, [member]: held }), duplicate, member);
+  }
 });

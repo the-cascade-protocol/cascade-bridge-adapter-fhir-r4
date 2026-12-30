@@ -1,5 +1,1 @@
-Organization/active	9
-Organization/name	none
-Organization/partOf	9
-Organization/telecom	9
-Organization/type	9
+Organization/active	out: whether a record is in active use is the server's record state

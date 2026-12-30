@@ -1,0 +1,16 @@
+# organization-types: Each CodeableConcept of what kind an organization is: its words and codes;
+# a data absent reason or null flavor says why it has no code of its type.
+
+- name: the words and codes of each type
+  row: &row { path: $.type, rule: organization-types }
+  given: { type: [{ coding: [{ system: "http://example.org/types", code: prov }] }, { text: Lab }] }
+  writes:
+    - version cascade:organizationTypeCodeInOtherSystem "prov"^^<http://example.org/types>
+    - version cascade:organizationTypeText "Lab"
+
+- name: a value of the wrong JSON type and an empty type are reported
+  row: *row
+  given: { type: [prov, {}] }
+  findings:
+    - { at: /type/0, gap: fhirr4:elementNotRead, holding: '"prov"' }
+    - { at: /type/1, gap: fhirr4:elementNotRead }

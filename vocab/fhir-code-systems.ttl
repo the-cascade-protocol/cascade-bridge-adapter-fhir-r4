@@ -142,6 +142,7 @@ fhirr4:codeSystemDataAbsentReason a skos:Concept ;
   skos:inScheme fhirr4:codeSystems ;
   skos:prefLabel "FHIR data absent reason"@en ;
   cascade:codingSystemUri "http://terminology.hl7.org/CodeSystem/data-absent-reason"^^xsd:anyURI ;
+  skos:hiddenLabel "http://hl7.org/fhir/data-absent-reason" ;
   void:uriSpace "https://ns.cascadeprotocol.org/codes/data-absent-reason/" ;
   dct:source <https://terminology.hl7.org/CodeSystem-data-absent-reason.html> .
 
@@ -149,6 +150,8 @@ fhirr4:codeSystemNullFlavor a skos:Concept ;
   skos:inScheme fhirr4:codeSystems ;
   skos:prefLabel "HL7 v3 NullFlavor"@en ;
   cascade:codingSystemUri "http://terminology.hl7.org/CodeSystem/v3-NullFlavor"^^xsd:anyURI ;
+  skos:notation "2.16.840.1.113883.5.1008" ;
+  skos:hiddenLabel "http://hl7.org/fhir/v3/NullFlavor" ;
   void:uriSpace "https://ns.cascadeprotocol.org/codes/nullflavor/" ;
   dct:source <https://terminology.hl7.org/CodeSystem-v3-NullFlavor.html> .
 

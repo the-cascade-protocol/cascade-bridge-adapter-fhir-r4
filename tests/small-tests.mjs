@@ -31,6 +31,7 @@ const NAMED = {
   "http://xmlns.com/foaf/0.1/": "foaf:",
   "http://www.w3.org/ns/org#": "org:",
   "http://purl.obolibrary.org/obo/": "obo:",
+  "http://www.w3.org/2006/vcard/ns#": "vcard:",
 };
 
 const PREFIXES = Object.entries(NAMED).sort(([a], [b]) => b.length - a.length);

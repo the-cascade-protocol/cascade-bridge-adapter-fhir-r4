@@ -8,6 +8,7 @@
 use crate::reference::{self, Written};
 use crate::rules::{carried_identifier, identifier_type, NPI, NPI_OID, RFC_3986};
 use crate::{contained, genomics, regex, text};
+use cascade_convert::literal;
 use cascade_convert::organization::{
     document_roles, duplicates, named_by_identifier, named_on_server, AUTHOR_ROLE, CUSTODIAN_ROLE,
 };
@@ -21,7 +22,8 @@ use std::sync::LazyLock;
 
 pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
-        "postal-address" => PostalAddress::make,
+        "part-of" => PartOf::make,
+        "reported" => Reported::make,
         "document-roles" => DocumentRoles::make,
         "duplicate-organization" => Duplicate::make,
         _ => return None,
@@ -59,25 +61,28 @@ fn naming_identifier(organization: &Value) -> Option<(String, String)> {
         .map(|(_, system, value)| (system, value))
 }
 
-/// An address as text: its text, or else its first four lines, then city, state, postal code
-/// and country, one to a line.
-fn address(postal: &Value) -> Option<String> {
-    if let Some(whole) = text(postal, "text").filter(|whole| !whole.is_empty()) {
-        return Some(whole.to_owned());
-    }
-    let lines = items(member(postal, "line"))
-        .iter()
-        .take(4)
-        .map(Value::as_str);
-    let parts = ["city", "state", "postalCode", "country"]
-        .into_iter()
-        .map(|part| text(postal, part));
-    let joined: Vec<&str> = lines.chain(parts).flatten().collect();
-    let joined = joined.join("\n");
-    (!joined.is_empty()).then_some(joined)
-}
+/// The members of each item of an Organization's list that its version carries.
+const CARRIED: [(&str, &[&str]); 3] = [
+    (
+        "address",
+        &[
+            "use",
+            "type",
+            "text",
+            "line",
+            "city",
+            "district",
+            "state",
+            "postalCode",
+            "country",
+            "period",
+        ],
+    ),
+    ("telecom", &["system", "value", "use", "rank", "period"]),
+    ("type", &["text", "coding"]),
+];
 
-/// What an Organization's version would carry, an item at a time.
+/// What an Organization holds that its version carries, or is told of, an item at a time.
 fn content(organization: &Value) -> BTreeSet<String> {
     let name = text(organization, "name")
         .filter(|name| !name.is_empty())
@@ -86,13 +91,33 @@ fn content(organization: &Value) -> BTreeSet<String> {
         .iter()
         .filter_map(carried_identifier)
         .map(|identifier| format!("identifier {identifier}"));
-    let addresses = items(member(organization, "address"))
-        .iter()
-        .filter_map(address)
-        .map(|address| format!("address {address}"));
+    let listed = CARRIED.into_iter().flat_map(|(list, members)| {
+        items(member(organization, list))
+            .iter()
+            .filter_map(move |item| {
+                let held: Vec<String> = members
+                    .iter()
+                    .filter_map(|name| Some((name, member(item, name)?)))
+                    .filter(|(_, value)| value.as_str().is_none_or(|one| !one.trim().is_empty()))
+                    .map(|(name, value)| format!("{name} {value}"))
+                    .collect();
+                (!held.is_empty()).then(|| format!("{list} {}", held.join(" ")))
+            })
+    });
+    let part_of = member(organization, "partOf")
+        .and_then(|part_of| text(part_of, "reference"))
+        .map(|reference| format!("partOf {}", reference::unversioned(reference)));
+    let untold = ["contact", "alias"].into_iter().flat_map(|list| {
+        items(member(organization, list))
+            .iter()
+            .filter(|item| item.as_str().is_none_or(|one| !one.trim().is_empty()))
+            .map(move |item| format!("{list} {item}"))
+    });
     name.into_iter()
         .chain(identifiers)
-        .chain(addresses)
+        .chain(listed)
+        .chain(part_of)
+        .chain(untold)
         .collect()
 }
 
@@ -165,6 +190,8 @@ fn roles_of(naming: &[Naming], among: &dyn Fn(usize) -> bool) -> Vec<&'static st
 #[derive(Default)]
 pub(crate) struct Standings {
     at: HashMap<String, Standing>,
+    /// The name of the record a reference to the Organization at each place names.
+    linked: HashMap<String, String>,
     named: HashMap<(String, String), String>,
 }
 
@@ -367,8 +394,13 @@ impl<'d> Organizations<'d> {
                 ))
             })
             .collect();
+        let linked = names
+            .into_iter()
+            .map(|(at, name)| (self.found[at].place.clone(), name))
+            .collect();
         Standings {
             at: standing,
+            linked,
             named,
         }
     }
@@ -398,6 +430,12 @@ impl Standings {
         Some(name.as_str())
     }
 
+    /// The name of the record a reference to the Organization at a place names: its own, the
+    /// one it is a duplicate of, or, for an id a server's document repeats, that id's.
+    fn linked(&self, place: &str) -> Option<&str> {
+        self.linked.get(place).map(String::as_str)
+    }
+
     /// The name of the record the Organization at a place is.
     pub(crate) fn name(&self, place: &str) -> Option<&str> {
         match self.at(place)? {
@@ -411,32 +449,6 @@ impl Standings {
 fn standing<'a>(ctx: &'a Ctx) -> Option<&'a Standing> {
     let place = format!("{}{}", ctx.record.selector, ctx.record.step);
     ctx.index.kept::<Standings>()?.at(&place)
-}
-
-/// **postal-address.** An address as text: its text, or else its first four lines, then city,
-/// state, postal code and country, one to a line. One with none of them is no address.
-struct PostalAddress {
-    predicate: String,
-}
-
-impl PostalAddress {
-    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        Ok(Box::new(PostalAddress {
-            predicate: row.predicate()?,
-        }))
-    }
-}
-
-impl Rule for PostalAddress {
-    fn reads(&self) -> Reads<'_> {
-        Reads::Members(&["text", "line", "city", "state", "postalCode", "country"])
-    }
-
-    fn apply<'t>(&'t self, postal: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        if let Some(address) = address(postal) {
-            out.write(&self.predicate, term::text(address));
-        }
-    }
 }
 
 /// **document-roles.** For each role a document's Composition names the Organization in, its
@@ -464,7 +476,7 @@ const DUPLICATE: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#duplicateOrganizationNotCarried";
 
 /// **duplicate-organization.** An Organization whose record another gives the version of,
-/// holding a name, an identifier or an address that version does not carry, is refused at the
+/// holding something that version does not carry, is refused at the
 /// Organization, holding the identifier the record is named by, typed by its system.
 struct Duplicate;
 
@@ -485,5 +497,124 @@ impl Rule for Duplicate {
             let held = term::typed(value.as_str(), system.as_str());
             out.refuse(DUPLICATE, pointer, Some(held));
         }
+    }
+}
+
+const NOT_NAMED: &str = fhirr4!("linkedRecordNotNamed");
+
+/// Where the resource held at a selector stands, as the standings are kept.
+fn place_of(selector: &str) -> String {
+    if selector.starts_with("/entry/") {
+        format!("{selector}/resource")
+    } else {
+        selector.to_owned()
+    }
+}
+
+/// The name of the record of the Organization a reference names, where it names one: a
+/// contained one or one the document holds by the record it is, and one on the caller's server
+/// that the document does not hold by its server and id.
+fn organization_named(written: &str, ctx: &Ctx) -> Option<String> {
+    let standings = ctx.index.kept::<Standings>()?;
+    let of_entry = |url: &str| {
+        let held = reference::entry(ctx, url)?;
+        standings
+            .linked(&place_of(&held.selector))
+            .map(str::to_owned)
+    };
+    match reference::read(written) {
+        Written::Contained(id) => {
+            let step = if ctx.record.step.starts_with("/resource") {
+                "/resource"
+            } else {
+                ""
+            };
+            let (inside, _) = contained(crate::top_of(ctx.record))
+                .into_iter()
+                .find(|(_, held)| text(held, "id") == Some(id))?;
+            let place = format!("{}{step}{inside}", ctx.record.selector);
+            standings.linked(&place).map(str::to_owned)
+        }
+        Written::Urn(urn) => of_entry(urn),
+        Written::Typed(typed) if typed.kind == "Organization" => match ctx.source.facts.server() {
+            // An id the server's document repeats is still that id's record.
+            Some(server)
+                if matches!(typed.server(ctx), reference::Server::Named(_))
+                    && !reference::held_under_urn(ctx, "Organization", typed.id) =>
+            {
+                let key = reference::key("Organization", typed.id);
+                let mut held = ctx.index.under(&key);
+                match held.next() {
+                    Some(held) => standings
+                        .linked(&place_of(&held.selector))
+                        .map(str::to_owned),
+                    None => Some(named_on_server(server, typed.id)),
+                }
+            }
+            Some(_) => None,
+            None => {
+                let own = text(ctx.record.envelope, "fullUrl")?;
+                let (None, Written::Typed(own)) = (typed.base, reference::read(own)) else {
+                    return None;
+                };
+                of_entry(&format!("{}/{}", own.base?, typed.relative))
+            }
+        },
+        _ => None,
+    }
+}
+
+/// **part-of.** The record of the Organization a Reference names, as an Organization's record is
+/// named. One that names none is refused, at its `reference` where it has one.
+struct PartOf {
+    predicate: String,
+}
+
+impl PartOf {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(PartOf {
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for PartOf {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&["reference"])
+    }
+
+    fn apply<'t>(&'t self, value: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let Some(written) = text(value, "reference") else {
+            let held = member(value, "display")
+                .or_else(|| member(value, "identifier").and_then(|held| member(held, "value")))
+                .and_then(literal)
+                .or_else(|| literal(value));
+            out.refuse(NOT_NAMED, pointer, held);
+            return;
+        };
+        match organization_named(written, ctx).filter(|name| *name != ctx.record.name) {
+            Some(name) => out.write(&self.predicate, term::iri(name)),
+            None => {
+                let at = format!("{pointer}/reference");
+                out.refuse(NOT_NAMED, &at, Some(term::text(written)));
+            }
+        }
+    }
+}
+
+/// **reported.** Nothing is written; the value is read, and reported under the row's gap.
+struct Reported {
+    gap: String,
+}
+
+impl Reported {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(Reported { gap: row.gap()? }))
+    }
+}
+
+impl Rule for Reported {
+    fn apply<'t>(&'t self, value: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        out.refuse(&self.gap, pointer, literal(value));
     }
 }

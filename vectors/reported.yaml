@@ -1,0 +1,7 @@
+# reported: Nothing is written; the value is read, and reported under the row's gap.
+
+- name: the value is reported
+  row: { path: $.name, rule: reported, gap: ex:unread }
+  given: { name: Harbourline }
+  findings:
+    - { at: /name, gap: ex:unread, holding: '"Harbourline"' }

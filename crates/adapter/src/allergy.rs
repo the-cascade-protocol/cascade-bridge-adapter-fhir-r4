@@ -570,6 +570,7 @@ impl Rule for Reactions {
                             other: MANIFESTATION_CODE_IN_OTHER_SYSTEM,
                             typed: false,
                         }),
+                        skip_absence: false,
                         gap: ELEMENT_NOT_READ,
                     };
                     let at = format!("{at}/{nth}");
@@ -618,6 +619,7 @@ impl Rule for Reactions {
                         other,
                         typed: false,
                     }),
+                    skip_absence: false,
                     gap: ELEMENT_NOT_READ,
                 };
                 let at = format!("{at}/{name}");

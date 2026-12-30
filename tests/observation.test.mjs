@@ -912,7 +912,10 @@ test("An Observation's performer that names an Organization held under a urn:uui
 
 test("An Organization held under a urn:uuid that nothing names by it is no record, and is reported whole", () => {
   const reported = reportedWithoutRecord(bundleOf(labNamed(URN, "Lab")), { at: "/entry/0", facts });
-  assert.deepEqual(reported, { "/resource": { "fhirr4:resourceTypeNotMapped": "Organization" } });
+  assert.deepEqual(reported, {
+    "/resource": { "fhirr4:resourceTypeNotMapped": "Organization" },
+    "/resource/name": { "fhirr4:resourceTypeNotMapped": "Lab" },
+  });
 });
 
 test("An Observation's performer that names an id two Organizations of its Bundle hold names none, and is reported", () => {
