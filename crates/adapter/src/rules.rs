@@ -274,10 +274,9 @@ pub(crate) fn link<'t>(
     let kind = match reference::read(written) {
         Written::Typed(typed) => Some(typed.kind.to_owned()),
         Written::Urn(urn) => reference::entry(ctx, urn).map(|held| held.kind.to_owned()),
-        Written::Contained(id) => crate::contained(crate::top_of(ctx.record))
-            .iter()
-            .find(|(_, held)| text(held, "id") == Some(id))
-            .and_then(|(_, held)| text(held, "resourceType").map(str::to_owned)),
+        Written::Contained(id) => reference::contained_of(id, ctx)
+            .next()
+            .and_then(|held| text(held, "resourceType").map(str::to_owned)),
         Written::Other => None,
     };
     let name = kind

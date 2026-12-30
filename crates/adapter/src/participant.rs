@@ -220,20 +220,29 @@ pub(crate) fn resolve<'a>(
     let bare = reference::unversioned(written);
     match reference::read(written) {
         Written::Contained(id) => {
-            let mut inside = contained(scope.top)
-                .into_iter()
-                .filter(|(_, held)| text(held, "id") == Some(id));
-            match (inside.next(), inside.next()) {
-                (Some((step, resource)), None) => Target {
+            let pointers = index
+                .kept::<reference::ContainedIds>()
+                .map_or(&[][..], |ids| ids.pointers(scope.selector, id));
+            let one = match pointers {
+                [pointer] => scope.top.pointer(pointer).map(|held| (pointer, held)),
+                _ => None,
+            };
+            match one {
+                Some((pointer, resource)) => Target {
                     kind: text(resource, "resourceType").map(str::to_owned),
                     held: vec![Found {
                         resource,
-                        place: format!("{}{step}", scope.place()),
+                        // The place is the step as it is written, not as a pointer escapes it.
+                        place: format!(
+                            "{}{}",
+                            scope.place(),
+                            pointer.replace("~1", "/").replace("~0", "~")
+                        ),
                         scope,
                     }],
                     remote: None,
                 },
-                _ => Target::default(),
+                None => Target::default(),
             }
         }
         Written::Urn(urn) => entry_of(index, urn, None),

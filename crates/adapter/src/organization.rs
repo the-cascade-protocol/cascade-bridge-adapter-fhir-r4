@@ -532,9 +532,12 @@ fn organization_named(written: &str, ctx: &Ctx) -> Option<String> {
             } else {
                 ""
             };
-            let (inside, _) = contained(crate::top_of(ctx.record))
-                .into_iter()
-                .find(|(_, held)| text(held, "id") == Some(id))?;
+            let pointer = ctx
+                .index
+                .kept::<reference::ContainedIds>()?
+                .pointers(&ctx.record.selector, id)
+                .first()?;
+            let inside = pointer.replace("~1", "/").replace("~0", "~");
             let place = format!("{}{step}{inside}", ctx.record.selector);
             standings.linked(&place).map(str::to_owned)
         }

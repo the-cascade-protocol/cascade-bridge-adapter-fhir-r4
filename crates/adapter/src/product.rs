@@ -6,7 +6,7 @@ use crate::fields::{is_element, listed, refuse_unless, words, write_terms, Terms
 use crate::medication::{write_absence, write_date_on};
 use crate::participant::{write_participant, How, Scope};
 use crate::values::{label, read_date, DATA_ABSENT_REASON, DATA_ABSENT_REASON_EXTENSION};
-use crate::{quantity, text, UCUM};
+use crate::{first_code, quantity, text, UCUM};
 use cascade_convert::rules::{as_text, items, member};
 use cascade_convert::term::{self, Term};
 use cascade_convert::{literal, Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
@@ -337,6 +337,31 @@ fn absence<'t>(
     }
 }
 
+/// Each concept of a substitution that is not carried, its type and every reason, as one value.
+fn all_words(concepts: [Option<&Value>; 2], ctx: &Ctx) -> Option<Term> {
+    let mut said: Vec<Term> = concepts
+        .into_iter()
+        .flatten()
+        .flat_map(|concept| match concept.as_array() {
+            Some(list) if !list.is_empty() => list.iter().collect(),
+            _ => vec![concept],
+        })
+        .filter_map(|concept| {
+            first_words(Some(concept), ctx).or_else(|| first_code(concept).and_then(literal))
+        })
+        .collect();
+    if said.len() < 2 {
+        return said.pop();
+    }
+    let words = |term: &Term| match term {
+        Term::Literal(literal) => literal.value().to_owned(),
+        other => other.to_string(),
+    };
+    Some(term::text(
+        said.iter().map(words).collect::<Vec<_>>().join("; "),
+    ))
+}
+
 /// The words of a reason, or of another concept, that its substitution is not carried with.
 fn first_words(concept: Option<&Value>, ctx: &Ctx) -> Option<Term> {
     let concept = concept?;
@@ -416,7 +441,7 @@ impl Rule for RequestedSubstitution {
         }
         let reason = member(value, "reason");
         if !allowed {
-            out.refuse(&self.gap, pointer, first_words(reason, ctx));
+            out.refuse(&self.gap, pointer, all_words([None, reason], ctx));
             return;
         }
         if let Some(reason) = reason {
@@ -493,8 +518,7 @@ impl Rule for DispensedSubstitution {
             said |= write_absence(&node, property, element, made.is_some(), &at, ctx, out);
         }
         if !said {
-            let reason = first_words(member(value, "reason"), ctx);
-            let held = reason.or_else(|| first_words(member(value, "type"), ctx));
+            let held = all_words([member(value, "type"), member(value, "reason")], ctx);
             out.refuse(&self.gap, pointer, held);
             return;
         }

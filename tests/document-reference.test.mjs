@@ -480,3 +480,16 @@ test("DocumentReference/context/encounter is cascade:encounter, whether or not t
   const made = convert(change(source, "context.encounter", [{ reference: "Encounter/gone" }]), { facts });
   assert.equal(made.version["cascade:encounter"]?.length, 1);
 });
+
+test("DocumentReference/relatesTo many contained documents is followed without walking them all for each", () => {
+  const count = 20000;
+  // What is contained beside the one target makes no record, so the graph stays small.
+  const others = Array.from({ length: count }, (_, n) => ({ resourceType: "Basic", id: `b${n}` }));
+  const older = { ...source, id: "older", contained: undefined, relatesTo: undefined };
+  const relatesTo = others.map(() => ({ code: "appends", target: { reference: "#older" } }));
+  const started = Date.now();
+  const made = convert({ ...source, contained: [...others, older], relatesTo }, { facts });
+  const seconds = (Date.now() - started) / 1000;
+  assert.equal(new Set(made.version["cascade:appends"]).size, 1);
+  assert.ok(seconds < 30, `${seconds} s`);
+});

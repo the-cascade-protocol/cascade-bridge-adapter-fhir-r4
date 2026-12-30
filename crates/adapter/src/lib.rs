@@ -32,6 +32,7 @@ mod reference;
 mod report;
 mod rules;
 mod schema;
+mod ucum;
 mod values;
 
 use cascade_convert::rules::{items, member};
@@ -477,7 +478,9 @@ impl Adapter for FhirR4 {
         let tops = tops(document);
         let mut medications = medication::Medications::default();
         let mut organizations = organization::Organizations::default();
+        let mut contained_ids = reference::ContainedIds::default();
         for top in &tops {
+            contained_ids.read(&top.selector, top.resource);
             if let Some(resource_type) = text(top.resource, "resourceType") {
                 let typed = text(top.resource, "id").map(|id| reference::key(resource_type, id));
                 let url = text(top.envelope, "fullUrl").map(str::to_owned);
@@ -494,6 +497,7 @@ impl Adapter for FhirR4 {
         index.keep(reference::PatientBases::read(document));
         index.keep(organizations.settle(source.facts.server()));
         index.keep(medications);
+        index.keep(contained_ids);
         let parts = participant::Parts::read(&tops, &index, source);
         index.keep(parts);
         let no_organizations = organization::Standings::default();

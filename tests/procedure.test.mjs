@@ -466,3 +466,16 @@ test("Procedure/encounter is cascade:encounter, whether or not the document hold
   const made = convert(change(source, "encounter", { reference: "Encounter/gone" }), { facts });
   assert.equal(made.version["cascade:encounter"]?.length, 1);
 });
+
+test("Procedure/performer/actor many contained references are followed without walking everything contained for each", () => {
+  const count = 20000;
+  // What is contained beside the one target makes no record, so the graph stays small.
+  const others = Array.from({ length: count }, (_, n) => ({ resourceType: "Basic", id: `b${n}` }));
+  const target = { resourceType: "Practitioner", id: "p", name: [{ text: "Dr. Ana Reyes" }] };
+  const performer = others.map(() => ({ actor: { reference: "#p" } }));
+  const started = Date.now();
+  const made = convert({ ...source, contained: [...others, target], performer }, { facts });
+  const seconds = (Date.now() - started) / 1000;
+  assert.ok(made.version["cascade:performer"]);
+  assert.ok(seconds < 30, `${seconds} s`);
+});

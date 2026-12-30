@@ -25,4 +25,5 @@ Read on 2026-09-27. Licence: [CC0-1.0](https://spdx.org/licenses/CC0-1.0).
 | File | Transcribed from |
 | --- | --- |
 | `adapter/src/allergy.rs` (`LABELS`) | SNOMED CT International Edition 20260701, the English descriptions of each code, read on 2026-12-29 with `CodeSystem/$lookup` of <https://tx.fhir.org/r4> (`system=http://snomed.info/sct`, `property=designation`) for 716186003, 409137002, 429625007, 428607008, 1003774007 and 1631000175102; inactive descriptions included |
+| `adapter/src/ucum.rs` (`PREFIXES`, `METRIC`, `NOT_METRIC`) | The `Code` of every prefix, base unit and unit of <https://github.com/ucum-org/ucum/blob/main/ucum-essence.xml>, version 2.3 of 2026-12-08, read on 2026-12-29 |
 | `adapter/src/medication.rs` (`is_ucum_time`) | The units of time of UCUM (<https://ucum.org/ucum>), read on 2026-12-29: the second with the prefixes of its metric table, the minute (`min`), hour (`h`), day (`d`), week (`wk`), month (`mo`) and year (`a`), and the Julian, Gregorian, synodal and tropical months and years (`mo_j`, `mo_g`, `mo_s`, `a_j`, `a_g`, `a_t`) |

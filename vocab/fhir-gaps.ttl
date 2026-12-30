@@ -112,7 +112,7 @@ fhirr4:dosagesIdentical a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:doseAndRateNotCarried a skos:Concept ;
-  skos:prefLabel "A dosage states a dose and rate that is not carried. Of its doseAndRate entries those typed ordered are carried, and each entry of another type (a calculated one, say) is not carried, its dose, range and rate with it, and is reported at the entry. An entry with no type is carried element by element: its dose, or its rate, is not carried where a typed entry carried states that dose or rate, the typed one being, and is reported at it. Among the entries that carry a dose or a rate, what they state is combined into one dose and one rate: where two state the dose, or the rate, differently, as written (1.0 and 1 are different), that dose or rate is not carried from either, and each is reported at the dose or rate it states. Entries that state exactly the same are one."@en ;
+  skos:prefLabel "A dosage states a dose and rate that is not carried. Of its doseAndRate entries those typed ordered are carried, and each entry of another type (a calculated one, say) is not carried, its dose, range and rate with it, and is reported at the entry. An entry with no type is carried element by element: its dose, or its rate, is not carried where a typed entry carried states that dose or rate, the typed one being, and is reported at it. Among the entries that carry a dose or a rate, what they state is combined into one dose and one rate: where two state the dose, or the rate, differently, as written (1.0 and 1 are different), that dose or rate is not carried from either, and each is reported at the dose or rate it states. Entries that state exactly the same are one. An entry's type is carried only with its dose or rate; a typed entry that states neither is reported at the entry."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:valueNotMapped ;
   sh:resultSeverity sh:Warning .
@@ -399,7 +399,7 @@ fhirr4:linkedRecordNotNamed a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:ageNotCarried a skos:Concept ;
-  skos:prefLabel "An age, or a bound of a range of ages, has no number, a UCUM code that is no unit of time, or a comparator that is none of FHIR's or that a bound may not have, and is not carried; its unit code is of a system other than UCUM, and only that code is not carried; or it is said to be estimated and no age is carried."@en ;
+  skos:prefLabel "An age, or a bound of a range of ages, has no number, a UCUM unit that is none of time, a unit code of UCUM that is no UCUM unit where it is blank or no string and no unit is written, or a comparator that is none of FHIR's or that a bound may not have, and is not carried; its unit code is of a system other than UCUM, or of UCUM and no UCUM unit, and only that code is not carried as a UCUM unit; or it is said to be estimated and no age is carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
