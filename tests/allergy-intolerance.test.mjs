@@ -682,11 +682,45 @@ test("AllergyIntolerance/code that is no object, or whose text is no string, is 
   assert.ok("/code" in wrong.notes);
   const numbered = convert(change(source, "code.text", 7), { facts });
   assert.ok("/code/text" in numbered.notes);
-  assert.equal(numbered.version["cascade:allergenName"], undefined);
+  assert.deepEqual(numbered.version["cascade:allergenName"], [source.code.coding[0].display]);
 });
 
 test("AllergyIntolerance/note/text of a wrong JSON type is reported", () => {
   const made = convert(change(source, "note", [{ text: 7 }]), { facts });
   assert.equal(made.version["cascade:addedNoteText"], undefined);
   assert.ok("/note/0/text" in made.notes);
+});
+
+test("AllergyIntolerance/code/text that is blank is reported, and the first display is the allergen's name", () => {
+  for (const text of ["", " ", 7]) {
+    const made = convert(change(source, "code", { text, coding: [{ system: SNOMED, code: "1", display: "Penicillin" }] }), { facts });
+    assert.deepEqual(made.version["cascade:allergenName"], ["Penicillin"], JSON.stringify(text));
+    assert.ok("/code/text" in made.notes, JSON.stringify(text));
+  }
+});
+
+test("AllergyIntolerance/reaction: every member of a reaction that gives nothing is reported", () => {
+  const cases = [
+    [{ manifestation: "Hives" }, "/manifestation"],
+    [{ manifestation: ["Hives"] }, "/manifestation/0"],
+    [{ manifestation: { text: "Hives" } }, "/manifestation"],
+    [{ manifestation: [] }, "/manifestation"],
+    [{ manifestation: [{}] }, "/manifestation/0"],
+    [{ manifestation: [{ text: " " }] }, "/manifestation/0/text"],
+    [{ manifestation: [{ coding: [] }] }, "/manifestation/0"],
+    [{ manifestation: [{ coding: "x" }] }, "/manifestation/0/coding"],
+    [{ manifestation: [{ coding: ["x"] }] }, "/manifestation/0/coding/0"],
+    [{ note: "x" }, "/note"],
+    [{ note: ["x"] }, "/note/0"],
+    [{ note: [{ text: " " }] }, "/note/0/text"],
+    [{ description: " " }, "/description"],
+    [{ description: {} }, "/description"],
+    [{ severity: {} }, "/severity"],
+  ];
+  for (const [reaction, place] of cases) {
+    const made = convert(change(source, "reaction", [reaction]), { facts });
+    const label = JSON.stringify(reaction);
+    assert.equal(made.version["cascade:reaction"], undefined, label);
+    assert.ok(`/reaction/0${place}` in made.notes, `${label}: ${JSON.stringify(reportedOf(made))}`);
+  }
 });

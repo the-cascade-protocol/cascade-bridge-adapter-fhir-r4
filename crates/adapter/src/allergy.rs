@@ -100,8 +100,6 @@ const REACTION_SEVERITY: &str = "https://ns.cascadeprotocol.org/cascade#reaction
 const REACTION_DESCRIPTION: &str = "https://ns.cascadeprotocol.org/cascade#reactionDescription";
 const ONSET_DATE: &str = "https://ns.cascadeprotocol.org/cascade#onsetDate";
 const ADDED_NOTE_TEXT: &str = "https://ns.cascadeprotocol.org/cascade#addedNoteText";
-const CODING_NOT_CARRIED: &str =
-    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#codingNotCarried";
 const ABSENT_REASON_NOT_CARRIED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#absentReasonNotCarried";
 const ELEMENT_NOT_READ: &str =
@@ -343,11 +341,11 @@ impl Rule for AllergyCode {
                 .map(|(coding, _)| (*coding).clone())
                 .collect();
             let mut named = serde_json::Map::new();
-            if let Some(text) = text {
+            if let Some(text) = text.filter(|text| text.is_string()) {
                 named.insert("text".to_owned(), text.clone());
             }
             named.insert("coding".to_owned(), Value::Array(kept));
-            if let Some(name) = label(&Value::Object(named)).filter(|_| stated.is_none()) {
+            if let Some(name) = label(&Value::Object(named)) {
                 out.write(&self.name, name);
             }
         }
@@ -468,7 +466,7 @@ impl Rule for ExposureRisk {
 
 /// Whether a coding is in a system that says why a value is absent: its display says that and
 /// not what the manifestation was.
-fn says_absence(coding: &Value, ctx: &Ctx) -> bool {
+pub(crate) fn says_absence(coding: &Value, ctx: &Ctx) -> bool {
     member(coding, "system")
         .and_then(as_text)
         .and_then(|system| ctx.codes.read(&system))
@@ -479,6 +477,7 @@ fn says_absence(coding: &Value, ctx: &Ctx) -> bool {
 /// keyed by its place in the record (the converter names it by what it holds). Reactions that
 /// hold the same in every value are one node, and the merge is not reported.
 ///
+/// - What a manifestation, a note or a description is and gives nothing is refused.
 /// - Each manifestation's text, where it is more than white space, is the node's
 ///   `reactionManifestationText`; each coding of a manifestation is a `reactionManifestationCode`
 ///   IRI where its system has an IRI form, else a `reactionManifestationCodeInOtherSystem`
@@ -559,34 +558,23 @@ impl Rule for Reactions {
             let node = format!("{REACTION_KEY}{at}");
             let on = || Subject::Node(node.clone());
             let mut wrote = false;
-            for (nth, manifestation) in items(member(reaction, "manifestation")).iter().enumerate()
-            {
-                let described = || {
-                    items(member(manifestation, "coding"))
-                        .iter()
-                        .filter(|coding| !says_absence(coding, ctx))
-                        .find_map(|coding| said(member(coding, "display")))
-                };
-                let text = said(member(manifestation, "text")).or_else(described);
-                if let Some(text) = text.and_then(literal) {
-                    out.write_on(on(), MANIFESTATION_TEXT, text);
-                    wrote = true;
-                }
-                for (code, coding) in items(member(manifestation, "coding")).iter().enumerate() {
-                    wrote |= write_coding(
-                        coding,
-                        &format!("{at}/manifestation/{nth}/coding/{code}"),
-                        &CodingTo {
+            if let Some(manifestations) = member(reaction, "manifestation") {
+                let at = format!("{at}/manifestation");
+                let manifestations = listed(manifestations, &at, ELEMENT_NOT_READ, out);
+                for (nth, manifestation) in manifestations.iter().enumerate() {
+                    let to = Concept {
+                        text: Some(MANIFESTATION_TEXT),
+                        text_alone: false,
+                        codes: Some(Codes {
                             iri: MANIFESTATION_CODE,
                             other: MANIFESTATION_CODE_IN_OTHER_SYSTEM,
-                            only: None,
-                            gap: CODING_NOT_CARRIED,
-                            absent: Some(ABSENT_REASON_NOT_CARRIED),
-                        },
-                        &on,
-                        ctx,
-                        out,
-                    );
+                            typed: false,
+                        }),
+                        skip_absence: false,
+                        gap: ELEMENT_NOT_READ,
+                    };
+                    let at = format!("{at}/{nth}");
+                    wrote |= write_concept(manifestation, &at, to, &on(), ctx, out);
                 }
             }
             if let Some(severity) = member(reaction, "severity") {
@@ -598,8 +586,9 @@ impl Rule for Reactions {
                         out.write_on(on(), REACTION_SEVERITY, written);
                         wrote = true;
                     }
-                } else if let Some(held) = literal(severity) {
-                    out.refuse(SEVERITY_OUTSIDE, &format!("{at}/severity"), Some(held));
+                } else {
+                    let at = format!("{at}/severity");
+                    out.refuse(SEVERITY_OUTSIDE, &at, literal(severity));
                 }
             }
             let onset = member(reaction, "onset");
@@ -636,14 +625,36 @@ impl Rule for Reactions {
                 let at = format!("{at}/{name}");
                 wrote |= write_concept(concept, &at, to, &on(), ctx, out);
             }
-            if let Some(description) = said(member(reaction, "description")).and_then(literal) {
-                out.write_on(on(), REACTION_DESCRIPTION, description);
-                wrote = true;
+            if let Some(description) = member(reaction, "description") {
+                match said(Some(description)).and_then(literal) {
+                    Some(written) => {
+                        out.write_on(on(), REACTION_DESCRIPTION, written);
+                        wrote = true;
+                    }
+                    None => {
+                        let at = format!("{at}/description");
+                        out.refuse(ELEMENT_NOT_READ, &at, literal(description));
+                    }
+                }
             }
-            for note in items(member(reaction, "note")) {
-                if let Some(text) = said(member(note, "text")).and_then(as_text) {
-                    out.write_on(on(), ADDED_NOTE_TEXT, term::text(text));
-                    wrote = true;
+            if let Some(notes) = member(reaction, "note") {
+                let at = format!("{at}/note");
+                let notes = listed(notes, &at, ELEMENT_NOT_READ, out);
+                for (nth, note) in notes.iter().enumerate() {
+                    let Some(held) = member(note, "text") else {
+                        out.refuse(ELEMENT_NOT_READ, &format!("{at}/{nth}"), literal(note));
+                        continue;
+                    };
+                    match said(Some(held)).and_then(as_text) {
+                        Some(text) => {
+                            out.write_on(on(), ADDED_NOTE_TEXT, term::text(text));
+                            wrote = true;
+                        }
+                        None => {
+                            let at = format!("{at}/{nth}/text");
+                            out.refuse(ELEMENT_NOT_READ, &at, literal(held));
+                        }
+                    }
                 }
             }
             if wrote {

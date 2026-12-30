@@ -35,3 +35,11 @@
   given: { outcome: { coding: [{ code: h }] } }
   findings:
     - { at: /outcome/coding/0/code, gap: fhirr4:codingNotCarried, holding: '"h"' }
+
+- name: a coding with only a display, beside other words, is refused, holding it
+  row: *row
+  given: { outcome: { text: Healed, coding: [{ display: Cured }] } }
+  writes:
+    - version ex:text "Healed"
+  findings:
+    - { at: /outcome/coding/0, gap: fhirr4:codingNotCarried, holding: '"Cured"' }
