@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert } from "./small-tests.mjs";
+import { change, convert, notCarried } from "./small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./immunization.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
@@ -362,4 +362,10 @@ test("Immunization's text fields of a wrong JSON type, or empty, are reported an
     assert.equal(conversion.version[`cascade:${term}`], undefined, `${name} ${JSON.stringify(value)}`);
     assert.ok(Object.keys(conversion.notes).some((place) => place.startsWith(`/${name}`)), `${name} ${JSON.stringify(value)}`);
   }
+});
+
+test("Immunization/statusReason/coding/display, which no word is read from, is told as not carried", () => {
+  const reason = { coding: [{ system: "urn:l", code: "z", display: "Patient refused" }] };
+  const left = notCarried(change(source, "statusReason", reason), { facts });
+  assert.deepEqual(left["Immunization/statusReason/coding/display"], { count: 1, first: "/statusReason/coding/0/display" });
 });

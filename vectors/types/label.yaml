@@ -1,6 +1,6 @@
 # label: A CodeableConcept's text, else the display of its first coding that has one; an empty
-# one is no label. A value that is no object or holds nothing, a `text` that is no string or is
-# blank, and a `coding` that is no list are refused.
+# one is no label. A value that is no object or holds nothing and a `coding` that is no list are
+# refused. So is a `text` that is no string or is blank, and the display is the label then.
 
 - name: the text is the label, whatever its codings display
   row: { path: $.code, predicate: ex:name, rule: label, gap: ex:unread }
@@ -18,9 +18,11 @@
   row: { path: $.code, predicate: ex:name, rule: label, gap: ex:unread }
   given: { code: { coding: [{ code: "1" }] } }
 
-- name: an empty text is no label, though a coding has a display
+- name: a blank text is refused, and the display is the label
   row: { path: $.code, predicate: ex:name, rule: label, gap: ex:unread }
   given: { code: { text: "", coding: [{ display: Asthma (disorder) }] } }
+  writes:
+    - version ex:name "Asthma (disorder)"
   findings:
     - { at: /code/text, gap: ex:unread, holding: '""' }
 
@@ -50,9 +52,11 @@
   findings:
     - { at: /code, gap: ex:unread }
 
-- name: a text that is no string is refused, and no display stands in for it
+- name: a text that is no string is refused, and the display is the label
   row: { path: $.code, predicate: ex:name, rule: label, gap: ex:unread }
   given: { code: { text: 7, coding: [{ display: Asthma (disorder) }] } }
+  writes:
+    - version ex:name "Asthma (disorder)"
   findings:
     - { at: /code/text, gap: ex:unread, holding: '"7"' }
 

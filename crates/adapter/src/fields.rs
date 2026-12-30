@@ -2,9 +2,10 @@
 //! and of the notes and reasons every kind has. Each reports a value of the wrong JSON type, or an
 //! empty one, and writes no node that holds nothing.
 
+use crate::allergy::says_absence;
 use crate::medication::{write_absence, write_date_on};
 use crate::rules::{link, said, Link};
-use crate::values::{display, read_date, write_coding, CodingTo};
+use crate::values::{read_date, write_coding, CodingTo};
 use crate::{quantity, text, COMPARATORS, UCUM};
 use cascade_convert::rules::{items, member, read_decimal};
 use cascade_convert::term::{self, Term};
@@ -169,6 +170,7 @@ pub(crate) fn write_concept<'t>(
     }
     let mut wrote = false;
     let mut refused = false;
+    let mut said = None;
     let stated = member(concept, "text");
     if let Some(stated) = stated.filter(|stated| words(stated).is_none()) {
         out.refuse(to.gap, &format!("{at}/text"), literal(stated));
@@ -184,8 +186,14 @@ pub(crate) fn write_concept<'t>(
         None => &[],
     };
     if let Some(predicate) = to.text {
-        let shown = || display(concept).filter(|_| !to.text_alone);
-        let said = stated.and_then(words).or_else(|| shown().and_then(words));
+        let shown = || {
+            items(member(concept, "coding"))
+                .iter()
+                .filter(|coding| !says_absence(coding, ctx))
+                .find_map(|coding| member(coding, "display").and_then(words))
+                .filter(|_| !to.text_alone)
+        };
+        said = stated.and_then(words).or_else(shown);
         if let Some(said) = said {
             out.write_on(on.clone(), predicate, term::text(said));
             wrote = true;
@@ -198,6 +206,21 @@ pub(crate) fn write_concept<'t>(
                 out.refuse(CODING_NOT_CARRIED, &at, literal(coding));
                 refused = true;
                 continue;
+            }
+            // A display alone is carried only where it is the concept's words. With
+            // `text_alone` no display is read, so each is told as not carried.
+            let alone = member(coding, "system").is_none() && member(coding, "code").is_none();
+            let dropped = member(coding, "display").filter(|shown| {
+                alone
+                    && to.text.is_some()
+                    && !to.text_alone
+                    && shown
+                        .as_str()
+                        .is_none_or(|shown| !shown.trim().is_empty() && said != Some(shown))
+            });
+            if let Some(dropped) = dropped {
+                out.refuse(CODING_NOT_CARRIED, &at, literal(dropped));
+                refused = true;
             }
             let code = CodingTo {
                 iri: codes.iri,
@@ -397,6 +420,8 @@ impl Rule for ConceptRule {
     fn reads(&self) -> Reads<'_> {
         if self.typed {
             Reads::Members(&["coding/system", "coding/code"])
+        } else if self.code.is_some() && self.text_alone {
+            Reads::Members(&["text", "coding/system", "coding/code"])
         } else if self.code.is_some() {
             Reads::Members(&["text", "coding/display", "coding/system", "coding/code"])
         } else {
