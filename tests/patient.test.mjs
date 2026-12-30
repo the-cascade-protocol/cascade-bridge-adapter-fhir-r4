@@ -76,10 +76,28 @@ test("Patient/name: two official names are two nodes", () => {
   assert.equal(made.version["cascade:name"].length, 2);
 });
 
-test("Patient/name: a name of blank words is no node and is passed over", () => {
+test("Patient/name: a name of blank words is no node, and each blank part and its use are reported", () => {
   const made = patient({ name: [{ use: "official", family: " ", given: [""], text: "" }, { family: "Obi" }] });
   assert.deepEqual(nodeOf(made, "cascade:name"), { "foaf:familyName": ["Obi"] });
-  assert.equal(made.notes["/name/0"], undefined);
+  assert.deepEqual(made.notes["/name/0"], { "fhirr4:patientNameNotCarried": "official" });
+  for (const [part, held] of [["family", " "], ["given/0", ""], ["text", ""]]) {
+    assert.deepEqual(made.notes[`/name/0/${part}`], { "fhirr4:elementNotRead": held }, part);
+  }
+});
+
+test("Patient/name: a use alone, a blank suffix and a use FHIR does not give are reported with no name", () => {
+  const made = patient({ name: [{ use: "old" }, { use: "bogus", family: "", suffix: [" "] }] });
+  assert.equal(made.version["cascade:name"], undefined);
+  assert.deepEqual(made.notes["/name/0"], { "fhirr4:patientNameNotCarried": "old" });
+  assert.deepEqual(made.notes["/name/1"], { "fhirr4:patientNameNotCarried": "bogus" });
+  assert.deepEqual(made.notes["/name/1/suffix/0"], { "fhirr4:elementNotRead": " " });
+});
+
+test("Patient/contact: a name that gives nothing is reported, though it makes no contact", () => {
+  const made = patient({ contact: [{ name: { use: "old" } }, { name: { family: "" } }] });
+  assert.equal(made.version["cascade:contactParty"], undefined);
+  assert.deepEqual(made.notes["/contact/0/name"], { "fhirr4:patientNameNotCarried": "old" });
+  assert.deepEqual(made.notes["/contact/1/name/family"], { "fhirr4:elementNotRead": "" });
 });
 
 test("Patient/name: a name with a suffix and no name is no node, and is reported", () => {
@@ -525,3 +543,34 @@ test("Patient/gender is never read as sex or birth sex", () => {
   assert.equal(made.version["cascade:sex"], undefined);
   assert.equal(made.version["cascade:birthSex"], undefined);
 });
+
+// HL7 writes its two systems of absent values under other URIs too; each is read as the system itself.
+const DAR = "http://terminology.hl7.org/CodeSystem/data-absent-reason";
+const OTHER_URIS = [
+  ["http://hl7.org/fhir/v3/NullFlavor", NULL_FLAVOR, "UNK"],
+  ["urn:oid:2.16.840.1.113883.5.1008", NULL_FLAVOR, "UNK"],
+  ["URN:OID:2.16.840.1.113883.5.1008", NULL_FLAVOR, "UNK"],
+  ["http://hl7.org/fhir/data-absent-reason", DAR, "unknown"],
+];
+const ABSENCES = [
+  ["race", (held) => category("us-core-race", { url: "ombCategory", valueCoding: held })],
+  ["genderIdentity", (held) => identity({ coding: [held] })],
+  ["maritalStatus", (held) => patient({ maritalStatus: { coding: [held] } })],
+  ["language", (held) => patient({ communication: [{ language: { coding: [held] } }] })],
+];
+for (const [name, made] of ABSENCES) {
+  test(`Patient/${name}: a null flavor or data absent reason under another URI is that system's`, () => {
+    // Without the record's own names, which are the document's: each node is what it says.
+    const said = ({ version: { id: _, "prov:specializationOf": __, ...version }, absent, notes, node }) => {
+      const of = (value) => {
+        if (!value.startsWith("ni:")) return value;
+        const { id: _, ...held } = node(value);
+        return Object.fromEntries(Object.entries(held).map(([term, values]) => [term, values.map(of)]));
+      };
+      return { absent, notes, version: Object.entries(version).map(([term, values]) => [term, values.map(of)]) };
+    };
+    for (const [uri, system, code] of OTHER_URIS) {
+      assert.deepEqual(said(made({ system: uri, code })), said(made({ system, code })), uri);
+    }
+  });
+}

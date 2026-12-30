@@ -2,12 +2,11 @@
 //! and of the notes and reasons every kind has. Each reports a value of the wrong JSON type, or an
 //! empty one, and writes no node that holds nothing.
 
+use crate::allergy::says_absence;
 use crate::medication::{is_ucum_time, write_absence, write_date_on};
-use crate::person::{
-    concept_reasons, has_code, reason_iri, refuse_reasons, says_absent, write_reasons,
-};
+use crate::person::{concept_reasons, has_code, reason_iri, refuse_reasons, write_reasons};
 use crate::rules::{link, said, Link};
-use crate::values::{display, is_absence, read_date, write_coding, CodingTo};
+use crate::values::{read_date, write_coding, CodingTo};
 use crate::{quantity, text, COMPARATORS};
 use cascade_convert::rules::{items, member, read_decimal};
 use cascade_convert::term::{self, Term};
@@ -162,6 +161,7 @@ pub(crate) fn write_concept<'t>(
     }
     let mut wrote = false;
     let mut refused = false;
+    let mut said = None;
     let stated = member(concept, "text");
     if let Some(stated) = stated.filter(|stated| words(stated).is_none()) {
         out.refuse(to.gap, &format!("{at}/text"), literal(stated));
@@ -177,8 +177,14 @@ pub(crate) fn write_concept<'t>(
         None => &[],
     };
     if let Some(predicate) = to.text {
-        let shown = || display(concept).filter(|_| !to.text_alone);
-        let said = stated.and_then(words).or_else(|| shown().and_then(words));
+        let shown = || {
+            items(member(concept, "coding"))
+                .iter()
+                .filter(|coding| !says_absence(coding, ctx))
+                .find_map(|coding| member(coding, "display").and_then(words))
+                .filter(|_| !to.text_alone)
+        };
+        said = stated.and_then(words).or_else(shown);
         if let Some(said) = said {
             out.write_on(on.clone(), predicate, term::text(said));
             wrote = true;
@@ -192,11 +198,23 @@ pub(crate) fn write_concept<'t>(
                 refused = true;
                 continue;
             }
-            let absence = text(coding, "system")
-                .and_then(|system| ctx.codes.read(system))
-                .is_some_and(|system| is_absence(&system));
-            if to.skip_absence && absence {
+            if to.skip_absence && says_absence(coding, ctx) {
                 continue;
+            }
+            // A display alone is carried only where it is the concept's words. With
+            // `text_alone` no display is read, so each is told as not carried.
+            let alone = member(coding, "system").is_none() && member(coding, "code").is_none();
+            let dropped = member(coding, "display").filter(|shown| {
+                alone
+                    && to.text.is_some()
+                    && !to.text_alone
+                    && shown
+                        .as_str()
+                        .is_none_or(|shown| !shown.trim().is_empty() && said != Some(shown))
+            });
+            if let Some(dropped) = dropped {
+                out.refuse(CODING_NOT_CARRIED, &at, literal(dropped));
+                refused = true;
             }
             let code = CodingTo {
                 iri: codes.iri,
@@ -418,6 +436,8 @@ impl Rule for ConceptRule {
     fn reads(&self) -> Reads<'_> {
         if self.typed {
             Reads::Members(&["coding/system", "coding/code"])
+        } else if self.code.is_some() && self.text_alone {
+            Reads::Members(&["text", "coding/system", "coding/code"])
         } else if self.code.is_some() {
             Reads::Members(&["text", "coding/display", "coding/system", "coding/code"])
         } else {
@@ -542,16 +562,16 @@ pub(crate) fn write_terms<'t>(
         }
         None => &[],
     };
-    // The place of the coding whose display is the words.
-    let mut shown = None;
+    // Without a `text`, the words are the first display that says something.
+    let mut said = None;
     if let Some(predicate) = to.text {
-        let mut said = stated.and_then(words);
-        if said.is_none() {
-            shown = codings.iter().position(|coding| {
-                !says_absent(coding, ctx) && member(coding, "display").is_some()
-            });
-            said = display(concept).and_then(words);
-        }
+        let shown = || {
+            codings
+                .iter()
+                .filter(|coding| !says_absence(coding, ctx))
+                .find_map(|coding| member(coding, "display").and_then(words))
+        };
+        said = stated.and_then(words).or_else(shown);
         if let Some(said) = said {
             out.write_on(on.clone(), predicate, term::text(said));
             wrote = true;
@@ -565,13 +585,15 @@ pub(crate) fn write_terms<'t>(
             refused = true;
             continue;
         }
-        if says_absent(coding, ctx) {
+        if says_absence(coding, ctx) {
             continue;
         }
         let code = member(coding, "code");
         if member(coding, "system").is_none() && code.is_none() {
-            if shown != Some(place) || member(coding, "display").and_then(words).is_none() {
-                let held = member(coding, "display").and_then(literal);
+            // A display alone is carried only where it is the concept's words.
+            let display = member(coding, "display");
+            if said.is_none() || display.and_then(words) != said {
+                let held = display.and_then(literal);
                 refuse_unless(quiet, CODING_NOT_CARRIED, &at, held, out);
                 refused = true;
             }

@@ -14,10 +14,12 @@
     - version#name-In7tI8QfVxFx190H foaf:givenName "Ada"
     - version#name-yyDbuIfjmn0FxquM foaf:name "Addie"
 
-- name: a name of blank words is passed over, and one of a suffix alone is reported
+- name: a name of blank words or a use alone, and one of a suffix alone, are reported
   row: *row
   given: { name: [{ use: official, family: "  " }, { suffix: [Jr] }] }
   findings:
+    - { at: /name/0, gap: fhirr4:patientNameNotCarried, holding: '"official"' }
+    - { at: /name/0/family, gap: fhirr4:elementNotRead, holding: '"  "' }
     - { at: /name/1, gap: fhirr4:patientNameNotCarried, holding: '"Jr"' }
 
 - name: a value of the wrong JSON type and an empty name are reported

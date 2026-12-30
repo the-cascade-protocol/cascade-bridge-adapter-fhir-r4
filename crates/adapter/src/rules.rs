@@ -11,7 +11,6 @@ use cascade_convert::{
 };
 use regex::Regex;
 use serde_json::Value;
-use std::collections::HashSet;
 use std::sync::LazyLock;
 
 const DATE_NOT_CARRIED: &str =
@@ -230,36 +229,6 @@ impl Rule for RecordReference {
     }
 }
 
-/// The record places of a document, for a link to a resource the document holds.
-pub(crate) struct Records(pub(crate) HashSet<String>);
-
-/// Whether what a `#` or `urn:uuid:` reference names is a record, and not a resource of a kind
-/// with no table, which the link would not resolve to. Any other reference is taken as naming one.
-fn is_record(written: &str, ctx: &Ctx) -> bool {
-    let Some(records) = ctx.index.kept::<Records>() else {
-        return true;
-    };
-    match reference::read(written) {
-        Written::Contained(id) => crate::contained(crate::top_of(ctx.record))
-            .iter()
-            .filter(|(_, held)| text(held, "id") == Some(id))
-            .any(|(inside, _)| {
-                let step = if ctx.record.step.starts_with("/resource") {
-                    "/resource"
-                } else {
-                    ""
-                };
-                records
-                    .0
-                    .contains(&format!("{}{step}{inside}", ctx.record.selector))
-            }),
-        Written::Urn(urn) => {
-            reference::entry(ctx, urn).is_some_and(|held| records.0.contains(&held.selector))
-        }
-        _ => true,
-    }
-}
-
 /// What a link to a record is read as: the types it may name (`*` is any), the predicate it is
 /// written as and the gap a Reference that names no such record is reported under.
 #[derive(Clone, Copy)]
@@ -270,11 +239,11 @@ pub(crate) struct Link<'t, 'g> {
 }
 
 /// The record a Reference names, of one of its link's types, as [`reference::record`] names
-/// it, whether or not the document holds it, written on `on`. One that names no
-/// such record is refused at its `reference`, holding it; a `#` or `urn:uuid:` one that names a
-/// resource that is no record is refused so too. A Reference with no `reference`, and a value
-/// that is no object, at itself, holding its display, else its identifier's value. Whether it was
-/// written.
+/// it, whether or not the document holds it, and whether or not the adapter makes a record of
+/// its kind, written on `on`. One that names no such record, a `#` or `urn:uuid:` one that
+/// resolves to nothing among them, is refused at its `reference`, holding it. A Reference with no
+/// `reference`, and a value that is no object, at itself, holding its display, else its
+/// identifier's value. Whether it was written.
 pub(crate) fn link<'t>(
     value: &Value,
     at: &str,
@@ -311,7 +280,6 @@ pub(crate) fn link<'t>(
     };
     let name = kind
         .filter(|kind| types.iter().any(|one| *one == "*" || one == kind))
-        .filter(|_| is_record(written, ctx))
         .and_then(|kind| {
             let is =
                 |resource: &Value| kind != "DocumentReference" || crate::report::is_note(resource);

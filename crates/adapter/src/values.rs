@@ -186,8 +186,8 @@ impl Rule for IriInSystems {
 
 /// **label.** A CodeableConcept's text, else the display of its first coding that has one; an
 /// empty one is no label. A coding that says why a value is absent names nothing, so its display is
-/// never a label. A value that is no object or holds nothing, a `text` that is no string or is
-/// blank, and a `coding` that is no list are refused.
+/// never a label. A value that is no object or holds nothing and a `coding` that is no list are
+/// refused. So is a `text` that is no string or is blank, and the display is the label then.
 struct Label {
     predicate: String,
     gap: String,
@@ -212,17 +212,16 @@ impl Rule for Label {
             out.refuse(&self.gap, pointer, literal(value));
             return;
         }
-        let text = member(value, "text");
-        let unread = text.filter(|text| text.as_str().is_none_or(|text| text.trim().is_empty()));
-        if let Some(unread) = unread {
+        let stated = member(value, "text");
+        let text = stated.filter(|text| text.as_str().is_some_and(|text| !text.trim().is_empty()));
+        if let Some(unread) = stated.filter(|_| text.is_none()) {
             out.refuse(&self.gap, &format!("{pointer}/text"), literal(unread));
         }
         if let Some(coding) = member(value, "coding").filter(|coding| !coding.is_array()) {
             out.refuse(&self.gap, &format!("{pointer}/coding"), literal(coding));
         }
-        let shown = || display(value).filter(|_| unread.is_none());
-        let words = text.filter(|_| unread.is_none()).or_else(shown);
-        if let Some(label) = words
+        if let Some(label) = text
+            .or_else(|| display(value))
             .filter(|words| words.as_str() != Some(""))
             .and_then(literal)
         {

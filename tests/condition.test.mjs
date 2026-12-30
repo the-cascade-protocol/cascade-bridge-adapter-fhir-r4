@@ -504,13 +504,28 @@ test("Condition/evidence is an evidence node: each code, and each detail's recor
   assert.equal(node["cascade:evidenceDetail"].length, 2);
 });
 
-test("Condition/evidence/detail that names a resource with no table is reported, and no link is written", () => {
+test("Condition/evidence/detail is written to a resource with no table that is contained or an entry", () => {
   const contained = [{ resourceType: "ServiceRequest", id: "sr1", status: "active" }];
   const document = change(change(source, "contained", contained), "evidence", [{ detail: [{ reference: "#sr1" }] }]);
-  const made = convert(document, { facts });
-  assert.equal(made.version["cascade:evidence"], undefined);
-  const reported = { "fhirr4:linkedRecordNotNamed": "#sr1" };
-  assert.deepEqual(made.notes["/evidence/0/detail/0/reference"], reported);
+  const inside = convert(document, { facts });
+  assert.equal(nodesOf(inside, "cascade:evidence")[0]["cascade:evidenceDetail"].length, 1);
+  assert.equal(inside.notes["/evidence/0/detail/0/reference"], undefined);
+  const urn = "urn:uuid:5d0f5f0e-2a6c-4c1e-9b1a-000000000002";
+  const bundle = { resourceType: "Bundle", type: "collection", entry: [
+    { resource: { ...source, evidence: [{ detail: [{ reference: urn }] }] } },
+    { fullUrl: urn, resource: { resourceType: "QuestionnaireResponse", id: "q1", status: "completed" } },
+  ] };
+  const held = convert(bundle, { at: "/entry/0", facts });
+  assert.equal(nodesOf(held, "cascade:evidence")[0]["cascade:evidenceDetail"].length, 1);
+  assert.equal(held.notes["/evidence/0/detail/0/reference"], undefined);
+});
+
+test("Condition/evidence/detail that resolves to nothing is reported, and no link is written", () => {
+  for (const reference of ["#none", "urn:uuid:5d0f5f0e-2a6c-4c1e-9b1a-000000000003"]) {
+    const made = convert(change(source, "evidence", [{ detail: [{ reference }] }]), { facts });
+    assert.equal(made.version["cascade:evidence"], undefined, reference);
+    assert.deepEqual(made.notes["/evidence/0/detail/0/reference"], { "fhirr4:linkedRecordNotNamed": reference });
+  }
 });
 
 test("A contained resource of a kind with no table is told as not carried", () => {
@@ -595,7 +610,7 @@ test("Condition/code that is no object, or whose text is no string, is reported"
   assert.equal(wrong.version["cascade:conditionName"], undefined);
   assert.deepEqual(wrong.notes["/code"], { [UNREAD]: "Hypertension" });
   const numbered = convert(change(source, "code.text", 7), { facts });
-  assert.equal(numbered.version["cascade:conditionName"], undefined);
+  assert.deepEqual(numbered.version["cascade:conditionName"], [source.code.coding[0].display]);
   assert.equal(numbered.notes["/code/text"][UNREAD], "7");
 });
 
@@ -612,4 +627,20 @@ test("Condition/onsetAge and onsetRange in no UCUM unit of time are reported, an
   assert.equal(made.version["cascade:ageAtAbatementRangeLow"], undefined);
   assert.deepEqual(made.notes["/onsetAge"], { "fhirr4:ageNotCarried": "40" });
   assert.deepEqual(made.notes["/abatementRange/low"], { "fhirr4:ageNotCarried": "41" });
+});
+
+test("Condition/code/text that is blank is reported, and the first display is the condition's name", () => {
+  for (const text of ["", " ", 7]) {
+    const made = convert(change(source, "code", { text, coding: [{ system: "http://snomed.info/sct", code: "1", display: "Asthma" }] }), { facts });
+    assert.deepEqual(made.version["cascade:conditionName"], ["Asthma"], JSON.stringify(text));
+    assert.ok("/code/text" in made.notes, JSON.stringify(text));
+  }
+});
+
+test("Condition/severity/coding with only a display, beside other words, is reported at the coding", () => {
+  const worded = convert(change(source, "severity", { text: "T", coding: [{ display: "D" }] }), { facts });
+  assert.deepEqual(worded.notes["/severity/coding/0"], { "fhirr4:codingNotCarried": "D" });
+  const second = convert(change(source, "severity", { coding: [{ display: "D" }, { display: "E" }] }), { facts });
+  assert.equal(second.notes["/severity/coding/0"], undefined);
+  assert.deepEqual(second.notes["/severity/coding/1"], { "fhirr4:codingNotCarried": "E" });
 });

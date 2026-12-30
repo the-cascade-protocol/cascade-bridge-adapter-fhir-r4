@@ -533,13 +533,6 @@ impl Adapter for FhirR4 {
                 });
             }
         }
-        index.keep(rules::Records(
-            records
-                .iter()
-                .filter(|record| self.tables[record.table].class.is_some())
-                .map(|record| record.place.clone())
-                .collect(),
-        ));
         (records, index)
     }
 

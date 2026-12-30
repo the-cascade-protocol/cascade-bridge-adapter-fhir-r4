@@ -455,11 +455,13 @@ fn write_name<'t>(
     true
 }
 
-/// Of a name that says no name: a part of the wrong JSON type, and a prefix, a suffix or a
-/// period it states, are refused. Blank words are passed over.
+/// Of a name that says no name: a part of the wrong JSON type, each blank part, and a prefix,
+/// a suffix, a period or a use it states, are refused.
 fn refuse_name_parts(name: &Value, at: &str, out: &mut Out) {
     for part in ["family", "text", "use"] {
-        if let Some(value) = member(name, part).filter(|value| !value.is_string()) {
+        let unread =
+            |value: &&Value| !value.is_string() || (part != "use" && words(value).is_none());
+        if let Some(value) = member(name, part).filter(unread) {
             out.refuse(ELEMENT_NOT_READ, &format!("{at}/{part}"), literal(value));
         }
     }
@@ -472,6 +474,13 @@ fn refuse_name_parts(name: &Value, at: &str, out: &mut Out) {
             .is_some_and(|list| !list.is_empty() && list.iter().all(Value::is_string));
         if !strings {
             out.refuse(ELEMENT_NOT_READ, &format!("{at}/{part}"), literal(value));
+            continue;
+        }
+        for (place, one) in items(Some(value)).iter().enumerate() {
+            if words(one).is_none() {
+                let at = format!("{at}/{part}/{place}");
+                out.refuse(ELEMENT_NOT_READ, &at, literal(one));
+            }
         }
     }
     let held = ["prefix", "suffix"]
@@ -486,7 +495,8 @@ fn refuse_name_parts(name: &Value, at: &str, out: &mut Out) {
             member(period, "start")
                 .or_else(|| member(period, "end"))
                 .or(Some(period))
-        });
+        })
+        .or_else(|| member(name, "use").filter(|used| words(used).is_some()));
     if let Some(held) = held {
         out.refuse(NAMES_NOTHING, at, literal(held));
     }

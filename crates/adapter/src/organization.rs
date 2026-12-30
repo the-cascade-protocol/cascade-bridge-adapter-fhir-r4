@@ -82,7 +82,7 @@ const CARRIED: [(&str, &[&str]); 3] = [
     ("type", &["text", "coding"]),
 ];
 
-/// What an Organization's version would carry, an item at a time.
+/// What an Organization holds that its version carries, or is told of, an item at a time.
 fn content(organization: &Value) -> BTreeSet<String> {
     let name = text(organization, "name")
         .filter(|name| !name.is_empty())
@@ -107,10 +107,17 @@ fn content(organization: &Value) -> BTreeSet<String> {
     let part_of = member(organization, "partOf")
         .and_then(|part_of| text(part_of, "reference"))
         .map(|reference| format!("partOf {}", reference::unversioned(reference)));
+    let untold = ["contact", "alias"].into_iter().flat_map(|list| {
+        items(member(organization, list))
+            .iter()
+            .filter(|item| item.as_str().is_none_or(|one| !one.trim().is_empty()))
+            .map(move |item| format!("{list} {item}"))
+    });
     name.into_iter()
         .chain(identifiers)
         .chain(listed)
         .chain(part_of)
+        .chain(untold)
         .collect()
 }
 
@@ -183,6 +190,8 @@ fn roles_of(naming: &[Naming], among: &dyn Fn(usize) -> bool) -> Vec<&'static st
 #[derive(Default)]
 pub(crate) struct Standings {
     at: HashMap<String, Standing>,
+    /// The name of the record a reference to the Organization at each place names.
+    linked: HashMap<String, String>,
     named: HashMap<(String, String), String>,
 }
 
@@ -385,8 +394,13 @@ impl<'d> Organizations<'d> {
                 ))
             })
             .collect();
+        let linked = names
+            .into_iter()
+            .map(|(at, name)| (self.found[at].place.clone(), name))
+            .collect();
         Standings {
             at: standing,
+            linked,
             named,
         }
     }
@@ -414,6 +428,12 @@ impl Standings {
     pub(crate) fn named_by(&self, target: &str, scope: &str) -> Option<&str> {
         let name = self.named.get(&(target.to_owned(), scope.to_owned()))?;
         Some(name.as_str())
+    }
+
+    /// The name of the record a reference to the Organization at a place names: its own, the
+    /// one it is a duplicate of, or, for an id a server's document repeats, that id's.
+    fn linked(&self, place: &str) -> Option<&str> {
+        self.linked.get(place).map(String::as_str)
     }
 
     /// The name of the record the Organization at a place is.
@@ -498,7 +518,9 @@ fn organization_named(written: &str, ctx: &Ctx) -> Option<String> {
     let standings = ctx.index.kept::<Standings>()?;
     let of_entry = |url: &str| {
         let held = reference::entry(ctx, url)?;
-        standings.name(&place_of(&held.selector)).map(str::to_owned)
+        standings
+            .linked(&place_of(&held.selector))
+            .map(str::to_owned)
     };
     match reference::read(written) {
         Written::Contained(id) => {
@@ -511,15 +533,21 @@ fn organization_named(written: &str, ctx: &Ctx) -> Option<String> {
                 .into_iter()
                 .find(|(_, held)| text(held, "id") == Some(id))?;
             let place = format!("{}{step}{inside}", ctx.record.selector);
-            standings.name(&place).map(str::to_owned)
+            standings.linked(&place).map(str::to_owned)
         }
         Written::Urn(urn) => of_entry(urn),
         Written::Typed(typed) if typed.kind == "Organization" => match ctx.source.facts.server() {
-            Some(server) if typed.on(ctx) => {
+            // An id the server's document repeats is still that id's record.
+            Some(server)
+                if matches!(typed.server(ctx), reference::Server::Named(_))
+                    && !reference::held_under_urn(ctx, "Organization", typed.id) =>
+            {
                 let key = reference::key("Organization", typed.id);
                 let mut held = ctx.index.under(&key);
                 match held.next() {
-                    Some(held) => standings.name(&place_of(&held.selector)).map(str::to_owned),
+                    Some(held) => standings
+                        .linked(&place_of(&held.selector))
+                        .map(str::to_owned),
                     None => Some(named_on_server(server, typed.id)),
                 }
             }

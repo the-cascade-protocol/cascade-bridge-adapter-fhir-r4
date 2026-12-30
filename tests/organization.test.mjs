@@ -240,3 +240,40 @@ test("An Organization whose record another gives the version of is reported wher
 test("An Organization whose record another gives the version of is reported where it holds another telecom", () => {
   assert.deepEqual(reportedOf({ ...copy, telecom: [{ system: "phone", value: "555-0100" }] }), duplicate);
 });
+
+test("Organization/type: a null flavor under another URI is that system's", () => {
+  const flavor = (system) => organization("type", [{ coding: [{ system, code: "UNK" }] }]);
+  const said = ({ version: { id: _, ...of }, absent, notes }) => ({ of, absent, notes });
+  const canonical = said(flavor("http://terminology.hl7.org/CodeSystem/v3-NullFlavor"));
+  for (const uri of ["http://hl7.org/fhir/v3/NullFlavor", "urn:oid:2.16.840.1.113883.5.1008"]) {
+    assert.deepEqual(said(flavor(uri)), canonical, uri);
+  }
+});
+
+test("Organization/partOf links the record a duplicate parent is a duplicate of", () => {
+  const child = {
+    ...change(source, "identifier[0].value", "1234567808"),
+    id: "org-child",
+    partOf: { reference: `Organization/${copy.id}` },
+  };
+  const document = named([child, source, copy], source);
+  for (const entry of document.entry.slice(1)) entry.fullUrl = `http://other.example/Organization/${entry.resource.id}`;
+  const linked = convert(document, { at: "/entry/1" }).version["dcterms:isPartOf"];
+  assert.deepEqual(linked, [convert(document, { at: "/entry/2" }).record.id]);
+});
+
+test("Organization/partOf links a parent sent twice as it links one nobody sent", () => {
+  const child = change(source, "partOf", { reference: "Organization/org-parent" });
+  const parent = { ...source, id: "org-parent" };
+  const bundle = { resourceType: "Bundle", type: "collection", entry: [child, parent, parent].map((resource) => ({ resource })) };
+  assert.deepEqual(
+    convert(bundle, { at: "/entry/0", facts }).version["dcterms:isPartOf"],
+    convert(child, { facts }).version["dcterms:isPartOf"],
+  );
+});
+
+test("Organization/contact and alias that only a duplicate holds are reported", () => {
+  for (const [member, held] of [["contact", [{ name: { family: "Shaw" } }]], ["alias", ["HMG"]]]) {
+    assert.deepEqual(reportedOf({ ...copy, [member]: held }), duplicate, member);
+  }
+});
