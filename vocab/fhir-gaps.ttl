@@ -405,7 +405,7 @@ fhirr4:linkedRecordNotNamed a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:ageNotCarried a skos:Concept ;
-  skos:prefLabel "An age, or a bound of a range of ages, has no number, or a comparator that is none of FHIR's or that a bound may not have, and is not carried; or its unit code is of a system other than UCUM, and only that code is not carried."@en ;
+  skos:prefLabel "An age, or a bound of a range of ages, has no number, no UCUM code of a unit of time, or a comparator that is none of FHIR's or that a bound may not have, and is not carried; or it is said to be estimated and no age is carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
@@ -452,7 +452,7 @@ fhirr4:doseQuantityNotCarried a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:doseUnitCodeOutsideUcum a skos:Concept ;
-  skos:prefLabel "A dose quantity, the quantity a MedicationDispense supplies, the quantity a MedicationRequest asks to dispense, or the dose of an Immunization, carries a unit code in a system other than UCUM, or in none, which is not carried as a UCUM unit; its unit text is."@en ;
+  skos:prefLabel "A dose quantity, the quantity a MedicationDispense supplies, the quantity a MedicationRequest asks to dispense, the dose of an Immunization, or a part of the strength of an ingredient or of the package amount of a Medication, carries a unit code in a system other than UCUM, or in none, which is not carried as a UCUM unit; its unit text is."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -549,7 +549,7 @@ fhirr4:labResultEffectivePeriodStartBesideDateTime a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:noteCategoryContextAndCustodianNotCarried a skos:Concept ;
-  skos:prefLabel "A note's categories, its custodian, and the context it was written in, its encounter, events, facility, practice setting, source patient and related documents, are not carried: no Cascade predicate of a note carries them."@en ;
+  skos:prefLabel "A note's custodian, and of the context it was written in its encounter, source patient and related resources, are not carried: no Cascade predicate of a note carries them."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:noPredicate .
 
@@ -674,4 +674,64 @@ fhirr4:sexCodeNotMapped a skos:Concept ;
   skos:prefLabel "A code of US Core's sex or birth sex extension is not one its value set holds, so no system is known for it and it is not carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:valueNotMapped ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:ratioNotCarried a skos:Concept ;
+  skos:prefLabel "The strength of an ingredient or the package amount of a Medication is not carried: a ratio is carried only as two quantities with a number each, FHIR's rat-1."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:ingredientNotCarried a skos:Concept ;
+  skos:prefLabel "An ingredient of a Medication names nothing, and is not carried; or its reference to a Substance or another resource links no record, and only its display is carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:substitutionNotCarried a skos:Concept ;
+  skos:prefLabel "A request's substitution says nothing of what is allowed, or a dispense's does not say whether one was made, so none of it is carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:dispenseIntervalNotCarried a skos:Concept ;
+  skos:prefLabel "A prescription's interval between dispenses is not carried: it is no number in a UCUM unit of time, or it has a comparator."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:initialFillNotCarried a skos:Concept ;
+  skos:prefLabel "The duration or the quantity of a prescription's first fill is not carried: it has no number, it has a comparator, or the duration is in none of UCUM's seven units of time."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:documentRelationNotCarried a skos:Concept ;
+  skos:prefLabel "A document's relation to another is not carried: it is neither replaces nor appends, or its target names no document and gives no identifier with a system; or a target's identifier stands beside the link to it, and only the link is carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:familyHistoryStatusNotMapped a skos:Concept ;
+  skos:prefLabel "A family history's status is none of FHIR's four, so it is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:valueNotMapped ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:familyConditionNotCarried a skos:Concept ;
+  skos:prefLabel "A condition of a family history names no condition, so none of it is carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:familyHistoryDateNotCarried a skos:Concept ;
+  skos:prefLabel "A family history's date is when it was recorded or last updated, and is not carried: no Cascade term holds a date of either meaning."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:noPredicate ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:familyHistoryReasonNotCarried a skos:Concept ;
+  skos:prefLabel "Why a family history was taken is not carried: the reason terms are of the person's own records."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:noPredicate ;
   sh:resultSeverity sh:Warning .

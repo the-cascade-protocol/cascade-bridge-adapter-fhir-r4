@@ -18,12 +18,24 @@ rows:
   - { predicate: cascade:noteOrDocumentDate, rule: attachment-created,
       with: { list: content, within: attachment, differs: fhirr4:attachmentCreationTimesDiffer } }
   - { path: $.identifier, predicate: dct:identifier, rule: business-identifier, with: { many: yes, system: required } }
-  - { path: "$.category[*]", rule: not-carried, with: { holding: coding/0/code text }, gap: fhirr4:noteCategoryContextAndCustodianNotCarried }
+  - { path: $.category, predicate: cascade:noteOrDocumentCategory, rule: stated-concept, with: { typed: yes, many: yes },
+      gap: fhirr4:elementNotRead }
   - { path: $.custodian, rule: not-carried, with: { holding: reference display },
       gap: fhirr4:noteCategoryContextAndCustodianNotCarried }
-  - { path: "$.context['event','encounter','facilityType','practiceSetting','sourcePatientInfo','related']",
-      rule: not-carried, with: { holding: reference 0/reference coding/0/code 0/coding/0/code },
+  - { path: $.context, rule: element, gap: fhirr4:elementNotRead }
+  - { path: $.context.event, predicate: cascade:documentedActText, rule: stated-concept, gap: fhirr4:elementNotRead,
+      with: { many: yes, code: cascade:documentedActCode, other: cascade:documentedActCodeInOtherSystem,
+              absent: cascade:documentedActCode } }
+  - { path: $.context.facilityType, predicate: cascade:facilityTypeText, rule: stated-concept, gap: fhirr4:elementNotRead,
+      with: { code: cascade:facilityTypeCode, other: cascade:facilityTypeCodeInOtherSystem,
+              absent: cascade:facilityTypeCode } }
+  - { path: $.context.practiceSetting, predicate: cascade:practiceSettingText, rule: stated-concept, gap: fhirr4:elementNotRead,
+      with: { code: cascade:practiceSettingCode, other: cascade:practiceSettingCodeInOtherSystem,
+              absent: cascade:practiceSettingCode } }
+  - { path: "$.context['encounter','sourcePatientInfo','related']",
+      rule: not-carried, with: { holding: reference 0/reference },
       gap: fhirr4:noteCategoryContextAndCustodianNotCarried }
+  - { path: $.relatesTo, rule: document-relations, gap: fhirr4:documentRelationNotCarried }
   - { path: $.context.period.start, predicate: cascade:documentServicePeriodStart, rule: date }
   - { path: $.context.period.end, predicate: cascade:documentServicePeriodEnd, rule: date }
   - { path: $.author, rule: organization-reference }

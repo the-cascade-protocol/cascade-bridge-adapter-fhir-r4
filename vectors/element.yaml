@@ -1,0 +1,11 @@
+# element: Nothing is written; a value that is no object or holds nothing is refused.
+
+- name: a value that is no object is refused
+  row: &row { path: $.context, rule: element, gap: ex:unread }
+  given: { context: visit }
+  findings:
+    - { at: /context, gap: ex:unread, holding: '"visit"' }
+
+- name: an object that holds something is left to the rows that read its members
+  row: *row
+  given: { context: { facilityType: { text: Clinic } } }

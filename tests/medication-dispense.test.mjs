@@ -644,7 +644,7 @@ test("MedicationDispense/substitution that was not made keeps its type and every
   const made = convert({ ...source, substitution }, { facts });
   const node = made.node(made.version["cascade:dispensedSubstitution"]);
   assert.deepEqual(node["cascade:wasSubstituted"], ["false^^xsd:boolean"]);
-  assert.equal(node["cascade:substitutionTypeCode"].length + (node["cascade:substitutionTypeCodeInOtherSystem"] ?? []).length > 0, true);
+  assert.deepEqual(node["cascade:substitutionTypeCodeInOtherSystem"], [`G^^${act}`]);
   assert.deepEqual(node["cascade:substitutionReasonText"], ["Out of stock", "Patient declined"]);
 });
 

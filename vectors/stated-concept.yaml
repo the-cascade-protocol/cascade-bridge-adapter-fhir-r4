@@ -1,0 +1,32 @@
+# stated-concept: A CodeableConcept, or with `many` each of a list of them: with `code`, its words
+# (its text, else the first display) as the row's predicate and each coding's code under `code`, or
+# under `other` typed by its system; with `typed` and no `code`, each code as a literal typed by its
+# system and no words. With no `absent`, why it holds no code is refused.
+
+- name: words and codes, of a system with an IRI form and of one without
+  row: &row { path: $.setting, predicate: ex:text, rule: stated-concept, gap: ex:unread,
+              with: { code: ex:code, other: ex:other } }
+  given:
+    setting:
+      text: Cardiology
+      coding:
+        - { system: http://snomed.info/sct, code: "394579002" }
+        - { system: http://example.org/codes, code: c }
+  writes:
+    - version ex:text "Cardiology"
+    - version ex:code <http://snomed.info/id/394579002>
+    - version ex:other "c"^^<http://example.org/codes>
+
+- name: with `typed` alone each code is a literal typed by its system, and text alone is refused
+  row: { path: $.category, predicate: ex:code, rule: stated-concept, gap: ex:unread, with: { typed: yes, many: yes } }
+  given: { category: [{ coding: [{ system: http://snomed.info/sct, code: "1" }] }, { text: Home }] }
+  writes:
+    - version ex:code "1"^^<http://snomed.info/sct>
+  findings:
+    - { at: /category/1, gap: fhirr4:elementNotRead, holding: '"Home"' }
+
+- name: with no `absent`, a coding that says why there is no code is refused
+  row: *row
+  given: { setting: { coding: [{ system: http://terminology.hl7.org/CodeSystem/data-absent-reason, code: unknown }] } }
+  findings:
+    - { at: /setting/coding/0/code, gap: fhirr4:absentReasonNotCarried, holding: '"unknown"' }

@@ -1,0 +1,24 @@
+# A record for each relative. Its conditions are the relative's, in terms of their own: none of the
+# person's condition terms is written.
+kind: FamilyMemberHistory
+from: { type: FamilyMemberHistory }
+becomes: cascade:FamilyMemberHistory
+
+rows:
+  - { path: $._status, predicate: cascade:familyHistoryStatus, rule: absent-reason, with: { beside: status } }
+  - { path: $.relationship, predicate: cascade:relationshipToSubjectText, rule: stated-concept, gap: fhirr4:elementNotRead,
+      with: { code: cascade:relationshipToSubject, typed: yes, absent: cascade:relationshipToSubject } }
+  # R4 names it sex, "The birth sex of the family member".
+  - { path: $.sex, predicate: cascade:birthSex, rule: stated-concept, gap: fhirr4:elementNotRead,
+      with: { typed: yes, absent: cascade:birthSex } }
+  - { path: $.name, predicate: foaf:name, rule: words, gap: fhirr4:elementNotRead }
+  - { rule: relative }
+  - { path: $._bornDate, predicate: cascade:dateOfBirth, rule: absent-reason, with: { beside: bornDate } }
+  - { path: $._deceasedDate, predicate: cascade:dateOfDeath, rule: absent-reason, with: { beside: deceasedDate } }
+  - { path: $.date, rule: not-carried, gap: fhirr4:familyHistoryDateNotCarried }
+  - { path: "$.reasonCode[*]", rule: not-carried, with: { holding: coding/0/code text },
+      gap: fhirr4:familyHistoryReasonNotCarried }
+  - { path: "$.reasonReference[*]", rule: not-carried, with: { holding: reference display },
+      gap: fhirr4:familyHistoryReasonNotCarried }
+  - { path: $.note, predicate: cascade:addedNoteText, rule: note }
+  - { path: $.identifier, predicate: dct:identifier, rule: business-identifier, with: { many: yes, system: required } }

@@ -136,3 +136,9 @@ test("FamilyMemberHistory/date, reasonCode and reasonReference are reported", ()
   assert.deepEqual(dated.notes["/date"], { "fhirr4:familyHistoryDateNotCarried": "2026-01-02" });
   assert.ok("/reasonCode/0" in dated.notes && "/reasonReference/0" in dated.notes);
 });
+
+test("FamilyMemberHistory/id that another relative's history has is reported", () => {
+  const entry = (resource) => ({ resource });
+  const twice = { resourceType: "Bundle", type: "collection", entry: [entry(source), entry({ ...source, name: "Uncle Ted" })] };
+  assert.deepEqual(convert(twice, { at: "/entry/0", facts }).notes["/resource/id"], { "fhirr4:resourceIdRepeated": "fam-aunt-1" });
+});

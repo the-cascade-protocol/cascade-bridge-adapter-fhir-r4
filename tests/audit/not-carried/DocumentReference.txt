@@ -1,9 +1,4 @@
 DocumentReference/authenticator	6
-DocumentReference/category	9
 DocumentReference/context/encounter	5
-DocumentReference/context/event	9
-DocumentReference/context/facilityType	9
-DocumentReference/context/practiceSetting	9
 DocumentReference/custodian	6
-DocumentReference/relatesTo	9
 DocumentReference/securityLabel	out: left out of epic 820 (#820 comment 8172404436)

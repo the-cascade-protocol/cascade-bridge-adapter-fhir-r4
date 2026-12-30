@@ -17,12 +17,14 @@ macro_rules! fhirr4 {
 }
 
 mod allergy;
+mod family;
 mod fields;
 mod genomics;
 mod medication;
 mod observation;
 mod organization;
 mod person;
+mod product;
 mod quantity;
 mod reference;
 mod report;
