@@ -8,4 +8,5 @@ becomes: cascade:HealthcarePractitioner
 
 rows:
   - { path: $.name, predicate: foaf:name, rule: practitioner-name }
+  - { rule: repeated-clinician }
   - { path: $.identifier, predicate: dct:identifier, rule: business-identifier, with: { many: yes, system: required } }

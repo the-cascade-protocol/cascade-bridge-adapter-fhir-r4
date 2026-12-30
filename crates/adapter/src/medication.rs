@@ -2,7 +2,7 @@
 //! of them names by reference.
 
 use crate::allergy::says_absence;
-use crate::fields::is_element;
+use crate::fields::{blank, is_element};
 use crate::participant::{write_participant, How, Scope};
 use crate::product::{write_product, MEDICATION_MEMBERS};
 use crate::report::attribute_to_one_organization;
@@ -357,11 +357,12 @@ fn scope_of_named<'a>(resource: &Value, ctx: &Ctx<'a>) -> Scope<'a> {
 /// why a value is absent.
 fn label(concept: Option<&Value>, ctx: &Ctx) -> Option<Term> {
     let concept = concept?;
-    member(concept, "text").and_then(literal).or_else(|| {
+    let said = |value: &Value| literal(value).filter(|_| !blank(value));
+    member(concept, "text").and_then(said).or_else(|| {
         items(member(concept, "coding"))
             .iter()
             .filter(|coding| !says_absence(coding, ctx))
-            .find_map(|coding| member(coding, "display").and_then(literal))
+            .find_map(|coding| member(coding, "display").and_then(said))
     })
 }
 
@@ -522,6 +523,11 @@ impl Rule for Medication {
                 &format!("{pointer}/medicationReference/reference"),
                 Some(term::text(written)),
             );
+        }
+        let stated = concept.and_then(|concept| member(concept, "text"));
+        if let Some(stated) = stated.filter(|stated| blank(stated)) {
+            let at = format!("{pointer}/medicationCodeableConcept/text");
+            out.refuse(fhirr4!("elementNotRead"), &at, literal(stated));
         }
         let name = label(concept, ctx)
             .or_else(|| label(held.and_then(|held| member(held, "code")), ctx))

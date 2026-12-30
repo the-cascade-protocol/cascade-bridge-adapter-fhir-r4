@@ -7,7 +7,7 @@ becomes: cascade:GeneticVariantFinding
 told_by: [code/coding/system, code/coding/code, valueCodeableConcept/coding/system, valueCodeableConcept/coding/code]
 
 rows:
-  - { path: $.status, predicate: cascade:workflowStatus, rule: text }
+  - { path: $.status, predicate: cascade:workflowStatus, rule: words }
   - { predicate: cascade:variantPresenceCode, rule: variant-presence, with: { stated-absent: cascade:statedAbsent },
       gap: fhirr4:variantPresenceNotCarried }
   - { path: $.component, rule: variant-components }

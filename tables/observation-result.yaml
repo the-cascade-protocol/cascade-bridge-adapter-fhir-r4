@@ -38,7 +38,7 @@ rows:
       with: { beside: effectivePeriod/end effectiveDateTime } }
   - { path: $.effectivePeriod.start, rule: not-carried, with: { beside: effectiveDateTime },
       gap: fhirr4:labResultEffectivePeriodStartBesideDateTime }
-  - { path: $.status, predicate: cascade:workflowStatus, rule: text }
+  - { path: $.status, predicate: cascade:workflowStatus, rule: words }
   - { path: "$.note[*].text", predicate: cascade:addedNoteText, rule: text }
   - { path: $.issued, predicate: dct:issued, rule: instant, with: { form: canonical, zone: required } }
   - { path: $._issued, predicate: dct:issued, rule: absent-reason, with: { beside: issued } }

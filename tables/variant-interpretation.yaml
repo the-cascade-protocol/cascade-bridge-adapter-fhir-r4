@@ -5,7 +5,7 @@ becomes: cascade:VariantInterpretation
 told_by: [code/coding/system, code/coding/code]
 
 rows:
-  - { path: $.status, predicate: cascade:workflowStatus, rule: text }
+  - { path: $.status, predicate: cascade:workflowStatus, rule: words }
   - { path: $.component, rule: acmg-classification }
   - { path: $.component, rule: components-not-read, with: { of: interpretation } }
   - { path: $.issued, predicate: dct:issued, rule: instant, with: { form: canonical, zone: required } }

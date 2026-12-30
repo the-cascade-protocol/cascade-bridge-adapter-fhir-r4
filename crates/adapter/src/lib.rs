@@ -363,7 +363,8 @@ pub(crate) fn contained(resource: &Value) -> Vec<(String, &Value)> {
 
 /// The server and id a top resource is named by: where the caller says which server the
 /// document came from, the resource has an id, its entry's `fullUrl` is not a `urn:uuid:`, and
-/// no other top resource has its type and id.
+/// no other top resource has its type and id. A Practitioner held again word for word, none
+/// under a `urn:uuid:`, is the same one.
 pub(crate) fn served<'a>(
     source: &'a Source,
     index: &Index,
@@ -380,7 +381,12 @@ pub(crate) fn served<'a>(
             !text(envelope, "fullUrl").is_some_and(|url| url.starts_with("urn:uuid:"))
                 && index
                     .under(&crate::reference::key(resource_type, id))
-                    .all(|held| held.selector == selector)
+                    .all(|held| {
+                        held.selector == selector
+                            || (resource_type == "Practitioner"
+                                && held.value == Some(resource)
+                                && !held.under.iter().any(|key| key.starts_with("urn:uuid:")))
+                    })
         })
 }
 

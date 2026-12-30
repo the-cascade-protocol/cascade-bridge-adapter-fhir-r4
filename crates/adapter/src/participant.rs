@@ -6,7 +6,7 @@ use crate::fields::{is_element, listed, refuse_unless, words, write_terms, Terms
 use crate::medication::{write_absence, write_date_on};
 use crate::organization::Standings;
 use crate::reference::{self, Written};
-use crate::rules::{identifier_parts, NPI, RFC_3986};
+use crate::rules::{identifier_parts, RepeatedId, NPI, RFC_3986};
 use crate::{contained, served, text, top_of, Top, FROM_SERVER};
 use cascade_convert::organization::named_on_server;
 use cascade_convert::rules::{as_text, items, member};
@@ -327,19 +327,12 @@ pub(crate) fn organization_record<'a>(
     if let Some((server, id)) = &target.remote {
         return Some(named_on_server(server, id));
     }
-    let linked = agreed(
+    agreed(
         target
             .held
             .iter()
             .map(|one| standings.linked(&one.place).map(str::to_owned)),
-    );
-    // With no server, a document names its own Organizations by their ids.
-    linked.or_else(|| {
-        let written = reference::unversioned(written);
-        let held = target.held.is_empty() && server.is_none() && !written.starts_with('#');
-        let name = standings.named_by(written, "").filter(|_| held)?;
-        Some(name.to_owned())
-    })
+    )
 }
 
 /// A HumanName as one string: its `text`, else its prefixes, given names, family name and
@@ -380,21 +373,39 @@ fn chosen_name(practitioner: &Value) -> Option<(usize, String)> {
         .map(|(_, place, name)| (place, name))
 }
 
+/// Whether this is an NPI: ten digits, the last the Luhn check digit of the first nine and the
+/// constant 24.
+fn is_npi(value: &str) -> bool {
+    let digits: Option<Vec<u32>> = value.chars().map(|one| one.to_digit(10)).collect();
+    let Some([first @ .., check]) = digits.as_deref().filter(|digits| digits.len() == 10) else {
+        return false;
+    };
+    let doubled = |(place, digit): (usize, &u32)| match place % 2 {
+        0 => digit * 2 / 10 + digit * 2 % 10,
+        _ => *digit,
+    };
+    let sum: u32 = first.iter().enumerate().map(doubled).sum();
+    (sum + 24 + check).is_multiple_of(10)
+}
+
 /// The identifier a practitioner a document holds is named by, its datatype and lexical form:
-/// vocabulary's PractitionerNamingRule. An OID root with no extension and a tax id name none, nor
-/// do two different NPIs; of what is left, the NPI, else the least by datatype, then form.
+/// vocabulary's PractitionerNamingRule. White space around a value is no part of it. An OID root
+/// with no extension, a tax id and what is no NPI under the NPI's system name none, nor do two
+/// different NPIs; of what is left, the NPI, else the least by datatype, then form.
 fn naming_identifier(practitioner: &Value) -> Option<(String, String)> {
     let mut held: Vec<(String, String)> = items(member(practitioner, "identifier"))
         .iter()
-        .filter(|identifier| {
-            text(identifier, "value").is_some_and(|value| !value.trim().is_empty())
-        })
         .filter_map(|identifier| {
-            let (value, datatype) = identifier_parts(identifier)?;
+            let value = text(identifier, "value")?.trim();
+            let mut trimmed = (*identifier).clone();
+            trimmed["value"] = Value::from(value);
+            let (value, datatype) = identifier_parts(&trimmed)?;
             Some((datatype?, value))
         })
         .filter(|(datatype, value)| {
-            datatype != TAX_ID && !(datatype == RFC_3986 && value.starts_with("urn:oid:"))
+            datatype != TAX_ID
+                && !(datatype == RFC_3986 && value.starts_with("urn:oid:"))
+                && (datatype != NPI || is_npi(value))
         })
         .collect();
     held.sort();
@@ -796,7 +807,10 @@ pub(crate) fn write_participant<'a, 't>(
                     refuse_unless(quiet, NOT_NAMED, &at, Some(term::text(written)), out);
                 }
             }
-            (who.organization, who.organization_name) = (record, name);
+            // The same organization, named again with no name, keeps the one already read.
+            let same = record.is_some() && who.organization == record;
+            let kept = who.organization_name.take().filter(|_| same);
+            (who.organization, who.organization_name) = (record, name.or(kept));
         }
     }
 
@@ -932,6 +946,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "organization-link" => OrganizationLink::make,
         "practitioner-name" => PractitionerName::make,
         "practitioner-held" => PractitionerHeld::make,
+        "repeated-clinician" => RepeatedClinician::make,
         "practitioner-role" => RoleHeld::make,
         "location-held" => LocationHeld::make,
         _ => return None,
@@ -1171,6 +1186,26 @@ impl Rule for PractitionerName {
 fn naming<'a>(ctx: &'a Ctx) -> Option<&'a Naming> {
     let place = format!("{}{}", ctx.record.selector, ctx.record.step);
     ctx.index.kept::<Parts>()?.named.get(&place)
+}
+
+/// **repeated-clinician.** An id another resource has, reported for a Practitioner not named by
+/// its server, whose tables have none of the rows every kind has.
+struct RepeatedClinician;
+
+impl RepeatedClinician {
+    fn make(_: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(RepeatedClinician))
+    }
+}
+
+impl Rule for RepeatedClinician {
+    fn apply<'t>(&'t self, resource: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let place = format!("{}{}", ctx.record.selector, ctx.record.step);
+        let parts = ctx.index.kept::<Parts>();
+        if parts.is_some_and(|parts| parts.kind(&place) != "from-server") {
+            RepeatedId.apply(resource, pointer, ctx, out);
+        }
+    }
 }
 
 /// Says a resource that is no record and that nothing names is not carried, and that nothing in

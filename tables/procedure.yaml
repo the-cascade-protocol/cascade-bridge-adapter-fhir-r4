@@ -18,7 +18,7 @@ rows:
       with: { beside: performedDateTime, beside-gap: fhirr4:performedPeriodStartBesideDate } }
   - { path: $.performedPeriod._end, predicate: cascade:procedureEndDate, rule: absent-reason,
       with: { beside: performedPeriod/end performedDateTime } }
-  - { path: $.status, predicate: cascade:workflowStatus, rule: text }
+  - { path: $.status, predicate: cascade:workflowStatus, rule: words }
   - { path: "$.reasonReference[*].reference", predicate: cascade:reasonCondition, rule: record-reference,
       with: { type: Condition }, gap: fhirr4:reasonConditionNotNamed }
   - { path: $.note, predicate: cascade:addedNoteText, rule: note }

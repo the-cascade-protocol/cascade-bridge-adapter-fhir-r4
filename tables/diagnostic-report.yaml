@@ -18,7 +18,7 @@ rows:
   - { path: $.conclusion, predicate: cascade:reportConclusion, rule: said }
   - { path: "$.conclusionCode[*].coding[*]", predicate: cascade:reportConclusionCode, rule: coding,
       with: { reasons: as-codes } }
-  - { path: $.status, predicate: cascade:workflowStatus, rule: text }
+  - { path: $.status, predicate: cascade:workflowStatus, rule: words }
   - { path: $.issued, predicate: dct:issued, rule: instant, with: { form: canonical, zone: required } }
   - { path: $._issued, predicate: dct:issued, rule: absent-reason, with: { beside: issued } }
   - { path: [$.effectiveDateTime, $.effectivePeriod.start], predicate: cascade:reportEffectiveTime, rule: date }

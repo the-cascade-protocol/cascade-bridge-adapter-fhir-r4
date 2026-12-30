@@ -1745,3 +1745,9 @@ test("Dosage/doseAndRate/type of an entry that carries nothing is not written", 
   assert.equal(onlyDosage(made)["cascade:dosageDoseRateTypeCodeInOtherSystem"], undefined);
   assert.deepEqual(made.notes["/dosageInstruction/0/doseAndRate/0"], { "fhirr4:doseAndRateNotCarried": "ordered" });
 });
+
+test("medicationCodeableConcept/text that is blank is no drugName, and is reported", () => {
+  const made = convert(change(source, "medicationCodeableConcept", { text: " " }), { facts });
+  assert.equal(made.version["cascade:drugName"], undefined);
+  assert.ok("fhirr4:elementNotRead" in (made.notes["/medicationCodeableConcept/text"] ?? {}), JSON.stringify(made.notes));
+});

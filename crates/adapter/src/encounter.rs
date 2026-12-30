@@ -124,8 +124,15 @@ impl Rule for VisitTimes {
                 let at = format!("{at}/start");
                 write_date(cascade!("plannedTime"), start, &at, out);
             }
-            if let Some(end) = end {
-                out.refuse(PLANNED_END, &format!("{at}/end"), literal(end));
+            if let Some(element) = member(period, "_start") {
+                let property = cascade!("plannedTime");
+                let at = format!("{at}/_start");
+                write_reasons(element, &at, property, start.is_some(), ctx, out);
+            }
+            for (name, held) in [("end", end), ("_end", member(period, "_end"))] {
+                if let Some(held) = held {
+                    out.refuse(PLANNED_END, &format!("{at}/{name}"), literal(held));
+                }
             }
             return;
         }

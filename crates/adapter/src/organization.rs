@@ -157,7 +157,7 @@ struct Found<'d> {
 
 struct Reference {
     target: String,
-    /// The top resource a reference by `#` is read within.
+    /// What it is read against, as [`scope_of`] says.
     scope: String,
     role: Option<&'static str>,
 }
@@ -170,23 +170,51 @@ pub(crate) struct Organizations<'d> {
     references: Vec<Reference>,
 }
 
-/// A reference that names one Organization: which, and the role it names it in.
-type Naming = (usize, Option<&'static str>);
+/// Each Organization a reference names, with the roles the references name it in.
+type Naming = HashMap<usize, Vec<&'static str>>;
+
+/// What a reference, `/_history/<version>` not read, is read against: the top resource holding
+/// it for one by `#`, its entry's `fullUrl` for a relative one, else nothing.
+pub(crate) fn scope_of<'a>(target: &str, container: &'a str, url: Option<&'a str>) -> &'a str {
+    match reference::read(target) {
+        Written::Contained(_) => container,
+        Written::Typed(typed) if typed.base.is_none() => url.unwrap_or_default(),
+        _ => "",
+    }
+}
 
 /// The roles the references name some of the Organizations in.
-fn roles_of(naming: &[Naming], among: &dyn Fn(usize) -> bool) -> Vec<&'static str> {
-    let mut roles: Vec<&'static str> = naming
+fn roles_of(naming: &Naming, among: &[usize]) -> Vec<&'static str> {
+    let mut roles: Vec<&'static str> = among
         .iter()
-        .filter(|(at, _)| among(*at))
-        .filter_map(|(_, role)| *role)
+        .filter_map(|at| naming.get(at))
+        .flatten()
+        .copied()
         .collect();
     roles.sort_unstable();
     roles.dedup();
     roles
 }
 
+/// Where each Organization is found, under each way a reference names one, so that a reference
+/// does not walk them all. A contained one has no `fullUrl` and is under its container and id.
+#[derive(Default)]
+struct ByName<'d> {
+    id: HashMap<&'d str, Vec<usize>>,
+    url: HashMap<&'d str, Vec<usize>>,
+    contained: HashMap<(String, &'d str), Vec<usize>>,
+}
+
+/// The one at a name, where it has one.
+fn only(places: Option<&Vec<usize>>) -> Option<usize> {
+    match places.map(Vec::as_slice) {
+        Some([one]) => Some(*one),
+        _ => None,
+    }
+}
+
 /// What each Organization of the document is, by its place, and the name of the record each
-/// reference to one names, by what the reference says and the resource it is read within.
+/// reference to one names, by what the reference says and what it is read against.
 #[derive(Default)]
 pub(crate) struct Standings {
     at: HashMap<String, Standing>,
@@ -207,6 +235,7 @@ impl<'d> Organizations<'d> {
         let container = format!("{selector}{step}");
         let entry = selector.strip_prefix("/entry/").unwrap_or_default();
         let inside = contained(resource);
+        let url = text(envelope, "fullUrl");
         let all = std::iter::once((String::new(), resource, 0)).chain(
             inside
                 .iter()
@@ -221,42 +250,44 @@ impl<'d> Organizations<'d> {
                     container: container.clone(),
                     resource: held,
                     is_contained,
-                    url: text(envelope, "fullUrl").filter(|_| !is_contained),
+                    url: url.filter(|_| !is_contained),
                     rank: format!("{entry:0>10}{at:0>10}"),
                 }),
                 Some("Composition")
                     if !is_contained && (step.is_empty() || selector == "/entry/0") =>
                 {
                     if let Some(custodian) = member(held, "custodian") {
-                        self.refer(custodian, &container, Some(CUSTODIAN_ROLE));
+                        self.refer(custodian, &container, url, Some(CUSTODIAN_ROLE));
                     }
                     for author in items(member(held, "author")) {
-                        self.refer(author, &container, Some(AUTHOR_ROLE));
+                        self.refer(author, &container, url, Some(AUTHOR_ROLE));
                     }
                 }
                 Some("Observation") if genomics::kind(held) == Some("interpretation") => {
                     for performer in items(member(held, "performer")) {
-                        self.refer(performer, &container, None);
+                        self.refer(performer, &container, url, None);
                     }
                 }
                 _ => {}
             }
             for reference in crate::participant::organization_references(held) {
-                self.refer(reference, &container, None);
+                self.refer(reference, &container, url, None);
             }
         }
     }
 
-    fn refer(&mut self, reference: &Value, container: &str, role: Option<&'static str>) {
+    fn refer(
+        &mut self,
+        reference: &Value,
+        container: &str,
+        url: Option<&str>,
+        role: Option<&'static str>,
+    ) {
         let Some(written) = text(reference, "reference") else {
             return;
         };
         let target = reference::unversioned(written).to_owned();
-        let scope = if target.starts_with('#') {
-            container.to_owned()
-        } else {
-            String::new()
-        };
+        let scope = scope_of(&target, container, url).to_owned();
         self.references.push(Reference {
             target,
             scope,
@@ -264,25 +295,52 @@ impl<'d> Organizations<'d> {
         });
     }
 
+    fn by_name(&self) -> ByName<'d> {
+        let mut by = ByName::default();
+        for (at, found) in self.found.iter().enumerate() {
+            let id = text(found.resource, "id");
+            if found.is_contained {
+                if let Some(id) = id {
+                    let key = (found.container.clone(), id);
+                    by.contained.entry(key).or_default().push(at);
+                }
+                continue;
+            }
+            if let Some(id) = id {
+                by.id.entry(id).or_default().push(at);
+            }
+            if let Some(url) = found.url {
+                by.url.entry(url).or_default().push(at);
+            }
+        }
+        by
+    }
+
     /// The one Organization a reference names: by `#` and its id within the resource holding
     /// it, an entry by its `fullUrl`, or by its type and id.
-    fn resolved(&self, reference: &Reference) -> Option<usize> {
-        let written = reference::read(&reference.target);
-        let mut holding = self.found.iter().enumerate().filter(|(_, found)| {
-            let id = text(found.resource, "id");
-            match &written {
-                Written::Contained(named) => {
-                    found.is_contained && found.container == reference.scope && id == Some(*named)
+    ///
+    /// A relative reference names the entry at the base of the referring entry's `fullUrl`.
+    /// Where the caller names a server, or the referring entry has no `fullUrl` to give a base,
+    /// it else names the one Organization of that id. Otherwise it names no other.
+    fn resolved(&self, reference: &Reference, by: &ByName, served: bool) -> Option<usize> {
+        let scope = reference.scope.as_str();
+        match reference::read(&reference.target) {
+            Written::Contained(id) => only(by.contained.get(&(scope.to_owned(), id))),
+            Written::Typed(typed) if typed.base.is_none() && typed.kind == "Organization" => {
+                let beside = match reference::read(scope) {
+                    Written::Typed(own) => own
+                        .base
+                        .and_then(|base| by.url.get(format!("{base}/{}", typed.relative).as_str())),
+                    _ => None,
+                };
+                let ids = by.id.get(typed.id);
+                if served || scope.is_empty() {
+                    only(beside).or_else(|| only(ids))
+                } else {
+                    only(beside)
                 }
-                Written::Typed(typed) if typed.base.is_none() && typed.kind == "Organization" => {
-                    !found.is_contained && id == Some(typed.id)
-                }
-                _ => !found.is_contained && found.url == Some(reference.target.as_str()),
             }
-        });
-        match (holding.next(), holding.next()) {
-            (Some((at, _)), None) => Some(at),
-            _ => None,
+            _ => only(by.url.get(reference.target.as_str())),
         }
     }
 
@@ -294,7 +352,7 @@ impl<'d> Organizations<'d> {
         system: &str,
         value: &str,
         members: &[usize],
-        naming: &[Naming],
+        naming: &Naming,
         names: &mut HashMap<usize, String>,
         standing: &mut HashMap<String, Standing>,
     ) {
@@ -302,8 +360,8 @@ impl<'d> Organizations<'d> {
             .iter()
             .map(|at| {
                 let custodian = naming
-                    .iter()
-                    .any(|(named, role)| named == at && *role == Some(CUSTODIAN_ROLE));
+                    .get(at)
+                    .is_some_and(|roles| roles.contains(&CUSTODIAN_ROLE));
                 let found = &self.found[*at];
                 (
                     (!custodian, &found.rank, &found.place),
@@ -320,7 +378,7 @@ impl<'d> Organizations<'d> {
             let is = if place == kept {
                 Standing::Named {
                     name: named_by_identifier(system, value),
-                    roles: roles_of(naming, &|named| members.contains(&named)),
+                    roles: roles_of(naming, members),
                 }
             } else {
                 Standing::Duplicate {
@@ -335,12 +393,19 @@ impl<'d> Organizations<'d> {
 
     /// Works out what each Organization is, once every top resource is read.
     pub(crate) fn settle(&self, server: Option<&str>) -> Standings {
-        // Each reference that names one Organization, with the role it names it in.
-        let naming: Vec<Naming> = self
+        let by = self.by_name();
+        // The Organization each reference names, read once.
+        let resolved: Vec<Option<usize>> = self
             .references
             .iter()
-            .filter_map(|reference| Some((self.resolved(reference)?, reference.role)))
+            .map(|reference| self.resolved(reference, &by, server.is_some()))
             .collect();
+        let mut naming = Naming::new();
+        for (reference, at) in self.references.iter().zip(&resolved) {
+            if let Some(at) = at {
+                naming.entry(*at).or_default().extend(reference.role);
+            }
+        }
         let from_server = |found: &Found<'d>| -> Option<(String, &'d str)> {
             let id = text(found.resource, "id")?;
             let served =
@@ -354,11 +419,7 @@ impl<'d> Organizations<'d> {
         let mut names: HashMap<usize, String> = HashMap::new();
         for (at, found) in self.found.iter().enumerate() {
             if let Some((server, id)) = from_server(found) {
-                let repeated = self.found.iter().any(|other| {
-                    !other.is_contained
-                        && other.place != found.place
-                        && text(other.resource, "id") == Some(id)
-                });
+                let repeated = by.id.get(id).is_some_and(|ids| ids.len() > 1);
                 let name = named_on_server(&server, id);
                 names.insert(at, name.clone());
                 let is = if repeated {
@@ -366,11 +427,11 @@ impl<'d> Organizations<'d> {
                 } else {
                     Standing::FromServer {
                         name,
-                        roles: roles_of(&naming, &|named| named == at),
+                        roles: roles_of(&naming, &[at]),
                     }
                 };
                 standing.insert(found.place.clone(), is);
-            } else if naming.iter().any(|(named, _)| *named == at) {
+            } else if naming.contains_key(&at) {
                 if let Some(identifier) = naming_identifier(found.resource) {
                     named.entry(identifier).or_default().push(at);
                 }
@@ -389,8 +450,9 @@ impl<'d> Organizations<'d> {
         let named = self
             .references
             .iter()
-            .filter_map(|reference| {
-                let name = names.get(&self.resolved(reference)?)?;
+            .zip(&resolved)
+            .filter_map(|(reference, at)| {
+                let name = names.get(&(*at)?)?;
                 Some((
                     (reference.target.clone(), reference.scope.clone()),
                     name.clone(),
@@ -427,7 +489,7 @@ impl Standings {
     }
 
     /// The name of the record of the one Organization a reference names: what it says, without
-    /// a version, and the top resource it is read within where it begins `#`, else nothing.
+    /// a version, and what it is read against, as [`scope_of`] says.
     pub(crate) fn named_by(&self, target: &str, scope: &str) -> Option<&str> {
         let name = self.named.get(&(target.to_owned(), scope.to_owned()))?;
         Some(name.as_str())

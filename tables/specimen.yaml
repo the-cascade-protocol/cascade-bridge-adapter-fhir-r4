@@ -12,7 +12,7 @@ rows:
       gap: fhirr4:specimenElementNotCarried }
   - { path: $.collection._collectedDateTime, predicate: cascade:specimenCollectedTime, rule: absent-reason,
       with: { beside: collection/collectedDateTime collection/collectedPeriod } }
-  - { path: $.status, predicate: cascade:workflowStatus, rule: text }
+  - { path: $.status, predicate: cascade:workflowStatus, rule: words }
   - { path: $.identifier, predicate: dct:identifier, rule: business-identifier, with: { many: yes, system: required } }
   - { path: $.accessionIdentifier, rule: not-carried, with: { holding: value },
       gap: fhirr4:businessIdentifierNotCarried }

@@ -184,3 +184,21 @@ test("Encounter/partOf names the stay the visit is part of", () => {
 test("Encounter/participant/individual is read by the visit's own node", () => {
   assert.deepEqual(node(version["cascade:encounterParticipant"])["foaf:name"], ["Dr. Tomas Brightwater"]);
 });
+
+test("Encounter/partOf that names the visit itself is reported, however it is written", () => {
+  for (const reference of ["Encounter/visit-1", `${SERVER}/Encounter/visit-1`, "Encounter/visit-1/_history/2"]) {
+    const self = changed("partOf", { reference });
+    assert.equal(self.version["dcterms:isPartOf"], undefined, reference);
+    assert.deepEqual(self.notes["/resource/partOf/reference"], { "fhirr4:linkedRecordNotNamed": reference });
+  }
+  const urn = "urn:uuid:aaaaaaaa-1111-4111-8111-111111111111";
+  const held = change(change(bundle, "entry[0].fullUrl", urn), "entry[0].resource.partOf", { reference: urn });
+  assert.equal(read(held).version["dcterms:isPartOf"], undefined);
+});
+
+test("Encounter/period of a planned visit that says why its start is absent says so of plannedTime", () => {
+  const reason = { extension: [{ url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: "unknown" }] };
+  const planned = read(change(change(bundle, "entry[0].resource.status", "planned"), "entry[0].resource.period", { _start: reason, _end: reason }));
+  assert.deepEqual(planned.absent, { "cascade:plannedTime": "https://ns.cascadeprotocol.org/codes/data-absent-reason/unknown" });
+  assert.ok("fhirr4:plannedVisitEndNotCarried" in (planned.notes["/resource/period/_end"] ?? {}));
+});

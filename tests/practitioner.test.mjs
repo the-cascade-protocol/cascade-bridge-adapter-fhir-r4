@@ -140,3 +140,57 @@ test("Practitioner/identifier: one the Bundle holds twice is still linked by the
   const another = change(named, "entry[4].resource.identifier", [{ system: NPI, value: "1234567893" }]);
   assert.equal(participant(another)["cascade:participantPractitioner"], undefined);
 });
+
+test("Practitioner a server's Bundle holds twice, word for word, keeps the server's name", () => {
+  const alone = fromServer(practitioner);
+  const twice = bundled(practitioner, structuredClone(practitioner));
+  assert.equal(record(convert(twice, { at: "/entry/0", facts })), record(alone));
+});
+
+test("Practitioner sharing an id with another is named by its identifier, and the id reported", () => {
+  const other = identified([{ system: NPI, value: "1234567893" }]);
+  const made = convert(bundled(practitioner, other), { at: "/entry/0", facts });
+  assert.equal(record(made), record(fromDocument(practitioner)));
+  assert.deepEqual(made.notes["/resource/id"], { "fhirr4:resourceIdRepeated": "prac-1" });
+  const unnamed = bundled(identified(undefined), identified(undefined, { active: true }));
+  const reported = reportedWithoutRecord(unnamed, { at: "/entry/0", facts });
+  assert.equal(reported["/resource/id"]?.["fhirr4:resourceIdRepeated"], "prac-1");
+});
+
+test("PractitionerRole organization keeps its name where onBehalfOf names the same with no display", () => {
+  const acting = { ...role, organization: { reference: "Organization/org-9", display: "O one" } };
+  const procedure = {
+    resourceType: "Procedure",
+    id: "proc-1",
+    status: "completed",
+    code: { text: "c" },
+    performer: [{ actor: { reference: "PractitionerRole/role-1" }, onBehalfOf: { reference: "Organization/org-9" } }],
+  };
+  const made = convert(bundled(procedure, acting, practitioner), { at: "/entry/0", facts });
+  const participant = made.node(made.version["cascade:performer"]);
+  assert.equal(participant["cascade:participantOrganization"].length, 1);
+  assert.deepEqual(participant["cascade:participantOrganizationName"], ["O one"]);
+});
+
+const NUMBER = { system: LOCAL, value: "7" };
+const npi = (value) => ({ system: NPI, value });
+
+test("Practitioner/identifier under the NPI's system that is no NPI names no clinician", () => {
+  for (const value of ["N/A", " ", "5555555555", "123456789", "12345678930"]) {
+    const reported = reportedWithoutRecord(identified([npi(value)]));
+    assert.equal(reported[""]?.["fhirr4:resourceTypeNotMapped"], "Practitioner", value);
+  }
+});
+
+test("Practitioner/identifier that is no NPI is passed over for the next, and stays on the version", () => {
+  const made = fromDocument(identified([npi("5555555555"), NUMBER]));
+  assert.equal(record(made), record(fromDocument(identified([NUMBER]))));
+  assert.deepEqual(made.version["dcterms:identifier"], [`5555555555^^${NPI}`, `7^^${LOCAL}`]);
+  const beside = fromDocument(identified([npi("5555555555"), npi("1234567893"), NUMBER]));
+  assert.equal(record(beside), record(fromDocument(identified([npi("1234567893")]))));
+});
+
+test("Practitioner/identifier: white space around a value is no part of it", () => {
+  const spaced = fromDocument(identified([npi(" 1234567893 ")]));
+  assert.equal(record(spaced), record(fromDocument(identified([npi("1234567893")]))));
+});

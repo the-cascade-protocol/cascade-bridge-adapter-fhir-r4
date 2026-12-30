@@ -1424,3 +1424,9 @@ test("Observation/encounter is cascade:encounter, whether or not the document ho
   const made = convert(change(source, "encounter", { reference: "Encounter/gone" }), { facts });
   assert.equal(made.version["cascade:encounter"]?.length, 1);
 });
+
+test("a blank status writes no workflowStatus, and is reported", () => {
+  const made = convert({ resourceType: "Observation", status: " ", code: { text: "Glucose" }, valueString: "a" });
+  assert.equal(made.version["cascade:workflowStatus"], undefined);
+  assert.ok("fhirr4:elementNotRead" in (made.notes["/status"] ?? {}));
+});

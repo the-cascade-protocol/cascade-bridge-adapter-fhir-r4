@@ -2,6 +2,7 @@
 //! a Quantity, and the reason a value is absent. Each is a name, one sentence and its vectors.
 
 use crate::allergy::says_absence;
+use crate::fields::blank;
 use cascade_convert::rules::{as_text, items, member, SPACE};
 use cascade_convert::term::{self, Term};
 use cascade_convert::{literal, write, Ctx, Make, Out, Params, Reads, Rule, Subject};
@@ -243,9 +244,7 @@ pub(crate) fn display<'v>(concept: &'v Value, ctx: &Ctx) -> Option<&'v Value> {
 /// A CodeableConcept's text, else its [`display`], where it is not empty.
 pub(crate) fn label(concept: &Value, ctx: &Ctx) -> Option<Term> {
     let label = member(concept, "text").or_else(|| display(concept, ctx));
-    label
-        .filter(|label| label.as_str() != Some(""))
-        .and_then(literal)
+    label.filter(|label| !blank(label)).and_then(literal)
 }
 
 static DATE: LazyLock<Regex> = LazyLock::new(|| {

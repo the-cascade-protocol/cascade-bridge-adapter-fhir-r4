@@ -4,3 +4,4 @@ from: { type: Practitioner, when: not-read }
 
 rows:
   - { rule: practitioner-held }
+  - { rule: repeated-clinician }

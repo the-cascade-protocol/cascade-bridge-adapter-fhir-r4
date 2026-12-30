@@ -285,7 +285,9 @@ pub(crate) fn link<'t>(
             let is =
                 |resource: &Value| kind != "DocumentReference" || crate::report::is_note(resource);
             reference::record(written, &kind, &is, ctx)
-        });
+        })
+        // A record is not linked to itself.
+        .filter(|name| *name != ctx.record.name);
     match name {
         Some(name) => {
             out.write_on(on, predicate, term::iri(name));
@@ -535,7 +537,7 @@ const REPORTED_WHEN_REPEATED: [&str; 14] = [
 
 /// **repeated-id.** A top resource whose type and id another top resource has is reported at
 /// its id, and one whose entry's `urn:uuid:` `fullUrl` another entry has, at the `fullUrl`.
-struct RepeatedId;
+pub(crate) struct RepeatedId;
 
 impl RepeatedId {
     fn make(_: &mut Params) -> Result<Box<dyn Rule>, String> {

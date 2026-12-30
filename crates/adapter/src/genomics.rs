@@ -1,7 +1,7 @@
 //! The Genomics Reporting IG's Variant and Diagnostic Implication: what a variant's components
 //! state, and what an interpretation says of a variant.
 
-use crate::organization::Standings;
+use crate::organization::{scope_of, Standings};
 use crate::reference::{self, Server, Written};
 use crate::values::read_date;
 use crate::{
@@ -703,11 +703,8 @@ impl Rule for InterpretingLab {
             .iter()
             .filter_map(|performer| {
                 let target = reference::unversioned(text(performer, "reference")?);
-                let scope = if target.starts_with('#') {
-                    container.as_str()
-                } else {
-                    ""
-                };
+                let url = text(record.envelope, "fullUrl");
+                let scope = scope_of(target, &container, url);
                 standings.and_then(|standings| standings.named_by(target, scope))
             })
             .collect();

@@ -10,7 +10,7 @@ rows:
   - { path: $.description, predicate: cascade:noteOrDocumentDescription, rule: said }
   - { path: $.masterIdentifier, predicate: cascade:noteOrDocumentMasterIdentifier, rule: business-identifier }
   - { path: $.docStatus, predicate: cascade:noteOrDocumentContentStatus, rule: said }
-  - { path: $.status, predicate: cascade:workflowStatus, rule: text }
+  - { path: $.status, predicate: cascade:workflowStatus, rule: words }
   # R4 DocumentReference.date is "When the document reference was created"; Attachment.creation is
   # "The date that the attachment was first created", which is when the note was written.
   - { path: $.date, predicate: cascade:noteOrDocumentIndexedDate, rule: date }
