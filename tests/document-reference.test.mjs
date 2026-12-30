@@ -457,3 +457,14 @@ test("DocumentReference/content/format/code: a structured C-CDA document is repo
   const ccda = reportedWithoutRecord(change(undated, "type.coding", [{ code: "11506-3" }]), { facts });
   assert.deepEqual(Object.keys(ccda).sort(), ["", "/text/div"]);
 });
+
+test("DocumentReference/relatesTo many contained documents is followed without walking them all for each", () => {
+  const count = 20000;
+  const contained = Array.from({ length: count }, (_, n) => ({ ...source, id: `c${n}`, contained: undefined, relatesTo: undefined }));
+  const relatesTo = contained.map(({ id }) => ({ code: "appends", target: { reference: `#${id}` } }));
+  const started = Date.now();
+  const made = convert({ ...source, contained, relatesTo }, { facts });
+  const seconds = (Date.now() - started) / 1000;
+  assert.equal(made.version["cascade:appends"].length, count);
+  assert.ok(seconds < 30, `${seconds} s`);
+});
