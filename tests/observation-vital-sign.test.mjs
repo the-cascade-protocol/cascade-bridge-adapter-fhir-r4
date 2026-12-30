@@ -266,9 +266,10 @@ test("Observation/component/interpretation is each component's own resultInterpr
   assert.deepEqual(diastolic["cascade:resultInterpretationCode"], [`${FLAG}N`]);
 });
 
-test("Observation/component/interpretation in a system other than v3's, or text alone, is not carried; only the code is reported", () => {
+test("Observation/component/interpretation in a system other than v3's is no code, and is reported; its words are kept", () => {
   const v2 = componentWith({ interpretation: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/v2-0078", code: "H" }] }, { text: "High" }] });
   assert.equal(v2["cascade:resultInterpretationCode"], undefined);
+  assert.deepEqual(v2["cascade:resultInterpretationText"], ["High"]);
   const reported = notesOf(pressureWith({ ...SYSTOLIC, interpretation: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/v2-0078", code: "H" }] }] }));
   assert.deepEqual(reported["/component/0/interpretation/0/coding/0/code"], { [FLAG_NOT_CARRIED]: "H" });
 });
@@ -408,10 +409,6 @@ test("Observation/component of a lab result is a component node, and no componen
   assert.deepEqual(fasting["cascade:testName"], ["Fasting"]);
   assert.deepEqual(quantityNumbers(quantityOf(a1c, fasting)), [["8^^xsd:decimal"], ["8"], ["h"]]);
   assert.deepEqual(notesOf(a1c), {});
-});
-
-test("Observation/component/interpretation of text alone is not carried, in a component as in an observation", () => {
-  assert.equal(JSON.stringify(made(A1C).node(made(A1C).version[COMPONENT])).includes("Normal"), false);
 });
 
 test("Observation/component/extension is no component's data: it is not carried, and no node is made for it", () => {

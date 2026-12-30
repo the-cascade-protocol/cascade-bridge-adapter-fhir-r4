@@ -12,6 +12,22 @@ rows:
   - { path: "$.interpretation[*].coding[*]", predicate: cascade:resultInterpretationCode, rule: coding,
       with: { iris: "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation", reasons: as-codes },
       gap: fhirr4:labResultInterpretationNotCarried }
+  - { path: "$.interpretation[*]", predicate: cascade:resultInterpretationText, rule: label }
+  - { path: $.method, predicate: cascade:observationMethodText, rule: label }
+  - { path: "$.method.coding[*]", predicate: cascade:observationMethodCode, rule: coding,
+      with: { other: cascade:observationMethodCodeInOtherSystem } }
+  - { path: $.method, predicate: cascade:observationMethodCode, rule: absent-reason }
+  - { path: $.bodySite, predicate: cascade:bodySiteText, rule: label }
+  - { path: "$.bodySite.coding[*]", predicate: cascade:bodySiteCode, rule: coding,
+      with: { other: cascade:bodySiteCodeInOtherSystem } }
+  - { path: $.bodySite, predicate: cascade:bodySiteCode, rule: absent-reason }
+  - { path: $.specimen, predicate: cascade:specimen, rule: record-link, with: { types: Specimen },
+      gap: fhirr4:specimenNotNamed }
+  - { path: "$.basedOn[*]", predicate: cascade:basedOn, rule: record-link,
+      with: { types: "CarePlan DeviceRequest ImmunizationRecommendation MedicationRequest NutritionOrder ServiceRequest" },
+      gap: fhirr4:basedOnNotNamed }
+  - { path: $.device, rule: not-carried, with: { holding: display reference identifier/value },
+      gap: fhirr4:observationDeviceNotCarried }
   - { rule: lab-value }
   - { path: [$.effectiveDateTime, $.effectivePeriod.start, $.effectiveInstant],
       predicate: cascade:resultClinicallyRelevantTime, rule: date }
@@ -28,7 +44,7 @@ rows:
   - { path: $.performer, rule: organization-reference }
   - { path: $.referenceRange, rule: reference-range }
   - { path: "$.identifier[*]", predicate: dct:identifier, rule: business-identifier }
-  - { path: $.dataAbsentReason.coding, rule: lab-absent-reason }
+  - { path: $.dataAbsentReason, rule: lab-absent-reason }
   - { path: $._effectiveDateTime, predicate: cascade:resultClinicallyRelevantTime, rule: absent-reason,
       with: { beside: effectiveDateTime effectivePeriod } }
   - { path: $.component, rule: components }

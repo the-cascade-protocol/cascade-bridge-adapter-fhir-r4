@@ -1,8 +1,11 @@
-# lab-value: A result's value is of one of five kinds: a valueQuantity or a valueInteger is a
+# lab-value: A result's value is of one of the kinds of cascade:ResultValueKinds: a valueQuantity or a valueInteger is a
 # quantity, a valueRatio a ratio, a valueRange a range, each number a node of the version named
 # by its link and its content; a valueCodeableConcept is coded, its SNOMED CT and LOINC codes as
 # IRIs and its text or first display as the value's text, a code in any other system refused; a
-# valueString is text.
+# valueString is text. A valueBoolean is a boolean; a valueDateTime a date-time and a valueTime a
+# time of day; a valuePeriod a period of the bounds it states, none written where one is no date; a
+# valueSampledData a node of its origin, interval and dimensions, which it must state. What is not
+# read is refused where it stands. Of two value[x], each is refused and none is read.
 #
 # A number is written twice: as the source wrote it, and as a canonical decimal. Its unit is a
 # UCUM unit only where its system is UCUM's; a unit code of another system is refused. A value
@@ -171,3 +174,52 @@
     - version cascade:resultValueCode <http://snomed.info/id/260385009>
   findings:
     - { at: /valueCodeableConcept/coding/0/code, gap: fhirr4:labResultValueCode, holding: '" "' }
+
+- name: false is a boolean value, as true is
+  row: { rule: lab-value }
+  given: { valueBoolean: false }
+  writes:
+    - version cascade:resultValueKind cascade:BooleanResultValue
+    - version cascade:resultValueBoolean "false"^^xsd:boolean
+
+- name: a time of day is typed xsd:time, as written
+  row: { rule: lab-value }
+  given: { valueTime: "08:05:00.5" }
+  writes:
+    - version cascade:resultValueKind cascade:TimeResultValue
+    - version cascade:resultValueTimeOfDay "08:05:00.5"^^xsd:time
+
+- name: a time of day without seconds is no time
+  row: { rule: lab-value }
+  given: { valueTime: "08:05" }
+  findings:
+    - { at: /valueTime, gap: fhirr4:observationValueNotRead, holding: '"08:05"' }
+
+- name: a period with a bound that is no date writes nothing, and each bound is refused
+  row: { rule: lab-value }
+  given: { valuePeriod: { start: "2026", end: "2026-13" } }
+  findings:
+    - { at: /valuePeriod/start, gap: fhirr4:observationValueNotRead, holding: '"2026"' }
+    - { at: /valuePeriod/end, gap: fhirr4:observationValueNotRead, holding: '"2026-13"' }
+
+- name: a series of samples is a node of its origin, interval, dimensions and data
+  row: { rule: lab-value }
+  given: { valueSampledData: { origin: { value: 0, unit: mV, system: "http://unitsofmeasure.org", code: mV }, period: 10, dimensions: 1, data: "1 2" } }
+  writes:
+    - version cascade:resultValueKind cascade:SampledDataResultValue
+    - version cascade:sampledData version#sampled-data-3Hj_zAH5FvXQj4Ro
+    - version#sampled-data-3Hj_zAH5FvXQj4Ro cascade:sampleIntervalMilliseconds "10"^^xsd:decimal
+    - version#sampled-data-3Hj_zAH5FvXQj4Ro cascade:sampledDataDimensions "1"^^xsd:integer
+    - version#sampled-data-3Hj_zAH5FvXQj4Ro cascade:sampledDataValues "1 2"
+    - version#sampled-data-3Hj_zAH5FvXQj4Ro cascade:sampledDataOrigin version#sampled-data-3Hj_zAH5FvXQj4Ro-sampled-data-origin-1p9548PtY_HZD7ZN
+    - version#sampled-data-3Hj_zAH5FvXQj4Ro-sampled-data-origin-1p9548PtY_HZD7ZN cascade:decimalValue "0"^^xsd:decimal
+    - version#sampled-data-3Hj_zAH5FvXQj4Ro-sampled-data-origin-1p9548PtY_HZD7ZN cascade:writtenValue "0"
+    - version#sampled-data-3Hj_zAH5FvXQj4Ro-sampled-data-origin-1p9548PtY_HZD7ZN cascade:ucumUnit "mV"
+    - version#sampled-data-3Hj_zAH5FvXQj4Ro-sampled-data-origin-1p9548PtY_HZD7ZN cascade:unitText "mV"
+
+- name: of two values none is read, and each is refused
+  row: { rule: lab-value }
+  given: { valueBoolean: true, valueString: "yes" }
+  findings:
+    - { at: /valueString, gap: fhirr4:observationValueRepeated, holding: '"yes"' }
+    - { at: /valueBoolean, gap: fhirr4:observationValueRepeated, holding: '"true"' }

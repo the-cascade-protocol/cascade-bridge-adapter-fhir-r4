@@ -1,0 +1,45 @@
+kind: Specimen
+from: { type: Specimen }
+becomes: cascade:Specimen
+
+# R4 Specimen, "A sample to be used for analysis": its type, when it was collected and its status.
+rows:
+  - { path: $.type, predicate: cascade:specimenTypeText, rule: label }
+  - { path: "$.type.coding[*]", predicate: cascade:specimenTypeCode, rule: coding,
+      with: { other: cascade:specimenTypeCodeInOtherSystem } }
+  - { path: $.type, predicate: cascade:specimenTypeCode, rule: absent-reason }
+  - { predicate: cascade:specimenCollectedTime, rule: specimen-collected,
+      gap: fhirr4:specimenElementNotCarried }
+  - { path: $.collection._collectedDateTime, predicate: cascade:specimenCollectedTime, rule: absent-reason,
+      with: { beside: collection/collectedDateTime collection/collectedPeriod } }
+  - { path: $.status, predicate: cascade:workflowStatus, rule: text }
+  - { path: "$.identifier[*]", rule: not-carried, with: { holding: value }, gap: fhirr4:businessIdentifierNotCarried }
+  - { path: $.accessionIdentifier, rule: not-carried, with: { holding: value },
+      gap: fhirr4:businessIdentifierNotCarried }
+  - { path: $.collection.collector, rule: not-carried, with: { holding: display reference },
+      gap: fhirr4:specimenElementNotCarried }
+  - { path: $.collection.duration, rule: not-carried, with: { holding: value },
+      gap: fhirr4:specimenElementNotCarried }
+  - { path: $.collection.quantity, rule: not-carried, with: { holding: value },
+      gap: fhirr4:specimenElementNotCarried }
+  - { path: $.collection.method, rule: not-carried, with: { holding: text coding/0/display coding/0/code },
+      gap: fhirr4:specimenElementNotCarried }
+  - { path: $.collection.bodySite, rule: not-carried, with: { holding: text coding/0/display coding/0/code },
+      gap: fhirr4:specimenElementNotCarried }
+  - { path: $.collection.fastingStatusCodeableConcept, rule: not-carried,
+      with: { holding: text coding/0/display coding/0/code }, gap: fhirr4:specimenElementNotCarried }
+  - { path: $.collection.fastingStatusDuration, rule: not-carried, with: { holding: value },
+      gap: fhirr4:specimenElementNotCarried }
+  - { path: $.receivedTime, rule: not-carried, gap: fhirr4:specimenElementNotCarried }
+  - { path: "$.parent[*]", rule: not-carried, with: { holding: display reference },
+      gap: fhirr4:specimenElementNotCarried }
+  - { path: "$.request[*]", rule: not-carried, with: { holding: display reference },
+      gap: fhirr4:specimenElementNotCarried }
+  - { path: "$.processing[*]", rule: not-carried,
+      with: { holding: description procedure/text procedure/coding/0/code }, gap: fhirr4:specimenElementNotCarried }
+  - { path: "$.container[*]", rule: not-carried,
+      with: { holding: description type/text type/coding/0/code identifier/0/value },
+      gap: fhirr4:specimenElementNotCarried }
+  - { path: "$.condition[*]", rule: not-carried, with: { holding: text coding/0/display coding/0/code },
+      gap: fhirr4:specimenElementNotCarried }
+  - { path: "$.note[*]", rule: not-carried, with: { holding: text }, gap: fhirr4:specimenElementNotCarried }

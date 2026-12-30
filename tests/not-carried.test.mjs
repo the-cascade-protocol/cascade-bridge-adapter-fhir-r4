@@ -2,7 +2,7 @@
 // holds, and where the first stands.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { notCarried } from "./small-tests.mjs";
+import { convert, notCarried } from "./small-tests.mjs";
 
 const CATEGORY = "http://terminology.hl7.org/CodeSystem/observation-category";
 
@@ -44,4 +44,13 @@ test("A resource of no kind, and what a Bundle and its entries hold beside their
     "Bundle/entry/search": { count: 1, first: "/entry/0/search" },
     "Bundle/type": { count: 1, first: "/type" },
   });
+});
+
+test("A dataAbsentReason coding with a system and no code is reported at its system, holding it, never with an empty note", () => {
+  const system = "http://terminology.hl7.org/CodeSystem/data-absent-reason";
+  const laboratory = [{ coding: [{ system: CATEGORY, code: "laboratory" }] }];
+  const result = { resourceType: "Observation", id: "o1", category: laboratory, dataAbsentReason: { coding: [{ system }] } };
+  assert.deepEqual(convert(result).notes, { "/dataAbsentReason/coding/0/system": { "fhirr4:absentReasonNotCarried": system } });
+  const component = { ...result, dataAbsentReason: undefined, component: [{ code: { text: "x" }, dataAbsentReason: { coding: [{ system }] } }] };
+  assert.deepEqual(convert(component).notes["/component/0/dataAbsentReason/coding/0/system"], { "fhirr4:absentReasonNotCarried": system });
 });

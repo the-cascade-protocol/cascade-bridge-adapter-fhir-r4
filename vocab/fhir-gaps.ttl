@@ -311,7 +311,7 @@ fhirr4:performerCarriedOnlyAsOneOrganizationRecord a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:businessIdentifierNotCarried a skos:Concept ;
-  skos:prefLabel "A condition's, a variant's, a diagnostic implication's, a report's or a note's business identifiers are not carried: an Observation's are carried for a lab result and an observation, which the matcher compares within one organization, and of a note only its master identifier is."@en ;
+  skos:prefLabel "A condition's, a variant's, a diagnostic implication's, a report's, a specimen's or a note's business identifiers are not carried: an Observation's are carried for a lab result and an observation, which the matcher compares within one organization, and of a note only its master identifier is."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -367,7 +367,7 @@ fhirr4:medicationReportedBothForms a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:absentReasonNotCarried a skos:Concept ;
-  skos:prefLabel "A value FHIR says is absent gives a reason in a code system other than FHIR's data absent reasons and v3 NullFlavor, or a code its system does not define, and that reason is not carried; the absence is, where another reason is given. A reason given beside a value the source states is not carried either, the value being. A variant's data absent reason is not carried at all, a variant stating a value and no absence, nor is a coding of a prescription's or a procedure's reason, of a status reason or of a dispense's type in either system, which gives no reason or no type, nor is one of a dosage's route, timing code, as-needed reason, site, method, additional instruction or dose and rate type, which states no such thing."@en ;
+  skos:prefLabel "A value FHIR says is absent gives a reason in a code system other than FHIR's data absent reasons and v3 NullFlavor, or a code its system does not define, and that reason is not carried; the absence is, where another reason is given. A reason given beside a value the source states is not carried either, the value being, nor is a reason of text alone, which names no code. A variant's data absent reason is not carried at all, a variant stating a value and no absence, nor is a coding of a prescription's or a procedure's reason, of a status reason or of a dispense's type in either system, which gives no reason or no type, nor is one of a dosage's route, timing code, as-needed reason, site, method, additional instruction or dose and rate type, which states no such thing."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -388,7 +388,7 @@ fhirr4:userSelectedNotCarried a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:codingNotCarried a skos:Concept ;
-  skos:prefLabel "A coding of a lab result's, an observation's or a component's test, a medication's drug or a dosage's route, timing code, as-needed reason, site, method, additional instruction or dose and rate type, a condition, a procedure, a prescription's or a procedure's reason, a report's code or category, an observation's category or a note's type states no system, a system that is no absolute URI or holds a character an IRI may not, or no code, or a code of blanks, so its code is not carried; nor is a code of a report's conclusion in a system with no stem for its IRIs, nor a coding of an allergy's code, a reaction's manifestation, or a reference range type or applies-to that states no system or no code."@en ;
+  skos:prefLabel "A coding of a lab result's, an observation's or a component's test, a medication's drug or a dosage's route, timing code, as-needed reason, site, method, additional instruction or dose and rate type, a condition, a procedure, a prescription's or a procedure's reason, a report's code or category, an observation's category, method or body site, a specimen's type or a note's type states no system, a system that is no absolute URI or holds a character an IRI may not, or no code, or a code of blanks, so its code is not carried; nor is a code of a report's conclusion in a system with no stem for its IRIs, nor a coding of an allergy's code, a reaction's manifestation, or a reference range type or applies-to that states no system or no code."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -553,3 +553,57 @@ fhirr4:dispensePerformerFunctionNotCarried a skos:Concept ;
   skos:prefLabel "A MedicationDispense performer's function, which distinguishes the type of performer in the dispense, is not carried: the vocabulary states no function of a dispense's performer."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:noPredicate .
+
+fhirr4:observationValueNotRead a skos:Concept ;
+  skos:prefLabel "A boolean, date-time, time or period value of a lab result, an observation or a component is not in FHIR's form of its type, so it is not carried; a period one of whose bounds is no date is not carried at all, since written without that bound it would be open where the source closed it."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:valueNotMapped ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:observationValueRepeated a skos:Concept ;
+  skos:prefLabel "An Observation or a component states two value[x], of which FHIR allows one, so none of them is carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:valueNotMapped ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:sampledDataNotCarried a skos:Concept ;
+  skos:prefLabel "A series of samples states no origin, period or dimensions, without which FHIR says its data cannot be read, or one of them, its factor or a limit is no number it may be, so none of the series is carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:valueNotMapped ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:observationDeviceNotCarried a skos:Concept ;
+  skos:prefLabel "An Observation's device is not carried: no Cascade term carries it."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:noPredicate ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:specimenNotNamed a skos:Concept ;
+  skos:prefLabel "A lab result's, an observation's or a report's specimen references no specimen record: a reference with no reference string, to another type of resource, or one that resolves to no one entry or server, so the link is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:basedOnNotNamed a skos:Concept ;
+  skos:prefLabel "A lab result's, an observation's or a report's basedOn references no order record: a reference with no reference string, to a type of resource FHIR does not allow there, or one that resolves to no one entry or server, so the link is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:reportMediaNotCarried a skos:Concept ;
+  skos:prefLabel "A report's key image is linked by no reference, or gives neither a comment nor one, so its link, or the image, is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:reportCategoryWithoutCoding a skos:Concept ;
+  skos:prefLabel "A category of a DiagnosticReport has a text and no coding, so it names no code of any system and is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:specimenElementNotCarried a skos:Concept ;
+  skos:prefLabel "A specimen's collector, duration, quantity, method, body site and fasting status, the end of its collection period, its received time, parents, requests, processing, containers, conditions and notes, and a collection time stated twice, are not carried: no Cascade term of a specimen carries them."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:noPredicate ;
+  sh:resultSeverity sh:Warning .

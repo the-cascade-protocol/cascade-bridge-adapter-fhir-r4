@@ -1,0 +1,30 @@
+# report-media: A key image of a report, a media item: a node of the version holding its comment
+# and, as written, the reference its link names. A link with no reference is refused at the link,
+# holding its display, else its identifier's value; a `#` reference at the link, holding it. A
+# comment that is no string is refused at the comment. An item with neither a comment nor a
+# reference is no node.
+#
+# Each node name is the vocabulary's naming rule for the node's lines, worked out by hand.
+
+- name: a comment and a link are one node of the version
+  row: { path: "$.media[*]", rule: report-media, gap: ex:notCarried }
+  given: { media: [{ comment: Smear, link: { reference: Media/m1 } }] }
+  writes:
+    - version cascade:media version#media-FeJDqk6mzpkGRl3r
+    - version#media-FeJDqk6mzpkGRl3r cascade:mediaComment "Smear"
+    - version#media-FeJDqk6mzpkGRl3r cascade:mediaLink "Media/m1"^^xsd:anyURI
+
+- name: a link with no reference is refused, and the comment is carried
+  row: { path: "$.media[*]", rule: report-media, gap: ex:notCarried }
+  given: { media: [{ comment: Slide 4, link: { display: Slide } }] }
+  writes:
+    - version cascade:media version#media-ztgROinqN_ZoP4fv
+    - version#media-ztgROinqN_ZoP4fv cascade:mediaComment "Slide 4"
+  findings:
+    - { at: /media/0/link, gap: ex:notCarried, holding: '"Slide"' }
+
+- name: an item with neither a comment nor a reference is no node
+  row: { path: "$.media[*]", rule: report-media, gap: ex:notCarried }
+  given: { media: [{ link: { identifier: { value: IMG-9 } } }] }
+  findings:
+    - { at: /media/0/link, gap: ex:notCarried, holding: '"IMG-9"' }

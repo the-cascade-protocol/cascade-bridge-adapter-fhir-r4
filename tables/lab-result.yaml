@@ -8,3 +8,4 @@ told_by: [category/coding/system, category/coding/code]
 rows:
   - { path: "$.category[*].coding[?@.system != 'http://terminology.hl7.org/CodeSystem/observation-category' || @.code != 'laboratory']",
       rule: not-carried, with: { holding: code }, gap: fhirr4:labResultOtherCategoryNotCarried }
+  - { path: "$.category[?!@.coding].text", rule: not-carried, gap: fhirr4:observationCategoryWithoutCoding }

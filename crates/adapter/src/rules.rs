@@ -35,6 +35,8 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "patient-reference" => PatientReference::make,
         "patient-name" => PatientName::make,
         "record-reference" => RecordReference::make,
+        "record-link" => RecordLink::make,
+        "specimen-collected" => SpecimenCollected::make,
         "business-identifier" => BusinessIdentifier::make,
         "repeated-id" => RepeatedId::make,
         "other-fhir-version" => OtherFhirVersion::make,
@@ -366,6 +368,129 @@ impl Rule for RecordReference {
     }
 }
 
+/// **record-link.** A Reference to a record of one of the row's `types`, as [`reference::record`]
+/// names it, whether or not the document holds it. One that names no such record is refused at its
+/// `reference`, holding it; a Reference with no `reference` at the Reference, holding its display,
+/// else its identifier's value.
+struct RecordLink {
+    predicate: String,
+    types: Vec<String>,
+    gap: String,
+}
+
+impl RecordLink {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(RecordLink {
+            predicate: row.predicate()?,
+            types: row
+                .text("types")?
+                .split_whitespace()
+                .map(str::to_owned)
+                .collect(),
+            gap: row.gap()?,
+        }))
+    }
+
+    /// The type of what a reference names, where it is one of the row's.
+    fn kind(&self, written: &str, ctx: &Ctx) -> Option<String> {
+        let kind = match reference::read(written) {
+            Written::Typed(typed) => Some(typed.kind.to_owned()),
+            Written::Urn(urn) => reference::entry(ctx, urn).map(|held| held.kind.to_owned()),
+            Written::Contained(id) => crate::contained(crate::top_of(ctx.record))
+                .iter()
+                .find(|(_, held)| text(held, "id") == Some(id))
+                .and_then(|(_, held)| text(held, "resourceType").map(str::to_owned)),
+            Written::Other => None,
+        };
+        kind.filter(|kind| self.types.contains(kind))
+    }
+}
+
+impl Rule for RecordLink {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&["reference"])
+    }
+
+    fn apply<'t>(&'t self, value: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let Some(written) = text(value, "reference") else {
+            let words = member(value, "display")
+                .or_else(|| member(value, "identifier").and_then(|held| member(held, "value")));
+            out.refuse(&self.gap, pointer, words.and_then(literal));
+            return;
+        };
+        let name = self
+            .kind(written, ctx)
+            .and_then(|kind| reference::record(written, &kind, &|_| true, ctx));
+        match name {
+            Some(name) => out.write(&self.predicate, term::iri(name)),
+            None => out.refuse(
+                &self.gap,
+                &format!("{pointer}/reference"),
+                Some(term::text(written)),
+            ),
+        }
+    }
+}
+
+/// **specimen-collected.** When a specimen was collected, `collection.collected[x]`: its
+/// `collectedDateTime`, else the start of its `collectedPeriod`, whose end is refused under the
+/// row's gap, as is a `collection` or a `collectedPeriod` that is no object. A specimen that states both is not valid R4: each is refused and neither is read.
+struct SpecimenCollected {
+    predicate: String,
+    gap: String,
+}
+
+impl SpecimenCollected {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(SpecimenCollected {
+            predicate: row.predicate()?,
+            gap: row.gap()?,
+        }))
+    }
+}
+
+impl Rule for SpecimenCollected {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&[
+            "collection/collectedDateTime",
+            "collection/collectedPeriod/start",
+            "collection/collectedPeriod/end",
+        ])
+    }
+
+    fn apply<'t>(&'t self, resource: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        let collection = member(resource, "collection");
+        if let Some(held) = collection.filter(|held| !held.is_object()) {
+            let at = format!("{pointer}/collection");
+            out.refuse(&self.gap, &at, literal(held));
+            return;
+        }
+        let moment = collection.and_then(|held| member(held, "collectedDateTime"));
+        let period = collection.and_then(|held| member(held, "collectedPeriod"));
+        if let Some(held) = period.filter(|held| !held.is_object()) {
+            let at = format!("{pointer}/collection/collectedPeriod");
+            out.refuse(&self.gap, &at, literal(held));
+        }
+        let bound = |name: &str| {
+            let time = period.and_then(|period| member(period, name))?;
+            Some((format!("{pointer}/collection/collectedPeriod/{name}"), time))
+        };
+        let moment = moment.map(|time| (format!("{pointer}/collection/collectedDateTime"), time));
+        if moment.is_some() && period.is_some() {
+            for (at, time) in moment.into_iter().chain(bound("start")).chain(bound("end")) {
+                out.refuse(&self.gap, &at, literal(time));
+            }
+            return;
+        }
+        let collected: Vec<(String, &Value)> =
+            moment.or_else(|| bound("start")).into_iter().collect();
+        write_one_time(&self.predicate, &self.gap, &collected, out);
+        if let Some((at, end)) = bound("end") {
+            out.refuse(&self.gap, &at, literal(end));
+        }
+    }
+}
+
 pub(crate) const NPI_OID: &str = "urn:oid:2.16.840.1.113883.4.6";
 pub(crate) const NPI: &str = "http://hl7.org/fhir/sid/us-npi";
 pub(crate) const RFC_3986: &str = "urn:ietf:rfc:3986";
@@ -442,7 +567,7 @@ impl Rule for BusinessIdentifier {
 const ID_REPEATED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#resourceIdRepeated";
 
-const REPORTED_WHEN_REPEATED: [&str; 10] = [
+const REPORTED_WHEN_REPEATED: [&str; 11] = [
     "AllergyIntolerance",
     "Condition",
     "Immunization",
@@ -453,6 +578,7 @@ const REPORTED_WHEN_REPEATED: [&str; 10] = [
     "MedicationDispense",
     "Observation",
     "Organization",
+    "Specimen",
 ];
 
 /// **repeated-id.** A top resource whose type and id another top resource has is reported at
