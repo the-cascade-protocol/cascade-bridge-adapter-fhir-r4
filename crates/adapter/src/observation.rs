@@ -1,12 +1,18 @@
 //! Which kind an Observation is, and what its result holds.
 
 use crate::rules::said;
-use crate::values::{is_absence, label, write_coding, Coding, CodingTo};
-use crate::{codings, is, quantity, reference, COMPARATORS, LOINC, SNOMED};
+use crate::values::{
+    display, is_absence, label, read_date, write_coding, Coding, CodingTo, DATA_ABSENT_REASON,
+    DATA_ABSENT_REASON_EXTENSION,
+};
+use crate::{codings, is, quantity, reference, regex, COMPARATORS, LOINC, SNOMED, XSD_DECIMAL};
 use cascade_convert::rules::{as_text, items, member, read_decimal, SPACE};
 use cascade_convert::term;
+use cascade_convert::write::local;
 use cascade_convert::{literal, Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
+use regex::Regex;
 use serde_json::Value;
+use std::sync::LazyLock;
 
 const CATEGORIES: &str = "http://terminology.hl7.org/CodeSystem/observation-category";
 
@@ -16,6 +22,37 @@ const RATIO_KIND: &str = "https://ns.cascadeprotocol.org/cascade#RatioResultValu
 const RANGE_KIND: &str = "https://ns.cascadeprotocol.org/cascade#RangeResultValue";
 const CODED_KIND: &str = "https://ns.cascadeprotocol.org/cascade#CodedResultValue";
 const TEXT_KIND: &str = "https://ns.cascadeprotocol.org/cascade#TextResultValue";
+const BOOLEAN_KIND: &str = "https://ns.cascadeprotocol.org/cascade#BooleanResultValue";
+const DATE_TIME_KIND: &str = "https://ns.cascadeprotocol.org/cascade#DateTimeResultValue";
+const TIME_KIND: &str = "https://ns.cascadeprotocol.org/cascade#TimeResultValue";
+const PERIOD_KIND: &str = "https://ns.cascadeprotocol.org/cascade#PeriodResultValue";
+const SAMPLED_KIND: &str = "https://ns.cascadeprotocol.org/cascade#SampledDataResultValue";
+const VALUE_BOOLEAN: &str = "https://ns.cascadeprotocol.org/cascade#resultValueBoolean";
+const VALUE_DATE_TIME: &str = "https://ns.cascadeprotocol.org/cascade#resultValueDateTime";
+const VALUE_TIME_OF_DAY: &str = "https://ns.cascadeprotocol.org/cascade#resultValueTimeOfDay";
+const VALUE_PERIOD_START: &str = "https://ns.cascadeprotocol.org/cascade#resultValuePeriodStart";
+const VALUE_PERIOD_END: &str = "https://ns.cascadeprotocol.org/cascade#resultValuePeriodEnd";
+const SAMPLED_DATA: &str = "https://ns.cascadeprotocol.org/cascade#sampledData";
+const SAMPLED_ORIGIN: &str = "https://ns.cascadeprotocol.org/cascade#sampledDataOrigin";
+const SAMPLE_INTERVAL: &str = "https://ns.cascadeprotocol.org/cascade#sampleIntervalMilliseconds";
+const SAMPLED_FACTOR: &str = "https://ns.cascadeprotocol.org/cascade#sampledDataFactor";
+const SAMPLED_LOWER: &str = "https://ns.cascadeprotocol.org/cascade#sampledDataLowerLimit";
+const SAMPLED_UPPER: &str = "https://ns.cascadeprotocol.org/cascade#sampledDataUpperLimit";
+const SAMPLED_DIMENSIONS: &str = "https://ns.cascadeprotocol.org/cascade#sampledDataDimensions";
+const SAMPLED_VALUES: &str = "https://ns.cascadeprotocol.org/cascade#sampledDataValues";
+const PADDED_DATE_TIME: &str = "https://ns.cascadeprotocol.org/cascade#paddedDateTime";
+const PADDED_DATE_TIME_PROPERTY: &str =
+    "https://ns.cascadeprotocol.org/cascade#paddedDateTimeProperty";
+const TIME_AS_WRITTEN: &str = "https://ns.cascadeprotocol.org/cascade#timeAsWritten";
+const XSD_BOOLEAN: &str = "http://www.w3.org/2001/XMLSchema#boolean";
+const XSD_INTEGER: &str = "http://www.w3.org/2001/XMLSchema#integer";
+const XSD_TIME: &str = "http://www.w3.org/2001/XMLSchema#time";
+const VALUE_NOT_READ: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationValueNotRead";
+const VALUE_REPEATED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationValueRepeated";
+const SAMPLED_REFUSED: &str =
+    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#sampledDataNotCarried";
 const VALUE_TEXT: &str = "https://ns.cascadeprotocol.org/cascade#resultValueText";
 const UNIT_TEXT_OF_RESULT: &str = "https://ns.cascadeprotocol.org/cascade#resultUnitText";
 const VALUE_CODE: &str = "https://ns.cascadeprotocol.org/cascade#resultValueCode";
@@ -234,11 +271,17 @@ fn as_written(resource: &Value) -> Option<String> {
     quantity::bounds_as_written(member(range, "low"), member(range, "high"))
 }
 
-/// **lab-value.** A result's value is of one of five kinds: a valueQuantity or a valueInteger is
-/// a quantity, a valueRatio a ratio, a valueRange a range, each number a node of the version
+/// **lab-value.** A result's value is of one of the kinds of `cascade:ResultValueKinds`: a
+/// valueQuantity or a valueInteger is a quantity, a valueRatio a ratio, a valueRange a range, each number a node of the version
 /// keyed by its role in the record (the converter names it by its link and content); a
 /// valueCodeableConcept is coded, its SNOMED CT and LOINC codes as IRIs and its text or first
 /// display as the value's text, a code in any other system refused; a valueString is text.
+/// A valueBoolean is a boolean, false as much as true; a valueDateTime a date-time and a
+/// valueTime a time of day, hours, minutes and seconds; a valuePeriod a period of the bounds it
+/// states, none of them written where one is no date; a valueSampledData a node of its origin,
+/// interval and dimensions, which it must state, and its factor, limits and data. What is not
+/// read is refused where it stands, and nothing of it is written. An Observation that states two
+/// `value[x]` is not valid R4: each is refused and none is read.
 ///
 /// A number is written twice: as the source wrote it, and as a canonical decimal. Its unit is a
 /// UCUM unit only where its system is UCUM's; a unit code of another system is refused. A value
@@ -256,7 +299,7 @@ impl LabValue {
 
 impl Rule for LabValue {
     fn reads(&self) -> Reads<'_> {
-        Reads::Members(&VALUE_READS)
+        Reads::Members(VALUE_READS)
     }
 
     fn apply<'t>(&'t self, resource: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
@@ -265,7 +308,7 @@ impl Rule for LabValue {
 }
 
 /// What a result's value reads of the Observation, or of a component.
-const VALUE_READS: [&str; 29] = [
+const VALUE_READS: &[&str] = &[
     "valueQuantity/value",
     "valueQuantity/unit",
     "valueQuantity/comparator",
@@ -295,6 +338,22 @@ const VALUE_READS: [&str; 29] = [
     "valueRatio/denominator/comparator",
     "valueRatio/denominator/system",
     "valueRatio/denominator/code",
+    "valueBoolean",
+    "valueDateTime",
+    "valueTime",
+    "valuePeriod/start",
+    "valuePeriod/end",
+    "valueSampledData/origin/value",
+    "valueSampledData/origin/unit",
+    "valueSampledData/origin/system",
+    "valueSampledData/origin/code",
+    "valueSampledData/origin/comparator",
+    "valueSampledData/period",
+    "valueSampledData/factor",
+    "valueSampledData/lowerLimit",
+    "valueSampledData/upperLimit",
+    "valueSampledData/dimensions",
+    "valueSampledData/data",
 ];
 
 /// Writes a result's value: of the Observation, or of one of its components. Whether anything
@@ -306,6 +365,25 @@ fn write_value<'t>(
     ctx: &Ctx,
     out: &mut Out<'_, 't>,
 ) -> bool {
+    let stated: Vec<&str> = VALUES
+        .into_iter()
+        .filter(|name| member(resource, name).is_some())
+        .collect();
+    if stated.len() > 1 {
+        for name in stated {
+            let held = Some(term::text(words(resource, name)));
+            out.refuse(VALUE_REPEATED, &format!("{pointer}/{name}"), held);
+        }
+        return false;
+    }
+    match stated.first() {
+        Some(&"valueBoolean") => return write_boolean(resource, pointer, holder, out),
+        Some(&"valueDateTime") => return write_date_time(resource, pointer, holder, out),
+        Some(&"valueTime") => return write_time(resource, pointer, holder, out),
+        Some(&"valuePeriod") => return write_period(resource, pointer, holder, ctx, out),
+        Some(&"valueSampledData") => return write_sampled(resource, pointer, holder, out),
+        _ => {}
+    }
     let numbers = numbers(resource);
     let refused = numbers.iter().any(Number::is_refused);
     let quantity = member(resource, "valueQuantity");
@@ -335,11 +413,9 @@ fn write_value<'t>(
     } else {
         string.and_then(literal).or_else(|| {
             let coded = coded?;
-            member(coded, "text").and_then(literal).or_else(|| {
-                items(member(coded, "coding"))
-                    .iter()
-                    .find_map(|coding| member(coding, "display").and_then(literal))
-            })
+            member(coded, "text")
+                .and_then(literal)
+                .or_else(|| display(coded).and_then(literal))
         })
     };
     if let Some(text) = text {
@@ -363,6 +439,371 @@ fn write_value<'t>(
     wrote |= write_codes(resource, pointer, holder, ctx, out);
     write_numbers(&numbers, refused, pointer, holder, out);
     wrote
+}
+
+/// What a value holds, in words, for a finding.
+fn words(resource: &Value, name: &str) -> String {
+    let Some(value) = member(resource, name) else {
+        return name.to_owned();
+    };
+    let of = |holder: &Value, part: &str| member(holder, part).and_then(as_text);
+    let quantity = |quantity: &Value| {
+        let number = of(quantity, "value")
+            .map(|number| format!("{}{number}", of(quantity, "comparator").unwrap_or_default()));
+        let unit = of(quantity, "unit").or_else(|| of(quantity, "code"));
+        let parts: Vec<String> = number.into_iter().chain(unit).collect();
+        (!parts.is_empty()).then(|| parts.join(" "))
+    };
+    let read = as_text(value).or_else(|| match name {
+        "valueQuantity" => quantity(value),
+        "valueCodeableConcept" => of(value, "text")
+            .or_else(|| display(value).and_then(as_text))
+            .or_else(|| {
+                items(member(value, "coding"))
+                    .first()
+                    .and_then(|coding| of(coding, "code"))
+            }),
+        "valueRange" => quantity::bounds_as_written(member(value, "low"), member(value, "high")),
+        "valueRatio" => {
+            let part = |part: &str| member(value, part).and_then(quantity).unwrap_or_default();
+            Some(format!("{}:{}", part("numerator"), part("denominator")))
+        }
+        "valuePeriod" => {
+            let bounds: Vec<String> = ["start", "end"]
+                .iter()
+                .filter_map(|bound| of(value, bound))
+                .collect();
+            (!bounds.is_empty()).then(|| bounds.join("/"))
+        }
+        "valueSampledData" => of(value, "data"),
+        _ => None,
+    });
+    read.unwrap_or_else(|| name.to_owned())
+}
+
+/// The kind of a value and the one term that holds it.
+fn write_kind<'t>(
+    holder: &Holder,
+    kind: &str,
+    (predicate, object): (&'t str, term::Term),
+    out: &mut Out<'_, 't>,
+) {
+    holder.write(out, KIND, term::iri(kind));
+    holder.write(out, predicate, object);
+}
+
+/// A time of the value that was padded to the second, kept as written on a node of the holder.
+fn write_padded<'t>(holder: &Holder, predicate: &'t str, written: &str, out: &mut Out<'_, 't>) {
+    let node = holder.key(&format!("padded-{}", local(predicate)));
+    holder.write(out, PADDED_DATE_TIME, Object::Node(node.clone()));
+    out.write_on(
+        Subject::Node(node.clone()),
+        PADDED_DATE_TIME_PROPERTY,
+        term::iri(predicate),
+    );
+    out.write_on(Subject::Node(node), TIME_AS_WRITTEN, term::text(written));
+}
+
+/// Why a property of the holder has no value, as its own node.
+fn write_reason<'t>(holder: &Holder, predicate: &str, reason: &str, out: &mut Out<'_, 't>) {
+    let node = holder.key(&format!("absent-{}", local(predicate)));
+    holder.write(out, VALUE_ABSENT_FOR_REASON, Object::Node(node.clone()));
+    let on = || Subject::Node(node.clone());
+    out.write_on(on(), ABSENT_VALUE_PROPERTY, term::iri(predicate));
+    out.write_on(on(), ABSENT_REASON_CODE, term::iri(reason));
+}
+
+/// A value that is not in FHIR's form of its type: refused where it stands, holding it.
+fn refuse_value(value: &Value, at: &str, name: &str, out: &mut Out) {
+    let held = literal(value).or_else(|| Some(term::text(name)));
+    out.refuse(VALUE_NOT_READ, at, held);
+}
+
+fn write_boolean<'t>(
+    resource: &Value,
+    pointer: &str,
+    holder: &Holder,
+    out: &mut Out<'_, 't>,
+) -> bool {
+    let Some(value) = member(resource, "valueBoolean") else {
+        return false;
+    };
+    let Some(said) = value.as_bool() else {
+        refuse_value(
+            value,
+            &format!("{pointer}/valueBoolean"),
+            "valueBoolean",
+            out,
+        );
+        return false;
+    };
+    let object = term::typed(said.to_string(), XSD_BOOLEAN);
+    write_kind(holder, BOOLEAN_KIND, (VALUE_BOOLEAN, object), out);
+    true
+}
+
+fn write_date_time<'t>(
+    resource: &Value,
+    pointer: &str,
+    holder: &Holder,
+    out: &mut Out<'_, 't>,
+) -> bool {
+    let Some(value) = member(resource, "valueDateTime") else {
+        return false;
+    };
+    let Some((read, padded)) = value.as_str().and_then(read_date) else {
+        refuse_value(
+            value,
+            &format!("{pointer}/valueDateTime"),
+            "valueDateTime",
+            out,
+        );
+        return false;
+    };
+    write_kind(holder, DATE_TIME_KIND, (VALUE_DATE_TIME, read), out);
+    if padded {
+        let written = value.as_str().unwrap_or_default();
+        write_padded(holder, VALUE_DATE_TIME, written, out);
+    }
+    true
+}
+
+/// FHIR's `time`: hours, minutes and seconds, with no day and no zone.
+static TIME_OF_DAY: LazyLock<Regex> =
+    LazyLock::new(|| regex(r"^([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9](\.[0-9]+)?$"));
+
+fn write_time<'t>(resource: &Value, pointer: &str, holder: &Holder, out: &mut Out<'_, 't>) -> bool {
+    let Some(value) = member(resource, "valueTime") else {
+        return false;
+    };
+    let Some(written) = value.as_str().filter(|time| TIME_OF_DAY.is_match(time)) else {
+        refuse_value(value, &format!("{pointer}/valueTime"), "valueTime", out);
+        return false;
+    };
+    let object = term::typed(written, XSD_TIME);
+    write_kind(holder, TIME_KIND, (VALUE_TIME_OF_DAY, object), out);
+    true
+}
+
+/// A period of the bounds it states. A bound that is no date refuses them all: written without it,
+/// the period would be open where the source closed it.
+fn write_period<'t>(
+    resource: &Value,
+    pointer: &str,
+    holder: &Holder,
+    ctx: &Ctx,
+    out: &mut Out<'_, 't>,
+) -> bool {
+    let Some(period) = member(resource, "valuePeriod") else {
+        return false;
+    };
+    let at = format!("{pointer}/valuePeriod");
+    if !period.is_object() {
+        refuse_value(period, &at, "valuePeriod", out);
+        return false;
+    }
+    let bounds: Vec<(&str, &'static str, &Value)> =
+        [("start", VALUE_PERIOD_START), ("end", VALUE_PERIOD_END)]
+            .into_iter()
+            .filter_map(|(bound, link)| Some((bound, link, member(period, bound)?)))
+            .collect();
+    let read: Vec<_> = bounds
+        .iter()
+        .filter_map(|(_, link, value)| Some((*link, *value, value.as_str().and_then(read_date)?)))
+        .collect();
+    let mut wrote = false;
+    if read.len() < bounds.len() {
+        for (bound, _, value) in &bounds {
+            refuse_value(value, &format!("{at}/{bound}"), bound, out);
+        }
+    } else if !read.is_empty() {
+        holder.write(out, KIND, term::iri(PERIOD_KIND));
+        for (link, value, (object, padded)) in read {
+            holder.write(out, link, object);
+            if padded {
+                write_padded(holder, link, value.as_str().unwrap_or_default(), out);
+            }
+        }
+        wrote = true;
+    }
+    for (bound, link) in [("_start", VALUE_PERIOD_START), ("_end", VALUE_PERIOD_END)] {
+        if member(period, &bound[1..]).is_some() {
+            continue;
+        }
+        let extensions = items(member(period, bound).and_then(|held| member(held, "extension")));
+        for (place, extension) in extensions.iter().enumerate() {
+            let url = member(extension, "url").and_then(Value::as_str);
+            let Some(code) = member(extension, "valueCode")
+                .filter(|_| url == Some(DATA_ABSENT_REASON_EXTENSION))
+            else {
+                continue;
+            };
+            let reason = as_text(code)
+                .and_then(|code| ctx.codes.code_iri(DATA_ABSENT_REASON, &code))
+                .filter(|reason| ctx.codes.is_absent_reason(reason));
+            match reason {
+                Some(reason) => {
+                    write_reason(holder, link, &reason, out);
+                    out.carried(&format!("{at}/{bound}/extension/{place}"));
+                    wrote = true;
+                }
+                None => out.refuse(
+                    REASON_NOT_CARRIED,
+                    &format!("{at}/{bound}/extension/{place}/valueCode"),
+                    literal(code),
+                ),
+            }
+        }
+    }
+    wrote
+}
+
+/// What a series of samples states, read whole or not at all.
+struct Series<'v> {
+    origin: (&'v Value, String, String),
+    interval: String,
+    dimensions: u64,
+    /// The factor and limits it states.
+    numbers: Vec<(&'static str, String)>,
+}
+
+/// Each part of a series that cannot be read: its place within `valueSampledData` and what it
+/// holds. A part that must be stated and is not stands for the series itself, once.
+type Unread = Vec<(String, Option<term::Term>)>;
+
+fn read_series(sampled: &Value) -> Result<Series<'_>, Unread> {
+    let mut unread = Unread::new();
+    let mut missing = false;
+    let decimal = |value: &Value| as_text(value).and_then(|written| read_decimal(&written));
+
+    let origin = member(sampled, "origin");
+    missing |= origin.is_none();
+    let origin = origin.and_then(|origin| {
+        if let Some(comparator) = member(origin, "comparator") {
+            unread.push(("/origin/comparator".to_owned(), literal(comparator)));
+            return None;
+        }
+        let read = member(origin, "value")
+            .and_then(as_text)
+            .and_then(|written| Some((read_decimal(&written)?, written)));
+        match read {
+            Some((canonical, written)) => Some((origin, written, canonical)),
+            None => {
+                let held = ["value", "unit", "code"]
+                    .iter()
+                    .find_map(|part| member(origin, part).and_then(literal));
+                let held = held.unwrap_or_else(|| term::text("origin"));
+                unread.push(("/origin".to_owned(), Some(held)));
+                None
+            }
+        }
+    });
+    let interval = member(sampled, "period");
+    missing |= interval.is_none();
+    let interval = interval.and_then(|period| {
+        let read = decimal(period).filter(|read| !read.starts_with('-'));
+        if read.is_none() {
+            unread.push(("/period".to_owned(), literal(period)));
+        }
+        read
+    });
+    let dimensions = member(sampled, "dimensions");
+    missing |= dimensions.is_none();
+    let dimensions = dimensions.and_then(|dimensions| {
+        let read = as_text(dimensions)
+            .and_then(|written| written.parse::<u64>().ok())
+            .filter(|count| *count > 0);
+        if read.is_none() {
+            unread.push(("/dimensions".to_owned(), literal(dimensions)));
+        }
+        read
+    });
+    let mut numbers = Vec::new();
+    for (name, link) in [
+        ("factor", SAMPLED_FACTOR),
+        ("lowerLimit", SAMPLED_LOWER),
+        ("upperLimit", SAMPLED_UPPER),
+    ] {
+        if let Some(value) = member(sampled, name) {
+            match decimal(value) {
+                Some(read) => numbers.push((link, read)),
+                None => unread.push((format!("/{name}"), literal(value))),
+            }
+        }
+    }
+    if missing {
+        let held = member(sampled, "data").and_then(literal);
+        let held = held.unwrap_or_else(|| term::text("valueSampledData"));
+        unread.push((String::new(), Some(held)));
+    }
+    match (origin, interval, dimensions) {
+        (Some(origin), Some(interval), Some(dimensions)) if unread.is_empty() => Ok(Series {
+            origin,
+            interval,
+            dimensions,
+            numbers,
+        }),
+        _ => Err(unread),
+    }
+}
+
+/// A series of samples as a node of the holder, with its origin a quantity node under it.
+fn write_sampled<'t>(
+    resource: &Value,
+    pointer: &str,
+    holder: &Holder,
+    out: &mut Out<'_, 't>,
+) -> bool {
+    let Some(sampled) = member(resource, "valueSampledData") else {
+        return false;
+    };
+    let at = format!("{pointer}/valueSampledData");
+    if !sampled.is_object() {
+        refuse_value(sampled, &at, "valueSampledData", out);
+        return false;
+    }
+    let series = match read_series(sampled) {
+        Ok(series) => series,
+        Err(unread) => {
+            for (part, held) in unread {
+                out.refuse(SAMPLED_REFUSED, &format!("{at}{part}"), held);
+            }
+            return false;
+        }
+    };
+    let node = holder.key("sampled-data");
+    let link = Object::Node(node.clone());
+    holder.write(out, KIND, term::iri(SAMPLED_KIND));
+    holder.write(out, SAMPLED_DATA, link);
+    let on = || Subject::Node(node.clone());
+
+    let (origin, written, canonical) = series.origin;
+    let origin_node = format!("{node}-origin");
+    out.write_on(on(), SAMPLED_ORIGIN, Object::Node(origin_node.clone()));
+    quantity::write(&origin_node, origin, &written, &canonical, None, out);
+    if let (Some(code), None) = (member(origin, "code"), quantity::ucum(origin)) {
+        out.refuse(
+            UNIT_OUTSIDE_UCUM,
+            &format!("{at}/origin/code"),
+            literal(code),
+        );
+    }
+    let decimal = |number: String| term::typed(number, XSD_DECIMAL);
+    out.write_on(on(), SAMPLE_INTERVAL, decimal(series.interval));
+    for (link, number) in series.numbers {
+        out.write_on(on(), link, decimal(number));
+    }
+    out.write_on(
+        on(),
+        SAMPLED_DIMENSIONS,
+        term::typed(series.dimensions.to_string(), XSD_INTEGER),
+    );
+    if let Some(data) = member(sampled, "data").filter(|data| data.as_str() != Some("")) {
+        if let Some(data) = literal(data) {
+            out.write_on(on(), SAMPLED_VALUES, data);
+        }
+    }
+    true
 }
 
 /// A coded value's codes: SNOMED CT's and LOINC's as IRIs, any other refused at the code.
@@ -843,7 +1284,9 @@ const REASON_NOT_CARRIED: &str =
 /// **lab-absent-reason.** A result's `dataAbsentReason` stands for its value, of whatever kind:
 /// each coding whose code its system defines as a reason a value is absent is why the result's
 /// value kind is absent. A coding of another system, a code its system does not define, and any
-/// coding beside a value the result states, is refused at the coding, holding its code.
+/// coding beside a value the result states, is refused at the coding, holding its code; one with
+/// no code, at its system, holding it, else at its display. A reason of text alone is refused at
+/// the text.
 struct LabAbsentReason;
 
 impl LabAbsentReason {
@@ -854,13 +1297,13 @@ impl LabAbsentReason {
 
 impl Rule for LabAbsentReason {
     fn reads(&self) -> Reads<'_> {
-        Reads::Members(&["system", "code"])
+        Reads::Members(&["coding/system", "coding/code"])
     }
 
-    fn apply<'t>(&'t self, codings: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+    fn apply<'t>(&'t self, reason: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         write_absent(
             ctx.record.resource,
-            codings,
+            reason,
             pointer,
             &Holder::version(),
             ctx,
@@ -869,20 +1312,25 @@ impl Rule for LabAbsentReason {
     }
 }
 
-/// Writes why a result has no value, from the codings of its `dataAbsentReason`; `result` is the
-/// Observation or the component whose value it is. Whether a reason was written.
+/// Writes why a result has no value, from its `dataAbsentReason`, which stands at `pointer`;
+/// `result` is the Observation or the component whose value it is. Whether a reason was written.
 fn write_absent<'t>(
     result: &Value,
-    codings: &Value,
+    concept: &Value,
     pointer: &str,
     holder: &Holder,
     ctx: &Ctx,
     out: &mut Out<'_, 't>,
 ) -> bool {
-    let node = holder.key("absent-resultValueKind");
     let with_value = VALUES.iter().any(|name| member(result, name).is_some());
+    let codings = items(member(concept, "coding"));
+    if codings.is_empty() {
+        if let Some(text) = member(concept, "text").and_then(literal) {
+            out.refuse(REASON_NOT_CARRIED, &format!("{pointer}/text"), Some(text));
+        }
+    }
     let mut wrote = false;
-    for (place, coding) in items(Some(codings)).iter().enumerate() {
+    for (place, coding) in codings.iter().enumerate() {
         let code = member(coding, "code");
         let reason = member(coding, "system")
             .and_then(Value::as_str)
@@ -892,16 +1340,22 @@ fn write_absent<'t>(
         match reason {
             Some(reason) => {
                 wrote = true;
-                holder.write(out, VALUE_ABSENT_FOR_REASON, Object::Node(node.clone()));
-                let on = || Subject::Node(node.clone());
-                out.write_on(on(), ABSENT_VALUE_PROPERTY, term::iri(KIND));
-                out.write_on(on(), ABSENT_REASON_CODE, term::iri(reason));
+                write_reason(holder, KIND, &reason, out);
             }
-            None => out.refuse(
-                REASON_NOT_CARRIED,
-                &format!("{pointer}/{place}"),
-                code.and_then(literal),
-            ),
+            None => {
+                let (part, held) = match code {
+                    Some(code) => (String::new(), literal(code)),
+                    None => ["system", "display"]
+                        .iter()
+                        .find_map(|name| {
+                            let held = member(coding, name).and_then(literal)?;
+                            Some((format!("/{name}"), Some(held)))
+                        })
+                        .unwrap_or_default(),
+                };
+                let at = format!("{pointer}/coding/{place}{part}");
+                out.refuse(REASON_NOT_CARRIED, &at, held);
+            }
         }
     }
     wrote
@@ -912,13 +1366,14 @@ const TEST_NAME: &str = "https://ns.cascadeprotocol.org/cascade#testName";
 const TEST_CODE: &str = "https://ns.cascadeprotocol.org/cascade#testCode";
 const TEST_CODE_OTHER: &str = "https://ns.cascadeprotocol.org/cascade#testCodeInOtherSystem";
 const INTERPRETATION_CODE: &str = "https://ns.cascadeprotocol.org/cascade#resultInterpretationCode";
+const INTERPRETATION_TEXT: &str = "https://ns.cascadeprotocol.org/cascade#resultInterpretationText";
 const INTERPRETATION_SYSTEM: &str =
     "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation";
 const INTERPRETATION_NOT_CARRIED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#labResultInterpretationNotCarried";
 const COMPONENT_NOT_A_LIST: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#observationComponentNotAList";
-const COMPONENT_READS: [&str; 64] = [
+const COMPONENT_READS: &[&str] = &[
     "code/text",
     "code/coding/display",
     "code/coding/system",
@@ -983,12 +1438,30 @@ const COMPONENT_READS: [&str; 64] = [
     "referenceRange/age/high/code",
     "referenceRange/age/high/comparator",
     "referenceRange/text",
+    "valueBoolean",
+    "valueDateTime",
+    "valueTime",
+    "valuePeriod/start",
+    "valuePeriod/end",
+    "valueSampledData/origin/value",
+    "valueSampledData/origin/unit",
+    "valueSampledData/origin/system",
+    "valueSampledData/origin/code",
+    "valueSampledData/origin/comparator",
+    "valueSampledData/period",
+    "valueSampledData/factor",
+    "valueSampledData/lowerLimit",
+    "valueSampledData/upperLimit",
+    "valueSampledData/dimensions",
+    "valueSampledData/data",
+    "interpretation/text",
+    "interpretation/coding/display",
 ];
 
 /// **components.** Each component of an Observation is a node of its version under
 /// `cascade:component`, with what a component holds of its own: its code (`testName`, and
-/// `testCode` or `testCodeInOtherSystem` as the Observation's are), its value of one of the five
-/// kinds, its interpretation flags, why its value is absent, and its reference ranges, each as
+/// `testCode` or `testCodeInOtherSystem` as the Observation's are), its value of one of the kinds
+/// of `cascade:ResultValueKinds`, its interpretation flags and words, why its value is absent, and its reference ranges, each as
 /// the Observation's are written, on the component's node. Nothing is inherited from the
 /// Observation, and nothing else of a component is carried. Two components that say the same in
 /// every value are one node, and that is not reported. A component that gives nothing carried is
@@ -1019,7 +1492,7 @@ impl Components {
 
 impl Rule for Components {
     fn reads(&self) -> Reads<'_> {
-        Reads::Members(&COMPONENT_READS)
+        Reads::Members(COMPONENT_READS)
     }
 
     fn apply<'t>(&'t self, list: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
@@ -1051,6 +1524,10 @@ impl Rule for Components {
                 .iter()
                 .enumerate()
             {
+                if let Some(words) = label(flag) {
+                    holder.write(out, INTERPRETATION_TEXT, words);
+                    wrote = true;
+                }
                 for (of, coding) in items(member(flag, "coding")).iter().enumerate() {
                     let at = format!("{at}/interpretation/{nth}/coding/{of}");
                     wrote |=
@@ -1061,11 +1538,9 @@ impl Rule for Components {
             if let Some(ranges) = member(component, "referenceRange") {
                 wrote |= write_ranges(ranges, &format!("{at}/referenceRange"), &holder, ctx, out);
             }
-            if let Some(codings) =
-                member(component, "dataAbsentReason").and_then(|reason| member(reason, "coding"))
-            {
-                let at = format!("{at}/dataAbsentReason/coding");
-                wrote |= write_absent(component, codings, &at, &holder, ctx, out);
+            if let Some(reason) = member(component, "dataAbsentReason") {
+                let at = format!("{at}/dataAbsentReason");
+                wrote |= write_absent(component, reason, &at, &holder, ctx, out);
             }
             if wrote {
                 out.write_on(Subject::Version, COMPONENT_LINK, Object::Node(key));

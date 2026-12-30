@@ -1,0 +1,35 @@
+# record-link: A Reference to a record of one of the row's `types`, as that record is named, held
+# by the document or not. One that names no such record is refused at its reference, holding it; a
+# Reference with no reference at the Reference, holding its display, else its identifier's value.
+#
+# The vectors' resource stands at /entry/0 of the document ni:///sha-256;document. Each name
+# below is the vocabulary's naming rule for those inputs, as vectors/record-reference.yaml works
+# it out.
+
+- name: a type and an id of one of the row's types names that record on the document's server
+  row: { path: $.basedOn, predicate: ex:basedOn, rule: record-link, with: { types: "Procedure Condition" }, gap: ex:notNamed }
+  given: { basedOn: { reference: Condition/c1/_history/2 } }
+  facts: '<https://ns.cascadeprotocol.org/bridge/v1-draft#thisDocument> <https://ns.cascadeprotocol.org/cascade#serverBaseUrl> "https://shop.example/r4" .'
+  writes:
+    - version ex:basedOn <urn:uuid:0c2801fa-0959-8279-9469-6b683894dc08>
+
+- name: a urn:uuid names the one entry held under it, where its type is one of the row's
+  row: { path: $.basedOn, predicate: ex:basedOn, rule: record-link, with: { types: "Procedure Condition" }, gap: ex:notNamed }
+  given: { basedOn: { reference: urn:uuid:11111111-1111-4111-8111-111111111111 } }
+  held:
+    - { at: /entry/2, kind: Condition, under: ["Condition/c1", "urn:uuid:11111111-1111-4111-8111-111111111111"] }
+  writes:
+    - version ex:basedOn <urn:uuid:ec4ec6c0-61d1-8c52-8354-f3a124360067>
+
+- name: a reference to a type that is none of the row's names none
+  row: { path: $.basedOn, predicate: ex:basedOn, rule: record-link, with: { types: "Procedure Condition" }, gap: ex:notNamed }
+  given: { basedOn: { reference: Observation/o1 } }
+  facts: '<https://ns.cascadeprotocol.org/bridge/v1-draft#thisDocument> <https://ns.cascadeprotocol.org/cascade#serverBaseUrl> "https://shop.example/r4" .'
+  findings:
+    - { at: /basedOn/reference, gap: ex:notNamed, holding: '"Observation/o1"' }
+
+- name: a reference with no reference string is refused at the reference, holding its display
+  row: { path: $.basedOn, predicate: ex:basedOn, rule: record-link, with: { types: Condition }, gap: ex:notNamed }
+  given: { basedOn: { display: The order, identifier: { value: "9" } } }
+  findings:
+    - { at: /basedOn, gap: ex:notNamed, holding: '"The order"' }

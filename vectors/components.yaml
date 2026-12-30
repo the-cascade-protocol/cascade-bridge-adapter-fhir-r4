@@ -1,6 +1,6 @@
 # components: Each component of an Observation is a node of its version, linked by
 # cascade:component and named by what it holds: its code (testName, and testCode or
-# testCodeInOtherSystem), its value of one of the five kinds, its interpretation flags, why its
+# testCodeInOtherSystem), its value of one of the kinds of cascade:ResultValueKinds, its interpretation flags and words, why its
 # value is absent and its reference ranges, each written on the component's node as the
 # Observation's are. Nothing is inherited from the Observation. Two components that say the same
 # in every value are one node. A component that gives nothing carried is no node. A `component`

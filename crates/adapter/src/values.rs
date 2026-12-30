@@ -213,7 +213,8 @@ impl Rule for CodingNotCarried {
 }
 
 /// **label.** A CodeableConcept's text, else the display of its first coding that has one; an
-/// empty one is no label.
+/// empty one is no label. A coding that says why a value is absent names nothing, so its display is
+/// never a label.
 pub(crate) struct Label {
     pub(crate) predicate: String,
 }
@@ -238,14 +239,22 @@ impl Rule for Label {
     }
 }
 
-/// A CodeableConcept's text, else the display of its first coding that has one, where it is not
-/// empty.
+/// The display of a CodeableConcept's first coding that has one and does not say why a value is
+/// absent.
+pub(crate) fn display(concept: &Value) -> Option<&Value> {
+    items(member(concept, "coding"))
+        .iter()
+        .filter(|coding| {
+            !member(coding, "system")
+                .and_then(Value::as_str)
+                .is_some_and(is_absence)
+        })
+        .find_map(|coding| member(coding, "display"))
+}
+
+/// A CodeableConcept's text, else its [`display`], where it is not empty.
 pub(crate) fn label(concept: &Value) -> Option<Term> {
-    let label = member(concept, "text").or_else(|| {
-        items(member(concept, "coding"))
-            .iter()
-            .find_map(|coding| member(coding, "display"))
-    });
+    let label = member(concept, "text").or_else(|| display(concept));
     label
         .filter(|label| label.as_str() != Some(""))
         .and_then(literal)

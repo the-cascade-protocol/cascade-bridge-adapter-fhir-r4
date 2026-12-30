@@ -2,10 +2,10 @@
 //! a report names, and the organization one is attributed to.
 
 use crate::reference::{self, Written};
-use crate::rules::write_one_time;
+use crate::rules::{said, write_one_time};
 use crate::values::names_text;
 use crate::{regex, text, ATTRIBUTED_TO, SPACE};
-use cascade_convert::rules::{items, member, text_from_base64};
+use cascade_convert::rules::{as_text, items, member, text_from_base64};
 use cascade_convert::term;
 use cascade_convert::{literal, Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
 use regex::Regex;
@@ -18,6 +18,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "narrative-text" => NarrativeText::make,
         "attachment-created" => AttachmentCreated::make,
         "report-result" => ReportResult::make,
+        "report-media" => ReportMedia::make,
         "organization-reference" => OrganizationReference::make,
         "not-a-note" => NotANote::make,
         _ => return None,
@@ -286,6 +287,66 @@ impl Rule for ReportResult {
         match reference::record(written, "Observation", &|_| true, ctx) {
             Some(name) => out.write(&self.predicate, term::iri(name)),
             None => out.refuse(&self.gap, pointer, Some(term::text(written))),
+        }
+    }
+}
+
+const MEDIA: &str = "https://ns.cascadeprotocol.org/cascade#media";
+const MEDIA_COMMENT: &str = "https://ns.cascadeprotocol.org/cascade#mediaComment";
+const MEDIA_LINK: &str = "https://ns.cascadeprotocol.org/cascade#mediaLink";
+
+/// **report-media.** A key image of a report, a `media` item: a node of the version holding its
+/// comment and, as written, the reference its link names. A link with no reference is refused at
+/// the link, holding its display, else its identifier's value; an item with neither a comment nor
+/// a reference is no node.
+struct ReportMedia {
+    gap: String,
+}
+
+impl ReportMedia {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(ReportMedia { gap: row.gap()? }))
+    }
+}
+
+impl Rule for ReportMedia {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&["comment", "link/reference"])
+    }
+
+    fn apply<'t>(&'t self, media: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        let comment = said(member(media, "comment")).and_then(literal);
+        let link = member(media, "link");
+        let reference = link
+            .and_then(|link| said(member(link, "reference")))
+            .and_then(as_text);
+        if let (None, Some(link)) = (&reference, link) {
+            let words = member(link, "display")
+                .or_else(|| member(link, "identifier").and_then(|held| member(held, "value")));
+            out.refuse(
+                &self.gap,
+                &format!("{pointer}/link"),
+                words.and_then(literal),
+            );
+        }
+        if comment.is_none() && reference.is_none() {
+            if link.is_none() {
+                out.refuse(
+                    &self.gap,
+                    pointer,
+                    member(media, "comment").and_then(literal),
+                );
+            }
+            return;
+        }
+        let node = format!("media:{pointer}");
+        out.write_on(Subject::Version, MEDIA, Object::Node(node.clone()));
+        if let Some(comment) = comment {
+            out.write_on(Subject::Node(node.clone()), MEDIA_COMMENT, comment);
+        }
+        if let Some(reference) = reference {
+            let link = term::typed(reference, XSD_ANY_URI);
+            out.write_on(Subject::Node(node), MEDIA_LINK, link);
         }
     }
 }

@@ -603,10 +603,11 @@ const imaged = (...media) => convert(change(source, "media", media), { facts });
 test("DiagnosticReport/media is a media node with its comment and its link, one for each", () => {
   const made = imaged({ comment: "Smear photograph", link: { reference: "Media/m1" } }, { link: { reference: "https://x.example/fhir/Media/m2" } });
   const held = mediaOf(made).map((media) => [media["cascade:mediaComment"], media["cascade:mediaLink"]]).sort();
-  assert.deepEqual(held, [
+  const given = [
     [["Smear photograph"], ["Media/m1^^xsd:anyURI"]],
     [undefined, ["https://x.example/fhir/Media/m2^^xsd:anyURI"]],
-  ]);
+  ];
+  assert.deepEqual(held, given.sort());
 });
 
 test("DiagnosticReport/media/link with a display and no reference keeps the comment and reports the link's words", () => {

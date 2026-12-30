@@ -8,6 +8,13 @@ rows:
       with: { iris: "http://loinc.org http://snomed.info/sct", other: cascade:reportCodeInOtherSystem, reasons: as-codes } }
   - { path: "$.category[*].coding[*]", predicate: cascade:reportCategory, rule: coding,
       with: { iris: "", other: cascade:reportCategory, reasons: as-codes } }
+  - { path: "$.category[?!@.coding].text", rule: not-carried, gap: fhirr4:reportCategoryWithoutCoding }
+  - { path: "$.specimen[*]", predicate: cascade:specimen, rule: record-link, with: { types: Specimen },
+      gap: fhirr4:specimenNotNamed }
+  - { path: "$.basedOn[*]", predicate: cascade:basedOn, rule: record-link,
+      with: { types: "CarePlan ImmunizationRecommendation MedicationRequest NutritionOrder ServiceRequest" },
+      gap: fhirr4:basedOnNotNamed }
+  - { path: "$.media[*]", rule: report-media, gap: fhirr4:reportMediaNotCarried }
   - { path: $.conclusion, predicate: cascade:reportConclusion, rule: said }
   - { path: "$.conclusionCode[*].coding[*]", predicate: cascade:reportConclusionCode, rule: coding,
       with: { reasons: as-codes } }

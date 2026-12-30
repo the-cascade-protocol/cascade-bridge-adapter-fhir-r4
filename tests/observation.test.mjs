@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert, reportedWithoutRecord } from "./small-tests.mjs";
+import { change, convert, reportedWithoutRecord, notCarried } from "./small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./observation.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
@@ -1108,6 +1108,12 @@ test("Observation/valuePeriod/_end/extension: a data-absent-reason says why ther
   assert.deepEqual(unknown.absent, { "cascade:resultValuePeriodEnd": `${REASON}data-absent-reason/unknown` });
 });
 
+test("Observation/valuePeriod/_end/extension that says why is carried, and listed as no loss", () => {
+  const ended = { start: "2026-04-13", _end: { extension: [{ url: ABSENT, valueCode: "unknown" }] } };
+  const lost = Object.keys(notCarried(change(change(valueless, "valuePeriod", ended), "component", [{ code: { text: "a" }, valuePeriod: ended }])));
+  assert.deepEqual(lost.filter((place) => place.includes("valuePeriod")), []);
+});
+
 test("Observation/valueSampledData is a series of samples on a node of the version", () => {
   const made = withValue("valueSampledData", sampled);
   assert.deepEqual(kindOf(made), ["cascade:SampledDataResultValue"]);
@@ -1137,6 +1143,7 @@ test("Observation/valueSampledData without origin, period or dimensions, or with
     [{ ...sampled, period: undefined }, "/valueSampledData", "2041 2043 E L U"],
     [{ ...sampled, dimensions: undefined }, "/valueSampledData", "2041 2043 E L U"],
     [{ ...sampled, origin: { unit: "mV" } }, "/valueSampledData/origin", "mV"],
+    [{ period: 10, dimensions: 1 }, "/valueSampledData", "valueSampledData"],
     [{ ...sampled, origin: { value: 0, comparator: "<" } }, "/valueSampledData/origin/comparator", "<"],
     [{ ...sampled, period: -1 }, "/valueSampledData/period", "-1"],
     [{ ...sampled, dimensions: 0 }, "/valueSampledData/dimensions", "0"],
