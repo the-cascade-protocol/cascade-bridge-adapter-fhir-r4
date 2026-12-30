@@ -252,9 +252,10 @@ const spoken = (code) => ({ language: { coding: [{ system: BCP47, code }] } });
 
 test("Patient/communication: each is a node of its language tag and whether it is preferred", () => {
   const made = patient({ communication: [{ ...spoken("es-MX"), preferred: true }, spoken("en")] });
-  assert.deepEqual(nodesOf(made, "cascade:communication"), [
-    { "cascade:languagePreferred": ["true^^xsd:boolean"], "dcterms:language": ["es-MX"] },
+  const tag = (node) => node["dcterms:language"][0];
+  assert.deepEqual(nodesOf(made, "cascade:communication").sort((a, b) => tag(a).localeCompare(tag(b))), [
     { "dcterms:language": ["en"] },
+    { "cascade:languagePreferred": ["true^^xsd:boolean"], "dcterms:language": ["es-MX"] },
   ]);
 });
 
@@ -474,4 +475,53 @@ test("A Patient with no id is named by what it holds: same content, same record;
   const unnamed = change(source, "id", undefined);
   assert.equal(convert(unnamed).record.id, convert(unnamed).record.id);
   assert.notEqual(convert(change(unnamed, "birthDate", "1990-01-01")).record.id, convert(unnamed).record.id);
+});
+
+const coded = (url, code) => patient({ extension: [{ url: US_CORE + url, valueCode: code }] });
+const GENDER = "http://terminology.hl7.org/CodeSystem/v3-AdministrativeGender";
+
+test("Patient/extension us-core-sex: its code typed by the system its value set gives it", () => {
+  for (const code of ["248153007", "248152002", "184115007", "33791000087105"]) {
+    assert.deepEqual(coded("us-core-sex", code).version["cascade:sex"], [`${code}^^${SNOMED}`]);
+  }
+});
+
+test("Patient/extension us-core-sex: asked-declined says why there is no sex", () => {
+  const made = coded("us-core-sex", "asked-declined");
+  assert.equal(made.version["cascade:sex"], undefined);
+  assert.deepEqual(made.absent, {
+    "cascade:sex": "https://ns.cascadeprotocol.org/codes/data-absent-reason/asked-declined",
+  });
+});
+
+test("Patient/extension us-core-birthsex: F and M are administrative gender codes", () => {
+  for (const code of ["F", "M"]) {
+    const made = coded("us-core-birthsex", code);
+    assert.deepEqual(made.version["cascade:birthSex"], [`${code}^^${GENDER}`]);
+    assert.equal(made.version["cascade:administrativeGender"], undefined);
+  }
+});
+
+test("Patient/extension us-core-birthsex: ASKU, UNK and OTH say why there is no birth sex", () => {
+  for (const code of ["ASKU", "UNK", "OTH"]) {
+    const made = coded("us-core-birthsex", code);
+    assert.equal(made.version["cascade:birthSex"], undefined);
+    assert.deepEqual(made.absent, {
+      "cascade:birthSex": `https://ns.cascadeprotocol.org/codes/nullflavor/${code}`,
+    });
+  }
+});
+
+test("Patient/extension us-core-sex: a code of no value set, a wrong JSON type and an empty one are reported", () => {
+  assert.deepEqual(coded("us-core-sex", "female").notes["/extension/0/valueCode"], {
+    "fhirr4:sexCodeNotMapped": "female",
+  });
+  assert.ok("fhirr4:elementNotRead" in coded("us-core-birthsex", 1).notes["/extension/0/valueCode"]);
+  assert.ok("fhirr4:elementNotRead" in coded("us-core-sex", "").notes["/extension/0/valueCode"]);
+});
+
+test("Patient/gender is never read as sex or birth sex", () => {
+  const made = patient({ gender: "female" });
+  assert.equal(made.version["cascade:sex"], undefined);
+  assert.equal(made.version["cascade:birthSex"], undefined);
 });

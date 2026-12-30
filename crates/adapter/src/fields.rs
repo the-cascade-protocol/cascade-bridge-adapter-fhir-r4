@@ -4,27 +4,12 @@
 
 use crate::medication::{write_absence, write_date_on};
 use crate::rules::{link, said, Link};
-use crate::values::{display, read_date, write_coding, CodingTo};
+use crate::values::{display, is_absence, read_date, write_coding, CodingTo};
 use crate::{quantity, text, COMPARATORS, UCUM};
 use cascade_convert::rules::{items, member, read_decimal};
 use cascade_convert::term::{self, Term};
 use cascade_convert::{literal, write, Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
 use serde_json::Value;
-
-macro_rules! cascade {
-    ($local:literal) => {
-        concat!("https://ns.cascadeprotocol.org/cascade#", $local)
-    };
-}
-
-macro_rules! fhirr4 {
-    ($local:literal) => {
-        concat!(
-            "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#",
-            $local
-        )
-    };
-}
 
 const ELEMENT_NOT_READ: &str = fhirr4!("elementNotRead");
 const CODING_NOT_CARRIED: &str = fhirr4!("codingNotCarried");
@@ -45,6 +30,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "concept" => ConceptRule::make,
         "words" => Words::make,
         "flag" => Flag::make,
+        "positive-integer" => PositiveInteger::make,
         "list" => List::make,
         "each-among" => EachAmong::make,
         "categories" => Categories::make,
@@ -74,7 +60,7 @@ pub(crate) fn listed<'v>(value: &'v Value, at: &str, gap: &str, out: &mut Out) -
 }
 
 /// Whether a value is an object that holds something; one that is not is refused.
-fn is_element(value: &Value, at: &str, gap: &str, out: &mut Out) -> bool {
+pub(crate) fn is_element(value: &Value, at: &str, gap: &str, out: &mut Out) -> bool {
     let held = value.as_object().is_some_and(|members| !members.is_empty());
     if !held {
         out.refuse(gap, at, literal(value));
@@ -83,12 +69,12 @@ fn is_element(value: &Value, at: &str, gap: &str, out: &mut Out) -> bool {
 }
 
 /// Words: a string that is more than white space.
-fn words(value: &Value) -> Option<&str> {
+pub(crate) fn words(value: &Value) -> Option<&str> {
     value.as_str().filter(|words| !words.trim().is_empty())
 }
 
 /// Writes words on a subject; anything else is refused. Whether they were written.
-fn write_words<'t>(
+pub(crate) fn write_words<'t>(
     predicate: &'t str,
     value: &Value,
     at: &str,
@@ -109,7 +95,7 @@ fn write_words<'t>(
 }
 
 /// Writes a JSON boolean on a subject; anything else is refused.
-fn write_flag<'t>(
+pub(crate) fn write_flag<'t>(
     predicate: &'t str,
     value: &Value,
     at: &str,
@@ -149,6 +135,8 @@ pub(crate) struct Concept<'t, 'g> {
     pub text_alone: bool,
     /// The predicates of its codes; with none, another row reads them.
     pub codes: Option<Codes<'t>>,
+    /// A coding that says why a value is absent is passed over: the caller reads it.
+    pub skip_absence: bool,
     pub gap: &'g str,
 }
 
@@ -197,6 +185,12 @@ pub(crate) fn write_concept<'t>(
             if !coding.is_object() {
                 out.refuse(CODING_NOT_CARRIED, &at, literal(coding));
                 refused = true;
+                continue;
+            }
+            let absence = text(coding, "system")
+                .and_then(|system| ctx.codes.read(system))
+                .is_some_and(|system| is_absence(&system));
+            if to.skip_absence && absence {
                 continue;
             }
             let code = CodingTo {
@@ -425,6 +419,7 @@ impl Rule for ConceptRule {
             text: (!self.typed).then_some(self.predicate.as_str()),
             text_alone: self.text_alone,
             codes,
+            skip_absence: false,
             gap: &self.gap,
         };
         if !self.many {
@@ -479,6 +474,49 @@ impl Rule for Flag {
     fn apply<'t>(&'t self, value: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
         let on = Subject::Version;
         write_flag(&self.predicate, value, pointer, &self.gap, on, out);
+    }
+}
+
+/// **positive-integer.** A whole number from 1, as an `xsd:integer`; anything else is refused.
+struct PositiveInteger {
+    predicate: String,
+    gap: String,
+}
+
+impl PositiveInteger {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(PositiveInteger {
+            predicate: row.predicate()?,
+            gap: row.gap()?,
+        }))
+    }
+}
+
+impl Rule for PositiveInteger {
+    fn apply<'t>(&'t self, value: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        let on = Subject::Version;
+        write_positive(&self.predicate, value, pointer, &self.gap, on, out);
+    }
+}
+
+/// Writes a whole number from 1 on a subject; anything else is refused. Whether it was written.
+pub(crate) fn write_positive<'t>(
+    predicate: &'t str,
+    value: &Value,
+    at: &str,
+    gap: &str,
+    on: Subject,
+    out: &mut Out<'_, 't>,
+) -> bool {
+    match value.as_u64().filter(|number| *number > 0) {
+        Some(number) => {
+            out.write_on(on, predicate, term::typed(number.to_string(), XSD_INTEGER));
+            true
+        }
+        None => {
+            out.refuse(gap, at, literal(value));
+            false
+        }
     }
 }
 
@@ -874,6 +912,7 @@ fn of_node<'t, 'g>(text: &'t str, code: &'t str, other: &'t str) -> Concept<'t, 
             other,
             typed: false,
         }),
+        skip_absence: false,
         gap: ELEMENT_NOT_READ,
     }
 }

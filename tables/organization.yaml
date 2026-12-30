@@ -7,7 +7,12 @@ from:
 becomes: cascade:Organization
 
 rows:
-  - { path: $.name, predicate: foaf:name, rule: said }
+  - { path: $.name, predicate: foaf:name, rule: words }
   - { path: "$.identifier[*]", predicate: org:identifier, rule: business-identifier }
-  - { path: "$.address[*]", predicate: cascade:organizationAddress, rule: postal-address }
+  - { path: $.address, rule: addresses }
+  - { path: $.telecom, rule: contact-points }
+  - { path: $.type, rule: organization-types }
+  - { path: $.partOf, predicate: dct:isPartOf, rule: part-of }
+  - { path: $.contact, rule: not-carried, gap: fhirr4:organizationContactNotCarried }
+  - { path: $.alias, rule: not-carried, with: { holding: "0" }, gap: fhirr4:organizationContactNotCarried }
   - { rule: document-roles }

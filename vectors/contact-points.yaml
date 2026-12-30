@@ -1,0 +1,20 @@
+# contact-points: Every ContactPoint of a list is a node: its system, value, use, rank and
+# period. A value needs a system (R4's cpt-2): one with none is refused whole, holding its value.
+
+- name: a contact point is a node of its parts
+  row: &row { path: $.telecom, rule: contact-points }
+  given: { telecom: [{ system: phone, value: 555-0100, use: home, rank: 2 }] }
+  writes:
+    - version cascade:contactPoint version#contact-point-05N1BMSelgGZdZIi
+    - version#contact-point-05N1BMSelgGZdZIi cascade:contactPointRank "2"^^xsd:integer
+    - version#contact-point-05N1BMSelgGZdZIi cascade:contactPointSystem "phone"
+    - version#contact-point-05N1BMSelgGZdZIi cascade:contactPointUse "home"
+    - version#contact-point-05N1BMSelgGZdZIi cascade:contactPointValue "555-0100"
+
+- name: a value with no system, a value of the wrong JSON type and an empty one are reported
+  row: *row
+  given: { telecom: [{ value: 555-0100 }, { rank: first }, {}] }
+  findings:
+    - { at: /telecom/0, gap: fhirr4:contactPointWithoutSystem, holding: '"555-0100"' }
+    - { at: /telecom/1/rank, gap: fhirr4:elementNotRead, holding: '"first"' }
+    - { at: /telecom/2, gap: fhirr4:elementNotRead }

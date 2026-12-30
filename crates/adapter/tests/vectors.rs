@@ -4,7 +4,9 @@ use cascade_adapter_fhir_r4::FhirR4;
 use cascade_convert::{vectors, Adapter};
 use std::path::Path;
 
-const PREFIXES: [(&str, &str); 5] = [
+const PREFIXES: [(&str, &str); 7] = [
+    ("dct", "http://purl.org/dc/terms/"),
+    ("vcard", "http://www.w3.org/2006/vcard/ns#"),
     ("foaf", "http://xmlns.com/foaf/0.1/"),
     ("ex", "urn:example#"),
     ("xsd", "http://www.w3.org/2001/XMLSchema#"),

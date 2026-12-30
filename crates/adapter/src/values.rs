@@ -13,7 +13,7 @@ use std::sync::LazyLock;
 const XSD: &str = "http://www.w3.org/2001/XMLSchema#";
 pub(crate) const DATA_ABSENT_REASON: &str =
     "http://terminology.hl7.org/CodeSystem/data-absent-reason";
-const NULL_FLAVOR: &str = "http://terminology.hl7.org/CodeSystem/v3-NullFlavor";
+pub(crate) const NULL_FLAVOR: &str = "http://terminology.hl7.org/CodeSystem/v3-NullFlavor";
 pub(crate) const DATA_ABSENT_REASON_EXTENSION: &str =
     "http://hl7.org/fhir/StructureDefinition/data-absent-reason";
 

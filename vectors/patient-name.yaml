@@ -1,42 +1,28 @@
-# patient-name: One name is carried: the first whose `use` is `official`, else the first, among
-# the names that say anything. Its family is foaf:familyName, its first given name
-# foaf:givenName, its text foaf:name. A later given name is refused at itself; every other name
-# that says anything is refused whole, holding its text, else its family.
+# patient-name: Every name of a patient is a node: its first given name, its other given names in
+# order, its family name, prefix, suffix, text, use and period. A name of no family, given name or
+# text is no node. A data-absent-reason on a name says why the patient has none.
 
-- name: the first name is carried, family, first given name and text
-  row: { path: $.name, rule: patient-name }
-  given: { name: [{ family: Okafor, given: [Ada], text: Ada Okafor }] }
+- name: each name is a node of its parts, its given names after the first one string
+  row: &row { path: $.name, rule: patient-name }
+  given: { name: [{ use: official, family: Okafor, given: [Ada, Ngozi, B.] }, { text: Addie }] }
   writes:
-    - version foaf:familyName "Okafor"
-    - version foaf:givenName "Ada"
-    - version foaf:name "Ada Okafor"
+    - version cascade:name version#name-In7tI8QfVxFx190H
+    - version cascade:name version#name-yyDbuIfjmn0FxquM
+    - version#name-In7tI8QfVxFx190H cascade:nameUse "official"
+    - version#name-In7tI8QfVxFx190H cascade:otherGivenNames "Ngozi B."
+    - version#name-In7tI8QfVxFx190H foaf:familyName "Okafor"
+    - version#name-In7tI8QfVxFx190H foaf:givenName "Ada"
+    - version#name-yyDbuIfjmn0FxquM foaf:name "Addie"
 
-- name: an official name is carried before an earlier one, which is refused holding its text
-  row: { path: $.name, rule: patient-name }
-  given: { name: [{ text: Addie, family: O }, { use: official, family: Okafor }] }
-  writes:
-    - version foaf:familyName "Okafor"
+- name: a name of blank words is passed over, and one of a suffix alone is reported
+  row: *row
+  given: { name: [{ use: official, family: "  " }, { suffix: [Jr] }] }
   findings:
-    - { at: /name/0, gap: fhirr4:patientNameRepeated, holding: '"Addie"' }
+    - { at: /name/1, gap: fhirr4:patientNameNotCarried, holding: '"Jr"' }
 
-- name: a name with no text is refused holding its family
-  row: { path: $.name, rule: patient-name }
-  given: { name: [{ family: Okafor }, { family: Obi }] }
-  writes:
-    - version foaf:familyName "Okafor"
+- name: a value of the wrong JSON type and an empty name are reported
+  row: *row
+  given: { name: [{ family: 7 }, {}] }
   findings:
-    - { at: /name/1, gap: fhirr4:patientNameRepeated, holding: '"Obi"' }
-
-- name: a later given name is refused at itself
-  row: { path: $.name, rule: patient-name }
-  given: { name: [{ given: [Ada, Ngozi] }] }
-  writes:
-    - version foaf:givenName "Ada"
-  findings:
-    - { at: /name/0/given/1, gap: fhirr4:patientNameRepeated, holding: '"Ngozi"' }
-
-- name: a name that says nothing is passed over, and is not refused
-  row: { path: $.name, rule: patient-name }
-  given: { name: [{ use: official, family: "  " }, { family: Okafor }] }
-  writes:
-    - version foaf:familyName "Okafor"
+    - { at: /name/0/family, gap: fhirr4:elementNotRead, holding: '"7"' }
+    - { at: /name/1, gap: fhirr4:elementNotRead }

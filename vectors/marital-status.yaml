@@ -1,0 +1,29 @@
+# marital-status: A CodeableConcept as the patient's marital status, its words and codes; a data
+# absent reason or null flavor says why the patient has no code of it.
+
+- name: its words and its codes
+  row: &row { path: $.maritalStatus, rule: marital-status }
+  given: { maritalStatus: { text: Married, coding: [{ system: "http://example.org/marital", code: M }] } }
+  writes:
+    - version cascade:maritalStatusText "Married"
+    - version cascade:maritalStatusCodeInOtherSystem "M"^^<http://example.org/marital>
+
+- name: a null flavor says why there is no code
+  row: *row
+  given: { maritalStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/v3-NullFlavor", code: UNK }] } }
+  writes:
+    - version cascade:valueAbsentForReason version#absent-maritalStatusCode
+    - version#absent-maritalStatusCode cascade:absentReasonCode <https://ns.cascadeprotocol.org/codes/nullflavor/UNK>
+    - version#absent-maritalStatusCode cascade:absentValueProperty cascade:maritalStatusCode
+
+- name: a value of the wrong JSON type is reported
+  row: *row
+  given: { maritalStatus: M }
+  findings:
+    - { at: /maritalStatus, gap: fhirr4:elementNotRead, holding: '"M"' }
+
+- name: an empty concept is reported
+  row: *row
+  given: { maritalStatus: {} }
+  findings:
+    - { at: /maritalStatus, gap: fhirr4:elementNotRead }

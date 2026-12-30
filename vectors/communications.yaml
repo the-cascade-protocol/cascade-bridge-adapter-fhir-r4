@@ -1,0 +1,19 @@
+# communications: Every communication of a patient is a node: its language's BCP 47 tag, one, or
+# why it has none, and whether it is preferred. A preference of no language is refused, as is the
+# patient-proficiency extension.
+
+- name: a language of a BCP 47 coding is a node with its preference
+  row: &row { path: $.communication, rule: communications }
+  given: { communication: [{ language: { coding: [{ system: "urn:ietf:bcp:47", code: es-MX }] }, preferred: false }] }
+  writes:
+    - version cascade:communication version#communication-B66jAurxfSUXW3sZ
+    - version#communication-B66jAurxfSUXW3sZ cascade:languagePreferred "false"^^xsd:boolean
+    - version#communication-B66jAurxfSUXW3sZ dct:language "es-MX"
+
+- name: a language of no tag, a value of the wrong JSON type and an empty communication are reported
+  row: *row
+  given: { communication: [{ language: { text: Spanish } }, { language: es }, {}] }
+  findings:
+    - { at: /communication/0/language/text, gap: fhirr4:languageNotCarried, holding: '"Spanish"' }
+    - { at: /communication/1/language, gap: fhirr4:elementNotRead, holding: '"es"' }
+    - { at: /communication/2, gap: fhirr4:elementNotRead }

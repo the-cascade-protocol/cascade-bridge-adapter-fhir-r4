@@ -1,12 +1,28 @@
 //! The FHIR R4 adapter: its tables, which resources of a document are records, and the rules FHIR
 //! alone needs.
 
+macro_rules! cascade {
+    ($local:literal) => {
+        concat!("https://ns.cascadeprotocol.org/cascade#", $local)
+    };
+}
+
+macro_rules! fhirr4 {
+    ($local:literal) => {
+        concat!(
+            "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#",
+            $local
+        )
+    };
+}
+
 mod allergy;
 mod fields;
 mod genomics;
 mod medication;
 mod observation;
 mod organization;
+mod person;
 mod quantity;
 mod reference;
 mod report;

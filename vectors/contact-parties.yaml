@@ -1,0 +1,19 @@
+# contact-parties: Each contact of a patient is a node: its relationships, its name, address and
+# contact points as nodes under it, and its period. Its gender and its organization are refused.
+
+- name: a contact is a node with its name under it
+  row: &row { path: $.contact, rule: contact-parties }
+  given: { contact: [{ relationship: [{ text: Mother }], name: { family: Shaw } }] }
+  writes:
+    - version cascade:contactParty version#contact-party-rvnXddTOio4aUyh2
+    - version#contact-party-rvnXddTOio4aUyh2 cascade:name version#contact-party-rvnXddTOio4aUyh2-name-BJ-bCi6zUzFc8pSb
+    - version#contact-party-rvnXddTOio4aUyh2 cascade:relationshipToSubjectText "Mother"
+    - version#contact-party-rvnXddTOio4aUyh2-name-BJ-bCi6zUzFc8pSb foaf:familyName "Shaw"
+
+- name: a gender, a value of the wrong JSON type and an empty contact are reported
+  row: *row
+  given: { contact: [{ gender: female }, { name: Rosa }, {}] }
+  findings:
+    - { at: /contact/0/gender, gap: fhirr4:contactPersonNotCarried, holding: '"female"' }
+    - { at: /contact/1/name, gap: fhirr4:elementNotRead, holding: '"Rosa"' }
+    - { at: /contact/2, gap: fhirr4:elementNotRead }

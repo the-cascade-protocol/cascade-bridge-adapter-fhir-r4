@@ -4,6 +4,16 @@ becomes: cascade:PatientProfile
 
 rows:
   - { path: $.name, rule: patient-name }
+  - { path: $.identifier, predicate: dct:identifier, rule: business-identifier,
+      with: { many: yes, system: required }, gap: fhirr4:businessIdentifierNotCarried }
+  - { path: $.address, rule: addresses }
+  - { path: $.telecom, rule: contact-points }
+  - { path: $.communication, rule: communications }
+  - { path: $.maritalStatus, rule: marital-status }
+  - { path: $.multipleBirthBoolean, predicate: cascade:multipleBirth, rule: flag }
+  - { path: $.multipleBirthInteger, predicate: cascade:birthOrder, rule: positive-integer }
+  - { path: $.contact, rule: contact-parties }
+  - { rule: us-core-patient }
   - { path: $.birthDate, predicate: cascade:dateOfBirth, rule: day }
   - { path: $._birthDate, predicate: cascade:dateOfBirth, rule: absent-reason, with: { beside: birthDate } }
   - { path: $.gender, predicate: cascade:administrativeGender, rule: one-of,

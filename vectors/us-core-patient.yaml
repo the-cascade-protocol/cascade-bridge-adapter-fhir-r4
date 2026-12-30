@@ -1,0 +1,31 @@
+# us-core-patient: The US Core extensions of a patient: race and ethnicity as nodes, a node for
+# each tribal affiliation, and gender identity on the version. No term is read from
+# Patient.gender.
+
+- name: race is a node of its codes and text
+  row: &row { rule: us-core-patient }
+  given:
+    gender: female
+    extension:
+      - url: http://hl7.org/fhir/us/core/StructureDefinition/us-core-race
+        extension:
+          - { url: ombCategory, valueCoding: { system: "urn:oid:2.16.840.1.113883.6.238", code: 2106-3 } }
+          - { url: text, valueString: White }
+  writes:
+    - version cascade:race version#race-usQ6Nk5pU-RUHQzF
+    - version#race-usQ6Nk5pU-RUHQzF cascade:raceCode "2106-3"^^<urn:oid:2.16.840.1.113883.6.238>
+    - version#race-usQ6Nk5pU-RUHQzF cascade:raceText "White"
+
+- name: a part it does not define, a value of the wrong JSON type and an empty extension are reported
+  row: *row
+  given:
+    extension:
+      - url: http://hl7.org/fhir/us/core/StructureDefinition/us-core-race
+        extension:
+          - { url: other, valueString: x }
+          - { url: ombCategory, valueCoding: White }
+      - url: http://hl7.org/fhir/us/core/StructureDefinition/us-core-ethnicity
+  findings:
+    - { at: /extension/0/extension/0, gap: fhirr4:extensionPartNotCarried, holding: '"other"' }
+    - { at: /extension/0/extension/1/valueCoding, gap: fhirr4:codingNotCarried, holding: '"White"' }
+    - { at: /extension/1, gap: fhirr4:elementNotRead, holding: '"http://hl7.org/fhir/us/core/StructureDefinition/us-core-ethnicity"' }
