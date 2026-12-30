@@ -72,7 +72,7 @@ test("FamilyMemberHistory/ageAge with a unit in words and no UCUM code keeps the
 });
 
 test("FamilyMemberHistory/estimatedAge of no carried age is reported", () => {
-  const none = made({ ageAge: { value: 66, system: UCUM, code: "mg" } });
+  const none = made({ ageAge: { value: "66", system: UCUM, code: "a" } });
   assert.equal(none.version["cascade:relativeAge"], undefined);
   assert.equal(none.version["cascade:relativeAgeIsEstimated"], undefined);
   assert.ok("/ageAge" in none.notes && "/estimatedAge" in none.notes);

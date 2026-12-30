@@ -620,13 +620,15 @@ test("Condition/onsetDateTime that is no string is reported", () => {
   assert.ok("/onsetDateTime" in made.notes);
 });
 
-test("Condition/onsetAge and abatementRange with a UCUM code of no unit of time are reported, and write no node", () => {
+test("Condition/onsetAge and abatementRange with a UCUM code of no unit of time and no unit in words keep the code as the unit written, and report it", () => {
   const coded = (value) => ({ value, system: UCUM, code: "mg" });
   const made = convert(change(change(undated, "onsetAge", coded(40)), "abatementRange", { low: coded(41) }), { facts });
-  assert.equal(made.version["cascade:ageAtOnset"], undefined);
-  assert.equal(made.version["cascade:ageAtAbatementRangeLow"], undefined);
-  assert.deepEqual(made.notes["/onsetAge"], { "fhirr4:ageNotCarried": "40" });
-  assert.deepEqual(made.notes["/abatementRange/low"], { "fhirr4:ageNotCarried": "41" });
+  for (const term of ["cascade:ageAtOnset", "cascade:ageAtAbatementRangeLow"]) {
+    const age = made.node(made.version[term]);
+    assert.deepEqual([age["cascade:unitText"], age["cascade:ucumUnit"]], [["mg"], undefined], term);
+  }
+  assert.deepEqual(made.notes["/onsetAge/code"], { "fhirr4:ageNotCarried": "mg" });
+  assert.deepEqual(made.notes["/abatementRange/low/code"], { "fhirr4:ageNotCarried": "mg" });
 });
 
 test("Condition/onsetAge with a unit in words and no UCUM code keeps the unit as written", () => {
@@ -675,10 +677,13 @@ test("Condition/onsetAge with a UCUM code that is no UCUM unit keeps the number 
   }
 });
 
-test("Condition/onsetAge with a UCUM unit of no time is reported whole, whatever its words say", () => {
-  for (const code of ["kg", "mm[Hg]", "%", "mg/dL", "10*3/uL", "{score}", "/min", "kg/m2"]) {
+test("Condition/onsetAge with a UCUM unit of no time keeps the number and the unit's words, and reports the code", () => {
+  for (const code of ["kg", "mm[Hg]", "%", "/min"]) {
     const made = convert(change(undated, "onsetAge", { value: 45, unit: "years", system: UCUM, code }), { facts });
-    assert.equal(made.version["cascade:ageAtOnset"], undefined, code);
-    assert.deepEqual(made.notes["/onsetAge"], { "fhirr4:ageNotCarried": "45" }, code);
+    const age = made.node(made.version["cascade:ageAtOnset"]);
+    assert.deepEqual([age["cascade:unitText"], age["cascade:ucumUnit"]], [["years"], undefined], code);
+    assert.deepEqual(made.notes["/onsetAge/code"], { "fhirr4:ageNotCarried": code });
   }
+  const blank = convert(change(undated, "onsetAge", { value: 45, system: UCUM, code: " " }), { facts });
+  assert.equal(blank.version["cascade:ageAtOnset"], undefined);
 });

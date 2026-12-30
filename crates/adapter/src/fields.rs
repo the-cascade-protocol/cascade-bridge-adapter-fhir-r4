@@ -6,7 +6,6 @@ use crate::allergy::says_absence;
 use crate::medication::{is_ucum_time, write_absence, write_date_on};
 use crate::person::{concept_reasons, has_code, reason_iri, refuse_reasons, write_reasons};
 use crate::rules::{link, said, Link};
-use crate::ucum::is_ucum_unit;
 use crate::values::{read_date, write_coding, CodingTo};
 use crate::{quantity, text, COMPARATORS, UCUM};
 use cascade_convert::rules::{items, member, read_decimal};
@@ -241,10 +240,10 @@ pub(crate) fn write_concept<'t>(
 }
 
 /// The Quantity that is an age, or a bound of a range of ages, as a node under `on`. A Quantity
-/// with no number, a UCUM unit that is none of time, or a comparator that is none of R4's four
-/// or stands on a bound, is refused. A unit code of a system other than UCUM, or a UCUM code that
-/// is no UCUM unit, is refused beside the node, which keeps the unit as written; with no unit
-/// written, the bad UCUM code is the unit as written. Whether the node was written.
+/// with no number, or a comparator that is none of R4's four or stands on a bound, is refused. A
+/// unit code of a system other than UCUM, or a UCUM code that is no unit of time, is refused
+/// beside the node, which keeps the unit as written; with no unit written, that UCUM code is the
+/// unit as written. Whether the node was written.
 pub(crate) fn write_age<'t>(
     predicate: &'t str,
     value: &Value,
@@ -283,13 +282,12 @@ pub(crate) fn write_age<'t>(
             read
         }
     };
-    // A UCUM code that is no unit of time: one of UCUM's units contradicts the age, and one that
-    // is none of them is only a bad code, beside the unit's words or in their place.
+    // A UCUM code that is no unit of time is no code of an age: it is told beside the unit's words,
+    // or stands in their place.
     let bad = quantity::ucum(value).filter(|code| !code.as_str().is_some_and(is_ucum_time));
     let said = member(value, "unit").and_then(words);
     let bad_words = bad.and_then(words);
-    let contradicts = bad_words.is_some_and(is_ucum_unit);
-    if contradicts || bad.is_some() && bad_words.or(said).is_none() {
+    if bad.is_some() && bad_words.or(said).is_none() {
         out.refuse(
             AGE_NOT_CARRIED,
             at,
