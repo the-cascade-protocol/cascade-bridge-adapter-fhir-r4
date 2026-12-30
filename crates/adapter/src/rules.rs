@@ -15,8 +15,6 @@ use std::sync::LazyLock;
 
 const DATE_NOT_CARRIED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#dateNotCarried";
-const CATEGORY_REPEATED: &str =
-    "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#conditionOrAllergyCategoryRepeated";
 const NOT_TO_A_PATIENT: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#referenceNotToAPatient";
 const NOT_HELD: &str = "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#referenceNotHeld";
@@ -31,7 +29,6 @@ const WITHOUT_SERVER: &str =
 
 pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
-        "first-category-in-system" => FirstCategoryInSystem::make,
         "patient-reference" => PatientReference::make,
         "patient-name" => PatientName::make,
         "record-reference" => RecordReference::make,
@@ -49,6 +46,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
                 .or_else(|| crate::organization::named(other))
                 .or_else(|| crate::genomics::named(other))
                 .or_else(|| crate::allergy::named(other))
+                .or_else(|| crate::fields::named(other))
         }
     })
 }
@@ -84,68 +82,6 @@ impl Rule for DocumentCreated {
             if created.by == ctx.record.place {
                 out.write_on(Subject::Document, &self.predicate, created.time.clone());
             }
-        }
-    }
-}
-
-/// **first-category-in-system.** The codings of the row's system in the first category that has
-/// one are carried. Every other category is refused, holding the code of its first coding, else
-/// its text: as repeated where some category was carried, and under the row's gap where none was.
-struct FirstCategoryInSystem {
-    predicate: String,
-    system: String,
-    /// The gap of a category where none is of the system.
-    outside: String,
-}
-
-impl FirstCategoryInSystem {
-    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        Ok(Box::new(FirstCategoryInSystem {
-            predicate: row.predicate()?,
-            system: row.text("system")?,
-            outside: row.gap()?,
-        }))
-    }
-
-    fn codes(&self, category: &Value) -> Vec<Term> {
-        items(member(category, "coding"))
-            .iter()
-            .filter(|coding| {
-                member(coding, "system").and_then(Value::as_str) == Some(self.system.as_str())
-            })
-            .filter_map(|coding| member(coding, "code").and_then(literal))
-            .collect()
-    }
-}
-
-impl Rule for FirstCategoryInSystem {
-    fn reads(&self) -> Reads<'_> {
-        Reads::Members(&["coding/system", "coding/code"])
-    }
-
-    fn apply<'t>(&'t self, categories: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        let categories = items(Some(categories));
-        let carried = categories
-            .iter()
-            .position(|category| !self.codes(category).is_empty());
-        for (place, category) in categories.iter().enumerate() {
-            if Some(place) == carried {
-                for code in self.codes(category) {
-                    out.write(&self.predicate, code);
-                }
-                continue;
-            }
-            let gap = if carried.is_some() {
-                CATEGORY_REPEATED
-            } else {
-                &self.outside
-            };
-            let holding = items(member(category, "coding"))
-                .first()
-                .and_then(|coding| member(coding, "code"))
-                .and_then(literal)
-                .or_else(|| member(category, "text").and_then(literal));
-            out.refuse(gap, &format!("{pointer}/{place}"), holding);
         }
     }
 }
@@ -368,10 +304,76 @@ impl Rule for RecordReference {
     }
 }
 
-/// **record-link.** A Reference to a record of one of the row's `types`, as [`reference::record`]
-/// names it, whether or not the document holds it. One that names no such record is refused at its
-/// `reference`, holding it; a Reference with no `reference` at the Reference, holding its display,
-/// else its identifier's value.
+/// What a link to a record is read as: the types it may name (`*` is any), the predicate it is
+/// written as and the gap a Reference that names no such record is reported under.
+#[derive(Clone, Copy)]
+pub(crate) struct Link<'t, 'g> {
+    pub types: &'g [&'g str],
+    pub predicate: &'t str,
+    pub gap: &'g str,
+}
+
+/// The record a Reference names, of one of its link's types, as [`reference::record`] names
+/// it, whether or not the document holds it, and whether or not the adapter makes a record of
+/// its kind, written on `on`. One that names no such record, a `#` or `urn:uuid:` one that
+/// resolves to nothing among them, is refused at its `reference`, holding it. A Reference with no
+/// `reference`, and a value that is no object, at itself, holding its display, else its
+/// identifier's value. Whether it was written.
+pub(crate) fn link<'t>(
+    value: &Value,
+    at: &str,
+    to: Link<'t, '_>,
+    on: Subject,
+    ctx: &Ctx,
+    out: &mut Out<'_, 't>,
+) -> bool {
+    let Link {
+        types,
+        predicate,
+        gap,
+    } = to;
+    let Some(written) = member(value, "reference").and_then(Value::as_str) else {
+        if let Some(held) = member(value, "reference") {
+            out.refuse(gap, &format!("{at}/reference"), literal(held));
+            return false;
+        }
+        let words = member(value, "display")
+            .or_else(|| member(value, "identifier").and_then(|held| member(held, "value")))
+            .and_then(literal)
+            .or_else(|| literal(value));
+        out.refuse(gap, at, words);
+        return false;
+    };
+    let kind = match reference::read(written) {
+        Written::Typed(typed) => Some(typed.kind.to_owned()),
+        Written::Urn(urn) => reference::entry(ctx, urn).map(|held| held.kind.to_owned()),
+        Written::Contained(id) => crate::contained(crate::top_of(ctx.record))
+            .iter()
+            .find(|(_, held)| text(held, "id") == Some(id))
+            .and_then(|(_, held)| text(held, "resourceType").map(str::to_owned)),
+        Written::Other => None,
+    };
+    let name = kind
+        .filter(|kind| types.iter().any(|one| *one == "*" || one == kind))
+        .and_then(|kind| {
+            let is =
+                |resource: &Value| kind != "DocumentReference" || crate::report::is_note(resource);
+            reference::record(written, &kind, &is, ctx)
+        });
+    match name {
+        Some(name) => {
+            out.write_on(on, predicate, term::iri(name));
+            true
+        }
+        None => {
+            let at = format!("{at}/reference");
+            out.refuse(gap, &at, Some(term::text(written)));
+            false
+        }
+    }
+}
+
+/// **record-link.** A Reference to a record of one of the row's `types`, as [`link`] reads one.
 struct RecordLink {
     predicate: String,
     types: Vec<String>,
@@ -390,20 +392,6 @@ impl RecordLink {
             gap: row.gap()?,
         }))
     }
-
-    /// The type of what a reference names, where it is one of the row's.
-    fn kind(&self, written: &str, ctx: &Ctx) -> Option<String> {
-        let kind = match reference::read(written) {
-            Written::Typed(typed) => Some(typed.kind.to_owned()),
-            Written::Urn(urn) => reference::entry(ctx, urn).map(|held| held.kind.to_owned()),
-            Written::Contained(id) => crate::contained(crate::top_of(ctx.record))
-                .iter()
-                .find(|(_, held)| text(held, "id") == Some(id))
-                .and_then(|(_, held)| text(held, "resourceType").map(str::to_owned)),
-            Written::Other => None,
-        };
-        kind.filter(|kind| self.types.contains(kind))
-    }
 }
 
 impl Rule for RecordLink {
@@ -412,23 +400,13 @@ impl Rule for RecordLink {
     }
 
     fn apply<'t>(&'t self, value: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        let Some(written) = text(value, "reference") else {
-            let words = member(value, "display")
-                .or_else(|| member(value, "identifier").and_then(|held| member(held, "value")));
-            out.refuse(&self.gap, pointer, words.and_then(literal));
-            return;
+        let types: Vec<&str> = self.types.iter().map(String::as_str).collect();
+        let to = Link {
+            types: &types,
+            predicate: &self.predicate,
+            gap: &self.gap,
         };
-        let name = self
-            .kind(written, ctx)
-            .and_then(|kind| reference::record(written, &kind, &|_| true, ctx));
-        match name {
-            Some(name) => out.write(&self.predicate, term::iri(name)),
-            None => out.refuse(
-                &self.gap,
-                &format!("{pointer}/reference"),
-                Some(term::text(written)),
-            ),
-        }
+        link(value, pointer, to, Subject::Version, ctx, out);
     }
 }
 
@@ -540,14 +518,23 @@ pub(crate) fn carried_identifier(identifier: &Value) -> Option<Term> {
 }
 
 /// **business-identifier.** An identifier with a value, as [`carried_identifier`] writes it.
+/// With `many`, the value is the list of them, and one that is not carried is refused: no object,
+/// a value that is no string or is blank, or a system no IRI may be. With `system: required`,
+/// only an identifier whose system is an absolute URI is carried: one with none is refused.
 struct BusinessIdentifier {
     predicate: String,
+    many: bool,
+    system_required: bool,
+    gap: String,
 }
 
 impl BusinessIdentifier {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         Ok(Box::new(BusinessIdentifier {
             predicate: row.predicate()?,
+            many: row.optional("many").is_some(),
+            system_required: row.optional("system").is_some(),
+            gap: row.gap()?,
         }))
     }
 }
@@ -557,9 +544,34 @@ impl Rule for BusinessIdentifier {
         Reads::Members(&["system", "value"])
     }
 
-    fn apply<'t>(&'t self, identifier: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        if let Some(carried) = carried_identifier(identifier) {
-            out.write(&self.predicate, carried);
+    fn apply<'t>(&'t self, value: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        if !self.many {
+            if let Some(carried) = carried_identifier(value) {
+                out.write(&self.predicate, carried);
+            }
+            return;
+        }
+        let listed = crate::fields::listed(value, pointer, &self.gap, out);
+        for (place, identifier) in listed.iter().enumerate() {
+            let at = format!("{pointer}/{place}");
+            let stated = member(identifier, "value");
+            let given = stated
+                .and_then(Value::as_str)
+                .filter(|given| !given.trim().is_empty());
+            let typed = text(identifier, "system").is_some_and(|one| ABSOLUTE_URI.is_match(one));
+            let carried = given
+                .filter(|_| typed || !self.system_required)
+                .and_then(|_| carried_identifier(identifier));
+            match carried {
+                Some(carried) => out.write(&self.predicate, carried),
+                None => {
+                    let held = stated
+                        .or_else(|| member(identifier, "system"))
+                        .and_then(literal)
+                        .or_else(|| literal(identifier));
+                    out.refuse(&self.gap, &at, held);
+                }
+            }
         }
     }
 }

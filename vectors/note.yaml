@@ -1,0 +1,23 @@
+# note: The text of each Annotation of a list, as the row's predicate. A note that is no object,
+# or whose text is no string or is blank, is refused, as is a value that is no list or is empty.
+
+- name: each note's text is written
+  row: &row { path: $.note, predicate: ex:note, rule: note, gap: ex:unread }
+  given: { note: [{ text: One }, { text: Two, authorString: Dr Rao }] }
+  writes:
+    - version ex:note "One"
+    - version ex:note "Two"
+
+- name: a text that is no string or is blank is refused at it, and a note with none at itself
+  row: *row
+  given: { note: [{ text: 7 }, { text: " " }, said] }
+  findings:
+    - { at: /note/0/text, gap: ex:unread, holding: '"7"' }
+    - { at: /note/1/text, gap: ex:unread, holding: '" "' }
+    - { at: /note/2, gap: ex:unread, holding: '"said"' }
+
+- name: a value that is no list is refused
+  row: *row
+  given: { note: said }
+  findings:
+    - { at: /note, gap: ex:unread, holding: '"said"' }

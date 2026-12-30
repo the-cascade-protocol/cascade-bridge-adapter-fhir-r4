@@ -21,3 +21,29 @@ rows:
   - { path: $.status, predicate: cascade:workflowStatus, rule: text }
   - { path: "$.reasonReference[*].reference", predicate: cascade:reasonCondition, rule: record-reference,
       with: { type: Condition }, gap: fhirr4:reasonConditionNotNamed }
+  - { path: $.note, predicate: cascade:addedNoteText, rule: note }
+  - { path: $.identifier, predicate: dct:identifier, rule: business-identifier, with: { many: yes, system: required } }
+  - { path: $.reasonCode, predicate: cascade:reasonText, rule: concept, with: { many: yes, words: text } }
+  - { path: $.statusReason, predicate: cascade:statusReasonText, rule: concept,
+      with: { words: text, code: cascade:statusReasonCode, other: cascade:statusReasonCodeInOtherSystem } }
+  - { path: $.bodySite, predicate: cascade:bodySiteText, rule: concept,
+      with: { many: yes, code: cascade:bodySiteCode, other: cascade:bodySiteCodeInOtherSystem } }
+  - { path: $.category, predicate: cascade:procedureCategory, rule: concept, with: { typed: yes },
+      gap: fhirr4:procedureCategoryWithoutCoding }
+  - { path: $.outcome, predicate: cascade:procedureOutcomeText, rule: concept,
+      with: { code: cascade:procedureOutcomeCode, other: cascade:procedureOutcomeCodeInOtherSystem } }
+  - { path: $.complication, predicate: cascade:procedureComplicationText, rule: concept,
+      with: { many: yes, code: cascade:procedureComplicationCode, other: cascade:procedureComplicationCodeInOtherSystem } }
+  - { path: $.complicationDetail, predicate: cascade:procedureComplicationCondition, rule: record-links,
+      with: { types: Condition } }
+  - { path: $.followUp, predicate: cascade:procedureFollowUpText, rule: concept,
+      with: { many: yes, code: cascade:procedureFollowUpCode, other: cascade:procedureFollowUpCodeInOtherSystem } }
+  - { path: $.usedCode, predicate: cascade:procedureUsedText, rule: concept,
+      with: { many: yes, code: cascade:procedureUsedCode, other: cascade:procedureUsedCodeInOtherSystem } }
+  - { path: $.focalDevice, rule: focal-devices }
+  - { path: $.report, predicate: cascade:procedureReport, rule: record-links,
+      with: { types: DiagnosticReport DocumentReference Composition } }
+  - { path: $.performedAge, predicate: cascade:ageAtProcedure, rule: stated-age }
+  - { path: $.performedRange, predicate: cascade:ageAtProcedureRangeLow, rule: stated-range,
+      with: { high: cascade:ageAtProcedureRangeHigh } }
+  - { path: $.performedString, predicate: cascade:procedurePerformedText, rule: words }

@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert } from "./small-tests.mjs";
+import { change, convert, notCarried } from "./small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./condition.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
@@ -65,11 +65,9 @@ test("Condition contained under a key, not in a list, is carried at /contained/ 
   assert.deepEqual(convert(keyed, { facts }).notes["/contained/k/clinicalStatus/coding/0/code"], refused);
 });
 
-test("Condition/category/coding/code: the first is conditionCategory; a later one is reported, not carried", () => {
-  assert.equal(source.category.length, 2);
-  assert.deepEqual(version["cascade:conditionCategory"], [source.category[0].coding[0].code]);
-  const repeated = { "fhirr4:conditionOrAllergyCategoryRepeated": source.category[1].coding[0].code };
-  assert.deepEqual(notes["/category/1"], repeated);
+test("Condition/category/coding/code: every condition category is a conditionCategory", () => {
+  assert.deepEqual(version["cascade:conditionCategory"], ["encounter-diagnosis", "problem-list-item"]);
+  assert.equal(notes["/category/1"], undefined);
 });
 
 test("Condition/category/coding/system: a code of any other system is not carried; each such category is reported", () => {
@@ -317,18 +315,19 @@ test("A Condition's coding whose system is no absolute URI is not carried, repor
   assert.deepEqual(listed.notes["/code/coding/0/system"], { "fhirr4:codingNotCarried": "meridian-problem-list" });
 });
 
-test("A Condition's category later than the first that has a carried coding is carried; the first is reported", () => {
+test("A Condition's category of another system beside a carried one is reported, not carried", () => {
   const other = { coding: [{ system: "http://example.org/c", code: "x1" }] };
   const later = convert(change(source, "category", [other, source.category[1]]), { facts });
   assert.deepEqual(later.version["cascade:conditionCategory"], [source.category[1].coding[0].code]);
-  assert.deepEqual(later.notes["/category/0"], { "fhirr4:conditionOrAllergyCategoryRepeated": "x1" });
+  assert.deepEqual(later.notes["/category/0"], { "fhirr4:conditionCategoryOutsideConditionCategorySystem": "x1" });
 });
 
-test("A Condition's category after the first, with a coding of another system, is reported with that code", () => {
-  const diagnosis = { coding: [{ system: SNOMED, code: "439401001", display: "Diagnosis" }], text: "Diagnosis" };
-  const later = convert(change(source, "category", [source.category[0], diagnosis]), { facts });
-  assert.deepEqual(later.version["cascade:conditionCategory"], [source.category[0].coding[0].code]);
-  assert.deepEqual(later.notes["/category/1"], { "fhirr4:conditionOrAllergyCategoryRepeated": "439401001" });
+test("A Condition's category coding of another system, beside a carried coding, is reported at the coding", () => {
+  const coding = [source.category[0].coding[0], { system: SNOMED, code: "439401001" }];
+  const both = convert(change(source, "category", [{ coding }]), { facts });
+  assert.deepEqual(both.version["cascade:conditionCategory"], [coding[0].code]);
+  const reported = { "fhirr4:conditionCategoryOutsideConditionCategorySystem": "439401001" };
+  assert.deepEqual(both.notes["/category/0/coding/1"], reported);
 });
 
 test("A Condition's category given as text alone is not carried, and is reported holding its text", () => {
@@ -343,10 +342,27 @@ test("A Condition's category text beside a coding is that coding's label, and is
   assert.equal(labelled.notes["/category/0/text"], undefined);
 });
 
-test("A Condition's identifier is not carried, and is reported holding its value", () => {
-  const identified = convert(change(source, "identifier", [{ system: "urn:oid:1.2.3.4", value: "ID-77" }]), { facts });
-  assert.deepEqual(identified.version, version);
-  assert.deepEqual(identified.notes["/identifier/0"], { "fhirr4:businessIdentifierNotCarried": "ID-77" });
+test("Condition/identifier is a dcterms:identifier typed by its system, for every identifier", () => {
+  const identifiers = [{ system: "urn:oid:1.2.3.4", value: "ID-77" }, { system: "http://example.org/ids", value: "B-2" }];
+  const identified = convert(change(source, "identifier", identifiers), { facts });
+  assert.deepEqual(identified.version["dcterms:identifier"], ["B-2^^http://example.org/ids", "ID-77^^urn:oid:1.2.3.4"]);
+  assert.equal(identified.notes["/identifier/0"], undefined);
+});
+
+test("Condition/identifier with no system, or none that is an absolute URI, or no value is reported, not written", () => {
+  const identifiers = [{ value: "ID-77" }, { system: "local", value: "ID-78" }, { system: "http://example.org/ids" }, "ID-79"];
+  const identified = convert(change(source, "identifier", identifiers), { facts });
+  assert.equal(identified.version["dcterms:identifier"], undefined);
+  const gap = "fhirr4:businessIdentifierNotCarried";
+  assert.deepEqual(identified.notes["/identifier/0"], { [gap]: "ID-77" });
+  assert.deepEqual(identified.notes["/identifier/1"], { [gap]: "ID-78" });
+  assert.deepEqual(identified.notes["/identifier/2"], { [gap]: "http://example.org/ids" });
+  assert.deepEqual(identified.notes["/identifier/3"], { [gap]: "ID-79" });
+});
+
+test("Condition/identifier: two conditions that differ only in it stay two versions of the record", () => {
+  const numbered = (value) => convert(change(source, "identifier", [{ system: "urn:example", value }]), { facts });
+  assert.notEqual(numbered("1").version.id, numbered("2").version.id);
 });
 
 const ASSERTED = "http://hl7.org/fhir/StructureDefinition/condition-assertedDate";
@@ -415,4 +431,207 @@ test("A Condition with no id is named by its narrative too: only the narrative d
 
 test("A Condition fetched again, its meta changed, is the same record", () => {
   assert.equal(convert(change(source, "meta.versionId", "99"), { facts }).record.id, record.id);
+});
+
+const UNREAD = "fhirr4:elementNotRead";
+const nodesOf = (made, term) => (made.version[term] ?? []).map((name) => made.node(name));
+const without = (document, name) => change(document, name, undefined);
+const undated = without(without(source, "onsetDateTime"), "abatementDateTime");
+const UCUM = "http://unitsofmeasure.org";
+const years = (value) => ({ value, unit: "a", system: UCUM, code: "a" });
+
+test("Condition/category/coding/code of US Core's health-concern and screening assessments is a conditionCategory", () => {
+  const usCore = "http://hl7.org/fhir/us/core/CodeSystem/";
+  const categories = [
+    { coding: [{ system: `${usCore}condition-category`, code: "health-concern" }] },
+    { coding: [{ system: `${usCore}us-core-category`, code: "sdoh" }] },
+    { coding: [{ system: `${usCore}us-core-category`, code: "clinical-test" }] },
+  ];
+  const made = convert(change(source, "category", categories), { facts });
+  assert.deepEqual(made.version["cascade:conditionCategory"], ["health-concern", "sdoh"]);
+  const reported = { "fhirr4:conditionCategoryOutsideConditionCategorySystem": "clinical-test" };
+  assert.deepEqual(made.notes["/category/2"], reported);
+});
+
+test("Condition/severity is conditionSeverityText and conditionSeverityCode", () => {
+  const severity = { coding: [{ system: SNOMED, code: "24484000", display: "Severe" }] };
+  const made = convert(change(source, "severity", severity), { facts });
+  assert.deepEqual(made.version["cascade:conditionSeverityText"], ["Severe"]);
+  assert.deepEqual(made.version["cascade:conditionSeverityCode"], ["http://snomed.info/id/24484000"]);
+});
+
+test("Condition/severity of a system with no IRI form is a conditionSeverityCodeInOtherSystem", () => {
+  const severity = { coding: [{ system: "http://example.org/severity", code: "3" }] };
+  const made = convert(change(source, "severity", severity), { facts });
+  assert.deepEqual(made.version["cascade:conditionSeverityCodeInOtherSystem"], ["3^^http://example.org/severity"]);
+});
+
+test("Condition/bodySite is bodySiteText and bodySiteCode, for every site", () => {
+  const sites = [{ coding: [{ system: SNOMED, code: "368208006" }], text: "Left arm" }, { text: "Right hand" }];
+  const made = convert(change(source, "bodySite", sites), { facts });
+  assert.deepEqual(made.version["cascade:bodySiteText"], ["Left arm", "Right hand"]);
+  assert.deepEqual(made.version["cascade:bodySiteCode"], ["http://snomed.info/id/368208006"]);
+});
+
+test("Condition/stage is a stage node: its summary, its type and each assessment's record", () => {
+  const stage = {
+    summary: { text: "Stage 2", coding: [{ system: SNOMED, code: "258219007" }] },
+    type: { text: "Clinical stage" },
+    assessment: [{ reference: "Observation/o1" }, { reference: "DiagnosticReport/r1" }],
+  };
+  const made = convert(change(source, "stage", [stage]), { facts });
+  const [node] = nodesOf(made, "cascade:stage");
+  assert.deepEqual(node["cascade:stageSummaryText"], ["Stage 2"]);
+  assert.deepEqual(node["cascade:stageSummaryCode"], ["http://snomed.info/id/258219007"]);
+  assert.deepEqual(node["cascade:stageTypeText"], ["Clinical stage"]);
+  assert.equal(node["cascade:stageAssessment"].length, 2);
+  assert.ok(node["cascade:stageAssessment"].every((link) => link.startsWith("urn:uuid:")));
+});
+
+test("Condition/stage and Condition/evidence: two conditions that differ only in them stay two versions", () => {
+  for (const [name, value] of [["stage", "summary"], ["evidence", "code"]]) {
+    const said = (text) => (value === "code" ? [{ code: [{ text }] }] : [{ summary: { text } }]);
+    const [one, other] = ["I", "II"].map((text) => convert(change(source, name, said(text)), { facts }));
+    assert.notEqual(one.version.id, other.version.id, name);
+  }
+});
+
+test("Condition/evidence is an evidence node: each code, and each detail's record of any kind", () => {
+  const evidence = [{ code: [{ text: "Raised pressure" }, { text: "Headache" }], detail: [{ reference: "Observation/o1" }, { reference: "Procedure/p1" }] }];
+  const made = convert(change(source, "evidence", evidence), { facts });
+  const [node] = nodesOf(made, "cascade:evidence");
+  assert.deepEqual(node["cascade:evidenceText"], ["Headache", "Raised pressure"]);
+  assert.equal(node["cascade:evidenceDetail"].length, 2);
+});
+
+test("Condition/evidence/detail is written to a resource with no table that is contained or an entry", () => {
+  const contained = [{ resourceType: "ServiceRequest", id: "sr1", status: "active" }];
+  const document = change(change(source, "contained", contained), "evidence", [{ detail: [{ reference: "#sr1" }] }]);
+  const inside = convert(document, { facts });
+  assert.equal(nodesOf(inside, "cascade:evidence")[0]["cascade:evidenceDetail"].length, 1);
+  assert.equal(inside.notes["/evidence/0/detail/0/reference"], undefined);
+  const urn = "urn:uuid:5d0f5f0e-2a6c-4c1e-9b1a-000000000002";
+  const bundle = { resourceType: "Bundle", type: "collection", entry: [
+    { resource: { ...source, evidence: [{ detail: [{ reference: urn }] }] } },
+    { fullUrl: urn, resource: { resourceType: "QuestionnaireResponse", id: "q1", status: "completed" } },
+  ] };
+  const held = convert(bundle, { at: "/entry/0", facts });
+  assert.equal(nodesOf(held, "cascade:evidence")[0]["cascade:evidenceDetail"].length, 1);
+  assert.equal(held.notes["/evidence/0/detail/0/reference"], undefined);
+});
+
+test("Condition/evidence/detail that resolves to nothing is reported, and no link is written", () => {
+  for (const reference of ["#none", "urn:uuid:5d0f5f0e-2a6c-4c1e-9b1a-000000000003"]) {
+    const made = convert(change(source, "evidence", [{ detail: [{ reference }] }]), { facts });
+    assert.equal(made.version["cascade:evidence"], undefined, reference);
+    assert.deepEqual(made.notes["/evidence/0/detail/0/reference"], { "fhirr4:linkedRecordNotNamed": reference });
+  }
+});
+
+test("A contained resource of a kind with no table is told as not carried", () => {
+  const contained = [{ resourceType: "ServiceRequest", id: "sr1", status: "active" }];
+  const left = notCarried(change(source, "contained", contained), { facts });
+  assert.deepEqual(left.ServiceRequest, { count: 1, first: "/contained/0" });
+});
+
+for (const [prefix, name] of [["onset", "onset"], ["abatement", "abatement"]]) {
+  const Name = name[0].toUpperCase() + name.slice(1);
+  const dated = (member, value) => convert(change(undated, `${prefix}${member}`, value), { facts });
+
+  test(`Condition/${prefix}Age is an ageAt${Name} quantity node`, () => {
+    const made = dated("Age", { ...years(42), comparator: ">" });
+    const [age] = nodesOf(made, `cascade:ageAt${Name}`);
+    assert.deepEqual(age["cascade:decimalValue"], ["42^^xsd:decimal"]);
+    assert.deepEqual(age["cascade:ucumUnit"], ["a"]);
+    assert.deepEqual(age["cascade:quantityComparator"], [">"]);
+  });
+
+  test(`Condition/${prefix}Range is the ageAt${Name}RangeLow and RangeHigh nodes`, () => {
+    const made = dated("Range", { low: years(40), high: years(50) });
+    assert.deepEqual(nodesOf(made, `cascade:ageAt${Name}RangeLow`)[0]["cascade:decimalValue"], ["40^^xsd:decimal"]);
+    assert.deepEqual(nodesOf(made, `cascade:ageAt${Name}RangeHigh`)[0]["cascade:decimalValue"], ["50^^xsd:decimal"]);
+  });
+
+  test(`Condition/${prefix}Period is ${name}PeriodStart and ${name}PeriodEnd, typed as written`, () => {
+    const made = dated("Period", { start: "2020", end: "2021-03" });
+    assert.deepEqual(made.version[`cascade:${name}PeriodStart`], ["2020^^xsd:gYear"]);
+    assert.deepEqual(made.version[`cascade:${name}PeriodEnd`], ["2021-03^^xsd:gYearMonth"]);
+  });
+
+  test(`Condition/${prefix}String is ${name}Text`, () => {
+    const made = dated("String", "in childhood");
+    assert.deepEqual(made.version[`cascade:${name}Text`], ["in childhood"]);
+  });
+
+  test(`Condition/${prefix}[x] of a wrong JSON type, or empty, is reported and writes no node`, () => {
+    for (const [member, value, at] of [
+      ["Age", {}, ""], ["Age", "42", ""], ["Age", { unit: "a" }, ""], ["Range", {}, ""], ["Range", { low: {} }, "/low"],
+      ["Period", {}, ""], ["Period", "2020", ""], ["Period", { start: 2020 }, "/start"], ["String", "  ", ""], ["String", 7, ""],
+    ]) {
+      const made = dated(member, value);
+      assert.ok(made.notes[`/${prefix}${member}${at}`], `${member} ${JSON.stringify(value)}`);
+      assert.deepEqual(made.version, convert(undated, { facts }).version, `${member} ${JSON.stringify(value)}`);
+    }
+  });
+}
+
+test("Condition/onsetRange/low with a comparator is reported, and no node is written", () => {
+  const made = convert(change(undated, "onsetRange", { low: { ...years(40), comparator: "<" } }), { facts });
+  assert.equal(made.version["cascade:ageAtOnsetRangeLow"], undefined);
+  assert.deepEqual(made.notes["/onsetRange/low/comparator"], { "fhirr4:ageNotCarried": "<" });
+});
+
+test("Condition/note/text of a wrong JSON type, or empty, is reported and writes no addedNoteText", () => {
+  for (const [note, at] of [[{ text: 7 }, "/note/0/text"], [{ text: " " }, "/note/0/text"], [{}, "/note/0"], ["said", "/note/0"]]) {
+    const made = convert(change(source, "note", [note]), { facts });
+    assert.equal(made.version["cascade:addedNoteText"], undefined);
+    assert.ok(made.notes[at]?.[UNREAD] !== undefined || at in made.notes, JSON.stringify(note));
+  }
+  for (const note of [[], "said", {}]) assert.ok("/note" in convert(change(source, "note", note), { facts }).notes);
+});
+
+test("Condition's coded fields of a wrong JSON type, or empty, are reported and write no node", () => {
+  const empty = convert(change(change(source, "category", undefined), "note", undefined), { facts });
+  for (const name of ["severity", "bodySite", "stage", "evidence"]) {
+    const wrong = name === "severity" ? ["severe", {}, { text: 7 }, { coding: "x" }] : ["x", [], {}, ["x"], [{}]];
+    for (const value of wrong) {
+      const made = convert(change(source, name, value), { facts });
+      const at = Object.keys(made.notes).filter((place) => place.startsWith(`/${name}`));
+      assert.ok(at.length > 0, `${name} ${JSON.stringify(value)}`);
+      for (const term of ["cascade:stage", "cascade:evidence", "cascade:bodySiteText", "cascade:conditionSeverityText"]) {
+        assert.equal(made.version[term], empty.version[term], `${name} ${JSON.stringify(value)} ${term}`);
+      }
+    }
+  }
+});
+
+test("Condition/code that is no object, or whose text is no string, is reported", () => {
+  const wrong = convert(change(source, "code", "Hypertension"), { facts });
+  assert.equal(wrong.version["cascade:conditionName"], undefined);
+  assert.deepEqual(wrong.notes["/code"], { [UNREAD]: "Hypertension" });
+  const numbered = convert(change(source, "code.text", 7), { facts });
+  assert.deepEqual(numbered.version["cascade:conditionName"], [source.code.coding[0].display]);
+  assert.equal(numbered.notes["/code/text"][UNREAD], "7");
+});
+
+test("Condition/onsetDateTime that is no string is reported", () => {
+  const made = convert(change(source, "onsetDateTime", { value: "2021" }), { facts });
+  assert.equal(made.version["cascade:onsetDate"], undefined);
+  assert.ok("/onsetDateTime" in made.notes);
+});
+
+test("Condition/code/text that is blank is reported, and the first display is the condition's name", () => {
+  for (const text of ["", " ", 7]) {
+    const made = convert(change(source, "code", { text, coding: [{ system: "http://snomed.info/sct", code: "1", display: "Asthma" }] }), { facts });
+    assert.deepEqual(made.version["cascade:conditionName"], ["Asthma"], JSON.stringify(text));
+    assert.ok("/code/text" in made.notes, JSON.stringify(text));
+  }
+});
+
+test("Condition/severity/coding with only a display, beside other words, is reported at the coding", () => {
+  const worded = convert(change(source, "severity", { text: "T", coding: [{ display: "D" }] }), { facts });
+  assert.deepEqual(worded.notes["/severity/coding/0"], { "fhirr4:codingNotCarried": "D" });
+  const second = convert(change(source, "severity", { coding: [{ display: "D" }, { display: "E" }] }), { facts });
+  assert.equal(second.notes["/severity/coding/0"], undefined);
+  assert.deepEqual(second.notes["/severity/coding/1"], { "fhirr4:codingNotCarried": "E" });
 });

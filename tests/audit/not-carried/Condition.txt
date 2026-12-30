@@ -1,13 +1,3 @@
-Condition/abatementPeriod	4
-Condition/abatementString	4
 Condition/asserter	6
-Condition/bodySite	9
 Condition/encounter	5
-Condition/evidence	9
-Condition/identifier	9
-Condition/onsetAge	4
-Condition/onsetPeriod	4
-Condition/onsetString	4
 Condition/recorder	6
-Condition/severity	9
-Condition/stage	9

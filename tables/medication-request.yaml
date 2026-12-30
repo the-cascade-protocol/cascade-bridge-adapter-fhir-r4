@@ -19,9 +19,12 @@ rows:
   - { path: $.courseOfTherapyType.coding, rule: course-of-therapy }
   - { path: $.dispenseRequest, rule: dispense-request }
   - { path: $.dosageInstruction, rule: dosages }
+  - { path: $.reasonCode, predicate: cascade:reasonText, rule: concept, with: { many: yes, words: text } }
   - { path: "$.reasonCode[*].coding[*]", predicate: cascade:reasonCode, rule: coding,
       with: { other: cascade:reasonCodeInOtherSystem, reasons: fhirr4:absentReasonNotCarried } }
   - { path: "$.reasonReference[*].reference", predicate: cascade:reasonCondition, rule: record-reference,
       with: { type: Condition }, gap: fhirr4:reasonConditionNotNamed }
   - { path: $.priorPrescription.reference, predicate: cascade:priorPrescription, rule: record-reference,
       with: { type: MedicationRequest }, gap: fhirr4:priorPrescriptionNotNamed }
+  - { path: $.note, predicate: cascade:addedNoteText, rule: note }
+  - { path: $.identifier, predicate: dct:identifier, rule: business-identifier, with: { many: yes, system: required } }

@@ -1,7 +1,4 @@
 MedicationStatement/category	9
 MedicationStatement/context	5
 MedicationStatement/derivedFrom	out: left out of epic 820 (#820 comment 8172404436)
-MedicationStatement/identifier	9
 MedicationStatement/informationSource	6
-MedicationStatement/note	9
-MedicationStatement/reasonCode	9

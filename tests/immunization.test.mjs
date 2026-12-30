@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert } from "./small-tests.mjs";
+import { change, convert, notCarried } from "./small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./immunization.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
@@ -106,14 +106,14 @@ test("Immunization/lotNumber is vaccineLotNumber", () => {
   assert.deepEqual(version["cascade:vaccineLotNumber"], [source.lotNumber]);
 });
 
-test("Immunization/site/coding/display is vaccinationBodySiteText when there is no text: the first display", () => {
+test("Immunization/site/coding/display is bodySiteText when there is no text: the first display", () => {
   const displayed = change(source, "site.coding", [{ display: "First display" }, { display: "Second display" }]);
   const untexted = change(displayed, "site.text", undefined);
-  assert.deepEqual(convert(untexted).version["cascade:vaccinationBodySiteText"], ["First display"]);
+  assert.deepEqual(convert(untexted).version["cascade:bodySiteText"], ["First display"]);
 });
 
-test("Immunization/site/text is vaccinationBodySiteText", () => {
-  assert.deepEqual(version["cascade:vaccinationBodySiteText"], [source.site.text]);
+test("Immunization/site/text is bodySiteText", () => {
+  assert.deepEqual(version["cascade:bodySiteText"], [source.site.text]);
 });
 
 test("Immunization/route/coding/display is vaccinationRouteText when there is no text: the first display", () => {
@@ -126,16 +126,20 @@ test("Immunization/route/text is vaccinationRouteText", () => {
   assert.deepEqual(version["cascade:vaccinationRouteText"], [source.route.text]);
 });
 
-test("An Immunization's route coding is not carried as a code, and is reported holding its code", () => {
-  const coded = convert(change(source, "route.coding[0].code", "IM"), { facts });
-  assert.deepEqual(coded.version, version);
-  assert.deepEqual(coded.notes["/route/coding/0/code"], { "fhirr4:vaccinationRouteCodingNotCarried": "IM" });
+test("Immunization/route/coding is a vaccinationRouteCode, or one in another system", () => {
+  const coding = [{ system: "http://snomed.info/sct", code: "78421000" }, { system: "http://example.org/routes", code: "IM" }];
+  const made = convert(change(source, "route.coding", coding), { facts });
+  assert.deepEqual(made.version["cascade:vaccinationRouteCode"], ["http://snomed.info/id/78421000"]);
+  assert.deepEqual(made.version["cascade:vaccinationRouteCodeInOtherSystem"], ["IM^^http://example.org/routes"]);
+  assert.equal(made.notes["/route/coding/0/code"], undefined);
 });
 
-test("An immunization's site coding is reported as not carried, holding its code", () => {
-  const coded = convert(change(source, "site.coding[0].code", "368208006"), { facts });
-  assert.deepEqual(coded.version, version);
-  assert.deepEqual(coded.notes["/site/coding/0/code"], { "fhirr4:vaccinationSiteCodingNotCarried": "368208006" });
+test("Immunization/site/coding is a bodySiteCode; a code with no system is reported", () => {
+  const coded = convert(change(source, "site.coding", [{ system: "http://snomed.info/sct", code: "368208006" }]), { facts });
+  assert.deepEqual(coded.version["cascade:bodySiteCode"], ["http://snomed.info/id/368208006"]);
+  const unsystemed = convert(change(source, "site.coding", [{ code: "368208006" }]), { facts });
+  assert.equal(unsystemed.version["cascade:bodySiteCode"], undefined);
+  assert.deepEqual(unsystemed.notes["/site/coding/0/code"], { "fhirr4:codingNotCarried": "368208006" });
 });
 
 const DOSE = "cascade:vaccineDoseQuantity";
@@ -213,4 +217,155 @@ test("An Immunization with no id is named by what it holds: same content, same r
   const unnamed = change(source, "id", undefined);
   assert.equal(convert(unnamed).record.id, convert(unnamed).record.id);
   assert.notEqual(convert(change(unnamed, "lotNumber", "Z1")).record.id, convert(unnamed).record.id);
+});
+
+const UNREAD = "fhirr4:elementNotRead";
+const SNOMED_SYSTEM = "http://snomed.info/sct";
+const made = (name, value) => convert(change(source, name, value), { facts });
+const nodesOf = (conversion, term) => (conversion.version[term] ?? []).map((name) => conversion.node(name));
+const said = (text, code) => ({ text, coding: [{ system: SNOMED_SYSTEM, code }] });
+
+test("Immunization/vaccineCode/coding of a system other than CVX, or with no system or code, is reported", () => {
+  const coding = [{ system: SNOMED_SYSTEM, code: "86198006" }, { code: "158" }, { system: "http://hl7.org/fhir/sid/cvx" }];
+  const other = made("vaccineCode.coding", coding);
+  assert.equal(other.version["cascade:vaccineCode"], undefined);
+  assert.deepEqual(other.notes["/vaccineCode/coding/0/code"], { "fhirr4:codingNotCarried": "86198006" });
+  assert.deepEqual(other.notes["/vaccineCode/coding/1/code"], { "fhirr4:codingNotCarried": "158" });
+  assert.ok("/vaccineCode/coding/2/system" in other.notes);
+});
+
+test("Immunization/identifier is a dcterms:identifier typed by its system; with none it is reported", () => {
+  const identified = made("identifier", [{ system: "urn:example", value: "V-1" }, { value: "V-2" }]);
+  assert.deepEqual(identified.version["dcterms:identifier"], ["V-1^^urn:example"]);
+  assert.deepEqual(identified.notes["/identifier/1"], { "fhirr4:businessIdentifierNotCarried": "V-2" });
+});
+
+test("Immunization/reasonCode/text is reasonText, one per reason, and its coding a reasonCode", () => {
+  const reasons = made("reasonCode", [said("Travel", "1"), { coding: [{ system: SNOMED_SYSTEM, code: "2", display: "Not words" }] }]);
+  assert.deepEqual(reasons.version["cascade:reasonText"], ["Travel"]);
+  assert.deepEqual(reasons.version["cascade:reasonCode"], ["http://snomed.info/id/1", "http://snomed.info/id/2"]);
+});
+
+test("Immunization/statusReason is statusReasonText and statusReasonCode", () => {
+  const refused = made("statusReason", said("Patient refused", "105480006"));
+  assert.deepEqual(refused.version["cascade:statusReasonText"], ["Patient refused"]);
+  assert.deepEqual(refused.version["cascade:statusReasonCode"], ["http://snomed.info/id/105480006"]);
+});
+
+test("Immunization/occurrenceString is vaccinationOccurrenceText", () => {
+  const undated = change(source, "occurrenceDateTime", undefined);
+  const worded = convert(change(undated, "occurrenceString", "as a child"), { facts });
+  assert.deepEqual(worded.version["cascade:vaccinationOccurrenceText"], ["as a child"]);
+});
+
+test("Immunization/expirationDate is vaccineExpirationDate", () => {
+  assert.deepEqual(made("expirationDate", "2027-01-31").version["cascade:vaccineExpirationDate"], ["2027-01-31^^xsd:date"]);
+});
+
+test("Immunization/isSubpotent is subpotent, only where stated and a boolean", () => {
+  assert.deepEqual(made("isSubpotent", false).version["cascade:subpotent"], ["false^^xsd:boolean"]);
+  assert.equal(version["cascade:subpotent"], undefined);
+  const worded = made("isSubpotent", "true");
+  assert.equal(worded.version["cascade:subpotent"], undefined);
+  assert.deepEqual(worded.notes["/isSubpotent"], { [UNREAD]: "true" });
+});
+
+test("Immunization/subpotentReason is subpotentReasonText and code, for every reason", () => {
+  const reasons = made("subpotentReason", [said("Cold chain", "1"), said("Partial dose", "2")]);
+  assert.deepEqual(reasons.version["cascade:subpotentReasonText"], ["Cold chain", "Partial dose"]);
+  assert.equal(reasons.version["cascade:subpotentReasonCode"].length, 2);
+});
+
+test("Immunization/reportOrigin is reportOriginText and reportOriginCode", () => {
+  const origin = made("reportOrigin", said("Parent's record", "1"));
+  assert.deepEqual(origin.version["cascade:reportOriginText"], ["Parent's record"]);
+  assert.deepEqual(origin.version["cascade:reportOriginCode"], ["http://snomed.info/id/1"]);
+});
+
+test("Immunization/protocolApplied is a protocolApplied node: dose, doses, series and target diseases", () => {
+  const protocol = { series: "Primary", doseNumberPositiveInt: 2, seriesDosesString: "annual", targetDisease: [said("Influenza", "6142004")] };
+  const [node] = nodesOf(made("protocolApplied", [protocol]), "cascade:protocolApplied");
+  assert.deepEqual(node["cascade:doseNumber"], ["2^^xsd:integer"]);
+  assert.deepEqual(node["cascade:seriesDoses"], ["annual"]);
+  assert.deepEqual(node["cascade:protocolSeries"], ["Primary"]);
+  assert.deepEqual(node["cascade:targetDiseaseText"], ["Influenza"]);
+  assert.deepEqual(node["cascade:targetDiseaseCode"], ["http://snomed.info/id/6142004"]);
+});
+
+test("Immunization/protocolApplied/doseNumberString stays words, though it is a number", () => {
+  const [node] = nodesOf(made("protocolApplied", [{ doseNumberString: "2" }]), "cascade:protocolApplied");
+  assert.deepEqual(node["cascade:doseNumber"], ["2"]);
+});
+
+test("Immunization/protocolApplied/doseNumber absent for a reason is why doseNumber is absent", () => {
+  const absent = { extension: [{ url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: "unknown" }] };
+  const conversion = made("protocolApplied", [{ _doseNumberPositiveInt: absent }]);
+  const [node] = nodesOf(conversion, "cascade:protocolApplied");
+  const absence = conversion.node(node["cascade:valueAbsentForReason"]);
+  assert.deepEqual(absence["cascade:absentValueProperty"], ["cascade:doseNumber"]);
+});
+
+test("Immunization/protocolApplied/authority is reported, not carried", () => {
+  const conversion = made("protocolApplied", [{ doseNumberPositiveInt: 1, authority: { display: "CDC" } }]);
+  assert.deepEqual(conversion.notes["/protocolApplied/0/authority"], { "fhirr4:protocolAuthorityNotCarried": "CDC" });
+});
+
+test("Immunization/protocolApplied: two that differ only in it stay two versions", () => {
+  const dosed = (number) => made("protocolApplied", [{ doseNumberPositiveInt: number }]).version.id;
+  assert.notEqual(dosed(1), dosed(2));
+});
+
+test("Immunization/protocolApplied of a wrong JSON type, or empty, is reported and writes no node", () => {
+  const wrong = ["x", [], {}, ["x"], [{}], [{ doseNumberPositiveInt: "2" }], [{ doseNumberPositiveInt: 0 }], [{ doseNumberPositiveInt: 1.5 }],
+    [{ doseNumberString: 2 }], [{ series: " " }], [{ targetDisease: "x" }], [{ targetDisease: [{}] }], [{ doseNumberPositiveInt: 1, doseNumberString: "1" }]];
+  for (const value of wrong) {
+    const conversion = made("protocolApplied", value);
+    assert.equal(conversion.version["cascade:protocolApplied"], undefined, JSON.stringify(value));
+    assert.ok(Object.keys(conversion.notes).some((place) => place.startsWith("/protocolApplied")), JSON.stringify(value));
+  }
+});
+
+test("Immunization/reaction is a vaccinationReaction node: date, detail's record and whether self-reported", () => {
+  const reaction = { date: "2026-10-03", detail: { reference: "Observation/o1" }, reported: true };
+  const [node] = nodesOf(made("reaction", [reaction]), "cascade:vaccinationReaction");
+  assert.deepEqual(node["cascade:vaccinationReactionDate"], ["2026-10-03^^xsd:date"]);
+  assert.equal(node["cascade:vaccinationReactionDetail"].length, 1);
+  assert.deepEqual(node["cascade:vaccinationReactionReported"], ["true^^xsd:boolean"]);
+});
+
+test("Immunization/reaction/detail that is a contained resource with no table is reported, not linked", () => {
+  const contained = [{ resourceType: "Observation", id: "o1", status: "final", code: { text: "Fever" } }];
+  const unlinked = convert(change(change(source, "contained", [{ resourceType: "Basic", id: "o1" }]), "reaction", [{ detail: { reference: "#o1" } }]), { facts });
+  assert.equal(unlinked.version["cascade:vaccinationReaction"], undefined);
+  assert.ok("/reaction/0/detail/reference" in unlinked.notes);
+  const linked = convert(change(change(source, "contained", contained), "reaction", [{ detail: { reference: "#o1" } }]), { facts });
+  assert.ok(linked.version["cascade:vaccinationReaction"]);
+});
+
+test("Immunization/reaction of a wrong JSON type, or empty, is reported and writes no node", () => {
+  for (const value of ["x", [], {}, ["x"], [{}], [{ date: 2026 }], [{ date: { y: 1 } }], [{ detail: "x" }], [{ detail: {} }], [{ reported: "yes" }]]) {
+    const conversion = made("reaction", value);
+    assert.equal(conversion.version["cascade:vaccinationReaction"], undefined, JSON.stringify(value));
+    assert.ok(Object.keys(conversion.notes).some((place) => place.startsWith("/reaction")), JSON.stringify(value));
+  }
+});
+
+test("Immunization's text fields of a wrong JSON type, or empty, are reported and not written", () => {
+  for (const [name, term, value] of [
+    ["occurrenceString", "vaccinationOccurrenceText", 7], ["occurrenceString", "vaccinationOccurrenceText", " "],
+    ["expirationDate", "vaccineExpirationDate", {}], ["expirationDate", "vaccineExpirationDate", ""],
+    ["reportOrigin", "reportOriginText", "parent"], ["reportOrigin", "reportOriginText", {}],
+    ["statusReason", "statusReasonText", []], ["subpotentReason", "subpotentReasonText", {}],
+    ["reasonCode", "reasonText", "travel"], ["reasonCode", "reasonText", [{ text: 7 }]],
+  ]) {
+    const conversion = made(name, value);
+    assert.equal(conversion.version[`cascade:${term}`], undefined, `${name} ${JSON.stringify(value)}`);
+    assert.ok(Object.keys(conversion.notes).some((place) => place.startsWith(`/${name}`)), `${name} ${JSON.stringify(value)}`);
+  }
+});
+
+test("Immunization/statusReason/coding/display, which no word is read from, is told as not carried", () => {
+  const reason = { coding: [{ system: "urn:l", code: "z", display: "Patient refused" }] };
+  const left = notCarried(change(source, "statusReason", reason), { facts });
+  assert.deepEqual(left["Immunization/statusReason/coding/display"], { count: 1, first: "/statusReason/coding/0/display" });
 });

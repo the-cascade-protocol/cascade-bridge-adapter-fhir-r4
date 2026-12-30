@@ -1331,3 +1331,48 @@ test("Observation/dataAbsentReason or its coding of the wrong JSON type is repor
   assert.deepEqual(withValue("dataAbsentReason", "unknown").notes["/dataAbsentReason"], { [report]: "unknown" });
   assert.deepEqual(withValue("dataAbsentReason", { coding: "unknown" }).notes["/dataAbsentReason/coding"], { [report]: "unknown" });
 });
+
+test("Observation/interpretation that is no list, or an item of it that is no object, is reported", () => {
+  for (const value of [{ text: "High" }, "High", ["High"], [{ text: 7 }]]) {
+    const made = changed("interpretation", value);
+    assert.equal(made.version["cascade:resultInterpretationText"], undefined, JSON.stringify(value));
+    assert.ok(Object.keys(made.notes).some((place) => place.startsWith("/interpretation")), JSON.stringify(value));
+  }
+});
+
+test("Observation/method and bodySite of a wrong JSON type, or empty, are reported", () => {
+  for (const name of ["method", "bodySite"]) {
+    for (const value of ["arm", {}, { text: 7 }, { coding: "x" }]) {
+      const made = changed(name, value);
+      assert.ok(Object.keys(made.notes).some((place) => place.startsWith(`/${name}`)), `${name} ${JSON.stringify(value)}`);
+    }
+  }
+});
+
+test("Observation/valueString that is no string, or blank, is no text result, and is reported", () => {
+  for (const value of [{ value: "x" }, 7, " "]) {
+    const made = withValue("valueString", value);
+    assert.equal(made.version["cascade:resultValueText"], undefined, JSON.stringify(value));
+    assert.equal(made.version["cascade:resultValueKind"], undefined, JSON.stringify(value));
+    assert.ok("/valueString" in made.notes, JSON.stringify(value));
+  }
+});
+
+test("Observation/referenceRange/text that is no string is reported", () => {
+  const made = changed("referenceRange[0].text", 7);
+  assert.ok("/referenceRange/0/text" in made.notes);
+});
+
+test("Observation/basedOn is written to an order of a kind with no table, contained or an entry", () => {
+  const urn = "urn:uuid:5d0f5f0e-2a6c-4c1e-9b1a-000000000002";
+  const order = { resourceType: "ServiceRequest", id: "sr1", status: "active", intent: "order" };
+  const inside = convert(change(change(source, "contained", [order]), "basedOn", [{ reference: "#sr1" }]), { facts });
+  assert.equal(inside.version["cascade:basedOn"]?.length, 1);
+  const bundle = { resourceType: "Bundle", type: "collection", entry: [
+    { resource: { ...source, basedOn: [{ reference: urn }] } },
+    { fullUrl: urn, resource: order },
+  ] };
+  const held = convert(bundle, { at: "/entry/0", facts });
+  assert.equal(held.version["cascade:basedOn"]?.length, 1);
+  assert.equal(held.notes["/basedOn/0/reference"], undefined);
+});

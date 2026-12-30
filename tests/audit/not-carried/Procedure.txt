@@ -1,21 +1,8 @@
 Procedure/asserter	6
 Procedure/basedOn	out: left out of epic 820 (#820 comment 8172404436)
-Procedure/bodySite	9
-Procedure/category	9
-Procedure/complication	9
+Procedure/category/text	out: the vocabulary holds a procedure's category as codes alone (cascade-vocabulary#820)
 Procedure/encounter	5
-Procedure/focalDevice	9
-Procedure/followUp	9
-Procedure/identifier	9
 Procedure/location	5
-Procedure/note	9
-Procedure/outcome	9
 Procedure/partOf	out: left out of epic 820 (#820 comment 8172404436)
-Procedure/performedAge	4
-Procedure/performedString	4
 Procedure/performer	6
-Procedure/reasonCode	9
 Procedure/recorder	6
-Procedure/report	none
-Procedure/statusReason	9
-Procedure/usedCode	9

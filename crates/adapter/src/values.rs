@@ -20,7 +20,6 @@ pub(crate) const DATA_ABSENT_REASON_EXTENSION: &str =
 pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
         "iri-in-systems" => IriInSystems::make,
-        "coding-not-carried" => CodingNotCarried::make,
         "label" => Label::make,
         "date" => Date::make,
         "day" => Day::make,
@@ -185,44 +184,20 @@ impl Rule for IriInSystems {
     }
 }
 
-/// **coding-not-carried.** Nothing is written; a coding is reported at its code, holding it,
-/// else at its system.
-struct CodingNotCarried {
-    gap: String,
-}
-
-impl CodingNotCarried {
-    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        Ok(Box::new(CodingNotCarried { gap: row.gap()? }))
-    }
-}
-
-impl Rule for CodingNotCarried {
-    fn reads(&self) -> Reads<'_> {
-        Reads::Nothing
-    }
-
-    fn apply<'t>(&'t self, value: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        for name in ["code", "system"] {
-            if let Some(held) = member(value, name) {
-                out.refuse(&self.gap, &format!("{pointer}/{name}"), literal(held));
-                return;
-            }
-        }
-    }
-}
-
 /// **label.** A CodeableConcept's text, else the display of its first coding that has one; an
 /// empty one is no label. A coding that says why a value is absent names nothing, so its display is
-/// never a label.
-pub(crate) struct Label {
-    pub(crate) predicate: String,
+/// never a label. A value that is no object or holds nothing and a `coding` that is no list are
+/// refused. So is a `text` that is no string or is blank, and the display is the label then.
+struct Label {
+    predicate: String,
+    gap: String,
 }
 
 impl Label {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         Ok(Box::new(Label {
             predicate: row.predicate()?,
+            gap: row.gap()?,
         }))
     }
 }
@@ -232,8 +207,24 @@ impl Rule for Label {
         Reads::Members(&["text", "coding/display"])
     }
 
-    fn apply<'t>(&'t self, value: &Value, _: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        if let Some(label) = label(value) {
+    fn apply<'t>(&'t self, value: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        if !value.as_object().is_some_and(|members| !members.is_empty()) {
+            out.refuse(&self.gap, pointer, literal(value));
+            return;
+        }
+        let stated = member(value, "text");
+        let text = stated.filter(|text| text.as_str().is_some_and(|text| !text.trim().is_empty()));
+        if let Some(unread) = stated.filter(|_| text.is_none()) {
+            out.refuse(&self.gap, &format!("{pointer}/text"), literal(unread));
+        }
+        if let Some(coding) = member(value, "coding").filter(|coding| !coding.is_array()) {
+            out.refuse(&self.gap, &format!("{pointer}/coding"), literal(coding));
+        }
+        if let Some(label) = text
+            .or_else(|| display(value))
+            .filter(|words| words.as_str() != Some(""))
+            .and_then(literal)
+        {
             out.write(&self.predicate, label);
         }
     }
@@ -337,11 +328,7 @@ impl Rule for Date {
                     write::padded_time(&self.predicate, written, out);
                 }
             }
-            None => {
-                if let Some(written) = literal(value) {
-                    out.refuse(&self.gap, pointer, Some(written));
-                }
-            }
+            None => out.refuse(&self.gap, pointer, literal(value)),
         }
     }
 }
@@ -605,12 +592,17 @@ impl Rule for Coding {
     }
 
     fn apply<'t>(&'t self, value: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        if !value.is_object() {
+            out.refuse(&self.gap, pointer, literal(value));
+            return;
+        }
         self.write_on(value, pointer, None, ctx, out);
     }
 }
 
 /// **code-in-system.** The code of a coding of the row's system; a code of another system, or of
-/// none, is refused.
+/// none, is refused, as is a coding with a system and no code, at its system, and a value that is
+/// no object.
 struct CodeInSystem {
     predicate: String,
     system: String,
@@ -633,7 +625,14 @@ impl Rule for CodeInSystem {
     }
 
     fn apply<'t>(&'t self, value: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        if !value.is_object() {
+            out.refuse(&self.gap, pointer, literal(value));
+            return;
+        }
         let Some(code) = member(value, "code").and_then(literal) else {
+            if let Some(system) = member(value, "system") {
+                out.refuse(&self.gap, &format!("{pointer}/system"), literal(system));
+            }
             return;
         };
         if member(value, "system").and_then(Value::as_str) == Some(self.system.as_str()) {

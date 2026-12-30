@@ -7,8 +7,21 @@ gaps:
   instant: fhirr4:dateNotCarried
   day: fhirr4:dateNotCarried
   coding: fhirr4:codingNotCarried
-  coding-not-carried: fhirr4:codingNotCarried
   absent-reason: fhirr4:absentReasonNotCarried
+  # A value of the wrong JSON type, or an empty one.
+  label: fhirr4:elementNotRead
+  concept: fhirr4:elementNotRead
+  words: fhirr4:elementNotRead
+  note: fhirr4:elementNotRead
+  flag: fhirr4:elementNotRead
+  list: fhirr4:elementNotRead
+  condition-stages: fhirr4:elementNotRead
+  condition-evidence: fhirr4:elementNotRead
+  vaccination-protocols: fhirr4:elementNotRead
+  vaccination-reactions: fhirr4:elementNotRead
+  focal-devices: fhirr4:elementNotRead
+  record-links: fhirr4:linkedRecordNotNamed
+  business-identifier: fhirr4:businessIdentifierNotCarried
 
 rows:
   - { path: $.id,                predicate: cascade:sourceRecordId, rule: text, on: record }

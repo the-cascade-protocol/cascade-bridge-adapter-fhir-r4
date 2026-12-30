@@ -5,7 +5,8 @@ becomes: cascade:Vaccination
 rows:
   - { path: $.vaccineCode, predicate: cascade:vaccineName, rule: label }
   - { path: "$.vaccineCode.coding[*]", predicate: cascade:vaccineCode, rule: iri-in-systems,
-      with: { systems: http://hl7.org/fhir/sid/cvx } }
+      with: { systems: http://hl7.org/fhir/sid/cvx, outside: fhirr4:codingNotCarried,
+              no-code: fhirr4:codingNotCarried } }
   - { path: $.occurrenceDateTime, predicate: cascade:vaccinationOccurrenceTime, rule: date }
   - { path: $._occurrenceDateTime, predicate: cascade:vaccinationOccurrenceTime, rule: absent-reason,
       with: { beside: occurrenceDateTime } }
@@ -16,8 +17,23 @@ rows:
   - { path: $.lotNumber, predicate: cascade:vaccineLotNumber, rule: text }
   - { path: $.doseQuantity, predicate: cascade:vaccineDoseQuantity, rule: dispensed-quantity,
       with: { node: vaccine-dose-quantity }, gap: fhirr4:vaccinationDoseQuantityNotCarried }
-  - { path: $.route, predicate: cascade:vaccinationRouteText, rule: label }
-  - { path: "$.route.coding[*]", rule: coding-not-carried, gap: fhirr4:vaccinationRouteCodingNotCarried }
-  - { path: $.site, predicate: cascade:vaccinationBodySiteText, rule: label }
-  - { path: "$.site.coding[*]", rule: coding-not-carried, gap: fhirr4:vaccinationSiteCodingNotCarried }
-  - { path: "$.note[*].text", predicate: cascade:addedNoteText, rule: text }
+  - { path: $.route, predicate: cascade:vaccinationRouteText, rule: concept,
+      with: { code: cascade:vaccinationRouteCode, other: cascade:vaccinationRouteCodeInOtherSystem } }
+  - { path: $.site, predicate: cascade:bodySiteText, rule: concept,
+      with: { code: cascade:bodySiteCode, other: cascade:bodySiteCodeInOtherSystem } }
+  - { path: $.note, predicate: cascade:addedNoteText, rule: note }
+  - { path: $.identifier, predicate: dct:identifier, rule: business-identifier, with: { many: yes, system: required } }
+  - { path: $.reasonCode, predicate: cascade:reasonText, rule: concept, with: { many: yes, words: text } }
+  - { path: "$.reasonCode[*].coding[*]", predicate: cascade:reasonCode, rule: coding,
+      with: { other: cascade:reasonCodeInOtherSystem, reasons: fhirr4:absentReasonNotCarried } }
+  - { path: $.statusReason, predicate: cascade:statusReasonText, rule: concept,
+      with: { words: text, code: cascade:statusReasonCode, other: cascade:statusReasonCodeInOtherSystem } }
+  - { path: $.occurrenceString, predicate: cascade:vaccinationOccurrenceText, rule: words }
+  - { path: $.expirationDate, predicate: cascade:vaccineExpirationDate, rule: date }
+  - { path: $.isSubpotent, predicate: cascade:subpotent, rule: flag }
+  - { path: $.subpotentReason, predicate: cascade:subpotentReasonText, rule: concept,
+      with: { many: yes, code: cascade:subpotentReasonCode, other: cascade:subpotentReasonCodeInOtherSystem } }
+  - { path: $.reportOrigin, predicate: cascade:reportOriginText, rule: concept,
+      with: { code: cascade:reportOriginCode, other: cascade:reportOriginCodeInOtherSystem } }
+  - { path: $.protocolApplied, rule: vaccination-protocols }
+  - { path: $.reaction, rule: vaccination-reactions }

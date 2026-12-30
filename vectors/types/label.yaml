@@ -1,28 +1,33 @@
 # label: A CodeableConcept's text, else the display of its first coding that has one; an empty
-# one is no label.
+# one is no label. A value that is no object or holds nothing and a `coding` that is no list are
+# refused. So is a `text` that is no string or is blank, and the display is the label then.
 
 - name: the text is the label, whatever its codings display
-  row: { path: $.code, predicate: ex:name, rule: label }
+  row: { path: $.code, predicate: ex:name, rule: label, gap: ex:unread }
   given: { code: { text: Asthma, coding: [{ display: Asthma (disorder) }] } }
   writes:
     - version ex:name "Asthma"
 
 - name: with no text, the first coding that has a display gives it
-  row: { path: $.code, predicate: ex:name, rule: label }
+  row: { path: $.code, predicate: ex:name, rule: label, gap: ex:unread }
   given: { code: { coding: [{ code: "1" }, { display: Second }, { display: Third }] } }
   writes:
     - version ex:name "Second"
 
 - name: with neither, nothing is written
-  row: { path: $.code, predicate: ex:name, rule: label }
+  row: { path: $.code, predicate: ex:name, rule: label, gap: ex:unread }
   given: { code: { coding: [{ code: "1" }] } }
 
-- name: an empty text is no label, though a coding has a display
-  row: { path: $.code, predicate: ex:name, rule: label }
+- name: a blank text is refused, and the display is the label
+  row: { path: $.code, predicate: ex:name, rule: label, gap: ex:unread }
   given: { code: { text: "", coding: [{ display: Asthma (disorder) }] } }
+  writes:
+    - version ex:name "Asthma (disorder)"
+  findings:
+    - { at: /code/text, gap: ex:unread, holding: '""' }
 
 - name: a data-absent coding's display is never the label
-  row: { path: $.code, predicate: ex:name, rule: label }
+  row: { path: $.code, predicate: ex:name, rule: label, gap: ex:unread }
   given:
     code:
       coding:
@@ -32,5 +37,33 @@
     - version ex:name "Second"
 
 - name: with only a data-absent coding there is no label
-  row: { path: $.code, predicate: ex:name, rule: label }
+  row: { path: $.code, predicate: ex:name, rule: label, gap: ex:unread }
   given: { code: { coding: [{ system: http://terminology.hl7.org/CodeSystem/v3-NullFlavor, code: UNK, display: unknown }] } }
+
+- name: a value that is no object is refused, holding it
+  row: { path: $.code, predicate: ex:name, rule: label, gap: ex:unread }
+  given: { code: Asthma }
+  findings:
+    - { at: /code, gap: ex:unread, holding: '"Asthma"' }
+
+- name: an object that holds nothing is refused
+  row: { path: $.code, predicate: ex:name, rule: label, gap: ex:unread }
+  given: { code: {} }
+  findings:
+    - { at: /code, gap: ex:unread }
+
+- name: a text that is no string is refused, and the display is the label
+  row: { path: $.code, predicate: ex:name, rule: label, gap: ex:unread }
+  given: { code: { text: 7, coding: [{ display: Asthma (disorder) }] } }
+  writes:
+    - version ex:name "Asthma (disorder)"
+  findings:
+    - { at: /code/text, gap: ex:unread, holding: '"7"' }
+
+- name: a coding that is no list is refused, and the text is still the label
+  row: { path: $.code, predicate: ex:name, rule: label, gap: ex:unread }
+  given: { code: { text: Asthma, coding: x } }
+  writes:
+    - version ex:name "Asthma"
+  findings:
+    - { at: /code/coding, gap: ex:unread, holding: '"x"' }

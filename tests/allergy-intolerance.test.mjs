@@ -51,10 +51,22 @@ test("AllergyIntolerance/type is allergyType", () => {
   assert.deepEqual(version["cascade:allergyType"], [source.type]);
 });
 
-test("AllergyIntolerance/category: the first is allergyCategory; a later one is reported, not carried", () => {
-  assert.equal(source.category.length, 2);
-  assert.deepEqual(version["cascade:allergyCategory"], [source.category[0]]);
-  assert.deepEqual(notes["/category/1"], { "fhirr4:conditionOrAllergyCategoryRepeated": source.category[1] });
+test("AllergyIntolerance/category: every one of FHIR's four is an allergyCategory", () => {
+  assert.deepEqual(version["cascade:allergyCategory"], ["food", "medication"]);
+  assert.equal(notes["/category/1"], undefined);
+});
+
+test("AllergyIntolerance/category that is none of FHIR's four, or no string, is reported, not written", () => {
+  const made = convert(change(source, "category", ["food", "latex", 7]), { facts });
+  assert.deepEqual(made.version["cascade:allergyCategory"], ["food"]);
+  const gap = "fhirr4:allergyCategoryOutsideItsValueSet";
+  assert.deepEqual(made.notes["/category/1"], { [gap]: "latex" });
+  assert.equal(made.notes["/category/2"][gap], "7");
+  for (const wrong of ["food", [], {}]) {
+    const other = convert(change(source, "category", wrong), { facts });
+    assert.equal(other.version["cascade:allergyCategory"], undefined);
+    assert.ok("/category" in other.notes, JSON.stringify(wrong));
+  }
 });
 
 test("AllergyIntolerance/criticality is allergyCriticality", () => {
@@ -306,7 +318,7 @@ test("An AllergyIntolerance's code or manifestation coding with no code is not c
   const codeless = change(change(source, "code.coding", [{ system: RXNORM }]), "reaction", [{ manifestation: [{ coding: [{ system: SNOMED }] }] }]);
   const reported = convert(codeless, { facts });
   assert.equal(reported.version["cascade:allergenCode"], undefined);
-  assert.equal(reactionsOf(reported)[0]["cascade:reactionManifestationCode"], undefined);
+  assert.equal(reported.version["cascade:reaction"], undefined);
   assert.deepEqual(reported.notes["/code/coding/0/system"], { [NO_CODING]: RXNORM });
   assert.deepEqual(reported.notes["/reaction/0/manifestation/0/coding/0/system"], { [NO_CODING]: SNOMED });
 });
@@ -362,7 +374,7 @@ test("AllergyIntolerance/reaction/onset that is no date is not carried, and is r
 test("AllergyIntolerance/reaction/description is reactionDescription of its own reaction, and alone it carries a reaction", () => {
   const described = convert(change(source, "reaction", [{ description: "Itching of the arms the next morning" }, { description: "  " }]), { facts });
   const nodes = reactionsOf(described);
-  assert.deepEqual(sorted(nodes.map((node) => node["cascade:reactionDescription"])), sorted([undefined, ["Itching of the arms the next morning"]]));
+  assert.deepEqual(nodes.map((node) => node["cascade:reactionDescription"]), [["Itching of the arms the next morning"]]);
   assert.equal(described.version["cascade:reactionDescription"], undefined);
 });
 
@@ -376,7 +388,7 @@ test("AllergyIntolerance/reaction: two reactions that say the same in every valu
   assert.deepEqual(reportedOf(differing), {});
 });
 
-test("AllergyIntolerance/reaction: the order of the reactions in the source is not in the graph, and a reaction of members no row carries is still a node", () => {
+test("AllergyIntolerance/reaction: the order of the reactions in the source is not in the graph, and a reaction of its substance alone is a node", () => {
   const reversed = convert(change(source, "reaction", [...source.reaction].reverse()), { facts });
   assert.deepEqual(reversed.version, version);
   const bare = convert(change(source, "reaction", [{ substance: { text: "Bicillin" } }]), { facts });
@@ -386,7 +398,7 @@ test("AllergyIntolerance/reaction: the order of the reactions in the source is n
 
 test("AllergyIntolerance/reaction/manifestation/coding/system that is no absolute URI is not carried, and is reported at its system and its code", () => {
   const made = convert(change(source, "reaction", [{ manifestation: [{ coding: [{ system: "snomed", code: "422587007" }] }] }]), { facts });
-  assert.equal(reactionsOf(made)[0]["cascade:reactionManifestationCode"], undefined);
+  assert.equal(made.version["cascade:reaction"], undefined);
   assert.deepEqual(made.notes["/reaction/0/manifestation/0/coding/0/system"], { [NO_CODING]: "snomed" });
   assert.deepEqual(made.notes["/reaction/0/manifestation/0/coding/0/code"], { [NO_CODING]: "422587007" });
 });
@@ -495,14 +507,6 @@ test("AllergyIntolerance/reaction/note/authorString and AllergyIntolerance/react
   assert.deepEqual(signed.version, unsigned.version);
 });
 
-test("AllergyIntolerance/reaction/substance and AllergyIntolerance/reaction/exposureRoute are not carried", () => {
-  const substance = { text: "Bicillin injection" };
-  const exposureRoute = { text: "Injected into the thigh" };
-  const reaction = { ...source.reaction[0], substance, exposureRoute };
-  const routed = convert(change(source, "reaction[0]", reaction), { facts });
-  assert.deepEqual(routed.version, version);
-});
-
 test("An AllergyIntolerance with no id is named by what it holds: same content, same record; other, another", () => {
   const unnamed = change(source, "id", undefined);
   assert.equal(convert(unnamed).record.id, convert(unnamed).record.id);
@@ -559,7 +563,7 @@ test("AllergyIntolerance/reaction/manifestation/coding/display of a coding that 
   for (const [system, code] of ABSENCE) {
     const coding = [{ system, code, display: "Unknown" }];
     const bare = convert(change(source, "reaction", [{ manifestation: [{ coding }] }]), { facts });
-    assert.deepEqual(reactionSaying(bare), [[undefined, undefined]], system);
+    assert.deepEqual(reactionSaying(bare), [], system);
     assert.deepEqual(bare.notes["/reaction/0/manifestation/0/coding/0/code"], { [ABSENT]: code }, system);
     const second = [...coding, { system: OTHER, code: "9", display: "Hives" }];
     const beside = convert(change(source, "reaction", [{ manifestation: [{ coding: second }] }]), { facts });
@@ -572,4 +576,151 @@ test("AllergyIntolerance/reaction: an allergy that says none is known has no rea
   assert.deepEqual(none.version["cascade:noneKnownCode"], ["http://snomed.info/id/716186003"]);
   assert.equal(none.version["cascade:reaction"], undefined);
   assert.deepEqual(none.notes["/reaction"], { "fhirr4:allergyReactionBesideNoneKnown": undefined });
+});
+
+const UNREAD = "fhirr4:elementNotRead";
+const UCUM = "http://unitsofmeasure.org";
+const years = (value) => ({ value, unit: "a", system: UCUM, code: "a" });
+const ABATEMENT = "http://hl7.org/fhir/StructureDefinition/allergyintolerance-abatement";
+const NO_REASON_GIVEN = { url: "http://hl7.org/fhir/StructureDefinition/data-absent-reason", valueCode: "unknown" };
+const oneReaction = (members) => change(source, "reaction", [{ manifestation: [{ text: "Rash" }], ...members }]);
+const reactionOf = (document) => reactionsOf(convert(document, { facts }))[0];
+
+test("AllergyIntolerance/identifier is a dcterms:identifier typed by its system; with none it is reported", () => {
+  const made = convert(change(source, "identifier", [{ system: "urn:example", value: "A-1" }, { value: "A-2" }]), { facts });
+  assert.deepEqual(made.version["dcterms:identifier"], ["A-1^^urn:example"]);
+  assert.deepEqual(made.notes["/identifier/1"], { "fhirr4:businessIdentifierNotCarried": "A-2" });
+});
+
+test("AllergyIntolerance/reaction/substance is the node's reactionSubstanceText and reactionSubstanceCode", () => {
+  const substance = { coding: [{ system: RXNORM, code: "2670", display: "Codeine" }] };
+  const node = reactionOf(oneReaction({ substance }));
+  assert.deepEqual(node["cascade:reactionSubstanceText"], ["Codeine"]);
+  assert.deepEqual(node["cascade:reactionSubstanceCode"], ["https://ns.cascadeprotocol.org/codes/rxnorm/2670"]);
+});
+
+test("AllergyIntolerance/reaction/exposureRoute is the node's reactionExposureRouteText and code", () => {
+  const exposureRoute = { text: "By mouth", coding: [{ system: SNOMED, code: "26643006" }] };
+  const node = reactionOf(oneReaction({ exposureRoute }));
+  assert.deepEqual(node["cascade:reactionExposureRouteText"], ["By mouth"]);
+  assert.deepEqual(node["cascade:reactionExposureRouteCode"], ["http://snomed.info/id/26643006"]);
+});
+
+test("AllergyIntolerance/reaction/substance: two reactions that differ only in it stay two", () => {
+  const reaction = (text) => ({ manifestation: [{ text: "Rash" }], substance: { text } });
+  const made = convert(change(source, "reaction", [reaction("One"), reaction("Two")]), { facts });
+  assert.equal(made.version["cascade:reaction"].length, 2);
+});
+
+test("AllergyIntolerance/reaction/_onset absent for a reason is why the node's onsetDate is absent", () => {
+  const node = reactionOf(oneReaction({ _onset: { extension: [NO_REASON_GIVEN] } }));
+  const absence = convert(oneReaction({ _onset: { extension: [NO_REASON_GIVEN] } }), { facts }).node(node["cascade:valueAbsentForReason"]);
+  assert.deepEqual(absence["cascade:absentValueProperty"], ["cascade:onsetDate"]);
+  assert.deepEqual(absence["cascade:absentReasonCode"], ["https://ns.cascadeprotocol.org/codes/data-absent-reason/unknown"]);
+});
+
+test("AllergyIntolerance/reaction of a wrong JSON type, or empty, is reported and writes no node", () => {
+  for (const wrong of ["rash", [], {}, ["rash"], [{}], [{ substance: {} }], [{ substance: "Codeine" }]]) {
+    const made = convert(change(source, "reaction", wrong), { facts });
+    assert.equal(made.version["cascade:reaction"], undefined, JSON.stringify(wrong));
+    assert.ok(Object.keys(made.notes).some((place) => place.startsWith("/reaction")), JSON.stringify(wrong));
+  }
+  for (const name of ["substance", "exposureRoute", "_onset"]) {
+    const made = convert(oneReaction({ [name]: "x" }), { facts });
+    assert.ok(`/reaction/0/${name}` in made.notes, name);
+  }
+});
+
+test("AllergyIntolerance/reaction/manifestation: a coding that says why a value is absent is reported, and its display is no text", () => {
+  const coding = [{ system: "http://terminology.hl7.org/CodeSystem/data-absent-reason", code: "unknown", display: "Unknown" }];
+  const made = convert(change(source, "reaction", [{ manifestation: [{ coding }], severity: "mild" }]), { facts });
+  assert.equal(reactionsOf(made)[0]["cascade:reactionManifestationText"], undefined);
+  assert.deepEqual(made.notes["/reaction/0/manifestation/0/coding/0/code"], { "fhirr4:absentReasonNotCarried": "unknown" });
+});
+
+const abated = (value) => change(source, "extension", [{ url: ABATEMENT, ...value }]);
+
+test("AllergyIntolerance/extension abatement valueDateTime is abatementDate", () => {
+  const made = convert(abated({ valueDateTime: "2024-05" }), { facts });
+  assert.deepEqual(made.version["cascade:abatementDate"], ["2024-05^^xsd:gYearMonth"]);
+});
+
+test("AllergyIntolerance/extension abatement as an age, a range, a period or words is the term of its form", () => {
+  const made = (value) => convert(abated(value), { facts });
+  assert.deepEqual(made({ valueAge: years(30) }).node(made({ valueAge: years(30) }).version["cascade:ageAtAbatement"])["cascade:decimalValue"], ["30^^xsd:decimal"]);
+  const range = made({ valueRange: { low: years(30), high: years(31) } });
+  assert.ok(range.version["cascade:ageAtAbatementRangeLow"] && range.version["cascade:ageAtAbatementRangeHigh"]);
+  assert.deepEqual(made({ valuePeriod: { start: "2020", end: "2021" } }).version["cascade:abatementPeriodEnd"], ["2021^^xsd:gYear"]);
+  assert.deepEqual(made({ valueString: "as a child" }).version["cascade:abatementText"], ["as a child"]);
+});
+
+test("AllergyIntolerance/extension abatement with no value of its forms, or a second one, is reported", () => {
+  for (const value of [{}, { valueDateTime: 2020 }, { valueString: " " }, { valueAge: {} }]) {
+    const made = convert(abated(value), { facts });
+    assert.ok(Object.keys(made.notes).some((place) => place.startsWith("/extension/0")), JSON.stringify(value));
+  }
+  const twice = [{ url: ABATEMENT, valueString: "once" }, { url: ABATEMENT, valueString: "twice" }];
+  const made = convert(change(source, "extension", twice), { facts });
+  assert.deepEqual(made.version["cascade:abatementText"], ["once"]);
+  assert.ok("/extension/1" in made.notes);
+});
+
+const unset = change(source, "onsetDateTime", undefined);
+
+test("AllergyIntolerance/onsetAge is ageAtOnset, onsetPeriod its start and end, onsetString onsetText", () => {
+  const made = (name, value) => convert(change(unset, name, value), { facts });
+  const age = made("onsetAge", years(9));
+  assert.deepEqual(age.node(age.version["cascade:ageAtOnset"])["cascade:decimalValue"], ["9^^xsd:decimal"]);
+  assert.ok(made("onsetRange", { low: years(9) }).version["cascade:ageAtOnsetRangeLow"]);
+  assert.deepEqual(made("onsetPeriod", { start: "2019-02-03" }).version["cascade:onsetPeriodStart"], ["2019-02-03^^xsd:date"]);
+  assert.deepEqual(made("onsetString", "as a child").version["cascade:onsetText"], ["as a child"]);
+});
+
+test("AllergyIntolerance/code that is no object, or whose text is no string, is reported", () => {
+  const wrong = convert(change(source, "code", "Codeine"), { facts });
+  assert.equal(wrong.version["cascade:allergenName"], undefined);
+  assert.ok("/code" in wrong.notes);
+  const numbered = convert(change(source, "code.text", 7), { facts });
+  assert.ok("/code/text" in numbered.notes);
+  assert.deepEqual(numbered.version["cascade:allergenName"], [source.code.coding[0].display]);
+});
+
+test("AllergyIntolerance/note/text of a wrong JSON type is reported", () => {
+  const made = convert(change(source, "note", [{ text: 7 }]), { facts });
+  assert.equal(made.version["cascade:addedNoteText"], undefined);
+  assert.ok("/note/0/text" in made.notes);
+});
+
+test("AllergyIntolerance/code/text that is blank is reported, and the first display is the allergen's name", () => {
+  for (const text of ["", " ", 7]) {
+    const made = convert(change(source, "code", { text, coding: [{ system: SNOMED, code: "1", display: "Penicillin" }] }), { facts });
+    assert.deepEqual(made.version["cascade:allergenName"], ["Penicillin"], JSON.stringify(text));
+    assert.ok("/code/text" in made.notes, JSON.stringify(text));
+  }
+});
+
+test("AllergyIntolerance/reaction: every member of a reaction that gives nothing is reported", () => {
+  const cases = [
+    [{ manifestation: "Hives" }, "/manifestation"],
+    [{ manifestation: ["Hives"] }, "/manifestation/0"],
+    [{ manifestation: { text: "Hives" } }, "/manifestation"],
+    [{ manifestation: [] }, "/manifestation"],
+    [{ manifestation: [{}] }, "/manifestation/0"],
+    [{ manifestation: [{ text: " " }] }, "/manifestation/0/text"],
+    [{ manifestation: [{ coding: [] }] }, "/manifestation/0"],
+    [{ manifestation: [{ coding: "x" }] }, "/manifestation/0/coding"],
+    [{ manifestation: [{ coding: ["x"] }] }, "/manifestation/0/coding/0"],
+    [{ note: "x" }, "/note"],
+    [{ note: ["x"] }, "/note/0"],
+    [{ note: [{ text: " " }] }, "/note/0/text"],
+    [{ description: " " }, "/description"],
+    [{ description: {} }, "/description"],
+    [{ severity: {} }, "/severity"],
+  ];
+  for (const [reaction, place] of cases) {
+    const made = convert(change(source, "reaction", [reaction]), { facts });
+    const label = JSON.stringify(reaction);
+    assert.equal(made.version["cascade:reaction"], undefined, label);
+    assert.ok(`/reaction/0${place}` in made.notes, `${label}: ${JSON.stringify(reportedOf(made))}`);
+  }
 });

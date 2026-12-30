@@ -112,6 +112,8 @@ test("Specimen's other elements are reported, each with its words", () => {
   assert.deepEqual(changed("condition", [{ text: "clotted" }]).notes["/condition/0"], { [NOT_CARRIED]: "clotted" });
   assert.deepEqual(changed("accessionIdentifier", { value: "ACC-1" }).notes["/accessionIdentifier"], { "fhirr4:businessIdentifierNotCarried": "ACC-1" });
   assert.deepEqual(changed("identifier", [{ value: "ID-1" }]).notes["/identifier/0"], { "fhirr4:businessIdentifierNotCarried": "ID-1" });
+  const typed = changed("identifier", [{ system: "urn:example", value: "ID-1" }]);
+  assert.deepEqual(typed.version["dcterms:identifier"], ["ID-1^^urn:example"]);
 });
 
 test("Specimen contained in an Observation is the specimen's record the Observation names", () => {

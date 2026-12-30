@@ -181,10 +181,6 @@ test("MedicationDispense/dosageInstruction of two dosages that differ only in si
   assert.deepEqual(same.notes["/dosageInstruction/1"], { "fhirr4:dosagesIdentical": undefined });
 });
 
-test("MedicationDispense/note/text is not carried", () => {
-  assert.deepEqual(convert(change(source, "note", undefined), { facts }).version, version);
-});
-
 test("MedicationDispense/type, category, performer and the other elements no row reads are not carried", () => {
   const elements = ["type", "category", "statusReasonCodeableConcept", "statusReasonReference", "partOf", "context",
     "supportingInformation", "performer", "location", "destination", "receiver", "substitution",
@@ -198,11 +194,6 @@ test("MedicationDispense/subject/reference to a Group names no patient, and is r
   const toGroup = convert(change(source, "subject.reference", "Group/g1"), { facts });
   assert.equal(toGroup.version["cascade:patient"], undefined);
   assert.deepEqual(toGroup.notes["/subject/reference"], { "fhirr4:referenceNotToAPatient": "Group/g1" });
-});
-
-test("MedicationDispense/identifier is not carried", () => {
-  const identified = convert(change(source, "identifier", [{ value: "RX-77" }]), { facts });
-  assert.deepEqual(identified.version, convert(change(source, "identifier", undefined), { facts }).version);
 });
 
 test("MedicationDispense/subject/display is not carried", () => {
@@ -616,4 +607,23 @@ test("MedicationDispense/performer of a dispense is a performer, and what stands
   assert.equal(left["MedicationDispense/performer"], undefined);
   assert.equal(left["MedicationDispense/performer/actor/reference"], undefined);
   assert.deepEqual(left["MedicationDispense/performer/actor/display"], { count: 1, first: "/performer/0/actor/display" });
+});
+
+test("MedicationDispense/note/text is addedNoteText, for every note", () => {
+  const noted = convert(change(source, "note", [{ text: "Take with food." }, { text: "Ask again." }]), { facts });
+  assert.deepEqual(noted.version["cascade:addedNoteText"], ["Ask again.", "Take with food."]);
+});
+
+test("MedicationDispense/note/text of a wrong JSON type, or empty, is reported and writes no addedNoteText", () => {
+  for (const value of ["x", [{ text: 7 }], [{ text: "" }]]) {
+    const conversion = convert(change(source, "note", value), { facts });
+    assert.equal(conversion.version["cascade:addedNoteText"], undefined, JSON.stringify(value));
+    assert.ok(Object.keys(conversion.notes).some((place) => place.startsWith("/note")), JSON.stringify(value));
+  }
+});
+
+test("MedicationDispense/identifier is a dcterms:identifier typed by its system; with none it is reported", () => {
+  const identified = convert(change(source, "identifier", [{ system: "urn:example", value: "RX-1" }, { value: "RX-2" }]), { facts });
+  assert.deepEqual(identified.version["dcterms:identifier"], ["RX-1^^urn:example"]);
+  assert.deepEqual(identified.notes["/identifier/1"], { "fhirr4:businessIdentifierNotCarried": "RX-2" });
 });

@@ -140,14 +140,14 @@ fhirr4:patientNameRepeated a skos:Concept ;
   skos:broader bridge:carriedWithLoss ;
   sh:resultSeverity sh:Warning .
 
-fhirr4:conditionOrAllergyCategoryRepeated a skos:Concept ;
-  skos:prefLabel "A condition or an allergy states more than one category, and a condition or an allergy has one category: only the first an allergy states, and the first a condition states with a coding of FHIR's condition-category system, is carried."@en ;
+fhirr4:allergyCategoryOutsideItsValueSet a skos:Concept ;
+  skos:prefLabel "An allergy's category is none of FHIR's four, which its binding requires, so it is not carried."@en ;
   skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:carriedWithLoss ;
+  skos:broader bridge:valueNotMapped ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:conditionCategoryOutsideConditionCategorySystem a skos:Concept ;
-  skos:prefLabel "No category of a condition has a coding of FHIR's condition-category system, and only such a coding is carried as a condition's category, so none of its categories is carried."@en ;
+  skos:prefLabel "A category of a condition, or a coding of one, is none of FHIR's condition categories, US Core's health-concern or its screening-assessment categories, so it is not carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:valueNotMapped .
 
@@ -311,7 +311,7 @@ fhirr4:performerCarriedOnlyAsOneOrganizationRecord a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:businessIdentifierNotCarried a skos:Concept ;
-  skos:prefLabel "A condition's, a variant's, a diagnostic implication's, a report's, a specimen's or a note's business identifiers are not carried: an Observation's are carried for a lab result and an observation, which the matcher compares within one organization, and of a note only its master identifier is."@en ;
+  skos:prefLabel "A business identifier with no value, or with no system on any record but a lab result or an observation, is not carried; nor is a specimen's accession identifier."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -388,9 +388,39 @@ fhirr4:userSelectedNotCarried a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:codingNotCarried a skos:Concept ;
-  skos:prefLabel "A coding of a lab result's, an observation's or a component's test, a medication's drug or a dosage's route, timing code, as-needed reason, site, method, additional instruction or dose and rate type, a condition, a procedure, a prescription's or a procedure's reason, a report's code or category, an observation's category, method or body site, a specimen's type or a note's type states no system, a system that is no absolute URI or holds a character an IRI may not, or no code, or a code of blanks, so its code is not carried; nor is a code of a report's conclusion in a system with no stem for its IRIs, nor a coding of an allergy's code, a reaction's manifestation, or a reference range type or applies-to that states no system or no code."@en ;
+  skos:prefLabel "A coding states no system, a system that is no absolute URI or holds a character an IRI may not, or no code, or a code of blanks, or a vaccine code is of a system other than CVX, so its code is not carried; nor is a code of a report's conclusion in a system with no stem for its IRIs."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
+
+fhirr4:procedureCategoryWithoutCoding a skos:Concept ;
+  skos:prefLabel "A procedure's category has no coding, and a procedure's category is carried as codes alone."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:protocolAuthorityNotCarried a skos:Concept ;
+  skos:prefLabel "The authority of a vaccination's protocol is a participant, which is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:linkedRecordNotNamed a skos:Concept ;
+  skos:prefLabel "A reference of a condition's stage or evidence, a vaccination's reaction or a procedure's complication or report names no record of a kind it may name."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:ageNotCarried a skos:Concept ;
+  skos:prefLabel "An age, or a bound of a range of ages, has no number, or a comparator that is none of FHIR's or that a bound may not have, and is not carried; or its unit code is of a system other than UCUM, and only that code is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:elementNotRead a skos:Concept ;
+  skos:prefLabel "A value is not of the JSON type FHIR gives its element, or is empty, or a choice of one element is stated twice, so it is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss ;
+  sh:resultSeverity sh:Warning .
 
 fhirr4:labResultInterpretationNotCarried a skos:Concept ;
   skos:prefLabel "A lab result's, observation's or component's interpretation is a coding in a system other than HL7's v3 ObservationInterpretation, v2's table 0078 among them, or a coding with no system or no code, and it is not carried; nor is a variant's interpretation, whatever it holds, since a variant has no interpretation flag."@en ;
@@ -523,16 +553,6 @@ fhirr4:labResultEffectivePeriodStartBesideDateTime a skos:Concept ;
   skos:prefLabel "A lab result or an observation states an effective period's start or end beside an effectiveDateTime, which FHIR allows only one of: the effectiveDateTime is the lab result's clinically relevant time, the start and the end are not carried, and no Cascade term carries it, whether or not it is a date FHIR allows."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
-
-fhirr4:vaccinationRouteCodingNotCarried a skos:Concept ;
-  skos:prefLabel "An immunization's route coding is not carried as a code, its code and its system with it: no Cascade predicate holds a vaccination's route code, and only the route's text, else its first coding's display, is carried."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:noPredicate .
-
-fhirr4:vaccinationSiteCodingNotCarried a skos:Concept ;
-  skos:prefLabel "An immunization's site coding is not carried as a code, its code and its system with it: no Cascade predicate holds a vaccination's body site code, and only the site's text, else its first coding's display, is carried."@en ;
-  skos:inScheme fhirr4:gaps ;
-  skos:broader bridge:noPredicate .
 
 fhirr4:noteCategoryContextAndCustodianNotCarried a skos:Concept ;
   skos:prefLabel "A note's categories, its custodian, and the context it was written in, its encounter, events, facility, practice setting, source patient and related documents, are not carried: no Cascade predicate of a note carries them."@en ;

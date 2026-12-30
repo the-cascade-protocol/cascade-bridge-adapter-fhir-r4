@@ -7,8 +7,8 @@ import { convert, notCarried } from "./small-tests.mjs";
 const CATEGORY = "http://terminology.hl7.org/CodeSystem/observation-category";
 
 test("A member no row reads is not carried: by its resource's type and its name, every item counted", () => {
-  const staged = { resourceType: "Condition", id: "c1", stage: [{ summary: { text: "II" } }, { summary: { text: "III" } }] };
-  assert.deepEqual(notCarried(staged), { "Condition/stage": { count: 2, first: "/stage/0" } });
+  const used = { resourceType: "Procedure", id: "p1", usedReference: [{ display: "Clip" }, { display: "Snare" }] };
+  assert.deepEqual(notCarried(used), { "Procedure/usedReference": { count: 2, first: "/usedReference/0" } });
 });
 
 test("Below a member a rule reads, only what the rule does not read is not carried", () => {
@@ -53,4 +53,27 @@ test("A dataAbsentReason coding with a system and no code is reported at its sys
   assert.deepEqual(convert(result).notes, { "/dataAbsentReason/coding/0/system": { "fhirr4:absentReasonNotCarried": system } });
   const component = { ...result, dataAbsentReason: undefined, component: [{ code: { text: "x" }, dataAbsentReason: { coding: [{ system }] } }] };
   assert.deepEqual(convert(component).notes["/component/0/dataAbsentReason/coding/0/system"], { "fhirr4:absentReasonNotCarried": system });
+});
+
+const SNOMED = "http://snomed.info/sct";
+const unmapped = [{ code: "1" }, { system: "local", code: "2" }];
+
+test("A coding with no system, or in a system that is none, is reported by every table that maps codings", () => {
+  const concept = { coding: unmapped };
+  for (const [resource, member, place] of [
+    ["Condition", { code: concept }, "/code"], ["Condition", { severity: concept }, "/severity"],
+    ["Condition", { bodySite: [concept] }, "/bodySite/0"],
+    ["AllergyIntolerance", { code: concept }, "/code"],
+    ["AllergyIntolerance", { reaction: [{ substance: concept }] }, "/reaction/0/substance"],
+    ["Immunization", { route: concept }, "/route"], ["Immunization", { vaccineCode: concept }, "/vaccineCode"],
+    ["Procedure", { code: concept }, "/code"], ["Procedure", { outcome: concept }, "/outcome"],
+    ["MedicationRequest", { reasonCode: [concept] }, "/reasonCode/0"],
+    ["MedicationStatement", { reasonCode: [concept] }, "/reasonCode/0"],
+  ]) {
+    const { notes } = convert({ resourceType: resource, id: "x1", ...member });
+    for (const [nth, coding] of unmapped.entries()) {
+      const at = notes[`${place}/coding/${nth}/code`];
+      assert.equal(at?.["fhirr4:codingNotCarried"], coding.code, `${resource} ${place} ${nth}`);
+    }
+  }
 });

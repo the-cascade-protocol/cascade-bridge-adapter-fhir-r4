@@ -226,10 +226,10 @@ test("DiagnosticReport/effectivePeriod/end beside an effectiveDateTime is not ca
   assert.deepEqual(both.notes["/effectivePeriod/end"], { "fhirr4:reportEffectivePeriodStartBesideDateTime": "2026-08-16" });
 });
 
-test("DiagnosticReport/identifier is not carried, and is reported holding its value", () => {
+test("DiagnosticReport/identifier is a dcterms:identifier typed by its system", () => {
   const identified = convert(change(source, "identifier", [{ system: "urn:example", value: "r-1" }]), { facts });
-  assert.deepEqual(identified.version, version);
-  assert.deepEqual(identified.notes["/identifier/0"], { "fhirr4:businessIdentifierNotCarried": "r-1" });
+  assert.deepEqual(identified.version["dcterms:identifier"], ["r-1^^urn:example"]);
+  assert.equal(identified.notes["/identifier/0"], undefined);
 });
 
 test("DiagnosticReport/issued is dct:issued, an instant, and no longer reportIssuedTime", () => {
@@ -476,19 +476,15 @@ test("Attachment/data of a second text attachment is not carried, and is reporte
 
 // What the adapter chooses, and what it reports.
 
-test("DiagnosticReport/identifier is not carried", () => {
-  const identified = convert(change(source, "identifier", [{ system: "urn:example", value: "r-1" }]));
-  assert.equal(JSON.stringify(identified.version).includes('"r-1"'), false);
-});
-
 test("DiagnosticReport/conclusion that is empty is not carried", () => {
   assert.equal(convert(change(source, "conclusion", "")).version["cascade:reportConclusion"], undefined);
 });
 
-// This test holds a suspected defect: an empty code/text should not hide a coding's display.
-test("DiagnosticReport/code/text that is empty leaves no reportName, though a coding has a display", () => {
+test("DiagnosticReport/code/text that is empty is reported, and a coding's display is the reportName", () => {
   assert.equal(source.code.coding[0].display, "Cobalamin in Serum");
-  assert.equal(convert(change(source, "code.text", "")).version["cascade:reportName"], undefined);
+  const made = convert(change(source, "code.text", ""));
+  assert.deepEqual(made.version["cascade:reportName"], ["Cobalamin in Serum"]);
+  assert.ok("/code/text" in made.notes);
 });
 
 test("DiagnosticReport/result/reference of '#' and an id links the report to the Observation it contains", () => {
@@ -648,4 +644,18 @@ test("DiagnosticReport/media/comment that is not a string is reported, beside a 
   const made = imaged({ comment: { text: "Slide" }, link: { reference: "Media/m1" } });
   assert.equal(mediaOf(made)[0]["cascade:mediaComment"], undefined);
   assert.ok("fhirr4:reportMediaNotCarried" in (made.notes["/media/0/comment"] ?? {}));
+});
+
+test("DiagnosticReport/basedOn is written to an order of a kind with no table, contained or an entry", () => {
+  const urn = "urn:uuid:5d0f5f0e-2a6c-4c1e-9b1a-000000000002";
+  const order = { resourceType: "ServiceRequest", id: "sr1", status: "active", intent: "order" };
+  const inside = convert(change(change(source, "contained", [order]), "basedOn", [{ reference: "#sr1" }]), { facts });
+  assert.equal(inside.version["cascade:basedOn"]?.length, 1);
+  const bundle = { resourceType: "Bundle", type: "collection", entry: [
+    { resource: { ...source, basedOn: [{ reference: urn }] } },
+    { fullUrl: urn, resource: order },
+  ] };
+  const held = convert(bundle, { at: "/entry/0", facts });
+  assert.equal(held.version["cascade:basedOn"]?.length, 1);
+  assert.equal(held.notes["/basedOn/0/reference"], undefined);
 });

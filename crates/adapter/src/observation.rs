@@ -389,7 +389,13 @@ fn write_value<'t>(
     let quantity = member(resource, "valueQuantity");
     let integer = member(resource, "valueInteger");
     let coded = member(resource, "valueCodeableConcept");
-    let string = member(resource, "valueString");
+    let stated = member(resource, "valueString");
+    let string =
+        stated.filter(|value| value.as_str().is_some_and(|value| !value.trim().is_empty()));
+    if let Some(unread) = stated.filter(|_| string.is_none()) {
+        let at = format!("{pointer}/valueString");
+        out.refuse(VALUE_NOT_READ, &at, literal(unread));
+    }
 
     let kind = if refused {
         Some(TEXT_KIND)
@@ -1034,7 +1040,12 @@ fn write_ranges<'t>(
             continue;
         }
         let (low, high) = (member(range, "low"), member(range, "high"));
-        let text = said(member(range, "text"))
+        let worded = member(range, "text");
+        let words = worded.filter(|held| held.as_str().is_some_and(|held| !held.trim().is_empty()));
+        if let Some(unread) = worded.filter(|_| words.is_none()) {
+            out.refuse(RANGE_NOT_CARRIED, &format!("{at}/text"), literal(unread));
+        }
+        let text = words
             .and_then(literal)
             .or_else(|| quantity::bounds_as_written_unqualified(low, high).map(term::text));
         let mut wrote = text.is_some();
