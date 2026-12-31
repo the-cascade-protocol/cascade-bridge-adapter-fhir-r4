@@ -193,34 +193,60 @@ for (const type of ["document", "searchset", "history"]) {
   test(`Bundle/timestamp of a ${type} Bundle is the document's dct:created, canonical, and is not reported`, () => {
     const made = convert(stamped(type), AT_PATIENT);
     assert.deepEqual(made.document.created, ["2026-04-08T13:05:00.5Z^^xsd:dateTime"]);
+    assert.deepEqual(made.document.gathered, []);
     assert.equal(notCarried(stamped(type))["Bundle/timestamp"], undefined);
   });
 }
 
+const CREATED = "<http://purl.org/dc/terms/created>";
+const GATHERED_ON = "<https://ns.cascadeprotocol.org/cascade#gatheredOn>";
+const stating = (document, predicate) => {
+  const graph = new TextDecoder().decode(new Adapter(adapterFiles()).convert(new TextEncoder().encode(JSON.stringify(document))).graph);
+  return graph.split("\n").filter((line) => line.includes(predicate)).length;
+};
+
 test("Bundle/timestamp is stated once of the document, by one record", () => {
-  const graph = new TextDecoder().decode(new Adapter(adapterFiles()).convert(new TextEncoder().encode(JSON.stringify(stamped("searchset")))).graph);
-  assert.equal(graph.split("\n").filter((line) => line.includes("<http://purl.org/dc/terms/created>")).length, 1);
+  assert.equal(stating(stamped("searchset"), CREATED), 1);
 });
 
-for (const type of ["collection", "batch", "transaction", "batch-response", "transaction-response", "message"]) {
+test("Bundle/timestamp of a collection Bundle is when its records were gathered, stated once, and is no dct:created", () => {
+  const gathered = stamped("collection");
+  assert.deepEqual(convert(gathered, AT_PATIENT).document.gathered, ["2026-04-08T13:05:00.5Z^^xsd:dateTime"]);
+  assert.equal(stating(gathered, GATHERED_ON), 1);
+  assert.equal(stating(gathered, CREATED), 0);
+  assert.equal(notCarried(gathered)["Bundle/timestamp"], undefined);
+});
+
+for (const type of ["batch", "transaction", "batch-response", "transaction-response", "message"]) {
   test(`Bundle/timestamp of a ${type} Bundle is not carried, and is not a date of the document`, () => {
     const unmade = stamped(type);
-    assert.deepEqual(convert(unmade, AT_PATIENT).document.created, []);
+    const { created, gathered } = convert(unmade, AT_PATIENT).document;
+    assert.deepEqual([...created, ...gathered], []);
     assert.deepEqual(notCarried(unmade)["Bundle/timestamp"], { count: 1, first: "/timestamp" });
   });
 }
 
 for (const written of ["2026-04-08", "2026-04-08T13:05Z", "2026-04-08T13:05:00", "2026-02-30T13:05:00Z", "soon"]) {
-  test(`Bundle/timestamp of ${written} is no FHIR instant: no dct:created, and the place is not carried`, () => {
-    const unmade = stamped("searchset", written);
-    assert.deepEqual(convert(unmade, AT_PATIENT).document.created, []);
-    assert.deepEqual(notCarried(unmade)["Bundle/timestamp"], { count: 1, first: "/timestamp" });
-  });
+  for (const type of ["searchset", "collection"]) {
+    test(`Bundle/timestamp of ${written} in a ${type} Bundle is no FHIR instant: no date of the document, and the place is not carried`, () => {
+      const unmade = stamped(type, written);
+      const { created, gathered } = convert(unmade, AT_PATIENT).document;
+      assert.deepEqual([...created, ...gathered], []);
+      assert.deepEqual(notCarried(unmade)["Bundle/timestamp"], { count: 1, first: "/timestamp" });
+    });
+  }
 }
 
 test("Bundle/timestamp of a Bundle whose entries are all kinds with no record is not carried", () => {
   const nothing = { resourceType: "Bundle", type: "searchset", timestamp: TIMESTAMP, entry: [{ resource: { resourceType: "Basic", id: "b1" } }] };
   assert.deepEqual(notCarried(nothing)["Bundle/timestamp"], { count: 1, first: "/timestamp" });
+});
+
+test("Bundle/timestamp is stated by the first entry that can state it, past one with no record and an organization", () => {
+  const passed = [{ resourceType: "Basic", id: "b1" }, { resourceType: "Organization", id: "o1", name: "Clinic" }].map((resource) => ({ resource }));
+  const later = { ...stamped("collection"), entry: [...passed, ...source.entry] };
+  assert.equal(stating(later, GATHERED_ON), 1);
+  assert.equal(notCarried(later)["Bundle/timestamp"], undefined);
 });
 
 // This test holds a suspected defect: a blank versionId is carried as written.

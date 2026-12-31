@@ -36,7 +36,8 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "business-identifier" => BusinessIdentifier::make,
         "repeated-id" => RepeatedId::make,
         "other-fhir-version" => OtherFhirVersion::make,
-        "document-created" => DocumentCreated::make,
+        "document-created" => DocumentStamp::created,
+        "document-gathered" => DocumentStamp::gathered,
         "extension-date" => ExtensionDate::make,
         other => {
             return crate::observation::named(other)
@@ -55,36 +56,55 @@ pub(crate) fn named(name: &str) -> Option<Make> {
     })
 }
 
-/// The time a Bundle says it was made, and the place of the one record that states it of the
-/// document.
-pub(crate) struct Created {
+/// What a Bundle's `timestamp` dates.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Dates {
+    Made,
+    Gathered,
+}
+
+/// A Bundle's `timestamp`, and the place of the one record that states it of the document.
+pub(crate) struct Stamp {
     pub(crate) by: String,
+    pub(crate) dates: Dates,
     pub(crate) time: Term,
 }
 
-/// **document-created.** The Bundle's `timestamp`, as the time the document was made, stated of
-/// the document by the one record that holds it. The Bundle is read when its records are found.
-struct DocumentCreated {
+/// **document-created** and **document-gathered.** The Bundle's `timestamp`, stated of the
+/// document by the one record that holds it: as the time the document was made, or, of a
+/// collection, as the time its records were gathered. The Bundle is read when its records are
+/// found.
+struct DocumentStamp {
+    dates: Dates,
     predicate: String,
 }
 
-impl DocumentCreated {
-    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        Ok(Box::new(DocumentCreated {
+impl DocumentStamp {
+    fn created(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Self::make(Dates::Made, row)
+    }
+
+    fn gathered(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Self::make(Dates::Gathered, row)
+    }
+
+    fn make(dates: Dates, row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(DocumentStamp {
+            dates,
             predicate: row.predicate()?,
         }))
     }
 }
 
-impl Rule for DocumentCreated {
+impl Rule for DocumentStamp {
     fn reads(&self) -> Reads<'_> {
         Reads::Nothing
     }
 
     fn apply<'t>(&'t self, _: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        if let Some(created) = ctx.index.kept::<Created>() {
-            if created.by == ctx.record.place {
-                out.write_on(Subject::Document, &self.predicate, created.time.clone());
+        if let Some(stamp) = ctx.index.kept::<Stamp>() {
+            if stamp.dates == self.dates && stamp.by == ctx.record.place {
+                out.write_on(Subject::Document, &self.predicate, stamp.time.clone());
             }
         }
     }
