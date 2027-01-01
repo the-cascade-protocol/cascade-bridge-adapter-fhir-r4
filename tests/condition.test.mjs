@@ -712,3 +712,50 @@ test("Condition/onsetAge with a UCUM unit of no time keeps the number and the un
   const blank = convert(change(undated, "onsetAge", { value: 45, system: UCUM, code: " " }), { facts });
   assert.equal(blank.version["cascade:ageAtOnset"], undefined);
 });
+
+// SNOMED CT's "No current problems or disability": FHIR R4, Condition, "No Known Problems", and the general
+// guidance of C-CDA.
+const NONE = { system: SNOMED, code: "160245001", display: "No current problems or disability" };
+const coded = (coding, text) => convert(change(source, "code", { coding, text }), { facts });
+
+test("Condition/code/coding/code: 160245001 is none known, with no condition's name or code", () => {
+  for (const text of [undefined, NONE.display, "No current problems or disability (situation)"]) {
+    const made = coded([NONE], text);
+    assert.deepEqual(made.version["cascade:noneKnownCode"], ["http://snomed.info/id/160245001"], text);
+    assert.equal(made.version["cascade:conditionName"], undefined, text);
+    assert.equal(made.version["cascade:conditionCode"], undefined, text);
+    assert.equal(made.notes["/code/text"], undefined, text);
+  }
+});
+
+test("Condition/code: beside 160245001, a text naming something else and a local system's code are reported", () => {
+  const made = coded([NONE, { system: "http://example.org/codes", code: "NCP" }], "Asthma");
+  assert.deepEqual(made.version["cascade:noneKnownCode"], ["http://snomed.info/id/160245001"]);
+  assert.equal(made.version["cascade:conditionCodeInOtherSystem"], undefined);
+  assert.equal(made.version["cascade:conditionName"], undefined);
+  assert.deepEqual(made.notes["/code/text"], { "fhirr4:conditionTextBesideNoneKnown": "Asthma" });
+  assert.deepEqual(made.notes["/code/coding/1/code"], { "fhirr4:conditionCodingBesideNoneKnown": "NCP" });
+});
+
+test("Condition/code/coding/code: a code that names a condition is never read as none known", () => {
+  const made = coded([NONE, { system: SNOMED, code: "195967001", display: "Asthma" }], NONE.display);
+  assert.equal(made.version["cascade:noneKnownCode"], undefined);
+  assert.deepEqual(made.version["cascade:conditionCode"], ["http://snomed.info/id/195967001"]);
+  assert.deepEqual(made.version["cascade:conditionName"], ["Asthma"]);
+  assert.deepEqual(made.notes["/code/coding/0/code"], { "fhirr4:noneKnownCodingBesideNamed": "160245001" });
+});
+
+test("Condition/code/coding/system: 160245001 of another system than SNOMED CT is a condition's code", () => {
+  const made = coded([{ system: "http://example.org/codes", code: "160245001" }], undefined);
+  assert.equal(made.version["cascade:noneKnownCode"], undefined);
+  assert.deepEqual(made.version["cascade:conditionCodeInOtherSystem"], ["160245001^^http://example.org/codes"]);
+});
+
+test("Condition/code/coding/code: 160245001 beside refuted, entered-in-error or resolved keeps the status as stated", () => {
+  for (const [element, system, word] of [["verificationStatus", "ver-status", "refuted"], ["verificationStatus", "ver-status", "entered-in-error"], ["clinicalStatus", "clinical", "resolved"]]) {
+    const status = { coding: [{ system: `http://terminology.hl7.org/CodeSystem/condition-${system}`, code: word }] };
+    const made = convert(change(change(source, "code", { coding: [NONE] }), element, status), { facts });
+    assert.deepEqual(made.version["cascade:noneKnownCode"], ["http://snomed.info/id/160245001"], word);
+    assert.deepEqual(made.version[`cascade:${element}`], [word], word);
+  }
+});
