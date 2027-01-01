@@ -1,10 +1,11 @@
 # allergy-code: An allergy's code, read as the substance it names: its text, else the first
 # display, is the row's predicate, and each coding of a substance is its `code` where its system
 # has an IRI form, else a literal typed by its system under `other`. A coding of
-# SNOMED CT that says none known is its IRI under `none-known`, with no name, and each coding of a
-# substance beside it is refused under `beside`, and a text naming something else under
-# `text-beside`. Where a coding beside it names a substance in a system with an IRI form, the
-# substance is read and the none-known coding is refused under `named-beside`. One that says the person was not asked is refused under `not-asked` and set aside:
+# SNOMED CT that says none known is its IRI under `none-known`, with no name, and each coding
+# beside it that names nothing is refused under `beside`, and a text that says none known in other
+# words under `text-beside`. Where the text or a coding beside it names something, that is read
+# and the none-known coding is refused under `named-beside`: words that are not a known way to say
+# none known name something. One that says the person was not asked is refused under `not-asked` and set aside:
 # the text and any other coding are read as if it were absent.
 
 - name: a substance is a name and a code
@@ -63,6 +64,14 @@
   findings:
     - { at: /code/coding/1/code, gap: ex:beside, holding: '"NKA"' }
     - { at: /code/text, gap: ex:textBeside, holding: '"None"' }
+
+- name: a text that names something beside none known is the allergy, and the none-known code is refused
+  row: *row
+  given: { code: { text: NKA except penicillin, coding: [{ system: http://snomed.info/sct, code: "716186003" }] } }
+  writes:
+    - version ex:name "NKA except penicillin"
+  findings:
+    - { at: /code/coding/0/code, gap: ex:namedBeside, holding: '"716186003"' }
 
 - name: a substance beside none known is the allergy, and the none-known code is refused
   row: *row

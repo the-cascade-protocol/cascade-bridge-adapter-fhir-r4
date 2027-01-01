@@ -1,6 +1,9 @@
 //! The rules of a condition's code, which can name a condition or say there is none known.
 
-use crate::allergy::{own_text, says, says_none_known, Says, NO_CURRENT_PROBLEMS};
+use crate::allergy::{
+    own_text, refuse_words, says, says_none_known, what_is_named, words_name, Says,
+    NO_CURRENT_PROBLEMS,
+};
 use crate::values::{Coding, Label};
 use cascade_convert::rules::{items, member};
 use cascade_convert::term;
@@ -21,23 +24,29 @@ fn says_here(coding: &Value) -> Says {
     says(coding, &NO_CURRENT_PROBLEMS)
 }
 
-/// **condition-label.** A Condition's code as **label** reads it. Where its codings say none is
-/// known ([`says_none_known`]) no name is written, and a text that names something other than the
-/// none-known code is refused at the text under `text-beside`. Where a none-known coding stands
-/// beside one that names a condition, the label is read as if it were absent.
+/// **condition-label.** A Condition's code as **label** reads it. Where it says none is known
+/// ([`says_none_known`]) no name is written, and words that are not the none-known code's own are
+/// refused where they stand under `text-beside`. Where a none-known coding stands beside a text
+/// or a coding that names a condition, the label is read from what names it, and such words are
+/// refused under `named-beside`.
 struct ConditionLabel {
     label: Box<dyn Rule>,
     text_beside: String,
+    named_beside: String,
 }
 
 impl ConditionLabel {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        let text_beside = row
-            .optional_iri("text-beside")
-            .ok_or_else(|| "the rule condition-label needs `text-beside`".to_owned())?;
+        let mut need = |name: &str| {
+            row.optional_iri(name)
+                .ok_or_else(|| format!("the rule condition-label needs `{name}`"))
+        };
+        let text_beside = need("text-beside")?;
+        let named_beside = need("named-beside")?;
         Ok(Box::new(ConditionLabel {
             label: Label::make(row)?,
             text_beside,
+            named_beside,
         }))
     }
 }
@@ -48,35 +57,31 @@ impl Rule for ConditionLabel {
     }
 
     fn apply<'t>(&'t self, concept: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        let codings = items(member(concept, "coding"));
-        let (set_aside, kept): (Vec<&Value>, Vec<&Value>) = codings
+        let none = &NO_CURRENT_PROBLEMS;
+        let set_aside: Vec<&Value> = items(member(concept, "coding"))
             .iter()
-            .partition(|coding| says_here(coding) == Says::NoneKnown);
+            .filter(|coding| says_here(coding) == Says::NoneKnown)
+            .collect();
         if set_aside.is_empty() {
             self.label.apply(concept, pointer, ctx, out);
             return;
         }
         let text = own_text(concept, &set_aside);
-        if says_none_known(codings, &NO_CURRENT_PROBLEMS, ctx) {
-            if let Some(text) = text {
-                out.refuse(&self.text_beside, &format!("{pointer}/text"), literal(text));
-            }
+        if says_none_known(concept, none, ctx) {
+            refuse_words(concept, text, none, pointer, &self.text_beside, out);
             return;
         }
-        let mut named = serde_json::Map::new();
-        if let Some(text) = text {
-            named.insert("text".to_owned(), text.clone());
-        }
-        let kept = kept.into_iter().cloned().collect();
-        named.insert("coding".to_owned(), Value::Array(kept));
-        self.label.apply(&Value::Object(named), pointer, ctx, out);
+        let text = text.filter(|text| !words_name(Some(text)));
+        refuse_words(concept, text, none, pointer, &self.named_beside, out);
+        self.label
+            .apply(&what_is_named(concept, none, ctx), pointer, ctx, out);
     }
 }
 
 /// **condition-coding.** A coding of a Condition's code as **coding** reads it. Where the
-/// concept's codings say none is known, a none-known coding is its code's IRI under `none-known`
-/// and any other is refused at its code under `beside`. Where a none-known coding stands beside
-/// one that names a condition, it is refused at its code under `named-beside`.
+/// concept says none is known, a none-known coding is its code's IRI under `none-known` and any
+/// other is refused at its code under `beside`. Where a none-known coding stands beside a text
+/// or a coding that names a condition, it is refused at its code under `named-beside`.
 struct ConditionCoding {
     coding: Box<dyn Rule>,
     none_known: String,
@@ -108,9 +113,8 @@ impl Rule for ConditionCoding {
     }
 
     fn apply<'t>(&'t self, coding: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        let codings = member(ctx.record.resource, "code")
-            .map_or(&[][..], |code| items(member(code, "coding")));
-        let none_known = says_none_known(codings, &NO_CURRENT_PROBLEMS, ctx);
+        let none_known = member(ctx.record.resource, "code")
+            .is_some_and(|code| says_none_known(code, &NO_CURRENT_PROBLEMS, ctx));
         let says_none = says_here(coding) == Says::NoneKnown;
         let refused = match (none_known, says_none) {
             (true, true) => {

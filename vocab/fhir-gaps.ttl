@@ -157,7 +157,7 @@ fhirr4:allergyExposureRiskNotCarried a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:allergyCodingBesideNoneKnown a skos:Concept ;
-  skos:prefLabel "An allergy's code states that none is known and also holds a coding of a substance. An allergy that has none known names no allergen, so the coding of a substance is not carried."@en ;
+  skos:prefLabel "An allergy's code states that none is known and also holds another coding, which names no one allergy. An allergy that has none known names no allergen, so that coding is not carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
@@ -167,22 +167,22 @@ fhirr4:allergyReactionBesideNoneKnown a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:allergyTextBesideNoneKnown a skos:Concept ;
-  skos:prefLabel "An allergy's code states that none is known and also holds a text naming something else. An allergy that has none known names no allergen, so the text is not carried."@en ;
+  skos:prefLabel "An allergy's code states that none is known and also holds words, its text or that coding's display, that are not SNOMED CT's for the code. An allergy that has none known names no allergen, so the words are not carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:conditionCodingBesideNoneKnown a skos:Concept ;
-  skos:prefLabel "A condition's code states that none is known and also holds a coding of a local system. A condition that has none known names no condition, so that coding is not carried."@en ;
+  skos:prefLabel "A condition's code states that none is known and also holds another coding, which names no one condition. A condition that has none known names no condition, so that coding is not carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:conditionTextBesideNoneKnown a skos:Concept ;
-  skos:prefLabel "A condition's code states that none is known and also holds a text naming something else. A condition that has none known names no condition, so the text is not carried."@en ;
+  skos:prefLabel "A condition's code states that none is known and also holds words, its text or that coding's display, that are not SNOMED CT's for the code. A condition that has none known names no condition, so the words are not carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:noneKnownCodingBesideNamed a skos:Concept ;
-  skos:prefLabel "A code of an allergy or a condition holds both a coding that states none is known and one that names a substance or a condition in a listed code system. It is read as what is named, so that it is not lost, and the none-known coding is not carried."@en ;
+  skos:prefLabel "A code of an allergy or a condition holds both a coding that states none is known and a text or a coding that names something. It is read as what is named, so that it is not lost, and the none-known coding and words that only say none is known are not carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 

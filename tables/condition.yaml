@@ -5,7 +5,8 @@ becomes: cascade:ProblemOrDiagnosis
 rows:
   # A code can say there is no condition known: its name and codes are read with that in mind.
   - { path: $.code, predicate: cascade:conditionName, rule: condition-label,
-      with: { text-beside: fhirr4:conditionTextBesideNoneKnown }, gap: fhirr4:elementNotRead }
+      with: { text-beside: fhirr4:conditionTextBesideNoneKnown, named-beside: fhirr4:noneKnownCodingBesideNamed },
+      gap: fhirr4:elementNotRead }
   - { path: "$.code.coding[*]", predicate: cascade:conditionCode, rule: condition-coding,
       with: { other: cascade:conditionCodeInOtherSystem, none-known: cascade:noneKnownCode,
               beside: fhirr4:conditionCodingBesideNoneKnown, named-beside: fhirr4:noneKnownCodingBesideNamed },
