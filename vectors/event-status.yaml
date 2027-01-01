@@ -30,7 +30,7 @@
 
 - name: entered-in-error stands, and the element is refused
   row: { predicate: ex:status, rule: event-status, with: { beside: taken }, gap: ex:unread }
-  given: { status: entered-in-error, taken: n }
+  given: { status: entered-in-error, taken: "n" }
   writes:
     - version ex:status "entered-in-error"
   findings:
