@@ -770,10 +770,10 @@ test("Condition/code/coding/code: a code that names no one condition, beside 160
   }
 });
 
-test("Condition/code/coding/display: a display that is not one of 160245001's terms is reported", () => {
-  const made = coded([{ ...NONE, display: "Asthma" }], undefined);
+test("Condition/code/coding/display: a display of 160245001 that says nothing is reported", () => {
+  const made = coded([{ ...NONE, display: "Unknown" }], undefined);
   assert.deepEqual(made.version["cascade:noneKnownCode"], ["http://snomed.info/id/160245001"]);
-  assert.deepEqual(made.notes["/code/coding/0/display"], { "fhirr4:conditionTextBesideNoneKnown": "Asthma" });
+  assert.deepEqual(made.notes["/code/coding/0/display"], { "fhirr4:conditionTextBesideNoneKnown": "Unknown" });
 });
 
 test("Condition/code/coding/code: a code that names a condition is never read as none known", () => {

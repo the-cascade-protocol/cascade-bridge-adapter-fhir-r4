@@ -170,18 +170,6 @@ test("AllergyIntolerance/code/text: words that are not a known way to say none k
   }
 });
 
-test("AllergyIntolerance/code/coding/code: a local code with no display beside none known is kept, unless the text says none known", () => {
-  const local = { system: OTHER, code: "A-17" };
-  const kept = convert(saying([NKA, local], undefined), { facts });
-  assert.equal(kept.version["cascade:noneKnownCode"], undefined);
-  assert.deepEqual(kept.version["cascade:allergenCodeInOtherSystem"], [`A-17^^${OTHER}`]);
-  const selected = convert(saying([NKA, { ...local, userSelected: true }], "No known allergies"), { facts });
-  assert.equal(selected.version["cascade:noneKnownCode"], undefined);
-  const none = convert(saying([NKA, local], "No known allergies"), { facts });
-  assert.deepEqual(none.version["cascade:noneKnownCode"], ["http://snomed.info/id/716186003"]);
-  assert.deepEqual(none.notes["/code/coding/1/code"], { [BESIDE_NONE_KNOWN]: "A-17" });
-});
-
 test("AllergyIntolerance/code/text: words that say none known stay none known", () => {
   for (const text of ["NKA", "nkda", " None ", "No known allergies", "No Known Drug Allergies"]) {
     const made = reacted([NKA, { system: OTHER, code: "1", display: text }], text);
@@ -222,10 +210,10 @@ test("AllergyIntolerance/code/coding/code: an allergy to drugs or to food beside
   }
 });
 
-test("AllergyIntolerance/code/coding/display: a display that is not one of the none-known code's terms is reported", () => {
-  const made = convert(saying([{ ...NKA, display: "Penicillin" }], undefined), { facts });
+test("AllergyIntolerance/code/coding/display: a display of the none-known code that says nothing is reported", () => {
+  const made = convert(saying([{ ...NKA, display: "Unknown" }], undefined), { facts });
   assert.deepEqual(made.version["cascade:noneKnownCode"], ["http://snomed.info/id/716186003"]);
-  assert.deepEqual(made.notes["/code/coding/0/display"], { "fhirr4:allergyTextBesideNoneKnown": "Penicillin" });
+  assert.deepEqual(made.notes["/code/coding/0/display"], { "fhirr4:allergyTextBesideNoneKnown": "Unknown" });
 });
 
 test("AllergyIntolerance/code/text: the text of patient not asked, with a coding that has no display, is no allergen name", () => {

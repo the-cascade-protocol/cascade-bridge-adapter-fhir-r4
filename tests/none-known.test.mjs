@@ -1,0 +1,111 @@
+// A code of an allergy or a condition that says none is known, with everything that can stand beside it. Each text,
+// display and code is of one of three sorts: it says none is known or only repeats the type; it says nothing; or it
+// names a thing. Only the last keeps the record as an allergy or a condition.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { change, convert } from "./small-tests.mjs";
+
+const read = (name) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8"));
+const facts = "fixtures/facts/meridian.ttl";
+const SNOMED = "http://snomed.info/sct";
+const LOCAL = "http://example.org/codes";
+const IRI = "http://snomed.info/id/";
+const NAMED_BESIDE = "fhirr4:noneKnownCodingBesideNamed";
+
+const ALLERGY = { source: read("./allergy-intolerance.json"), code: "716186003", name: "cascade:allergenName", ofOther: "cascade:allergenCodeInOtherSystem", textBeside: "fhirr4:allergyTextBesideNoneKnown", codingBeside: "fhirr4:allergyCodingBesideNoneKnown", none: "No known allergies", things: ["Penicillin", "Amoxicillin", "Codeine"] };
+const CONDITION = { source: read("./condition.json"), code: "160245001", name: "cascade:conditionName", ofOther: "cascade:conditionCodeInOtherSystem", textBeside: "fhirr4:conditionTextBesideNoneKnown", codingBeside: "fhirr4:conditionCodingBesideNoneKnown", none: "No known problems", things: ["Asthma", "Eczema", "Migraine"] };
+const KINDS = { AllergyIntolerance: ALLERGY, Condition: CONDITION };
+
+const snomed = (code, display) => ({ system: SNOMED, code, display });
+const made = (kind, coding, text, reaction) => {
+  const coded = change(kind.source, "code", JSON.parse(JSON.stringify({ coding, text })));
+  return convert(kind === ALLERGY ? change(coded, "reaction", reaction) : coded, { facts });
+};
+const isNone = (kind, result, label, code = kind.code) => {
+  assert.deepEqual(result.version["cascade:noneKnownCode"], [IRI + code], label);
+  assert.equal(result.version[kind.name], undefined, label);
+};
+const isNamed = (kind, result, name, label) => {
+  assert.equal(result.version["cascade:noneKnownCode"], undefined, label);
+  assert.deepEqual(result.version[kind.name], name === undefined ? undefined : [name], label);
+};
+
+for (const [type, kind] of Object.entries(KINDS)) {
+  test(`${type}/code: a none-known code is none known unless a text, a display or a code the user selected names a thing`, () => {
+    const sorts = (thing) => [undefined, kind.none, "Not on File", thing];
+    for (const text of sorts(kind.things[0])) {
+      for (const own of sorts(kind.things[1])) {
+        for (const local of sorts(kind.things[2])) {
+          for (const userSelected of [undefined, true]) {
+            const result = made(kind, [snomed(kind.code, own), { system: LOCAL, code: "A-17", display: local, userSelected }], text);
+            const label = JSON.stringify({ text, own, local, userSelected });
+            const name = [text, own, local].find((words) => kind.things.includes(words));
+            if (name !== undefined || (local === undefined && userSelected)) {
+              isNamed(kind, result, name, label);
+              assert.deepEqual(result.notes["/code/coding/0/code"], { [NAMED_BESIDE]: kind.code }, label);
+            } else {
+              isNone(kind, result, label);
+              assert.equal(result.version[kind.ofOther], undefined, label);
+              assert.deepEqual(result.notes["/code/coding/1/code"], { [kind.codingBeside]: "A-17" }, label);
+              if (text === "Not on File" && own !== text) assert.deepEqual(result.notes["/code/text"], { [kind.textBeside]: text }, label);
+            }
+          }
+        }
+      }
+    }
+  });
+}
+
+test("code/text: the words hospitals write for none known, however spaced and with a full stop, are none known", () => {
+  const words = {
+    AllergyIntolerance: ["No Known Allergies.", "No  Known   Allergies", "No\u00a0Known\u00a0Allergies", " NKDA (No Known Drug Allergies) ", "No active allergies", "Unknown", "--", "Allergy"],
+    Condition: ["No known active problems", "No problems on file", "No current problems.", "No\u00a0active problems", "N/A", "Problems"],
+  };
+  for (const [type, texts] of Object.entries(words)) {
+    const kind = KINDS[type];
+    for (const text of texts) {
+      isNone(kind, made(kind, [snomed(kind.code)], text), text);
+      isNone(kind, made(kind, [snomed(kind.code), { system: LOCAL, code: "1", display: text }]), text);
+    }
+  }
+});
+
+test("code/text: words that say none known of all but one thing, or beside a real code, keep the record", () => {
+  isNamed(ALLERGY, made(ALLERGY, [snomed("716186003")], "NKA except penicillin"), "NKA except penicillin");
+  const codeine = made(ALLERGY, [snomed("716186003"), snomed("387494007", "Codeine")], "None");
+  isNamed(ALLERGY, codeine, "Codeine");
+  assert.deepEqual(codeine.notes["/code/text"], { [NAMED_BESIDE]: "None" });
+  isNamed(CONDITION, made(CONDITION, [snomed("160245001"), snomed("195967001", "Asthma")], "None"), "Asthma");
+});
+
+test("code/text: a text that is only a term of a code that names no one thing leaves it none known", () => {
+  const allergy = made(ALLERGY, [snomed("716186003"), snomed("419199007", "Allergy to substance")], "Allergy to substance");
+  isNone(ALLERGY, allergy);
+  assert.deepEqual(allergy.notes["/code/text"], { [ALLERGY.textBeside]: "Allergy to substance" });
+  isNone(CONDITION, made(CONDITION, [snomed("160245001"), snomed("55607006", "Problem")], "Problem"));
+  isNone(ALLERGY, made(ALLERGY, [snomed("409137002"), snomed("416098002", "Allergy to drug")], "Drug allergy"), "its kind", "409137002");
+});
+
+test("AllergyIntolerance/code/text that says none known of every kind is read before a code of an allergy to drugs or to food, one of another kind is not", () => {
+  const drug = snomed("416098002", "Allergy to drug");
+  isNone(ALLERGY, made(ALLERGY, [snomed("716186003"), drug], "No known allergies"));
+  isNamed(ALLERGY, made(ALLERGY, [snomed("716186003"), { ...drug, userSelected: true }], "No known allergies"), "Allergy to drug");
+  isNamed(ALLERGY, made(ALLERGY, [snomed("429625007"), drug], "No known food allergies"), "Allergy to drug");
+  isNamed(ALLERGY, made(ALLERGY, [snomed("716186003"), drug], "Allergy to drug"), "Allergy to drug");
+});
+
+test("AllergyIntolerance/reaction: an allergy to drugs or to food that has a reaction is kept beside the none-known code of its kind", () => {
+  const reaction = [{ manifestation: [{ text: "Anaphylaxis" }], severity: "severe" }];
+  for (const [none, code, display] of [["409137002", "416098002", "Allergy to drug"], ["429625007", "414285001", "Allergy to food"]]) {
+    const coding = [snomed(none), snomed(code, display)];
+    const kept = made(ALLERGY, coding, undefined, reaction);
+    isNamed(ALLERGY, kept, display);
+    assert.deepEqual(kept.version["cascade:allergenCode"], [IRI + code]);
+    assert.equal(kept.version["cascade:reaction"]?.length, 1);
+    isNone(ALLERGY, made(ALLERGY, coding), code, none);
+  }
+  const odd = made(ALLERGY, [snomed("409137002"), snomed("416098002", "No known drug allergies")], undefined, reaction);
+  isNamed(ALLERGY, odd, undefined);
+  assert.deepEqual(odd.notes["/code/coding/1/display"], { [NAMED_BESIDE]: "No known drug allergies" });
+});

@@ -3,9 +3,9 @@
 # has an IRI form, else a literal typed by its system under `other`. A coding of
 # SNOMED CT that says none known is its IRI under `none-known`, with no name, and each coding
 # beside it that names nothing is refused under `beside`, and a text that says none known in other
-# words under `text-beside`. Where the text or a coding beside it names something, that is read
-# and the none-known coding is refused under `named-beside`: words that are not a known way to say
-# none known name something. One that says the person was not asked is refused under `not-asked` and set aside:
+# words, or says nothing, under `text-beside`. Where the text, a display or a coding beside it names something, that is read
+# and the none-known coding is refused under `named-beside`: words that are not known
+# to say none known or to say nothing name something. One that says the person was not asked is refused under `not-asked` and set aside:
 # the text and any other coding are read as if it were absent.
 
 - name: a substance is a name and a code
@@ -88,13 +88,21 @@
   findings:
     - { at: /code/coding/0/code, gap: ex:notAsked, holding: '"1631000175102"' }
 
-- name: a display that is not a term of the none-known code is refused at the display
+- name: a display of the none-known code that says nothing is refused at the display
   row: *row
-  given: { code: { coding: [{ system: http://snomed.info/sct, code: "716186003", display: Penicillin }] } }
+  given: { code: { coding: [{ system: http://snomed.info/sct, code: "716186003", display: Unknown }] } }
   writes:
     - version ex:noneKnown <http://snomed.info/id/716186003>
   findings:
-    - { at: /code/coding/0/display, gap: ex:textBeside, holding: '"Penicillin"' }
+    - { at: /code/coding/0/display, gap: ex:textBeside, holding: '"Unknown"' }
+
+- name: a display of the none-known code that names something is the allergy, and the code is refused
+  row: *row
+  given: { code: { coding: [{ system: http://snomed.info/sct, code: "716186003", display: Penicillin }] } }
+  writes:
+    - version ex:name "Penicillin"
+  findings:
+    - { at: /code/coding/0/code, gap: ex:namedBeside, holding: '"716186003"' }
 
 - name: a text that only repeats none known is not refused
   row: *row
