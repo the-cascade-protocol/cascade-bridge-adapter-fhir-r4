@@ -52,16 +52,16 @@ pub(crate) fn in_r4<'a>(system: &str, code: &str, codes: &'a CodeSystems) -> Opt
 
 /// A coding's system as it is read and its code without the blanks around it, where it has both.
 /// A code under another address of its list is read in R4's ([`system_in_r4`]).
-fn read_coding(coding: &Value, ctx: &Ctx) -> (Option<String>, Option<String>) {
+fn read_coding(coding: &Value, codes: &CodeSystems) -> (Option<String>, Option<String>) {
     let system = member(coding, "system")
         .and_then(as_text)
-        .and_then(|written| ctx.codes.read(&written));
+        .and_then(|written| codes.read(&written));
     let code = member(coding, "code").and_then(as_text).and_then(|code| {
         let code = code.trim_matches(SPACE);
         (!code.is_empty()).then(|| code.to_owned())
     });
     if let (Some(earlier), Some(code)) = (&system, &code) {
-        if let Some(in_r4) = system_in_r4(earlier, code, ctx) {
+        if let Some(in_r4) = in_r4(earlier, code, codes) {
             return (Some(in_r4.to_owned()), Some(code.clone()));
         }
     }
@@ -90,6 +90,26 @@ pub(crate) fn superseded(coding: &Value, codings: &[Value], codes: &CodeSystems)
         .filter(|(system, _)| system == system_in_r4)
         .peekable();
     own.peek().is_some() && own.all(|(_, one)| one != code)
+}
+
+/// The member of a coding at which a [`Coding`] rule that writes the codes of `system` alone, and has
+/// no `other`, refuses it: its code, or its system where it has no code. None where the code is
+/// written, or the coding has neither.
+pub(crate) fn refused_member(
+    coding: &Value,
+    codings: &[Value],
+    system: &str,
+    codes: &CodeSystems,
+) -> Option<&'static str> {
+    if let (Some(read), Some(code)) = read_coding(coding, codes) {
+        let is_written = read == system
+            && codes.code_iri(&read, &code).is_some()
+            && !superseded(coding, codings, codes);
+        return (!is_written).then_some("code");
+    }
+    ["code", "system"]
+        .into_iter()
+        .find(|name| member(coding, name).is_some())
 }
 
 /// [`superseded`], of the coding at `pointer` from the record's resource.
@@ -602,7 +622,7 @@ impl Coding {
         };
         let system = member(value, "system");
         let code = member(value, "code");
-        let (read, code_read) = read_coding(value, ctx);
+        let (read, code_read) = read_coding(value, ctx.codes);
         if let (Some(system), Some(code)) = (&read, &code_read) {
             if superseded_at(value, pointer, ctx) {
                 let code = member(value, "code").and_then(literal);
@@ -783,7 +803,7 @@ impl Rule for AbsentReason {
 
     fn apply<'t>(&'t self, value: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let codings = items(member(value, "coding"));
-        let both = |coding: &Value| match read_coding(coding, ctx) {
+        let both = |coding: &Value| match read_coding(coding, ctx.codes) {
             (Some(system), Some(code)) => Some((system, code)),
             _ => None,
         };

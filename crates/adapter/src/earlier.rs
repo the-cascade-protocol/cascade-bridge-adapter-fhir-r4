@@ -4,7 +4,7 @@
 
 use crate::fields::words;
 use crate::observation;
-use crate::values::{one_or_many, superseded, system_in_r4};
+use crate::values::{one_or_many, refused_member, superseded, system_in_r4};
 use cascade_convert::rules::{as_text, items, member, SPACE};
 use cascade_convert::term;
 use cascade_convert::{literal, CodeSystems, Ctx, Make, Out, Params, Reads, Rule};
@@ -285,15 +285,25 @@ impl Rule for AllergyOneStatus {
     }
 }
 
-/// Calls `found` with the member names and the pointer of each code of a record that is not read
-/// because its concept has another of R4's own ([`superseded`]). The record's rows read the place
-/// for the code beside it, so nothing else says that this one is not carried.
-pub(crate) fn superseded_codes(
+/// The member of a coding, beside the codings of its concept, that is not carried.
+type Lost<'a> = &'a dyn Fn(&Value, &[Value]) -> Option<&'static str>;
+
+/// Calls `found` with the member names and the pointer of each code of a status or a category that is
+/// not read because its concept has another of R4's own ([`superseded`]), and of each flag of a
+/// result or a component that is not read, whatever the reason ([`refused_member`]). The record's
+/// rows read the place for any code that stands there, so nothing else says that this one is not
+/// carried.
+pub(crate) fn codes_not_read(
     resource: &Value,
     codes: &CodeSystems,
     found: &mut dyn FnMut(&str, &str),
 ) {
-    let mut look = |of: &Value, from: (&str, &str), name: &str| {
+    let beside =
+        |coding: &Value, codings: &[Value]| superseded(coding, codings, codes).then_some("code");
+    let flag = |coding: &Value, codings: &[Value]| {
+        refused_member(coding, codings, observation::INTERPRETATION_SYSTEM, codes)
+    };
+    let mut look = |of: &Value, from: (&str, &str), name: &str, lost: Lost<'_>| {
         let concepts = member(of, name);
         for (nth, concept) in one_or_many(concepts).iter().enumerate() {
             let place = match concepts {
@@ -302,11 +312,11 @@ pub(crate) fn superseded_codes(
             };
             let codings = items(member(concept, "coding"));
             for (at, coding) in codings.iter().enumerate() {
-                if superseded(coding, codings, codes) {
+                if let Some(member) = lost(coding, codings) {
                     let (names, pointer) = from;
                     found(
-                        &format!("{names}/{name}/coding/code"),
-                        &format!("{pointer}/{name}{place}/coding/{at}/code"),
+                        &format!("{names}/{name}/coding/{member}"),
+                        &format!("{pointer}/{name}{place}/coding/{at}/{member}"),
                     );
                 }
             }
@@ -314,8 +324,8 @@ pub(crate) fn superseded_codes(
     };
     match member(resource, "resourceType").and_then(Value::as_str) {
         Some("AllergyIntolerance" | "Condition") => {
-            look(resource, ("", ""), "clinicalStatus");
-            look(resource, ("", ""), "verificationStatus");
+            look(resource, ("", ""), "clinicalStatus", &beside);
+            look(resource, ("", ""), "verificationStatus", &beside);
         }
         Some("Observation")
             if matches!(
@@ -323,11 +333,11 @@ pub(crate) fn superseded_codes(
                 "lab-result" | "observation"
             ) =>
         {
-            look(resource, ("", ""), "category");
-            look(resource, ("", ""), "interpretation");
+            look(resource, ("", ""), "category", &beside);
+            look(resource, ("", ""), "interpretation", &flag);
             for (nth, part) in items(member(resource, "component")).iter().enumerate() {
                 let from = format!("/component/{nth}");
-                look(part, ("/component", &from), "interpretation");
+                look(part, ("/component", &from), "interpretation", &flag);
             }
         }
         _ => {}

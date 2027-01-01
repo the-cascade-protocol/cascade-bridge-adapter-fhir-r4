@@ -1431,7 +1431,7 @@ const TEST_CODE: &str = "https://ns.cascadeprotocol.org/cascade#testCode";
 const TEST_CODE_OTHER: &str = "https://ns.cascadeprotocol.org/cascade#testCodeInOtherSystem";
 const INTERPRETATION_CODE: &str = "https://ns.cascadeprotocol.org/cascade#resultInterpretationCode";
 const INTERPRETATION_TEXT: &str = "https://ns.cascadeprotocol.org/cascade#resultInterpretationText";
-const INTERPRETATION_SYSTEM: &str =
+pub(crate) const INTERPRETATION_SYSTEM: &str =
     "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation";
 const INTERPRETATION_NOT_CARRIED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#labResultInterpretationNotCarried";

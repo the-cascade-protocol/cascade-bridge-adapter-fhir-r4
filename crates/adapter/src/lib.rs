@@ -596,7 +596,7 @@ impl Adapter for FhirR4 {
 
     /// A resource of a kind with no table, by its type, one contained in another included, and
     /// each member of a Bundle and of its entries but an entry's `fullUrl` and `resource`, as `Bundle/` and its member names.
-    /// Of a record, each code not read beside another of R4's own ([`earlier::superseded_codes`]).
+    /// Of a record, each code not read where its rows read others ([`earlier::codes_not_read`]).
     fn left_beside_records(
         &self,
         document: &Value,
@@ -622,7 +622,7 @@ impl Adapter for FhirR4 {
                     found(resource_type, place);
                     return;
                 }
-                earlier::superseded_codes(resource, &self.codes, &mut |names, at| {
+                earlier::codes_not_read(resource, &self.codes, &mut |names, at| {
                     found(&format!("{resource_type}{names}"), &format!("{place}{at}"));
                 });
             }
