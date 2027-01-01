@@ -182,7 +182,7 @@ test("AllergyIntolerance/code/text: words that say none known stay none known", 
 });
 
 // SNOMED CT's names of codes that name no one allergy, read with $lookup on tx.fhir.org, 2026-12-31.
-test("AllergyIntolerance/code/coding/code: a code that names no one allergy, beside none known, leaves it none known", () => {
+test("AllergyIntolerance/code/coding/code: a code that names no one allergy, beside none known, with no reaction, leaves it none known", () => {
   for (const [none, code, display] of [
     ["716186003", "419199007", "Allergy to substance"],
     ["409137002", "416098002", "Allergy to drug"],
@@ -193,7 +193,7 @@ test("AllergyIntolerance/code/coding/code: a code that names no one allergy, bes
     ["716186003", "160245001", "No current problems or disability"],
   ]) {
     for (const shown of [display, undefined, "No known allergies"]) {
-      const made = convert(saying([{ system: SNOMED, code: none }, { system: SNOMED, code, display: shown }], "No known allergies"), { facts });
+      const made = convert(change(saying([{ system: SNOMED, code: none }, { system: SNOMED, code, display: shown }], "No known allergies"), "reaction", undefined), { facts });
       assert.deepEqual(made.version["cascade:noneKnownCode"], [`http://snomed.info/id/${none}`], `${code} ${shown}`);
       assert.equal(made.version["cascade:allergenCode"], undefined, code);
       assert.equal(made.version["cascade:allergenName"], undefined, code);

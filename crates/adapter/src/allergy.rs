@@ -372,7 +372,7 @@ static PHRASES: LazyLock<HashMap<String, Sort>> = LazyLock::new(|| {
         let sort = if *code == NOT_ASKED {
             Sort::Nothing
         } else {
-            Sort::NoneKnown(*code)
+            Sort::NoneKnown(code)
         };
         (*words, sort)
     });
