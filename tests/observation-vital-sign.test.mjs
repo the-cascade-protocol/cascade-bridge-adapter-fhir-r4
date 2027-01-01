@@ -266,11 +266,26 @@ test("Observation/component/interpretation is each component's own resultInterpr
   assert.deepEqual(diastolic["cascade:resultInterpretationCode"], [`${FLAG}N`]);
 });
 
-test("Observation/component/interpretation in a system other than v3's is no code, and is reported; its words are kept", () => {
-  const v2 = componentWith({ interpretation: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/v2-0078", code: "H" }] }, { text: "High" }] });
-  assert.equal(v2["cascade:resultInterpretationCode"], undefined);
-  assert.deepEqual(v2["cascade:resultInterpretationText"], ["High"]);
-  const reported = notesOf(pressureWith({ ...SYSTOLIC, interpretation: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/v2-0078", code: "H" }] }] }));
+test("Observation/component/interpretation under the address FHIR gave before R4 is R4's flag, and one HL7 maps to none is reported", () => {
+  const earlier = (code) => ({ ...SYSTOLIC, interpretation: [{ coding: [{ system: "http://hl7.org/fhir/v2/0078", code }] }] });
+  assert.deepEqual(componentWith(earlier("HH"))["cascade:resultInterpretationCode"], [`${FLAG}HH`]);
+  assert.equal(notesOf(pressureWith(earlier("HH")))["/component/0/interpretation/0/coding/0/code"], undefined);
+  assert.equal(componentWith(earlier("TOX"))["cascade:resultInterpretationCode"], undefined);
+  assert.deepEqual(notesOf(pressureWith(earlier("TOX")))["/component/0/interpretation/0/coding/0/code"], { [FLAG_NOT_CARRIED]: "TOX" });
+});
+
+test("Observation/component/interpretation of HL7 v2's table 0078 under R4's address is v3's flag", () => {
+  const flags = { interpretation: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/v2-0078", code: "HH" }] }] };
+  assert.deepEqual(componentWith(flags)["cascade:resultInterpretationCode"], [`${FLAG}HH`]);
+  const reported = notesOf(pressureWith({ ...SYSTOLIC, ...flags }));
+  assert.equal(reported["/component/0/interpretation/0/coding/0/code"], undefined);
+});
+
+test("Observation/component/interpretation in a system HL7 maps to no v3 flag is no code, and is reported; its words are kept", () => {
+  const local = componentWith({ interpretation: [{ coding: [{ system: "http://example.org/flags", code: "H" }] }, { text: "High" }] });
+  assert.equal(local["cascade:resultInterpretationCode"], undefined);
+  assert.deepEqual(local["cascade:resultInterpretationText"], ["High"]);
+  const reported = notesOf(pressureWith({ ...SYSTOLIC, interpretation: [{ coding: [{ system: "http://example.org/flags", code: "H" }] }] }));
   assert.deepEqual(reported["/component/0/interpretation/0/coding/0/code"], { [FLAG_NOT_CARRIED]: "H" });
 });
 
@@ -431,7 +446,7 @@ test("DiagnosticReport/result/reference to a vital sign or a panel names its rec
   assert.deepEqual(named.version[MEMBER], [recordOf(HEART_RATE), recordOf(PANEL)].sort());
 });
 
-test("Observation/interpretation in a system other than v3's reports a vital sign's code at the code, as a lab result's", () => {
-  const v2 = withEntry(HEART_RATE, "interpretation[0].coding[0].system", "http://terminology.hl7.org/CodeSystem/v2-0078");
-  assert.deepEqual(notesOf(made(HEART_RATE, v2))["/interpretation/0/coding/0/code"], { [FLAG_NOT_CARRIED]: "N" });
+test("Observation/interpretation in a system HL7 maps to no v3 flag reports a vital sign's code at the code, as a lab result's", () => {
+  const local = withEntry(HEART_RATE, "interpretation[0].coding[0].system", "http://example.org/flags");
+  assert.deepEqual(notesOf(made(HEART_RATE, local))["/interpretation/0/coding/0/code"], { [FLAG_NOT_CARRIED]: "N" });
 });

@@ -165,3 +165,12 @@ test("FamilyMemberHistory/ageAge and deceasedAge with a UCUM code that is no UCU
     assert.deepEqual(read.notes[`/${name}/code`], { "fhirr4:ageNotCarried": "yr" });
   }
 });
+
+// STU3: "If true, indicates the taking of an individual family member's history did not occur",
+// hl7.org/fhir/STU3/familymemberhistory-definitions.html.
+// HL7's map to R4 gives it no status, only an extension, read 2027-01-01.
+test("FamilyMemberHistory/notDone of true, as STU3 says it did not happen, is reported; of false it says nothing", () => {
+  const notDoneOf = (value) => convert(change(source, "notDone", value), { facts }).notes["/notDone"];
+  assert.deepEqual(notDoneOf(true), { "fhirr4:notDoneNotCarried": "true" });
+  assert.equal(notDoneOf(false), undefined);
+});

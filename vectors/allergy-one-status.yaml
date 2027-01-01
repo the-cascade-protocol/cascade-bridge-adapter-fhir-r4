@@ -1,0 +1,28 @@
+# allergy-one-status: An allergy's `status`, which only DSTU2 has, as the verification status and, on the row's
+# `clinical`, the clinical status HL7 maps it to. Any other value is refused, and so is any beside a `clinicalStatus` or a
+# `verificationStatus`, which stand.
+
+- name: entered-in-error is a verification status
+  row: &row { path: $.status, predicate: ex:verification, rule: allergy-one-status, with: { clinical: ex:clinical }, gap: ex:outside }
+  given: { status: entered-in-error }
+  writes:
+    - version ex:verification "entered-in-error"
+
+- name: confirmed is a verification status, and active
+  row: *row
+  given: { status: confirmed }
+  writes:
+    - version ex:verification "confirmed"
+    - version ex:clinical "active"
+
+- name: a code DSTU2 has not is refused
+  row: *row
+  given: { status: gone }
+  findings:
+    - { at: /status, gap: ex:outside, holding: '"gone"' }
+
+- name: beside one of the two statuses it is refused
+  row: *row
+  given: { status: entered-in-error, clinicalStatus: { coding: [{ code: active }] } }
+  findings:
+    - { at: /status, gap: ex:outside, holding: '"entered-in-error"' }

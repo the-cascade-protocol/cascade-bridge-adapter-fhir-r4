@@ -53,6 +53,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
                 .or_else(|| crate::family::named(other))
                 .or_else(|| crate::participant::named(other))
                 .or_else(|| crate::encounter::named(other))
+                .or_else(|| crate::earlier::named(other))
         }
     })
 }

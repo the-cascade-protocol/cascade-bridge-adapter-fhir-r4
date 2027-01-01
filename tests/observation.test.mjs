@@ -132,6 +132,23 @@ test("Observation/category/coding/code: laboratory makes a lab result; any other
   }
 });
 
+// The codes of STU3's list, each in R4's with the same meaning: hl7.org/fhir/STU3/codesystem-observation-category.html and
+// hl7.org/fhir/R4/codesystem-observation-category.html, read 2027-01-01.
+test("Observation/category/coding/system: a category under the address FHIR gave it before R4 is R4's", () => {
+  const EARLIER = "http://hl7.org/fhir/observation-category";
+  const under = (code) => changed("category", [{ coding: [{ system: EARLIER, code }] }]);
+  const laboratory = under("laboratory");
+  assert.deepEqual(laboratory.record["rdf:type"], ["cascade:LaboratoryTestResult"]);
+  assert.equal(laboratory.notes["/category/0/coding/0"], undefined);
+  for (const code of ["vital-signs", "social-history", "survey", "exam", "imaging", "procedure", "therapy"]) {
+    const other = under(code);
+    assert.deepEqual(other.record["rdf:type"], ["cascade:Observation"], code);
+    assert.deepEqual(other.version[CATEGORY], [`${code}^^${CATEGORIES}`], code);
+  }
+  const beside = changed("category[1]", { coding: [{ system: EARLIER, code: "exam" }] });
+  assert.deepEqual(beside.notes["/category/1/coding/0"], { "fhirr4:labResultOtherCategoryNotCarried": "exam" });
+});
+
 test("Observation/category: every coding of every category of an observation is an observationCategory; a lab result states none", () => {
   const two = changed("category", [{ coding: [{ system: CATEGORIES, code: "exam" }, { system: LOCAL, code: "9" }] }, { coding: [{ system: CATEGORIES, code: "survey" }] }]);
   assert.deepEqual(two.version[CATEGORY], [`9^^${LOCAL}`, `exam^^${CATEGORIES}`, `survey^^${CATEGORIES}`]);
@@ -483,10 +500,32 @@ test("Observation/dataAbsentReason/coding/code is why there is no value, as the 
   assert.equal(unknown.version["cascade:resultValueKind"], undefined);
 });
 
-test("Observation/interpretation/coding/system: only a flag of HL7's v3 ObservationInterpretation is carried", () => {
-  const v2 = changed("interpretation[0].coding[0].system", "http://terminology.hl7.org/CodeSystem/v2-0078");
-  assert.equal(v2.version["cascade:resultInterpretationCode"], undefined);
-  assert.deepEqual(v2.notes["/interpretation/0/coding/0/code"], { "fhirr4:labResultInterpretationNotCarried": "H" });
+test("Observation/interpretation/coding/system: a flag of a system HL7 maps to no v3 flag is not carried", () => {
+  const local = changed("interpretation[0].coding[0].system", LOCAL);
+  assert.equal(local.version["cascade:resultInterpretationCode"], undefined);
+  assert.deepEqual(local.notes["/interpretation/0/coding/0/code"], { "fhirr4:labResultInterpretationNotCarried": "H" });
+});
+
+// HL7's v2-to-FHIR map of table 0078 gives each of CARRIED the same code in v3's ObservationInterpretation, and none of
+// REPORTED: "HL7 Concept Map_ InterpretationCodes - Sheet1.csv" of github.com/HL7/v2-to-fhir, commit 873b331b, read
+// 2027-01-01. The OID is the one R4's own page of the table gives it, hl7.org/fhir/R4/v2/0078/v2-0078.cs.json.
+test("Observation/interpretation/coding/system: a flag of HL7 v2's table 0078 under R4's address is v3's flag", () => {
+  const CARRIED =
+    "< > A AA B CAR D DET E EX EXP H HH HU I IE IND L LL LU MS N NCL ND NEG NR NS POS R RR S SDD SYN-R SYN-S U UNE VS W WR";
+  const REPORTED = ["AC", "HM", "OBX", "QCF", "TOX", "null", "hh", "ZZ"];
+  const at = "/interpretation/0/coding/0/code";
+  for (const system of ["http://terminology.hl7.org/CodeSystem/v2-0078", "urn:oid:2.16.840.1.113883.18.31"]) {
+    for (const code of CARRIED.split(" ")) {
+      const flag = changed("interpretation", [{ coding: [{ system, code }] }]);
+      assert.deepEqual(flag.version["cascade:resultInterpretationCode"], [FLAG + encodeURIComponent(code)], code);
+      assert.equal(flag.notes[at], undefined, code);
+    }
+    for (const code of REPORTED) {
+      const flag = changed("interpretation", [{ coding: [{ system, code }] }]);
+      assert.equal(flag.version["cascade:resultInterpretationCode"], undefined, code);
+      assert.deepEqual(flag.notes[at], { "fhirr4:labResultInterpretationNotCarried": code });
+    }
+  }
 });
 
 test("Observation/interpretation/coding/code is a resultInterpretationCode", () => {
@@ -1047,10 +1086,30 @@ test("An Observation's flag in the system v3's OID names is read as that system'
   assert.deepEqual(oid.version["cascade:resultInterpretationCode"], [`${FLAG}H`]);
 });
 
-test("An Observation's flag in the system v2's FHIR URL names is read as that system's, and not carried", () => {
-  const v2 = changed("interpretation[0].coding[0].system", "http://hl7.org/fhir/v2/0078");
-  assert.equal(v2.version["cascade:resultInterpretationCode"], undefined);
-  assert.deepEqual(v2.notes["/interpretation/0/coding/0/code"], { "fhirr4:labResultInterpretationNotCarried": "H" });
+// The address DSTU2 and STU3 gave HL7 v2's table 0078. HL7's map of it to R4's list gives each of CARRIED the same
+// code there, and none of REPORTED: `ConceptMap-R3-ObservationInterpretation-R4-ObservationInterpretation` of
+// github.com/HL7/fhir-cross-version, commit 8113cd23, read 2027-01-01.
+const EARLIER_FLAGS = "http://hl7.org/fhir/v2/0078";
+const CARRIED = "< > A AA B D DET H HH HU I IE IND L LL LU N ND NEG NR NS POS R RR S SDD SYN-R SYN-S U W WR".split(" ");
+const REPORTED = ["AC", "HM", "MS", "OBX", "QCF", "TOX", "VS", "null", "E", "hh", "ZZ"];
+const flagged = (...coding) => changed("interpretation", [{ coding }]);
+
+test("Observation/interpretation/coding/system: a flag under the address FHIR gave before R4 is R4's flag", () => {
+  for (const code of CARRIED) {
+    const earlier = flagged({ system: EARLIER_FLAGS, code });
+    assert.deepEqual(earlier.version["cascade:resultInterpretationCode"], [FLAG + encodeURIComponent(code)], code);
+    assert.equal(earlier.notes["/interpretation/0/coding/0/code"], undefined, code);
+  }
+  const both = flagged({ system: EARLIER_FLAGS, code: "HH" }, { system: V3_FLAGS, code: "HH" });
+  assert.deepEqual(both.version["cascade:resultInterpretationCode"], [`${FLAG}HH`]);
+});
+
+test("Observation/interpretation/coding/system: a flag under that address that HL7 maps to none of R4's is reported", () => {
+  for (const code of REPORTED) {
+    const earlier = flagged({ system: EARLIER_FLAGS, code });
+    assert.equal(earlier.version["cascade:resultInterpretationCode"], undefined, code);
+    assert.deepEqual(earlier.notes["/interpretation/0/coding/0/code"], { "fhirr4:labResultInterpretationNotCarried": code });
+  }
 });
 
 test("An Observation's contained resource held under a key, not in a list, is carried at /contained/ and the key, its date finding there", () => {
@@ -1366,8 +1425,8 @@ test("Observation/dataAbsentReason or its coding of the wrong JSON type is repor
   assert.deepEqual(withValue("dataAbsentReason", { coding: "unknown" }).notes["/dataAbsentReason/coding"], { [report]: "unknown" });
 });
 
-test("Observation/interpretation that is no list, or an item of it that is no object, is reported", () => {
-  for (const value of [{ text: "High" }, "High", ["High"], [{ text: 7 }]]) {
+test("Observation/interpretation that is neither an object nor a list, or an item of it that is no object, is reported", () => {
+  for (const value of ["High", 7, {}, { text: 7 }, ["High"], [{ text: 7 }]]) {
     const made = changed("interpretation", value);
     assert.equal(made.version["cascade:resultInterpretationText"], undefined, JSON.stringify(value));
     assert.ok(Object.keys(made.notes).some((place) => place.startsWith("/interpretation")), JSON.stringify(value));
@@ -1456,4 +1515,117 @@ test("a blank status writes no workflowStatus, and is reported", () => {
   const made = convert({ resourceType: "Observation", status: " ", code: { text: "Glucose" }, valueString: "a" });
   assert.equal(made.version["cascade:workflowStatus"], undefined);
   assert.ok("fhirr4:elementNotRead" in (made.notes["/status"] ?? {}));
+});
+
+// HL7's own example of STU3 and DSTU2, hl7.org/fhir/STU3/observation-example-f001-glucose.json and the same file of
+// hl7.org/fhir/DSTU2, read 2027-01-01. Both versions give `interpretation` once, R4 a list.
+const GLUCOSE = {
+  resourceType: "Observation", id: "f001", status: "final",
+  code: { coding: [{ system: LOINC, code: "15074-8", display: "Glucose [Moles/volume] in Blood" }] },
+  effectivePeriod: { start: "2013-04-02T09:30:10+01:00" },
+  valueQuantity: { value: 6.3, unit: "mmol/l", system: UCUM, code: "mmol/L" },
+  interpretation: { coding: [{ system: EARLIER_FLAGS, code: "H", display: "High" }] },
+};
+
+test("Observation/interpretation that is one object, as before R4, is read as a list of one", () => {
+  const glucose = convert(GLUCOSE);
+  assert.deepEqual(glucose.version["cascade:resultInterpretationCode"], [`${FLAG}H`]);
+  assert.deepEqual(glucose.version["cascade:resultInterpretationText"], ["High"]);
+  assert.deepEqual(glucose.notes, {});
+  assert.equal(notCarried(GLUCOSE)["Observation/interpretation"], undefined);
+  const words = changed("interpretation", { text: "Very high" });
+  assert.deepEqual(words.version["cascade:resultInterpretationText"], ["Very high"]);
+  const unread = changed("interpretation", { coding: [{ system: EARLIER_FLAGS, code: "TOX" }] });
+  assert.deepEqual(unread.notes["/interpretation/coding/0/code"], { "fhirr4:labResultInterpretationNotCarried": "TOX" });
+});
+
+test("Observation/component/interpretation that is one object, as before R4, is read as a list of one", () => {
+  const part = (interpretation) => changed("component", [{ code: { text: "Systolic" }, valueInteger: 210, interpretation }]);
+  const flag = part({ coding: [{ system: EARLIER_FLAGS, code: "HH", display: "Critical high" }] });
+  const component = nodeOf(flag, "cascade:component");
+  assert.deepEqual(component["cascade:resultInterpretationCode"], [`${FLAG}HH`]);
+  assert.deepEqual(component["cascade:resultInterpretationText"], ["Critical high"]);
+  const unread = part({ coding: [{ system: EARLIER_FLAGS, code: "TOX" }] });
+  assert.deepEqual(unread.notes["/component/0/interpretation/coding/0/code"], { "fhirr4:labResultInterpretationNotCarried": "TOX" });
+});
+
+// DSTU2 gives `category` once: hl7.org/fhir/DSTU2/observation.html, read 2027-01-01.
+test("Observation/category that is one object, as in DSTU2, tells a lab result and is carried", () => {
+  const under = (code) => changed("category", { coding: [{ system: "http://hl7.org/fhir/observation-category", code }] });
+  assert.deepEqual(under("laboratory").record["rdf:type"], ["cascade:LaboratoryTestResult"]);
+  const exam = under("exam");
+  assert.deepEqual(exam.record["rdf:type"], ["cascade:Observation"]);
+  assert.deepEqual(exam.version[CATEGORY], [`exam^^${CATEGORIES}`]);
+});
+
+// A choice, not a source's word: what R4's own list says is read, and a code under an older address beside it is not.
+test("Observation/interpretation: a flag under an older address is not read beside another of R4's own, and is said to be lost", () => {
+  for (const system of [EARLIER_FLAGS, "http://terminology.hl7.org/CodeSystem/v2-0078"]) {
+    const coding = [{ system: V3_FLAGS, code: "H" }, { system, code: "HH" }];
+    const both = flagged(...coding);
+    assert.deepEqual(both.version["cascade:resultInterpretationCode"], [`${FLAG}H`]);
+    assert.deepEqual(both.notes["/interpretation/0/coding/1/code"], { "fhirr4:labResultInterpretationNotCarried": "HH" });
+    const left = notCarried(change(source, "interpretation", [{ coding }]));
+    assert.deepEqual(left["Observation/interpretation/coding/code"], { count: 1, first: "/interpretation/0/coding/1/code" });
+  }
+  const same = [{ system: V3_FLAGS, code: "H" }, { system: EARLIER_FLAGS, code: "H" }];
+  assert.equal(flagged(...same).notes["/interpretation/0/coding/1/code"], undefined);
+  assert.equal(notCarried(change(source, "interpretation", [{ coding: same }]))["Observation/interpretation/coding/code"], undefined);
+});
+
+test("Observation/component/interpretation: a flag under an older address is not read beside another of R4's own, and is said to be lost", () => {
+  const interpretation = [{ coding: [{ system: EARLIER_FLAGS, code: "HH" }, { system: V3_FLAGS, code: "H" }] }];
+  const document = change(source, "component", [{ code: { text: "Systolic" }, valueInteger: 210, interpretation }]);
+  assert.deepEqual(nodeOf(convert(document), "cascade:component")["cascade:resultInterpretationCode"], [`${FLAG}H`]);
+  const place = notCarried(document)["Observation/component/interpretation/coding/code"];
+  assert.deepEqual(place, { count: 1, first: "/component/0/interpretation/0/coding/0/code" });
+});
+
+// Each coding whose flag is not written, and the member of it that is said to be lost. The runtime shows `notCarried`
+// and drops the finding.
+const LOST_FLAGS = [
+  [{ system: EARLIER_FLAGS, code: "VS" }, "code"],
+  [{ system: EARLIER_FLAGS, code: "QCF" }, "code"],
+  [{ system: "http://terminology.hl7.org/CodeSystem/v2-0078", code: "TOX" }, "code"],
+  [{ system: "http://acme.example/flags", code: "PANIC", display: "Panic" }, "code"],
+  [{ system: "acme", code: "PANIC" }, "code"],
+  [{ code: "PANIC" }, "code"],
+  [{ system: V3_FLAGS, code: " " }, "code"],
+  [{ system: V3_FLAGS }, "system"],
+];
+const flagsLost = (document) =>
+  Object.fromEntries(Object.entries(notCarried(document)).filter(([place]) => place.includes("interpretation")));
+
+test("Observation/interpretation: each flag that is not read is said to be lost, in one object and in a list", () => {
+  for (const [coding, member] of LOST_FLAGS) {
+    const lost = (interpretation) => flagsLost(change(source, "interpretation", interpretation));
+    const place = `Observation/interpretation/coding/${member}`;
+    const label = JSON.stringify(coding);
+    assert.deepEqual(lost({ coding: [coding] }), { [place]: { count: 1, first: `/interpretation/coding/0/${member}` } }, label);
+    const beside = [{ coding: [{ system: V3_FLAGS, code: "H" }, coding] }, { coding: [coding] }];
+    assert.deepEqual(lost(beside), { [place]: { count: 2, first: `/interpretation/0/coding/1/${member}` } }, label);
+  }
+  const read = { coding: [{ system: V3_FLAGS, code: "H" }, { system: EARLIER_FLAGS, code: "H" }, { display: "High" }] };
+  assert.deepEqual(flagsLost(change(source, "interpretation", read)), {});
+});
+
+test("Observation/component/interpretation: each flag that is not read is said to be lost, in one object and in a list", () => {
+  for (const [coding, member] of LOST_FLAGS) {
+    const lost = (interpretation) =>
+      flagsLost(change(source, "component", [{ code: { text: "Systolic" }, valueInteger: 210, interpretation }]));
+    const place = `Observation/component/interpretation/coding/${member}`;
+    const label = JSON.stringify(coding);
+    const first = "/component/0/interpretation";
+    assert.deepEqual(lost({ coding: [coding] }), { [place]: { count: 1, first: `${first}/coding/0/${member}` } }, label);
+    assert.deepEqual(lost([{ coding: [coding] }]), { [place]: { count: 1, first: `${first}/0/coding/0/${member}` } }, label);
+  }
+});
+
+test("Observation/category: laboratory under the older address beside another category of R4's own makes no lab result", () => {
+  const category = [{ coding: [{ system: CATEGORIES, code: "exam" }, { system: "http://hl7.org/fhir/observation-category", code: "laboratory" }] }];
+  const both = changed("category", category);
+  assert.deepEqual(both.record["rdf:type"], ["cascade:Observation"]);
+  assert.deepEqual(both.version[CATEGORY], [`exam^^${CATEGORIES}`]);
+  assert.ok(both.notes["/category/0/coding/1/code"]);
+  assert.deepEqual(notCarried(change(source, "category", category))["Observation/category/coding/code"], { count: 1, first: "/category/0/coding/1/code" });
 });

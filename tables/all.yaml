@@ -12,6 +12,7 @@ gaps:
   label: fhirr4:elementNotRead
   concept: fhirr4:elementNotRead
   words: fhirr4:elementNotRead
+  event-status: fhirr4:elementNotRead
   note: fhirr4:elementNotRead
   flag: fhirr4:elementNotRead
   positive-integer: fhirr4:elementNotRead

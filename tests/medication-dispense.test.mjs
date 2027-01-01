@@ -695,3 +695,11 @@ test("MedicationDispense/substitution refused whole holds its type and every rea
   const made = convert({ ...source, substitution }, { facts });
   assert.deepEqual(made.notes["/substitution"], { "fhirr4:substitutionNotCarried": "G; Patient declined; Out of stock" });
 });
+
+// STU3: "True if the dispense was not performed for some reason", hl7.org/fhir/STU3/medicationdispense-definitions.html.
+// HL7's map to R4 gives it no status, only an extension, read 2027-01-01.
+test("MedicationDispense/notDone of true, as STU3 says it did not happen, is reported; of false it says nothing", () => {
+  const notDoneOf = (value) => convert(change(source, "notDone", value), { facts }).notes["/notDone"];
+  assert.deepEqual(notDoneOf(true), { "fhirr4:notDoneNotCarried": "true" });
+  assert.equal(notDoneOf(false), undefined);
+});

@@ -18,6 +18,7 @@ macro_rules! fhirr4 {
 
 mod allergy;
 mod condition;
+mod earlier;
 mod encounter;
 mod family;
 mod fields;
@@ -133,6 +134,10 @@ impl FhirR4 {
             .notations(),
         );
         codes.map(
+            values::EARLIER_CODES,
+            Scheme::read(read(CODE_SYSTEMS)?, &format!("{GAPS}earlierCodes"))?.exact_matches(),
+        );
+        codes.map(
             genomics::ACMG,
             Scheme::read(read(ACMG)?, &format!("{GAPS}acmgClassifications"))?.exact_matches(),
         );
@@ -174,7 +179,7 @@ impl FhirR4 {
             "AllergyIntolerance" => {
                 allergy::says_not_asked(resource, &self.codes).then(|| "not-asked".to_owned())
             }
-            "Observation" => Some(observation::kind(resource).to_owned()),
+            "Observation" => Some(observation::kind(resource, &self.codes).to_owned()),
             "Organization" => Some(organizations.kind(place).to_owned()),
             "Practitioner" => Some(parts.kind(place).to_owned()),
             "DocumentReference" => Some(
@@ -591,6 +596,7 @@ impl Adapter for FhirR4 {
 
     /// A resource of a kind with no table, by its type, one contained in another included, and
     /// each member of a Bundle and of its entries but an entry's `fullUrl` and `resource`, as `Bundle/` and its member names.
+    /// Of a record, each code not read where its rows read others ([`earlier::codes_not_read`]).
     fn left_beside_records(
         &self,
         document: &Value,
@@ -614,7 +620,11 @@ impl Adapter for FhirR4 {
                     .is_none()
                 {
                     found(resource_type, place);
+                    return;
                 }
+                earlier::codes_not_read(resource, &self.codes, &mut |names, at| {
+                    found(&format!("{resource_type}{names}"), &format!("{place}{at}"));
+                });
             }
         };
         let mut resource = |resource: &Value, place: &str| {

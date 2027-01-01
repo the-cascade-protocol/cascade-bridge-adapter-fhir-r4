@@ -388,3 +388,51 @@ test("Immunization/encounter is cascade:encounter, whether or not the document h
   const made = convert(change(source, "encounter", { reference: "Encounter/gone" }), { facts });
   assert.equal(made.version["cascade:encounter"]?.length, 1);
 });
+
+// STU3's Immunization.notGiven, by HL7's map to R4: "src.notGiven where value = true -> tgt.status = 'not-done'",
+// hl7.org/fhir/R4/immunization-version-maps.html, read 2027-01-01.
+test("Immunization/notGiven of true, as STU3 says it did not happen, is the status not-done, never read as done", () => {
+  const earlier = (status, value) => convert(change(change(source, "status", status), "notGiven", value), { facts });
+  const undone = earlier("completed", true);
+  assert.deepEqual(undone.version["cascade:workflowStatus"], ["not-done"]);
+  assert.deepEqual(undone.notes["/status"], { "fhirr4:statusReplacedByNotDone": "completed" });
+  assert.deepEqual(earlier(undefined, true).version["cascade:workflowStatus"], ["not-done"]);
+  const done = earlier("completed", false);
+  assert.deepEqual(done.version["cascade:workflowStatus"], ["completed"]);
+  assert.equal(done.notes["/status"], undefined);
+  assert.equal(done.notes["/notGiven"], undefined);
+});
+
+test("Immunization/notGiven beside a status of entered-in-error leaves the mark, and is reported, as is a value that is no boolean", () => {
+  const earlier = (status, value) => convert(change(change(source, "status", status), "notGiven", value), { facts });
+  const withdrawn = earlier("entered-in-error", true);
+  assert.deepEqual(withdrawn.version["cascade:workflowStatus"], ["entered-in-error"]);
+  assert.deepEqual(withdrawn.notes["/notGiven"], { "fhirr4:notDoneNotCarried": "true" });
+  const unread = earlier("completed", "yes");
+  assert.deepEqual(unread.version["cascade:workflowStatus"], ["completed"]);
+  assert.deepEqual(unread.notes["/notGiven"], { "fhirr4:notDoneNotCarried": "yes" });
+});
+
+// DSTU2's Immunization.wasNotGiven, by HL7's map to STU3: "src.wasNotGiven -> tgt.notGiven", github.com/HL7/fhir-cross-version,
+// commit 8113cd23, input/R2toR3/Immunization.fml, read 2027-01-01; then STU3's, as above.
+test("Immunization/wasNotGiven of true, as DSTU2 says it did not happen, is the status not-done, and of false leaves the status", () => {
+  const undone = convert(change(source, "wasNotGiven", true), { facts });
+  assert.deepEqual(undone.version["cascade:workflowStatus"], ["not-done"]);
+  const done = convert(change(source, "wasNotGiven", false), { facts });
+  assert.deepEqual(done.version["cascade:workflowStatus"], version["cascade:workflowStatus"]);
+  assert.equal(notCarried(change(source, "wasNotGiven", false), { facts })["Immunization/wasNotGiven"], undefined);
+});
+
+test("Immunization: what is refused of a status and of notGiven or wasNotGiven beside it is said to be lost", () => {
+  const left = (status, name, value) => notCarried(change(change(source, "status", status), name, value), { facts });
+  for (const [name, says, odd] of [["notGiven", true, "zz"], ["wasNotGiven", true, "zz"]]) {
+    const replaced = left("completed", name, says);
+    assert.deepEqual(replaced["Immunization/status"], { count: 1, first: "/status" });
+    assert.equal(replaced[`Immunization/${name}`], undefined);
+    for (const unread of [left("entered-in-error", name, says), left("completed", name, odd)]) {
+      assert.deepEqual(unread[`Immunization/${name}`], { count: 1, first: `/${name}` });
+      assert.equal(unread["Immunization/status"], undefined);
+    }
+    assert.equal(left("not-done", name, says)["Immunization/status"], undefined);
+  }
+});

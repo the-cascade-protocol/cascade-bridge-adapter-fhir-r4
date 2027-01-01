@@ -55,6 +55,35 @@ test("Condition/verificationStatus/coding/system: a code of any other system is 
   assert.deepEqual(other.notes["/verificationStatus/coding/0/code"], { "fhirr4:statusCodeOutsideItsSystem": code });
 });
 
+// HL7's maps of each status list from STU3 to R4 give every code but `unknown` the same code: the ConceptMaps
+// `R3-ConditionClinical-R4-ConditionClinical` and `R3-ConditionVerStatus-R4-ConditionVerStatus` of
+// github.com/HL7/fhir-cross-version, commit 8113cd23, read 2027-01-01. `relapse` is DSTU2's alone, and no map has it.
+test("Condition/clinicalStatus/coding/system: a code under the address FHIR gave it before R4 is R4's code", () => {
+  for (const code of ["active", "recurrence", "inactive", "remission", "resolved"]) {
+    const earlier = convert(change(source, "clinicalStatus", { coding: [{ system: "http://hl7.org/fhir/condition-clinical", code }] }), { facts });
+    assert.deepEqual(earlier.version["cascade:clinicalStatus"], [code]);
+    assert.equal(earlier.notes["/clinicalStatus/coding/0/code"], undefined, code);
+  }
+  for (const code of ["relapse", "gone"]) {
+    const earlier = convert(change(source, "clinicalStatus", { coding: [{ system: "http://hl7.org/fhir/condition-clinical", code }] }), { facts });
+    assert.equal(earlier.version["cascade:clinicalStatus"], undefined, code);
+    assert.deepEqual(earlier.notes["/clinicalStatus/coding/0/code"], { "fhirr4:statusCodeOutsideItsSystem": code });
+  }
+});
+
+test("Condition/verificationStatus/coding/system: a code under the address FHIR gave it before R4 is R4's code", () => {
+  for (const code of ["provisional", "differential", "confirmed", "refuted", "entered-in-error"]) {
+    const earlier = convert(change(source, "verificationStatus", { coding: [{ system: "http://hl7.org/fhir/condition-ver-status", code }] }), { facts });
+    assert.deepEqual(earlier.version["cascade:verificationStatus"], [code]);
+    assert.equal(earlier.notes["/verificationStatus/coding/0/code"], undefined, code);
+  }
+  for (const code of ["unknown", "unconfirmed"]) {
+    const earlier = convert(change(source, "verificationStatus", { coding: [{ system: "http://hl7.org/fhir/condition-ver-status", code }] }), { facts });
+    assert.equal(earlier.version["cascade:verificationStatus"], undefined, code);
+    assert.deepEqual(earlier.notes["/verificationStatus/coding/0/code"], { "fhirr4:statusCodeOutsideItsSystem": code });
+  }
+});
+
 test("Condition contained under a key, not in a list, is carried at /contained/ and the key, a refusal in it named there", () => {
   const keyed = change(source, "contained", {
     k: change(source, "clinicalStatus.coding[0].system", "http://example.org/statuses"),
@@ -797,4 +826,51 @@ test("Condition/code/coding/code: 160245001 beside refuted, entered-in-error or 
     assert.deepEqual(made.version["cascade:noneKnownCode"], ["http://snomed.info/id/160245001"], word);
     assert.deepEqual(made.version[`cascade:${element}`], [word], word);
   }
+});
+
+// STU3 gives a status as a plain code. HL7's map: "vt.coding as c, c.system = '...', c.code = vs",
+// hl7.org/fhir/R4/condition-version-maps.html, read 2027-01-01.
+test("Condition/clinicalStatus and verificationStatus as a plain code, as FHIR wrote them before R4, are R4's", () => {
+  const CODES = { clinicalStatus: ["active", "recurrence", "inactive", "remission", "resolved"], verificationStatus: ["provisional", "differential", "confirmed", "refuted", "entered-in-error"] };
+  for (const [element, codes] of Object.entries(CODES)) {
+    for (const code of codes) {
+      const earlier = convert(change(source, element, code), { facts });
+      assert.deepEqual(earlier.version[`cascade:${element}`], [code]);
+      assert.equal(earlier.notes[`/${element}`], undefined, code);
+      assert.equal(notCarried(change(source, element, code))[`Condition/${element}`], undefined, code);
+    }
+  }
+});
+
+test("Condition/clinicalStatus and verificationStatus that give no code are never silent: each is reported where it stands", () => {
+  const noted = (element, value) => {
+    const made = convert(change(source, element, value), { facts });
+    assert.equal(made.version[`cascade:${element}`], undefined);
+    return Object.fromEntries(Object.entries(made.notes).filter(([at]) => at.startsWith(`/${element}`)));
+  };
+  for (const [element, code] of [["clinicalStatus", "relapse"], ["verificationStatus", "unknown"], ["verificationStatus", "Refuted"]]) {
+    assert.deepEqual(noted(element, code), { [`/${element}`]: { "fhirr4:statusCodeOutsideItsSystem": code } });
+  }
+  const words = "Entered in error";
+  for (const element of ["clinicalStatus", "verificationStatus"]) {
+    const note = { "fhirr4:statusCodeOutsideItsSystem": words };
+    assert.deepEqual(noted(element, { text: words }), { [`/${element}/text`]: note });
+    assert.deepEqual(noted(element, { coding: [{ display: words }] }), { [`/${element}/coding/0/display`]: note });
+    assert.deepEqual(Object.keys(noted(element, ["refuted"])), [`/${element}`]);
+    assert.deepEqual(Object.keys(noted(element, { extension: [{ url: "http://example.org/x", valueCode: "y" }] })), [`/${element}`]);
+  }
+});
+
+// A choice, not a source's word: what R4's own list says is read, and a code under the older address beside it is not.
+test("Condition/verificationStatus: a code under the older address is not read beside another of R4's own, and is said to be lost", () => {
+  const coding = [
+    { system: "http://terminology.hl7.org/CodeSystem/condition-ver-status", code: "confirmed" },
+    { system: "http://hl7.org/fhir/condition-ver-status", code: "entered-in-error" },
+  ];
+  const document = change(source, "verificationStatus", { coding });
+  const both = convert(document, { facts });
+  assert.deepEqual(both.version["cascade:verificationStatus"], ["confirmed"]);
+  assert.deepEqual(both.notes["/verificationStatus/coding/1/code"], { "fhirr4:statusCodeOutsideItsSystem": "entered-in-error" });
+  const left = notCarried(document, { facts })["Condition/verificationStatus/coding/code"];
+  assert.deepEqual(left, { count: 1, first: "/verificationStatus/coding/1/code" });
 });

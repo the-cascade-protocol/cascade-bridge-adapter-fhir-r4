@@ -1,0 +1,28 @@
+# status-without-code: A status whose codings code-in-system has nothing to read in. A string is the code FHIR wrote
+# there before R4: where HL7's map from STU3 gives the code of the row's `earlier` system to its `system`, it is written.
+# Any other string is refused, and so are the words of a status with no code: its text, else each display, else the
+# status itself.
+
+- name: a plain code HL7 maps to R4's is written
+  row: &row { path: $.status, predicate: ex:status, rule: status-without-code, gap: ex:outside,
+              with: { system: http://terminology.hl7.org/CodeSystem/condition-ver-status,
+                      earlier: http://hl7.org/fhir/condition-ver-status } }
+  given: { status: refuted }
+  writes:
+    - version ex:status "refuted"
+
+- name: a plain code HL7 maps to none is refused
+  row: *row
+  given: { status: unknown }
+  findings:
+    - { at: /status, gap: ex:outside, holding: '"unknown"' }
+
+- name: a status with a code is left to code-in-system
+  row: *row
+  given: { status: { coding: [{ code: refuted }], text: Refuted } }
+
+- name: the words of a status with no code are refused
+  row: *row
+  given: { status: { text: Refuted } }
+  findings:
+    - { at: /status/text, gap: ex:outside, holding: '"Refuted"' }

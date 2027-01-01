@@ -69,6 +69,35 @@ test("AllergyIntolerance/category that is none of FHIR's four, or no string, is 
   }
 });
 
+// HL7's maps of each status list from STU3 to R4 give every code the same code: the ConceptMaps
+// `R3-AllergyClinicalStatus-R4-AllergyintoleranceClinical` and `R3-AllergyVerificationStatus-R4-AllergyintoleranceVerification` of
+// github.com/HL7/fhir-cross-version, commit 8113cd23, read 2027-01-01.
+test("AllergyIntolerance/clinicalStatus/coding/system: a code under the address FHIR gave it before R4 is R4's code", () => {
+  for (const code of ["active", "inactive", "resolved"]) {
+    const earlier = convert(change(source, "clinicalStatus", { coding: [{ system: "http://hl7.org/fhir/allergy-clinical-status", code }] }), { facts });
+    assert.deepEqual(earlier.version["cascade:clinicalStatus"], [code]);
+    assert.equal(earlier.notes["/clinicalStatus/coding/0/code"], undefined, code);
+  }
+  for (const code of ["gone"]) {
+    const earlier = convert(change(source, "clinicalStatus", { coding: [{ system: "http://hl7.org/fhir/allergy-clinical-status", code }] }), { facts });
+    assert.equal(earlier.version["cascade:clinicalStatus"], undefined, code);
+    assert.deepEqual(earlier.notes["/clinicalStatus/coding/0/code"], { "fhirr4:statusCodeOutsideItsSystem": code });
+  }
+});
+
+test("AllergyIntolerance/verificationStatus/coding/system: a code under the address FHIR gave it before R4 is R4's code", () => {
+  for (const code of ["unconfirmed", "confirmed", "refuted", "entered-in-error"]) {
+    const earlier = convert(change(source, "verificationStatus", { coding: [{ system: "http://hl7.org/fhir/allergy-verification-status", code }] }), { facts });
+    assert.deepEqual(earlier.version["cascade:verificationStatus"], [code]);
+    assert.equal(earlier.notes["/verificationStatus/coding/0/code"], undefined, code);
+  }
+  for (const code of ["gone"]) {
+    const earlier = convert(change(source, "verificationStatus", { coding: [{ system: "http://hl7.org/fhir/allergy-verification-status", code }] }), { facts });
+    assert.equal(earlier.version["cascade:verificationStatus"], undefined, code);
+    assert.deepEqual(earlier.notes["/verificationStatus/coding/0/code"], { "fhirr4:statusCodeOutsideItsSystem": code });
+  }
+});
+
 test("AllergyIntolerance/criticality is allergyCriticality", () => {
   assert.deepEqual(version["cascade:allergyCriticality"], [source.criticality]);
 });
@@ -900,4 +929,87 @@ test("AllergyIntolerance/asserter is a participant by informationSource: its nam
 test("AllergyIntolerance/encounter is cascade:encounter, whether or not the document holds the visit", () => {
   const made = convert(change(source, "encounter", { reference: "Encounter/gone" }), { facts });
   assert.equal(made.version["cascade:encounter"]?.length, 1);
+});
+
+// STU3 gives a status as a plain code. HL7's map: "vt.coding as c, c.system = '...', c.code = vs",
+// hl7.org/fhir/R4/allergyintolerance-version-maps.html, read 2027-01-01.
+test("AllergyIntolerance/clinicalStatus and verificationStatus as a plain code, as FHIR wrote them before R4, are R4's", () => {
+  const CODES = { clinicalStatus: ["active", "inactive", "resolved"], verificationStatus: ["unconfirmed", "confirmed", "refuted", "entered-in-error"] };
+  for (const [element, codes] of Object.entries(CODES)) {
+    for (const code of codes) {
+      const earlier = convert(change(source, element, code), { facts });
+      assert.deepEqual(earlier.version[`cascade:${element}`], [code]);
+      assert.equal(earlier.notes[`/${element}`], undefined, code);
+      assert.equal(notCarried(change(source, element, code))[`AllergyIntolerance/${element}`], undefined, code);
+    }
+  }
+});
+
+test("AllergyIntolerance/clinicalStatus and verificationStatus that give no code are never silent: each is reported where it stands", () => {
+  const noted = (element, value) => {
+    const made = convert(change(source, element, value), { facts });
+    assert.equal(made.version[`cascade:${element}`], undefined);
+    return Object.fromEntries(Object.entries(made.notes).filter(([at]) => at.startsWith(`/${element}`)));
+  };
+  for (const [element, code] of [["clinicalStatus", "recurrence"], ["verificationStatus", "provisional"], ["verificationStatus", "Refuted"]]) {
+    assert.deepEqual(noted(element, code), { [`/${element}`]: { "fhirr4:statusCodeOutsideItsSystem": code } });
+  }
+  const words = "Entered in error";
+  for (const element of ["clinicalStatus", "verificationStatus"]) {
+    const note = { "fhirr4:statusCodeOutsideItsSystem": words };
+    assert.deepEqual(noted(element, { text: words }), { [`/${element}/text`]: note });
+    assert.deepEqual(noted(element, { coding: [{ display: words }] }), { [`/${element}/coding/0/display`]: note });
+    assert.deepEqual(Object.keys(noted(element, ["refuted"])), [`/${element}`]);
+    assert.deepEqual(Object.keys(noted(element, { extension: [{ url: "http://example.org/x", valueCode: "y" }] })), [`/${element}`]);
+  }
+});
+
+// A choice, not a source's word: what R4's own list says is read, and a code under the older address beside it is not.
+test("AllergyIntolerance/verificationStatus: a code under the older address is not read beside another of R4's own, and is said to be lost", () => {
+  const coding = [
+    { system: "http://terminology.hl7.org/CodeSystem/allergyintolerance-verification", code: "confirmed" },
+    { system: "http://hl7.org/fhir/allergy-verification-status", code: "entered-in-error" },
+  ];
+  const document = change(source, "verificationStatus", { coding });
+  const both = convert(document, { facts });
+  assert.deepEqual(both.version["cascade:verificationStatus"], ["confirmed"]);
+  assert.deepEqual(both.notes["/verificationStatus/coding/1/code"], { "fhirr4:statusCodeOutsideItsSystem": "entered-in-error" });
+  const left = notCarried(document, { facts })["AllergyIntolerance/verificationStatus/coding/code"];
+  assert.deepEqual(left, { count: 1, first: "/verificationStatus/coding/1/code" });
+});
+
+// DSTU2's one status, by HL7's map to STU3: "src.status as v where (($this != 'active') and ($this != 'resolved')) ->
+// tgt.verificationStatus" and "src.status as v where (($this != 'refuted') and ($this != 'entered-in-error')) ->
+// tgt.clinicalStatus", with the ConceptMaps `R2-AllergyIntoleranceStatus-R3-AllergyVerificationStatus` and
+// `R2-AllergyIntoleranceStatus-R3-AllergyClinicalStatus`: github.com/HL7/fhir-cross-version, commit 8113cd23, read 2027-01-01.
+const unstated = change(change(source, "clinicalStatus", undefined), "verificationStatus", undefined);
+
+test("AllergyIntolerance/status, as DSTU2 gives one for both, is the verification and the clinical status HL7 maps it to", () => {
+  const MAPPED = {
+    active: ["active", undefined],
+    unconfirmed: [undefined, "unconfirmed"],
+    confirmed: ["active", "confirmed"],
+    inactive: ["inactive", undefined],
+    resolved: ["resolved", undefined],
+    refuted: [undefined, "refuted"],
+    "entered-in-error": [undefined, "entered-in-error"],
+  };
+  for (const [status, [clinical, verification]] of Object.entries(MAPPED)) {
+    const document = change(unstated, "status", status);
+    const earlier = convert(document, { facts });
+    assert.deepEqual(earlier.version["cascade:clinicalStatus"], clinical && [clinical], status);
+    assert.deepEqual(earlier.version["cascade:verificationStatus"], verification && [verification], status);
+    assert.equal(earlier.notes["/status"], undefined, status);
+    assert.equal(notCarried(document, { facts })["AllergyIntolerance/status"], undefined, status);
+  }
+});
+
+test("AllergyIntolerance/status beside a status of R4's, or of no code DSTU2 has, is reported and said to be lost", () => {
+  for (const [from, status] of [[source, "entered-in-error"], [unstated, "gone"], [unstated, 7]]) {
+    const document = change(from, "status", status);
+    const earlier = convert(document, { facts });
+    assert.deepEqual(earlier.version["cascade:verificationStatus"], convert(from, { facts }).version["cascade:verificationStatus"]);
+    assert.deepEqual(earlier.notes["/status"], { [STATUS_OUTSIDE]: String(status) });
+    assert.deepEqual(notCarried(document, { facts })["AllergyIntolerance/status"], { count: 1, first: "/status" });
+  }
 });

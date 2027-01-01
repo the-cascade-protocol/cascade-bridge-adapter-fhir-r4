@@ -6,6 +6,7 @@ told_by: [category/coding/system, category/coding/code]
 # A lab result states no observationCategory, whose domain is an observation that is no lab result, so
 # each of its category codings but the laboratory one that makes it is reported.
 rows:
-  - { path: "$.category[*].coding[?@.system != 'http://terminology.hl7.org/CodeSystem/observation-category' || @.code != 'laboratory']",
+  - { path: ["$.category[*].coding[?(@.system != 'http://terminology.hl7.org/CodeSystem/observation-category' && @.system != 'http://hl7.org/fhir/observation-category') || @.code != 'laboratory']",
+             "$.category.coding[?(@.system != 'http://terminology.hl7.org/CodeSystem/observation-category' && @.system != 'http://hl7.org/fhir/observation-category') || @.code != 'laboratory']"],
       rule: not-carried, with: { holding: code }, gap: fhirr4:labResultOtherCategoryNotCarried }
   - { path: "$.category[?!@.coding].text", rule: not-carried, gap: fhirr4:observationCategoryWithoutCoding }
