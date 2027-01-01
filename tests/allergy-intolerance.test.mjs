@@ -69,6 +69,35 @@ test("AllergyIntolerance/category that is none of FHIR's four, or no string, is 
   }
 });
 
+// HL7's maps of each status list from STU3 to R4 give every code the same code: the ConceptMaps
+// `R3-AllergyClinicalStatus-R4-AllergyintoleranceClinical` and `R3-AllergyVerificationStatus-R4-AllergyintoleranceVerification` of
+// github.com/HL7/fhir-cross-version, commit 8113cd23, read 2027-01-01.
+test("AllergyIntolerance/clinicalStatus/coding/system: a code under the address FHIR gave it before R4 is R4's code", () => {
+  for (const code of ["active", "inactive", "resolved"]) {
+    const earlier = convert(change(source, "clinicalStatus", { coding: [{ system: "http://hl7.org/fhir/allergy-clinical-status", code }] }), { facts });
+    assert.deepEqual(earlier.version["cascade:clinicalStatus"], [code]);
+    assert.equal(earlier.notes["/clinicalStatus/coding/0/code"], undefined, code);
+  }
+  for (const code of ["gone"]) {
+    const earlier = convert(change(source, "clinicalStatus", { coding: [{ system: "http://hl7.org/fhir/allergy-clinical-status", code }] }), { facts });
+    assert.equal(earlier.version["cascade:clinicalStatus"], undefined, code);
+    assert.deepEqual(earlier.notes["/clinicalStatus/coding/0/code"], { "fhirr4:statusCodeOutsideItsSystem": code });
+  }
+});
+
+test("AllergyIntolerance/verificationStatus/coding/system: a code under the address FHIR gave it before R4 is R4's code", () => {
+  for (const code of ["unconfirmed", "confirmed", "refuted", "entered-in-error"]) {
+    const earlier = convert(change(source, "verificationStatus", { coding: [{ system: "http://hl7.org/fhir/allergy-verification-status", code }] }), { facts });
+    assert.deepEqual(earlier.version["cascade:verificationStatus"], [code]);
+    assert.equal(earlier.notes["/verificationStatus/coding/0/code"], undefined, code);
+  }
+  for (const code of ["gone"]) {
+    const earlier = convert(change(source, "verificationStatus", { coding: [{ system: "http://hl7.org/fhir/allergy-verification-status", code }] }), { facts });
+    assert.equal(earlier.version["cascade:verificationStatus"], undefined, code);
+    assert.deepEqual(earlier.notes["/verificationStatus/coding/0/code"], { "fhirr4:statusCodeOutsideItsSystem": code });
+  }
+});
+
 test("AllergyIntolerance/criticality is allergyCriticality", () => {
   assert.deepEqual(version["cascade:allergyCriticality"], [source.criticality]);
 });

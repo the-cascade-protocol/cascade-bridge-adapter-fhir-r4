@@ -1047,10 +1047,30 @@ test("An Observation's flag in the system v3's OID names is read as that system'
   assert.deepEqual(oid.version["cascade:resultInterpretationCode"], [`${FLAG}H`]);
 });
 
-test("An Observation's flag in the system v2's FHIR URL names is read as that system's, and not carried", () => {
-  const v2 = changed("interpretation[0].coding[0].system", "http://hl7.org/fhir/v2/0078");
-  assert.equal(v2.version["cascade:resultInterpretationCode"], undefined);
-  assert.deepEqual(v2.notes["/interpretation/0/coding/0/code"], { "fhirr4:labResultInterpretationNotCarried": "H" });
+// The address DSTU2 and STU3 gave HL7 v2's table 0078. HL7's map of it to R4's list gives each of CARRIED the same
+// code there, and none of REPORTED: `ConceptMap-R3-ObservationInterpretation-R4-ObservationInterpretation` of
+// github.com/HL7/fhir-cross-version, commit 8113cd23, read 2027-01-01.
+const EARLIER_FLAGS = "http://hl7.org/fhir/v2/0078";
+const CARRIED = "< > A AA B D DET H HH HU I IE IND L LL LU N ND NEG NR NS POS R RR S SDD SYN-R SYN-S U W WR".split(" ");
+const REPORTED = ["AC", "HM", "MS", "OBX", "QCF", "TOX", "VS", "null", "E", "hh", "ZZ"];
+const flagged = (...coding) => changed("interpretation", [{ coding }]);
+
+test("Observation/interpretation/coding/system: a flag under the address FHIR gave before R4 is R4's flag", () => {
+  for (const code of CARRIED) {
+    const earlier = flagged({ system: EARLIER_FLAGS, code });
+    assert.deepEqual(earlier.version["cascade:resultInterpretationCode"], [FLAG + encodeURIComponent(code)], code);
+    assert.equal(earlier.notes["/interpretation/0/coding/0/code"], undefined, code);
+  }
+  const both = flagged({ system: EARLIER_FLAGS, code: "HH" }, { system: V3_FLAGS, code: "HH" });
+  assert.deepEqual(both.version["cascade:resultInterpretationCode"], [`${FLAG}HH`]);
+});
+
+test("Observation/interpretation/coding/system: a flag under that address that HL7 maps to none of R4's is reported", () => {
+  for (const code of REPORTED) {
+    const earlier = flagged({ system: EARLIER_FLAGS, code });
+    assert.equal(earlier.version["cascade:resultInterpretationCode"], undefined, code);
+    assert.deepEqual(earlier.notes["/interpretation/0/coding/0/code"], { "fhirr4:labResultInterpretationNotCarried": code });
+  }
 });
 
 test("An Observation's contained resource held under a key, not in a list, is carried at /contained/ and the key, its date finding there", () => {

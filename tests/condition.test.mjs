@@ -55,6 +55,35 @@ test("Condition/verificationStatus/coding/system: a code of any other system is 
   assert.deepEqual(other.notes["/verificationStatus/coding/0/code"], { "fhirr4:statusCodeOutsideItsSystem": code });
 });
 
+// HL7's maps of each status list from STU3 to R4 give every code but `unknown` the same code: the ConceptMaps
+// `R3-ConditionClinical-R4-ConditionClinical` and `R3-ConditionVerStatus-R4-ConditionVerStatus` of
+// github.com/HL7/fhir-cross-version, commit 8113cd23, read 2027-01-01. `relapse` is DSTU2's alone, and no map has it.
+test("Condition/clinicalStatus/coding/system: a code under the address FHIR gave it before R4 is R4's code", () => {
+  for (const code of ["active", "recurrence", "inactive", "remission", "resolved"]) {
+    const earlier = convert(change(source, "clinicalStatus", { coding: [{ system: "http://hl7.org/fhir/condition-clinical", code }] }), { facts });
+    assert.deepEqual(earlier.version["cascade:clinicalStatus"], [code]);
+    assert.equal(earlier.notes["/clinicalStatus/coding/0/code"], undefined, code);
+  }
+  for (const code of ["relapse", "gone"]) {
+    const earlier = convert(change(source, "clinicalStatus", { coding: [{ system: "http://hl7.org/fhir/condition-clinical", code }] }), { facts });
+    assert.equal(earlier.version["cascade:clinicalStatus"], undefined, code);
+    assert.deepEqual(earlier.notes["/clinicalStatus/coding/0/code"], { "fhirr4:statusCodeOutsideItsSystem": code });
+  }
+});
+
+test("Condition/verificationStatus/coding/system: a code under the address FHIR gave it before R4 is R4's code", () => {
+  for (const code of ["provisional", "differential", "confirmed", "refuted", "entered-in-error"]) {
+    const earlier = convert(change(source, "verificationStatus", { coding: [{ system: "http://hl7.org/fhir/condition-ver-status", code }] }), { facts });
+    assert.deepEqual(earlier.version["cascade:verificationStatus"], [code]);
+    assert.equal(earlier.notes["/verificationStatus/coding/0/code"], undefined, code);
+  }
+  for (const code of ["unknown", "unconfirmed"]) {
+    const earlier = convert(change(source, "verificationStatus", { coding: [{ system: "http://hl7.org/fhir/condition-ver-status", code }] }), { facts });
+    assert.equal(earlier.version["cascade:verificationStatus"], undefined, code);
+    assert.deepEqual(earlier.notes["/verificationStatus/coding/0/code"], { "fhirr4:statusCodeOutsideItsSystem": code });
+  }
+});
+
 test("Condition contained under a key, not in a list, is carried at /contained/ and the key, a refusal in it named there", () => {
   const keyed = change(source, "contained", {
     k: change(source, "clinicalStatus.coding[0].system", "http://example.org/statuses"),
