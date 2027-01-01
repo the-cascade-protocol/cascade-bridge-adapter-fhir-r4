@@ -1634,7 +1634,8 @@ impl Rule for ObservationMember {
         let Some(written) = value.as_str() else {
             return;
         };
-        let is_member = |resource: &Value| matches!(kind(resource), "lab-result" | "observation");
+        let is_member =
+            |resource: &Value| matches!(kind(resource, ctx.codes), "lab-result" | "observation");
         match reference::record(written, "Observation", &is_member, ctx) {
             Some(name) if name != ctx.record.name => out.write(&self.predicate, term::iri(name)),
             _ => out.refuse(&self.gap, pointer, Some(term::text(written))),
