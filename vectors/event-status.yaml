@@ -1,6 +1,7 @@
-# event-status: A resource's status as words reads it, unless the row's `beside`, an element STU3 has there, says the
-# thing did not happen: then the status is R4's for that, by HL7's map, and the one stated is refused at its place. A
-# status of entered-in-error stands and the element is refused, as is a value STU3 does not give it.
+# event-status: A resource's status as words reads it, unless one of the row's `beside`, elements STU3 and DSTU2 have
+# there, says the thing did not happen: then the status is R4's for that, by HL7's maps, and the one stated is refused
+# at its place. A status of entered-in-error stands and the element is refused, as is a value FHIR does not give it, and
+# one that says otherwise than the element the status is read from.
 
 - name: with nothing beside it, the status is written as stated
   row: &given { predicate: ex:status, rule: event-status, with: { beside: notGiven }, gap: ex:unread }
@@ -35,3 +36,17 @@
     - version ex:status "entered-in-error"
   findings:
     - { at: /taken, gap: fhirr4:notDoneNotCarried, holding: '"n"' }
+
+- name: DSTU2's element is read as STU3's
+  row: &both { predicate: ex:status, rule: event-status, with: { beside: taken wasNotTaken }, gap: ex:unread }
+  given: { wasNotTaken: true }
+  writes:
+    - version ex:status "not-taken"
+
+- name: an element that says otherwise is refused
+  row: *both
+  given: { taken: "y", wasNotTaken: true }
+  writes:
+    - version ex:status "not-taken"
+  findings:
+    - { at: /taken, gap: fhirr4:notDoneNotCarried, holding: '"y"' }

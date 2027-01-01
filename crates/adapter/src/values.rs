@@ -68,6 +68,47 @@ fn read_coding(coding: &Value, ctx: &Ctx) -> (Option<String>, Option<String>) {
     (system, code)
 }
 
+/// Whether a coding under another address of its list ([`EARLIER_CODES`]) stands in a concept with
+/// codes of R4's own system, and is none of them. R4's are read then, and it is not: an R4 file's
+/// own code is never changed by one beside it.
+pub(crate) fn superseded(coding: &Value, codings: &[Value], codes: &CodeSystems) -> bool {
+    let read = |coding: &Value| {
+        let system = member(coding, "system").and_then(Value::as_str)?;
+        let code = member(coding, "code").and_then(as_text)?;
+        let code = code.trim_matches(SPACE);
+        (!code.is_empty()).then_some((codes.read(system)?, code.to_owned()))
+    };
+    let Some((system, code)) = read(coding) else {
+        return false;
+    };
+    let Some(system_in_r4) = in_r4(&system, &code, codes) else {
+        return false;
+    };
+    let mut own = codings
+        .iter()
+        .filter_map(read)
+        .filter(|(system, _)| system == system_in_r4)
+        .peekable();
+    own.peek().is_some() && own.all(|(_, one)| one != code)
+}
+
+/// [`superseded`], of the coding at `pointer` from the record's resource.
+fn superseded_at(coding: &Value, pointer: &str, ctx: &Ctx) -> bool {
+    let codings = pointer
+        .rsplit_once('/')
+        .and_then(|(list, _)| ctx.record.resource.pointer(list));
+    superseded(coding, items(codings), ctx.codes)
+}
+
+/// The items of a list, or the one object that stands where R4 has a list: an element FHIR gave
+/// once before R4.
+pub(crate) fn one_or_many(of: Option<&Value>) -> &[Value] {
+    match of {
+        Some(one @ Value::Object(_)) => std::slice::from_ref(one),
+        of => items(of),
+    }
+}
+
 pub(crate) fn is_absence(system: &str) -> bool {
     system == DATA_ABSENT_REASON || system == NULL_FLAVOR
 }
@@ -212,8 +253,10 @@ impl Rule for IriInSystems {
 /// empty one is no label. A coding that says why a value is absent names nothing, so its display is
 /// never a label. A value that is no object or holds nothing and a `coding` that is no list are
 /// refused. So is a `text` that is no string or is blank, and the display is the label then.
+/// With `many`, a list is read one by one, and one concept in its place as a list of one.
 pub(crate) struct Label {
     predicate: String,
+    many: bool,
     gap: String,
 }
 
@@ -221,6 +264,7 @@ impl Label {
     pub(crate) fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         Ok(Box::new(Label {
             predicate: row.predicate()?,
+            many: row.optional("many").is_some(),
             gap: row.gap()?,
         }))
     }
@@ -232,6 +276,19 @@ impl Rule for Label {
     }
 
     fn apply<'t>(&'t self, value: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        match value.as_array().filter(|_| self.many) {
+            Some(concepts) => {
+                for (place, concept) in concepts.iter().enumerate() {
+                    self.write(concept, &format!("{pointer}/{place}"), ctx, out);
+                }
+            }
+            None => self.write(value, pointer, ctx, out),
+        }
+    }
+}
+
+impl Label {
+    fn write<'t>(&'t self, value: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         if !value.as_object().is_some_and(|members| !members.is_empty()) {
             out.refuse(&self.gap, pointer, literal(value));
             return;
@@ -486,6 +543,9 @@ impl Rule for Instant {
 /// `other`, a code in a system that is not written as an IRI is refused at its code. With
 /// `reasons: as-codes`, a coding that says why a value is absent is read as any other; with
 /// `reasons` a gap, it is refused at its code under that gap.
+///
+/// A code under another address of its list is read as R4's, unless the concept has another of R4's
+/// own there: then it is refused at its code.
 pub(crate) struct Coding {
     predicate: String,
     iris: Option<Vec<String>>,
@@ -544,6 +604,11 @@ impl Coding {
         let code = member(value, "code");
         let (read, code_read) = read_coding(value, ctx);
         if let (Some(system), Some(code)) = (&read, &code_read) {
+            if superseded_at(value, pointer, ctx) {
+                let code = member(value, "code").and_then(literal);
+                out.refuse(&self.gap, &format!("{pointer}/code"), code);
+                return false;
+            }
             if is_absence(system) && !self.reasons_are_codes {
                 if let Some(gap) = &self.reasons_refused {
                     let code = member(value, "code").and_then(literal);
@@ -620,7 +685,8 @@ impl Rule for Coding {
 
 /// **code-in-system.** The code of a coding of the row's system; a code of another system, or of
 /// none, is refused, as is a coding with a system and no code, at its system, and a value that is
-/// no object. A code under the address the system had before R4 is the system's ([`system_in_r4`]).
+/// no object. A code under the address the system had before R4 is the system's ([`system_in_r4`]),
+/// unless the concept has another of the system's own.
 struct CodeInSystem {
     predicate: String,
     system: String,
@@ -659,7 +725,7 @@ impl Rule for CodeInSystem {
             system_in_r4(system?, code, ctx)
         };
         let own = Some(self.system.as_str());
-        if system == own || in_r4() == own {
+        if system == own || (in_r4() == own && !superseded_at(value, pointer, ctx)) {
             out.write(&self.predicate, code);
         } else {
             out.refuse(&self.gap, &format!("{pointer}/code"), Some(code));

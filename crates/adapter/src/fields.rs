@@ -35,7 +35,6 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "words" => Words::make,
         "flag" => Flag::make,
         "positive-integer" => PositiveInteger::make,
-        "list" => List::make,
         "each-among" => EachAmong::make,
         "categories" => Categories::make,
         "record-links" => RecordLinks::make,
@@ -834,30 +833,6 @@ pub(crate) fn write_positive<'t>(
         None => {
             out.refuse(gap, at, literal(value));
             false
-        }
-    }
-}
-
-/// **list.** Nothing is written; a value that is no list, where FHIR gives its element a list and
-/// another row reads its items, is refused.
-struct List {
-    gap: String,
-}
-
-impl List {
-    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        Ok(Box::new(List { gap: row.gap()? }))
-    }
-}
-
-impl Rule for List {
-    fn reads(&self) -> Reads<'_> {
-        Reads::Nothing
-    }
-
-    fn apply<'t>(&'t self, value: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        if !value.is_array() {
-            out.refuse(&self.gap, pointer, literal(value));
         }
     }
 }

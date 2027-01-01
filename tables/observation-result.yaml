@@ -1,5 +1,6 @@
 # The rows of a lab result and of an observation: what a result of either holds. A lab result is a
 # laboratory test's; an observation is any other: a vital sign, a survey answer, an exam finding.
+# Before R4 `interpretation` was one concept and no list, as `category` was in DSTU2: read as a list of one.
 kind: all
 from:
   - { type: Observation, when: lab-result }
@@ -9,11 +10,10 @@ rows:
   - { path: $.code, predicate: cascade:testName, rule: label }
   - { path: "$.code.coding[*]", predicate: cascade:testCode, rule: coding,
       with: { iris: "http://loinc.org http://snomed.info/sct", other: cascade:testCodeInOtherSystem, reasons: as-codes } }
-  - { path: "$.interpretation[*].coding[*]", predicate: cascade:resultInterpretationCode, rule: coding,
+  - { path: ["$.interpretation[*].coding[*]", "$.interpretation.coding[*]"], predicate: cascade:resultInterpretationCode, rule: coding,
       with: { iris: "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation", reasons: as-codes },
       gap: fhirr4:labResultInterpretationNotCarried }
-  - { path: $.interpretation, rule: list }
-  - { path: "$.interpretation[*]", predicate: cascade:resultInterpretationText, rule: label }
+  - { path: $.interpretation, predicate: cascade:resultInterpretationText, rule: label, with: { many: yes } }
   - { path: $.method, predicate: cascade:observationMethodText, rule: label }
   - { path: "$.method.coding[*]", predicate: cascade:observationMethodCode, rule: coding,
       with: { other: cascade:observationMethodCodeInOtherSystem } }

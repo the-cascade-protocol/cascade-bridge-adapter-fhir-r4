@@ -3,10 +3,11 @@
 //! beside the status that says the thing did not happen. No document is read as another version's.
 
 use crate::fields::words;
-use crate::values::system_in_r4;
+use crate::observation;
+use crate::values::{one_or_many, superseded, system_in_r4};
 use cascade_convert::rules::{as_text, items, member, SPACE};
 use cascade_convert::term;
-use cascade_convert::{literal, Ctx, Make, Out, Params, Reads, Rule};
+use cascade_convert::{literal, CodeSystems, Ctx, Make, Out, Params, Reads, Rule};
 use serde_json::Value;
 
 const NOT_DONE: &str = fhirr4!("notDoneNotCarried");
@@ -17,6 +18,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
         "status-without-code" => StatusWithoutCode::make,
         "event-status" => EventStatus::make,
+        "allergy-one-status" => AllergyOneStatus::make,
         "unless-false" => UnlessFalse::make,
         _ => return None,
     })
@@ -79,58 +81,77 @@ impl Rule for StatusWithoutCode {
     }
 }
 
-/// An element STU3 has beside a status, which R4 says in the status itself.
+/// An element STU3 or DSTU2 has beside a status, which R4 says in the status itself.
 struct Beside {
-    /// The status and the element, as the rule reads them.
-    reads: [&'static str; 2],
+    name: &'static str,
     /// Each value that says it did not happen, or that nobody knows, and R4's status for it, by
-    /// HL7's map from STU3 to R4.
+    /// HL7's maps.
     says: &'static [(&'static str, &'static str)],
     /// The values with which the status stands.
     stands: &'static [&'static str],
 }
 
+/// STU3's, by HL7's maps from STU3 to R4:
 /// - `src.notGiven where value = true -> tgt.status = 'not-done'`
 ///   (<https://hl7.org/fhir/R4/immunization-version-maps.html>)
 /// - `src.status where (src.notDone = true) -> tgt.status = create('code') as vt, vt.value = 'not-done'`
 ///   (<https://hl7.org/fhir/R4/procedure-version-maps.html>)
 /// - `src.taken where value = 'n' -> tgt.status = 'not-taken'` and `src.taken where value = 'unk' ->
 ///   tgt.status = 'unknown'` (<https://hl7.org/fhir/R4/medicationstatement-version-maps.html>)
-static BESIDE: [Beside; 3] = [
+///
+/// DSTU2's, by HL7's maps from DSTU2 to STU3, then as STU3's (`input/R2toR3/` of
+/// <https://github.com/HL7/fhir-cross-version/tree/8113cd23751e23824816298af4bed8d41018beb0>):
+/// - `src.wasNotGiven -> tgt.notGiven` and `src.notPerformed -> tgt.notDone`
+/// - `src.wasNotTaken as vt where ($this = true) -> tgt.taken = 'n'`, and `'y'` of false
+static BESIDE: [Beside; 6] = [
+    not_done("notGiven"),
+    not_done("wasNotGiven"),
+    not_done("notDone"),
+    not_done("notPerformed"),
     Beside {
-        reads: ["status", "notGiven"],
-        says: &[("true", "not-done")],
-        stands: &["false"],
-    },
-    Beside {
-        reads: ["status", "notDone"],
-        says: &[("true", "not-done")],
-        stands: &["false"],
-    },
-    Beside {
-        reads: ["status", "taken"],
+        name: "taken",
         says: &[("n", "not-taken"), ("unk", "unknown")],
         stands: &["y", "na"],
     },
+    Beside {
+        name: "wasNotTaken",
+        says: &[("true", "not-taken")],
+        stands: &["false"],
+    },
 ];
 
-/// **event-status.** A resource's status as **words** reads it, unless the row's `beside`, an
-/// element STU3 has there ([`BESIDE`]), says the thing did not happen: then the status is R4's for
-/// that, and the one stated is refused at its place. A status of entered-in-error stands, since it
-/// withdraws the whole record, and the element is refused, as is a value STU3 does not give it.
+const fn not_done(name: &'static str) -> Beside {
+    Beside {
+        name,
+        says: &[("true", "not-done")],
+        stands: &["false"],
+    }
+}
+
+/// **event-status.** A resource's status as **words** reads it, unless one of the row's `beside`,
+/// elements STU3 and DSTU2 have there ([`BESIDE`]), says the thing did not happen: then the status
+/// is R4's for that, by the first that says so, and the one stated is refused at its place. A
+/// status of entered-in-error stands, since it withdraws the whole record. An element that is not
+/// what the status says is refused: one beside entered-in-error, one that says another thing, or a
+/// value FHIR does not give it. What is refused is not carried.
 struct EventStatus {
     predicate: String,
-    beside: &'static Beside,
+    beside: Vec<&'static Beside>,
     gap: String,
 }
 
 impl EventStatus {
     fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
-        let name = row.text("beside")?;
-        let beside = BESIDE
-            .iter()
-            .find(|beside| beside.reads[1] == name)
-            .ok_or_else(|| format!("the rule event-status knows no element `{name}`"))?;
+        let beside = row
+            .text("beside")?
+            .split_whitespace()
+            .map(|name| {
+                BESIDE
+                    .iter()
+                    .find(|beside| beside.name == name)
+                    .ok_or_else(|| format!("the rule event-status knows no element `{name}`"))
+            })
+            .collect::<Result<_, _>>()?;
         Ok(Box::new(EventStatus {
             predicate: row.predicate()?,
             beside,
@@ -140,38 +161,176 @@ impl EventStatus {
 }
 
 impl Rule for EventStatus {
+    /// What it writes it says with `Out::carried`: the rest is refused.
     fn reads(&self) -> Reads<'_> {
-        Reads::Members(&self.beside.reads)
+        Reads::Nothing
     }
 
     fn apply<'t>(&'t self, resource: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
-        let [at_status, at_beside] = self.beside.reads.map(|name| format!("{pointer}/{name}"));
-        let [status, beside] = self.beside.reads.map(|name| member(resource, name));
+        let at_status = format!("{pointer}/status");
+        let status = member(resource, "status");
         let stated = status.and_then(words);
-        let said = beside.and_then(as_text);
-        let in_r4 = said.as_deref().and_then(|said| {
-            let mut says = self.beside.says.iter();
-            says.find(|(value, _)| *value == said)
-                .map(|(_, status)| *status)
-        });
-        if let Some(in_r4) = in_r4.filter(|_| stated != Some(WITHDRAWN)) {
-            out.write(&self.predicate, term::text(in_r4));
-            if let Some(status) = status.filter(|_| stated != Some(in_r4)) {
-                out.refuse(REPLACED, &at_status, literal(status));
+        let beside: Vec<_> = self
+            .beside
+            .iter()
+            .filter_map(|beside| {
+                let value = member(resource, beside.name)?;
+                let said = as_text(value).unwrap_or_default();
+                let mut says = beside.says.iter();
+                let in_r4 = says.find(|(one, _)| *one == said).map(|(_, in_r4)| *in_r4);
+                Some((
+                    beside.name,
+                    value,
+                    in_r4,
+                    beside.stands.contains(&said.as_str()),
+                ))
+            })
+            .collect();
+        let not_done = beside
+            .iter()
+            .find_map(|(_, _, in_r4, _)| *in_r4)
+            .filter(|_| stated != Some(WITHDRAWN));
+        if let Some(written) = not_done.or(stated) {
+            out.write(&self.predicate, term::text(written));
+        }
+        if let Some(status) = status {
+            match stated {
+                _ if not_done.is_some() && stated != not_done => {
+                    out.refuse(REPLACED, &at_status, literal(status));
+                }
+                Some(_) => out.carried(&at_status),
+                None => out.refuse(&self.gap, &at_status, literal(status)),
             }
+        }
+        for (name, value, in_r4, stands) in beside {
+            let at = format!("{pointer}/{name}");
+            let is_read = match not_done {
+                Some(_) => in_r4 == not_done,
+                None => stands,
+            };
+            if is_read {
+                out.carried(&at);
+            } else {
+                out.refuse(NOT_DONE, &at, literal(value));
+            }
+        }
+    }
+}
+
+/// DSTU2's one status of an allergy, and the clinical and the verification status STU3 has for it,
+/// by HL7's map (`AllergyIntolerance.fml` beside those of [`BESIDE`]):
+/// - `src.status as v where (($this != 'refuted') and ($this != 'entered-in-error')) ->
+///   tgt.clinicalStatus = translate(v, ...)`, by the ConceptMap
+///   `R2-AllergyIntoleranceStatus-R3-AllergyClinicalStatus`, which has none for `unconfirmed`
+/// - `src.status as v where (($this != 'active') and ($this != 'resolved')) ->
+///   tgt.verificationStatus = translate(v, ...)`, by the ConceptMap
+///   `R2-AllergyIntoleranceStatus-R3-AllergyVerificationStatus`, which has none for `inactive`
+///
+/// R4's codes are STU3's, as the adapter's `earlierCodes` say.
+static ONE_STATUS: [(&str, Option<&str>, Option<&str>); 7] = [
+    ("active", Some("active"), None),
+    ("unconfirmed", None, Some("unconfirmed")),
+    ("confirmed", Some("active"), Some("confirmed")),
+    ("inactive", Some("inactive"), None),
+    ("resolved", Some("resolved"), None),
+    ("refuted", None, Some("refuted")),
+    (WITHDRAWN, None, Some(WITHDRAWN)),
+];
+
+/// **allergy-one-status.** An allergy's `status`, which only DSTU2 has, as the verification status
+/// and, on the row's `clinical`, the clinical status HL7 maps it to ([`ONE_STATUS`]). Any other
+/// value is refused, and so is any beside a `clinicalStatus` or a `verificationStatus`, which stand.
+struct AllergyOneStatus {
+    verification: String,
+    clinical: String,
+    gap: String,
+}
+
+impl AllergyOneStatus {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(AllergyOneStatus {
+            verification: row.predicate()?,
+            clinical: row
+                .optional_iri("clinical")
+                .ok_or("the rule allergy-one-status needs `clinical`")?,
+            gap: row.gap()?,
+        }))
+    }
+}
+
+impl Rule for AllergyOneStatus {
+    /// What it writes it says with `Out::carried`.
+    fn reads(&self) -> Reads<'_> {
+        Reads::Nothing
+    }
+
+    fn apply<'t>(&'t self, status: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let is_stated = ["clinicalStatus", "verificationStatus"]
+            .iter()
+            .any(|name| member(ctx.record.resource, name).is_some());
+        let stated = words(status).filter(|_| !is_stated);
+        let Some((_, clinical, verification)) =
+            ONE_STATUS.iter().find(|(one, _, _)| Some(*one) == stated)
+        else {
+            out.refuse(&self.gap, pointer, literal(status));
             return;
+        };
+        if let Some(clinical) = clinical {
+            out.write(&self.clinical, term::text(*clinical));
         }
-        match (status, stated) {
-            (_, Some(stated)) => out.write(&self.predicate, term::text(stated)),
-            (Some(status), None) => out.refuse(&self.gap, &at_status, literal(status)),
-            (None, None) => {}
+        if let Some(verification) = verification {
+            out.write(&self.verification, term::text(*verification));
         }
-        if let Some(beside) = beside {
-            let stands = said.is_some_and(|said| self.beside.stands.contains(&said.as_str()));
-            if !stands {
-                out.refuse(NOT_DONE, &at_beside, literal(beside));
+        out.carried(pointer);
+    }
+}
+
+/// Calls `found` with the member names and the pointer of each code of a record that is not read
+/// because its concept has another of R4's own ([`superseded`]). The record's rows read the place
+/// for the code beside it, so nothing else says that this one is not carried.
+pub(crate) fn superseded_codes(
+    resource: &Value,
+    codes: &CodeSystems,
+    found: &mut dyn FnMut(&str, &str),
+) {
+    let mut look = |of: &Value, from: (&str, &str), name: &str| {
+        let concepts = member(of, name);
+        for (nth, concept) in one_or_many(concepts).iter().enumerate() {
+            let place = match concepts {
+                Some(Value::Array(_)) => format!("/{nth}"),
+                _ => String::new(),
+            };
+            let codings = items(member(concept, "coding"));
+            for (at, coding) in codings.iter().enumerate() {
+                if superseded(coding, codings, codes) {
+                    let (names, pointer) = from;
+                    found(
+                        &format!("{names}/{name}/coding/code"),
+                        &format!("{pointer}/{name}{place}/coding/{at}/code"),
+                    );
+                }
             }
         }
+    };
+    match member(resource, "resourceType").and_then(Value::as_str) {
+        Some("AllergyIntolerance" | "Condition") => {
+            look(resource, ("", ""), "clinicalStatus");
+            look(resource, ("", ""), "verificationStatus");
+        }
+        Some("Observation")
+            if matches!(
+                observation::kind(resource, codes),
+                "lab-result" | "observation"
+            ) =>
+        {
+            look(resource, ("", ""), "category");
+            look(resource, ("", ""), "interpretation");
+            for (nth, part) in items(member(resource, "component")).iter().enumerate() {
+                let from = format!("/component/{nth}");
+                look(part, ("/component", &from), "interpretation");
+            }
+        }
+        _ => {}
     }
 }
 

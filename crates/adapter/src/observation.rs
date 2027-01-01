@@ -2,8 +2,8 @@
 
 use crate::rules::said;
 use crate::values::{
-    display, in_r4, is_absence, label, read_date, write_coding, Coding, CodingTo,
-    DATA_ABSENT_REASON, DATA_ABSENT_REASON_EXTENSION,
+    display, in_r4, is_absence, label, one_or_many, read_date, superseded, write_coding, Coding,
+    CodingTo, DATA_ABSENT_REASON, DATA_ABSENT_REASON_EXTENSION,
 };
 use crate::{
     codings, is, quantity, reference, regex, text, COMPARATORS, LOINC, SNOMED, XSD_DECIMAL,
@@ -83,16 +83,19 @@ pub(crate) fn named(name: &str) -> Option<Make> {
 }
 
 /// Whether a category of the Observation is this code of HL7's observation categories, under the
-/// address R4 gives them or the one FHIR gave before.
+/// address R4 gives them or, where the category has none of R4's there, the one FHIR gave before.
 fn in_category(resource: &Value, code: &str, codes: &CodeSystems) -> bool {
-    items(member(resource, "category"))
+    one_or_many(member(resource, "category"))
         .iter()
-        .flat_map(|category| items(member(category, "coding")))
-        .any(|coding| {
-            is(coding, CATEGORIES, code)
-                || text(coding, "code") == Some(code)
-                    && text(coding, "system").and_then(|system| in_r4(system, code, codes))
-                        == Some(CATEGORIES)
+        .map(|category| items(member(category, "coding")))
+        .any(|codings| {
+            codings.iter().any(|coding| {
+                is(coding, CATEGORIES, code)
+                    || text(coding, "code") == Some(code)
+                        && text(coding, "system").and_then(|system| in_r4(system, code, codes))
+                            == Some(CATEGORIES)
+                        && !superseded(coding, codings, codes)
+            })
         })
 }
 
@@ -1582,16 +1585,18 @@ impl Rule for Components {
                     .write_on(coding, &at, Some(&holder.subject), ctx, out);
             }
             wrote |= write_value(component, &at, &holder, ctx, out);
-            for (nth, flag) in items(member(component, "interpretation"))
-                .iter()
-                .enumerate()
-            {
+            let flags = member(component, "interpretation");
+            for (nth, flag) in one_or_many(flags).iter().enumerate() {
+                let at = match flags {
+                    Some(Value::Array(_)) => format!("{at}/interpretation/{nth}"),
+                    _ => format!("{at}/interpretation"),
+                };
                 if let Some(words) = label(flag, ctx) {
                     holder.write(out, INTERPRETATION_TEXT, words);
                     wrote = true;
                 }
                 for (of, coding) in items(member(flag, "coding")).iter().enumerate() {
-                    let at = format!("{at}/interpretation/{nth}/coding/{of}");
+                    let at = format!("{at}/coding/{of}");
                     wrote |=
                         self.interpretation
                             .write_on(coding, &at, Some(&holder.subject), ctx, out);
