@@ -88,13 +88,13 @@
   findings:
     - { at: /code/coding/0/code, gap: ex:notAsked, holding: '"1631000175102"' }
 
-- name: a text naming a substance beside none known is refused at the text
+- name: a display that is not a term of the none-known code is refused at the display
   row: *row
-  given: { code: { text: Penicillin, coding: [{ system: http://snomed.info/sct, code: "716186003", display: No known allergy }] } }
+  given: { code: { coding: [{ system: http://snomed.info/sct, code: "716186003", display: Penicillin }] } }
   writes:
     - version ex:noneKnown <http://snomed.info/id/716186003>
   findings:
-    - { at: /code/text, gap: ex:textBeside, holding: '"Penicillin"' }
+    - { at: /code/coding/0/display, gap: ex:textBeside, holding: '"Penicillin"' }
 
 - name: a text that only repeats none known is not refused
   row: *row
