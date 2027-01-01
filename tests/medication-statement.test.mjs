@@ -445,3 +445,27 @@ test("MedicationStatement/taken beside a status of entered-in-error leaves the m
   assert.deepEqual(unread.version["cascade:workflowStatus"], ["active"]);
   assert.deepEqual(unread.notes["/taken"], { "fhirr4:notDoneNotCarried": "no" });
 });
+
+// DSTU2's MedicationStatement.wasNotTaken, by HL7's map to STU3: "src.wasNotTaken as vt where ($this = true) -> tgt.taken = 'n'", github.com/HL7/fhir-cross-version,
+// commit 8113cd23, input/R2toR3/MedicationStatement.fml, read 2027-01-01; then STU3's, as above.
+test("MedicationStatement/wasNotTaken of true, as DSTU2 says it did not happen, is the status not-taken, and of false leaves the status", () => {
+  const undone = convert(change(source, "wasNotTaken", true), { facts });
+  assert.deepEqual(undone.version["cascade:workflowStatus"], ["not-taken"]);
+  const done = convert(change(source, "wasNotTaken", false), { facts });
+  assert.deepEqual(done.version["cascade:workflowStatus"], version["cascade:workflowStatus"]);
+  assert.equal(notCarried(change(source, "wasNotTaken", false), { facts })["MedicationStatement/wasNotTaken"], undefined);
+});
+
+test("MedicationStatement: what is refused of a status and of taken or wasNotTaken beside it is said to be lost", () => {
+  const left = (status, name, value) => notCarried(change(change(source, "status", status), name, value), { facts });
+  for (const [name, says, odd] of [["taken", "n", "zz"], ["wasNotTaken", true, "zz"]]) {
+    const replaced = left("active", name, says);
+    assert.deepEqual(replaced["MedicationStatement/status"], { count: 1, first: "/status" });
+    assert.equal(replaced[`MedicationStatement/${name}`], undefined);
+    for (const unread of [left("entered-in-error", name, says), left("active", name, odd)]) {
+      assert.deepEqual(unread[`MedicationStatement/${name}`], { count: 1, first: `/${name}` });
+      assert.equal(unread["MedicationStatement/status"], undefined);
+    }
+    assert.equal(left("not-taken", name, says)["MedicationStatement/status"], undefined);
+  }
+});

@@ -1425,8 +1425,8 @@ test("Observation/dataAbsentReason or its coding of the wrong JSON type is repor
   assert.deepEqual(withValue("dataAbsentReason", { coding: "unknown" }).notes["/dataAbsentReason/coding"], { [report]: "unknown" });
 });
 
-test("Observation/interpretation that is no list, or an item of it that is no object, is reported", () => {
-  for (const value of [{ text: "High" }, "High", ["High"], [{ text: 7 }]]) {
+test("Observation/interpretation that is neither an object nor a list, or an item of it that is no object, is reported", () => {
+  for (const value of ["High", 7, {}, { text: 7 }, ["High"], [{ text: 7 }]]) {
     const made = changed("interpretation", value);
     assert.equal(made.version["cascade:resultInterpretationText"], undefined, JSON.stringify(value));
     assert.ok(Object.keys(made.notes).some((place) => place.startsWith("/interpretation")), JSON.stringify(value));
@@ -1515,4 +1515,77 @@ test("a blank status writes no workflowStatus, and is reported", () => {
   const made = convert({ resourceType: "Observation", status: " ", code: { text: "Glucose" }, valueString: "a" });
   assert.equal(made.version["cascade:workflowStatus"], undefined);
   assert.ok("fhirr4:elementNotRead" in (made.notes["/status"] ?? {}));
+});
+
+// HL7's own example of STU3 and DSTU2, hl7.org/fhir/STU3/observation-example-f001-glucose.json and the same file of
+// hl7.org/fhir/DSTU2, read 2027-01-01. Both versions give `interpretation` once, R4 a list.
+const GLUCOSE = {
+  resourceType: "Observation", id: "f001", status: "final",
+  code: { coding: [{ system: LOINC, code: "15074-8", display: "Glucose [Moles/volume] in Blood" }] },
+  effectivePeriod: { start: "2013-04-02T09:30:10+01:00" },
+  valueQuantity: { value: 6.3, unit: "mmol/l", system: UCUM, code: "mmol/L" },
+  interpretation: { coding: [{ system: EARLIER_FLAGS, code: "H", display: "High" }] },
+};
+
+test("Observation/interpretation that is one object, as before R4, is read as a list of one", () => {
+  const glucose = convert(GLUCOSE);
+  assert.deepEqual(glucose.version["cascade:resultInterpretationCode"], [`${FLAG}H`]);
+  assert.deepEqual(glucose.version["cascade:resultInterpretationText"], ["High"]);
+  assert.deepEqual(glucose.notes, {});
+  assert.equal(notCarried(GLUCOSE)["Observation/interpretation"], undefined);
+  const words = changed("interpretation", { text: "Very high" });
+  assert.deepEqual(words.version["cascade:resultInterpretationText"], ["Very high"]);
+  const unread = changed("interpretation", { coding: [{ system: EARLIER_FLAGS, code: "TOX" }] });
+  assert.deepEqual(unread.notes["/interpretation/coding/0/code"], { "fhirr4:labResultInterpretationNotCarried": "TOX" });
+});
+
+test("Observation/component/interpretation that is one object, as before R4, is read as a list of one", () => {
+  const part = (interpretation) => changed("component", [{ code: { text: "Systolic" }, valueInteger: 210, interpretation }]);
+  const flag = part({ coding: [{ system: EARLIER_FLAGS, code: "HH", display: "Critical high" }] });
+  const component = nodeOf(flag, "cascade:component");
+  assert.deepEqual(component["cascade:resultInterpretationCode"], [`${FLAG}HH`]);
+  assert.deepEqual(component["cascade:resultInterpretationText"], ["Critical high"]);
+  const unread = part({ coding: [{ system: EARLIER_FLAGS, code: "TOX" }] });
+  assert.deepEqual(unread.notes["/component/0/interpretation/coding/0/code"], { "fhirr4:labResultInterpretationNotCarried": "TOX" });
+});
+
+// DSTU2 gives `category` once: hl7.org/fhir/DSTU2/observation.html, read 2027-01-01.
+test("Observation/category that is one object, as in DSTU2, tells a lab result and is carried", () => {
+  const under = (code) => changed("category", { coding: [{ system: "http://hl7.org/fhir/observation-category", code }] });
+  assert.deepEqual(under("laboratory").record["rdf:type"], ["cascade:LaboratoryTestResult"]);
+  const exam = under("exam");
+  assert.deepEqual(exam.record["rdf:type"], ["cascade:Observation"]);
+  assert.deepEqual(exam.version[CATEGORY], [`exam^^${CATEGORIES}`]);
+});
+
+// A choice, not a source's word: what R4's own list says is read, and a code under an older address beside it is not.
+test("Observation/interpretation: a flag under an older address is not read beside another of R4's own, and is said to be lost", () => {
+  for (const system of [EARLIER_FLAGS, "http://terminology.hl7.org/CodeSystem/v2-0078"]) {
+    const coding = [{ system: V3_FLAGS, code: "H" }, { system, code: "HH" }];
+    const both = flagged(...coding);
+    assert.deepEqual(both.version["cascade:resultInterpretationCode"], [`${FLAG}H`]);
+    assert.deepEqual(both.notes["/interpretation/0/coding/1/code"], { "fhirr4:labResultInterpretationNotCarried": "HH" });
+    const left = notCarried(change(source, "interpretation", [{ coding }]));
+    assert.deepEqual(left["Observation/interpretation/coding/code"], { count: 1, first: "/interpretation/0/coding/1/code" });
+  }
+  const same = [{ system: V3_FLAGS, code: "H" }, { system: EARLIER_FLAGS, code: "H" }];
+  assert.equal(flagged(...same).notes["/interpretation/0/coding/1/code"], undefined);
+  assert.equal(notCarried(change(source, "interpretation", [{ coding: same }]))["Observation/interpretation/coding/code"], undefined);
+});
+
+test("Observation/component/interpretation: a flag under an older address is not read beside another of R4's own, and is said to be lost", () => {
+  const interpretation = [{ coding: [{ system: EARLIER_FLAGS, code: "HH" }, { system: V3_FLAGS, code: "H" }] }];
+  const document = change(source, "component", [{ code: { text: "Systolic" }, valueInteger: 210, interpretation }]);
+  assert.deepEqual(nodeOf(convert(document), "cascade:component")["cascade:resultInterpretationCode"], [`${FLAG}H`]);
+  const place = notCarried(document)["Observation/component/interpretation/coding/code"];
+  assert.deepEqual(place, { count: 1, first: "/component/0/interpretation/0/coding/0/code" });
+});
+
+test("Observation/category: laboratory under the older address beside another category of R4's own makes no lab result", () => {
+  const category = [{ coding: [{ system: CATEGORIES, code: "exam" }, { system: "http://hl7.org/fhir/observation-category", code: "laboratory" }] }];
+  const both = changed("category", category);
+  assert.deepEqual(both.record["rdf:type"], ["cascade:Observation"]);
+  assert.deepEqual(both.version[CATEGORY], [`exam^^${CATEGORIES}`]);
+  assert.ok(both.notes["/category/0/coding/1/code"]);
+  assert.deepEqual(notCarried(change(source, "category", category))["Observation/category/coding/code"], { count: 1, first: "/category/0/coding/1/code" });
 });

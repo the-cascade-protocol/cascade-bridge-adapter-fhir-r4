@@ -860,3 +860,17 @@ test("Condition/clinicalStatus and verificationStatus that give no code are neve
     assert.deepEqual(Object.keys(noted(element, { extension: [{ url: "http://example.org/x", valueCode: "y" }] })), [`/${element}`]);
   }
 });
+
+// A choice, not a source's word: what R4's own list says is read, and a code under the older address beside it is not.
+test("Condition/verificationStatus: a code under the older address is not read beside another of R4's own, and is said to be lost", () => {
+  const coding = [
+    { system: "http://terminology.hl7.org/CodeSystem/condition-ver-status", code: "confirmed" },
+    { system: "http://hl7.org/fhir/condition-ver-status", code: "entered-in-error" },
+  ];
+  const document = change(source, "verificationStatus", { coding });
+  const both = convert(document, { facts });
+  assert.deepEqual(both.version["cascade:verificationStatus"], ["confirmed"]);
+  assert.deepEqual(both.notes["/verificationStatus/coding/1/code"], { "fhirr4:statusCodeOutsideItsSystem": "entered-in-error" });
+  const left = notCarried(document, { facts })["Condition/verificationStatus/coding/code"];
+  assert.deepEqual(left, { count: 1, first: "/verificationStatus/coding/1/code" });
+});
