@@ -132,6 +132,23 @@ test("Observation/category/coding/code: laboratory makes a lab result; any other
   }
 });
 
+// The codes of STU3's list, each in R4's with the same meaning: hl7.org/fhir/STU3/codesystem-observation-category.html and
+// hl7.org/fhir/R4/codesystem-observation-category.html, read 2027-01-01.
+test("Observation/category/coding/system: a category under the address FHIR gave it before R4 is R4's", () => {
+  const EARLIER = "http://hl7.org/fhir/observation-category";
+  const under = (code) => changed("category", [{ coding: [{ system: EARLIER, code }] }]);
+  const laboratory = under("laboratory");
+  assert.deepEqual(laboratory.record["rdf:type"], ["cascade:LaboratoryTestResult"]);
+  assert.equal(laboratory.notes["/category/0/coding/0"], undefined);
+  for (const code of ["vital-signs", "social-history", "survey", "exam", "imaging", "procedure", "therapy"]) {
+    const other = under(code);
+    assert.deepEqual(other.record["rdf:type"], ["cascade:Observation"], code);
+    assert.deepEqual(other.version[CATEGORY], [`${code}^^${CATEGORIES}`], code);
+  }
+  const beside = changed("category[1]", { coding: [{ system: EARLIER, code: "exam" }] });
+  assert.deepEqual(beside.notes["/category/1/coding/0"], { "fhirr4:labResultOtherCategoryNotCarried": "exam" });
+});
+
 test("Observation/category: every coding of every category of an observation is an observationCategory; a lab result states none", () => {
   const two = changed("category", [{ coding: [{ system: CATEGORIES, code: "exam" }, { system: LOCAL, code: "9" }] }, { coding: [{ system: CATEGORIES, code: "survey" }] }]);
   assert.deepEqual(two.version[CATEGORY], [`9^^${LOCAL}`, `exam^^${CATEGORIES}`, `survey^^${CATEGORIES}`]);
@@ -483,10 +500,32 @@ test("Observation/dataAbsentReason/coding/code is why there is no value, as the 
   assert.equal(unknown.version["cascade:resultValueKind"], undefined);
 });
 
-test("Observation/interpretation/coding/system: only a flag of HL7's v3 ObservationInterpretation is carried", () => {
-  const v2 = changed("interpretation[0].coding[0].system", "http://terminology.hl7.org/CodeSystem/v2-0078");
-  assert.equal(v2.version["cascade:resultInterpretationCode"], undefined);
-  assert.deepEqual(v2.notes["/interpretation/0/coding/0/code"], { "fhirr4:labResultInterpretationNotCarried": "H" });
+test("Observation/interpretation/coding/system: a flag of a system HL7 maps to no v3 flag is not carried", () => {
+  const local = changed("interpretation[0].coding[0].system", LOCAL);
+  assert.equal(local.version["cascade:resultInterpretationCode"], undefined);
+  assert.deepEqual(local.notes["/interpretation/0/coding/0/code"], { "fhirr4:labResultInterpretationNotCarried": "H" });
+});
+
+// HL7's v2-to-FHIR map of table 0078 gives each of CARRIED the same code in v3's ObservationInterpretation, and none of
+// REPORTED: "HL7 Concept Map_ InterpretationCodes - Sheet1.csv" of github.com/HL7/v2-to-fhir, commit 873b331b, read
+// 2027-01-01. The OID is the one R4's own page of the table gives it, hl7.org/fhir/R4/v2/0078/v2-0078.cs.json.
+test("Observation/interpretation/coding/system: a flag of HL7 v2's table 0078 under R4's address is v3's flag", () => {
+  const CARRIED =
+    "< > A AA B CAR D DET E EX EXP H HH HU I IE IND L LL LU MS N NCL ND NEG NR NS POS R RR S SDD SYN-R SYN-S U UNE VS W WR";
+  const REPORTED = ["AC", "HM", "OBX", "QCF", "TOX", "null", "hh", "ZZ"];
+  const at = "/interpretation/0/coding/0/code";
+  for (const system of ["http://terminology.hl7.org/CodeSystem/v2-0078", "urn:oid:2.16.840.1.113883.18.31"]) {
+    for (const code of CARRIED.split(" ")) {
+      const flag = changed("interpretation", [{ coding: [{ system, code }] }]);
+      assert.deepEqual(flag.version["cascade:resultInterpretationCode"], [FLAG + encodeURIComponent(code)], code);
+      assert.equal(flag.notes[at], undefined, code);
+    }
+    for (const code of REPORTED) {
+      const flag = changed("interpretation", [{ coding: [{ system, code }] }]);
+      assert.equal(flag.version["cascade:resultInterpretationCode"], undefined, code);
+      assert.deepEqual(flag.notes[at], { "fhirr4:labResultInterpretationNotCarried": code });
+    }
+  }
 });
 
 test("Observation/interpretation/coding/code is a resultInterpretationCode", () => {

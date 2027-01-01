@@ -930,3 +930,36 @@ test("AllergyIntolerance/encounter is cascade:encounter, whether or not the docu
   const made = convert(change(source, "encounter", { reference: "Encounter/gone" }), { facts });
   assert.equal(made.version["cascade:encounter"]?.length, 1);
 });
+
+// STU3 gives a status as a plain code. HL7's map: "vt.coding as c, c.system = '...', c.code = vs",
+// hl7.org/fhir/R4/allergyintolerance-version-maps.html, read 2027-01-01.
+test("AllergyIntolerance/clinicalStatus and verificationStatus as a plain code, as FHIR wrote them before R4, are R4's", () => {
+  const CODES = { clinicalStatus: ["active", "inactive", "resolved"], verificationStatus: ["unconfirmed", "confirmed", "refuted", "entered-in-error"] };
+  for (const [element, codes] of Object.entries(CODES)) {
+    for (const code of codes) {
+      const earlier = convert(change(source, element, code), { facts });
+      assert.deepEqual(earlier.version[`cascade:${element}`], [code]);
+      assert.equal(earlier.notes[`/${element}`], undefined, code);
+      assert.equal(notCarried(change(source, element, code))[`AllergyIntolerance/${element}`], undefined, code);
+    }
+  }
+});
+
+test("AllergyIntolerance/clinicalStatus and verificationStatus that give no code are never silent: each is reported where it stands", () => {
+  const noted = (element, value) => {
+    const made = convert(change(source, element, value), { facts });
+    assert.equal(made.version[`cascade:${element}`], undefined);
+    return Object.fromEntries(Object.entries(made.notes).filter(([at]) => at.startsWith(`/${element}`)));
+  };
+  for (const [element, code] of [["clinicalStatus", "recurrence"], ["verificationStatus", "provisional"], ["verificationStatus", "Refuted"]]) {
+    assert.deepEqual(noted(element, code), { [`/${element}`]: { "fhirr4:statusCodeOutsideItsSystem": code } });
+  }
+  const words = "Entered in error";
+  for (const element of ["clinicalStatus", "verificationStatus"]) {
+    const note = { "fhirr4:statusCodeOutsideItsSystem": words };
+    assert.deepEqual(noted(element, { text: words }), { [`/${element}/text`]: note });
+    assert.deepEqual(noted(element, { coding: [{ display: words }] }), { [`/${element}/coding/0/display`]: note });
+    assert.deepEqual(Object.keys(noted(element, ["refuted"])), [`/${element}`]);
+    assert.deepEqual(Object.keys(noted(element, { extension: [{ url: "http://example.org/x", valueCode: "y" }] })), [`/${element}`]);
+  }
+});

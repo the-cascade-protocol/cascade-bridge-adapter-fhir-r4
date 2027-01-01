@@ -479,3 +479,27 @@ test("Procedure/performer/actor many contained references are followed without w
   assert.ok(made.version["cascade:performer"]);
   assert.ok(seconds < 30, `${seconds} s`);
 });
+
+// STU3's Procedure.notDone, by HL7's map to R4: "src.status where (src.notDone = true) -> tgt.status = create('code') as vt, vt.value = 'not-done'",
+// hl7.org/fhir/R4/procedure-version-maps.html, read 2027-01-01.
+test("Procedure/notDone of true, as STU3 says it did not happen, is the status not-done, never read as done", () => {
+  const earlier = (status, value) => convert(change(change(source, "status", status), "notDone", value), { facts });
+  const undone = earlier("completed", true);
+  assert.deepEqual(undone.version["cascade:workflowStatus"], ["not-done"]);
+  assert.deepEqual(undone.notes["/status"], { "fhirr4:statusReplacedByNotDone": "completed" });
+  assert.deepEqual(earlier(undefined, true).version["cascade:workflowStatus"], ["not-done"]);
+  const done = earlier("completed", false);
+  assert.deepEqual(done.version["cascade:workflowStatus"], ["completed"]);
+  assert.equal(done.notes["/status"], undefined);
+  assert.equal(done.notes["/notDone"], undefined);
+});
+
+test("Procedure/notDone beside a status of entered-in-error leaves the mark, and is reported, as is a value that is no boolean", () => {
+  const earlier = (status, value) => convert(change(change(source, "status", status), "notDone", value), { facts });
+  const withdrawn = earlier("entered-in-error", true);
+  assert.deepEqual(withdrawn.version["cascade:workflowStatus"], ["entered-in-error"]);
+  assert.deepEqual(withdrawn.notes["/notDone"], { "fhirr4:notDoneNotCarried": "true" });
+  const unread = earlier("completed", "yes");
+  assert.deepEqual(unread.version["cascade:workflowStatus"], ["completed"]);
+  assert.deepEqual(unread.notes["/notDone"], { "fhirr4:notDoneNotCarried": "yes" });
+});
