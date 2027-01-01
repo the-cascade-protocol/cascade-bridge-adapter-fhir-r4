@@ -175,6 +175,67 @@ function notesAt(conversion, at) {
   return notes;
 }
 
+// Everything a record of an allergy or a condition can hold beside its `code`, as [place, value, silent]. `silent`: it
+// says nothing of what the person has, so a record that holds only such places says no more than its code does.
+const coded = (code, more) => ({ coding: [{ system: "http://example.org/status", code }], ...more });
+const spoken = [{ url: "http://example.org/allergen", valueString: "Penicillin" }];
+export const BESIDE = [
+  ["language", "en", true],
+  ["text", { status: "generated", div: "<div>Patient not asked</div>" }, true],
+  ["identifier", [{ system: "http://example.org/ids", value: "7" }], true],
+  ["recordedDate", "2026-04-08", true],
+  ["recorder", { reference: "Practitioner/1", display: "Dr. Rivera" }, true],
+  ["asserter", { reference: "Patient/1" }, true],
+  ["encounter", { reference: "Encounter/1" }, true],
+  ["clinicalStatus", coded("active", { text: "Active" }), true],
+  ["verificationStatus", coded("unconfirmed"), true],
+  ["text", { status: "additional", div: "<div>Penicillin: hives</div>" }],
+  ["text", { div: "<div>Penicillin: hives</div>" }],
+  ["identifier", [{ system: "http://example.org/ids", value: "7", extension: spoken }]],
+  ["recordedDate", "after amoxicillin"],
+  ["_recordedDate", { extension: spoken }],
+  ["recorder", { display: "Dr. Rivera", _display: { extension: spoken } }],
+  ["encounter", { reference: "Encounter/1", display: "Seen for hives after amoxicillin" }],
+  ["clinicalStatus", coded("resolved")],
+  ["clinicalStatus", coded("active", { text: "Active, penicillin" })],
+  ["verificationStatus", coded("refuted")],
+  ["verificationStatus", coded("entered-in-error")],
+  ["verificationStatus", { text: "Seen with penicillin" }],
+  ["verificationStatus", { coding: [{ code: "unconfirmed", display: "Unconfirmed: penicillin" }] }],
+  ["criticality", "high"],
+  ["onsetDateTime", "2019-04-02"],
+  ["onsetString", "after amoxicillin as a baby"],
+  ["onsetAge", { value: 2, unit: "a" }],
+  ["lastOccurrence", "2020-01-01"],
+  ["note", [{ text: "Hives after amoxicillin" }]],
+  ["reaction", [{ manifestation: [{ text: "Anaphylaxis" }], severity: "severe" }]],
+  ["_reaction", [{ extension: spoken }]],
+  ["extension", spoken],
+  ["modifierExtension", spoken],
+  ["contained", [{ resourceType: "Substance", id: "s", code: { text: "Penicillin" } }]],
+  ["implicitRules", "http://example.org/rules"],
+  ["notAnElement", "Penicillin"],
+  ["code.extension", spoken],
+  ["code._text", { extension: spoken }],
+  ["code.coding[0]._display", { extension: spoken }],
+  ["code.coding[0].notAnElement", "Penicillin"],
+  ["code.coding[1]", { system: "urn:oid:2.16.840.1.113883.4.296", code: "476" }],
+  ["code.coding[1]", { system: "http://example.org/codes", code: "A-17", display: "Unknown" }],
+  ["code.coding[1]", { code: "Z88.0" }],
+  ["code.coding[1]", { system: "http://snomed.info/sct", code: "419199007", display: "Allergy to substance" }],
+];
+
+// `check(document, silent, label)` for `document` with each one of BESIDE, and with each two at different places.
+export function withBeside(document, check) {
+  BESIDE.forEach(([path, value, silent = false], index) => {
+    const one = change(document, path, value);
+    check(one, silent, JSON.stringify([path, value]));
+    for (const [other, held, quiet = false] of BESIDE.slice(index + 1)) {
+      if (other !== path) check(change(one, other, held), silent && quiet, JSON.stringify([path, value, other, held]));
+    }
+  });
+}
+
 // A copy of `document` with the place at `path` set to `value`, or removed where `value` is
 // undefined. A path is written as JavaScript writes it: "code.coding[0].display".
 export function change(document, path, value) {

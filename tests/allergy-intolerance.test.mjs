@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert, notCarried, reportedWithoutRecord } from "./small-tests.mjs";
+import { change, convert, notCarried, reportedWithoutRecord, withBeside } from "./small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./allergy-intolerance.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
@@ -142,7 +142,7 @@ test("AllergyIntolerance/code/coding/code: a none-known code beside refuted, ent
 // AllergyIntolerance.code = "1631000175102" (Patient not asked (contextual qualifier) (qualifier value))".
 const ASKED = { system: SNOMED, code: "1631000175102", display: "Patient not asked" };
 const LEFT_OUT = "fhirr4:allergiesNotAskedAbout";
-const bare = (coding, text) => change(change(saying(coding, text), "reaction", undefined), "note", undefined);
+const bare = (coding, text) => ({ resourceType: "AllergyIntolerance", id: "a", meta: source.meta, type: "allergy", category: ["medication"], patient: source.patient, code: JSON.parse(JSON.stringify({ coding, text })) });
 
 test("AllergyIntolerance/code/coding/code: a person who was not asked has no allergy recorded, and the report says so in the source's words", () => {
   for (const [coding, text, words] of [
@@ -150,16 +150,30 @@ test("AllergyIntolerance/code/coding/code: a person who was not asked has no all
     [[ASKED], "Not on File", "Not on File"],
     [[ASKED], undefined, "Patient not asked"],
     [[{ system: SNOMED, code: " 1631000175102 " }], undefined, " 1631000175102 "],
-    [[ASKED, { system: OTHER, code: "A-17" }], "Allergies", "Allergies"],
-    [[ASKED, { system: SNOMED, code: "419199007", display: "Allergy to substance" }], "Unknown", "Unknown"],
+    [[ASKED], "Allergies", "Allergies"],
+    [[{ system: OTHER, code: "NA", display: "Patient not asked" }], "Unknown", "Unknown"],
     [undefined, " Patient not asked. ", " Patient not asked. "],
   ]) {
     const label = JSON.stringify([coding, text]);
     const notes = reportedWithoutRecord(bare(coding, text), { facts });
     assert.deepEqual(notes["/code"], { [LEFT_OUT]: words }, label);
-    const other = coding?.[1]?.code;
-    assert.deepEqual(notes["/code/coding/1/code"], other && { [LEFT_OUT]: other }, label);
+    const local = coding?.[0].system === OTHER;
+    assert.deepEqual(notes["/code/coding/0/code"], local ? { [LEFT_OUT]: "NA" } : undefined, label);
   }
+});
+
+// The report holds only the code's words, so an allergy left out may hold nothing else that could be of an allergy.
+test("AllergyIntolerance: a record that says not asked is left out only where nothing else in it could speak of an allergy", () => {
+  for (const text of [undefined, "Not on File"]) {
+    withBeside(bare([ASKED], text), (document, silent, label) => {
+      if (silent) assert.ok(reportedWithoutRecord(document)["/code"][LEFT_OUT], label);
+      else assert.equal(convert(document).version["cascade:noneKnownCode"], undefined, label);
+    });
+  }
+  const onset = convert(change(bare([ASKED], "Not on File"), "onsetString", "after amoxicillin as a baby"));
+  assert.deepEqual(onset.version["cascade:onsetText"], ["after amoxicillin as a baby"]);
+  const spanish = change(bare([ASKED], "Not on File"), "code._text", { extension: [{ url: "http://hl7.org/fhir/StructureDefinition/translation", extension: [{ url: "lang", valueCode: "es" }, { url: "content", valueString: "Penicilina" }] }] });
+  assert.deepEqual(convert(spanish).version["cascade:allergenName"], ["Not on File"]);
 });
 
 test("AllergyIntolerance/code: a record that says not asked and names a thing, says none known, or states a reaction or a note is kept", () => {
@@ -177,6 +191,7 @@ test("AllergyIntolerance/code: a record that says not asked and names a thing, s
     [[ASKED, { system: OTHER, code: "PCN", userSelected: true }], undefined, undefined],
     [[ASKED, { system: SNOMED, code: "416098002", display: "Allergy to drug" }], undefined, "Allergy to drug"],
     [[ASKED], "No known allergies", "No known allergies"],
+    [[ASKED], "No information about allergies", "No information about allergies"],
     [undefined, "Not on File", "Not on File"],
   ]) {
     const label = JSON.stringify([coding, text]);
