@@ -1,9 +1,6 @@
 //! The rules of a condition's code, which can name a condition or say there is none known.
 
-use crate::allergy::{
-    own_text, refuse_words, says, says_none_known, what_is_named, words_name, Says,
-    NO_CURRENT_PROBLEMS,
-};
+use crate::allergy::{own_text, says, says_none_known, Reading, Says, NO_CURRENT_PROBLEMS};
 use crate::values::{Coding, Label};
 use cascade_convert::rules::{items, member};
 use cascade_convert::term;
@@ -26,8 +23,8 @@ fn says_here(coding: &Value) -> Says {
 
 /// **condition-label.** A Condition's code as **label** reads it. Where it says none is known
 /// ([`says_none_known`]) no name is written, and words that are not the none-known code's own are
-/// refused where they stand under `text-beside`. Where a none-known coding stands beside a text
-/// or a coding that names a condition, the label is read from what names it, and such words are
+/// refused where they stand under `text-beside`. Where the text, a display or a coding beside the
+/// none-known coding names a condition ([`Reading`]), the label is read from what names it, and such words are
 /// refused under `named-beside`.
 struct ConditionLabel {
     label: Box<dyn Rule>,
@@ -57,24 +54,23 @@ impl Rule for ConditionLabel {
     }
 
     fn apply<'t>(&'t self, concept: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
-        let none = &NO_CURRENT_PROBLEMS;
+        let Some(reading) = Reading::of(concept, &NO_CURRENT_PROBLEMS, ctx) else {
+            self.label.apply(concept, pointer, ctx, out);
+            return;
+        };
         let set_aside: Vec<&Value> = items(member(concept, "coding"))
             .iter()
             .filter(|coding| says_here(coding) == Says::NoneKnown)
             .collect();
-        if set_aside.is_empty() {
-            self.label.apply(concept, pointer, ctx, out);
-            return;
-        }
         let text = own_text(concept, &set_aside);
-        if says_none_known(concept, none, ctx) {
-            refuse_words(concept, text, none, pointer, &self.text_beside, out);
+        if reading.says_none_known() {
+            reading.refuse_words(text, pointer, &self.text_beside, out);
             return;
         }
-        let text = text.filter(|text| !words_name(Some(text)));
-        refuse_words(concept, text, none, pointer, &self.named_beside, out);
+        let text = text.filter(|_| !reading.text_names());
+        reading.refuse_words(text, pointer, &self.named_beside, out);
         self.label
-            .apply(&what_is_named(concept, none, ctx), pointer, ctx, out);
+            .apply(&reading.what_is_named(), pointer, ctx, out);
     }
 }
 

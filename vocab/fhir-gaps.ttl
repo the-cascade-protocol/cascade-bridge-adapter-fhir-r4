@@ -182,7 +182,7 @@ fhirr4:conditionTextBesideNoneKnown a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:noneKnownCodingBesideNamed a skos:Concept ;
-  skos:prefLabel "A code of an allergy or a condition holds both a coding that states none is known and a text or a coding that names something. It is read as what is named, so that it is not lost, and the none-known coding and words that only say none is known are not carried."@en ;
+  skos:prefLabel "A code of an allergy or a condition holds both a coding that states none is known and words or a coding that name something. It is read as what is named, so that it is not lost, and the none-known coding and words that say none is known, or say nothing, are not carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
