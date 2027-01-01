@@ -86,9 +86,10 @@ test("AllergyIntolerance/code/coding/code is an allergenCode: the code's term in
   ]);
 });
 
-// SNOMED CT's situations for "none known" and the one for "patient not asked". US Core 6.1 names 716186003 and
-// 1631000175102; the others come from cascade-vocabulary#827.
-const NONE_KNOWN = { 716186003: "No known allergy", 409137002: "No known drug allergy", 429625007: "No known food allergy", 428607008: "No known environmental allergy", 1003774007: "No known latex allergy" };
+// SNOMED CT's situations for "none known" and the one for "patient not asked". FHIR R4 AllergyIntolerance.code's
+// value set takes 716186003 and every concept under it for "negation/exclusion codes"; the general guidance of
+// C-CDA names 160244002; US Core 6.1 names 716186003 and 1631000175102.
+const NONE_KNOWN = { 716186003: "No known allergy", 409137002: "No known drug allergy", 429625007: "No known food allergy", 428607008: "No known environmental allergy", 1003774007: "No known latex allergy", 716220001: "No known animal allergy", 428197003: "No known insect allergy", 160244002: "No known allergies" };
 const NOT_ASKED = "fhirr4:allergyPatientNotAsked";
 const BESIDE_NONE_KNOWN = "fhirr4:allergyCodingBesideNoneKnown";
 const saying = (coding, text) => change(source, "code", { coding, text });
@@ -110,12 +111,31 @@ test("AllergyIntolerance/code/coding/code: a no-known code of another system tha
   assert.deepEqual(other.version["cascade:allergenCode"], ["https://ns.cascadeprotocol.org/codes/rxnorm/716186003"]);
 });
 
-test("AllergyIntolerance/code/coding/code: a no-known code beside another coding keeps only none known, and reports the other", () => {
-  const both = convert(saying([{ system: SNOMED, code: "716186003" }, { system: RXNORM, code: "2670" }], "None"), { facts });
+test("AllergyIntolerance/code/coding/code: a no-known code beside a coding of a local system keeps only none known, and reports the other", () => {
+  const both = convert(saying([{ system: SNOMED, code: "716186003" }, { system: OTHER, code: "NKA" }], "None"), { facts });
   assert.deepEqual(both.version["cascade:noneKnownCode"], ["http://snomed.info/id/716186003"]);
-  assert.equal(both.version["cascade:allergenCode"], undefined);
+  assert.equal(both.version["cascade:allergenCodeInOtherSystem"], undefined);
   assert.equal(both.version["cascade:allergenName"], undefined);
-  assert.deepEqual(both.notes["/code/coding/1/code"], { [BESIDE_NONE_KNOWN]: "2670" });
+  assert.deepEqual(both.notes["/code/coding/1/code"], { [BESIDE_NONE_KNOWN]: "NKA" });
+});
+
+test("AllergyIntolerance/code/coding/code: a code that names a substance, in a system with an IRI form, is never read as none known", () => {
+  for (const [system, code] of [[RXNORM, "2670"], [SNOMED, "91936005"]]) {
+    const both = convert(saying([{ system: SNOMED, code: "716186003", display: "No known allergy" }, { system, code, display: "The substance" }], "No known allergy"), { facts });
+    assert.equal(both.version["cascade:noneKnownCode"], undefined, code);
+    assert.equal(both.version["cascade:allergenCode"].length, 1, code);
+    assert.deepEqual(both.version["cascade:allergenName"], ["The substance"], code);
+    assert.deepEqual(both.notes["/code/coding/0/code"], { "fhirr4:noneKnownCodingBesideNamed": "716186003" }, code);
+  }
+});
+
+test("AllergyIntolerance/code/coding/code: a none-known code beside refuted, entered-in-error or resolved keeps the status as stated", () => {
+  for (const [element, system, word] of [["verificationStatus", "verification", "refuted"], ["verificationStatus", "verification", "entered-in-error"], ["clinicalStatus", "clinical", "resolved"]]) {
+    const status = { coding: [{ system: `http://terminology.hl7.org/CodeSystem/allergyintolerance-${system}`, code: word }] };
+    const made = convert(change(saying([{ system: SNOMED, code: "160244002" }], undefined), element, status), { facts });
+    assert.deepEqual(made.version["cascade:noneKnownCode"], ["http://snomed.info/id/160244002"], word);
+    assert.deepEqual(made.version[`cascade:${element}`], [word], word);
+  }
 });
 
 test("AllergyIntolerance/code/coding/code: patient not asked is no allergen and not none known, and is reported", () => {
@@ -124,11 +144,76 @@ test("AllergyIntolerance/code/coding/code: patient not asked is no allergen and 
   assert.deepEqual(asked.notes["/code/coding/0/code"], { [NOT_ASKED]: "1631000175102" });
 });
 
-test("AllergyIntolerance/code/text: a text naming a substance beside none known is reported, as is none known's own text not", () => {
-  const named = convert(saying([{ system: SNOMED, code: "716186003", display: "No known allergy" }], "Penicillin"), { facts });
-  assert.deepEqual(named.notes["/code/text"], { "fhirr4:allergyTextBesideNoneKnown": "Penicillin" });
-  const own = convert(saying([{ system: SNOMED, code: "716186003", display: "No known allergy" }], "No known allergy"), { facts });
+// FHIR R4, datatypes.html, "Using Text in CodeableConcept": "When none of the coding elements is marked as user
+// selected, the text (if present) is the preferred source of meaning."
+const NKA = { system: SNOMED, code: "716186003", display: "No known allergy" };
+const NAMED_BESIDE = "fhirr4:noneKnownCodingBesideNamed";
+const REACTED = [{ manifestation: [{ text: "Anaphylaxis" }] }];
+const reacted = (coding, text) => convert(change(saying(coding, text), "reaction", REACTED), { facts });
+
+test("AllergyIntolerance/code/text: words that are not a known way to say none known keep the allergy, its name and its reactions", () => {
+  for (const [coding, text, name] of [
+    [[NKA], "Penicillin", "Penicillin"],
+    [[NKA], "NKA except penicillin", "NKA except penicillin"],
+    [[{ ...NKA, display: "Penicillin" }], "Penicillin", "Penicillin"],
+    [[NKA, { system: OTHER, code: "PCN", display: "Penicillin" }], undefined, "Penicillin"],
+    [[NKA, { system: OTHER, code: "PCN", display: "Penicillin", userSelected: true }], "No known allergies", "Penicillin"],
+    [[NKA, { system: OTHER, code: "NKA", display: "No known allergies" }, { system: OTHER, code: "PCN", display: "Penicillin" }], "NKA", "Penicillin"],
+    [[NKA, { system: SNOMED, code: "419199007", display: "Penicillin" }], undefined, "Penicillin"],
+  ]) {
+    const made = reacted(coding, text);
+    const label = JSON.stringify([coding, text]);
+    assert.equal(made.version["cascade:noneKnownCode"], undefined, label);
+    assert.deepEqual(made.version["cascade:allergenName"], [name], label);
+    assert.equal(made.version["cascade:reaction"]?.length, 1, label);
+    assert.deepEqual(made.notes["/code/coding/0/code"], { [NAMED_BESIDE]: "716186003" }, label);
+  }
+});
+
+test("AllergyIntolerance/code/text: words that say none known stay none known", () => {
+  for (const text of ["NKA", "nkda", " None ", "No known allergies", "No Known Drug Allergies"]) {
+    const made = reacted([NKA, { system: OTHER, code: "1", display: text }], text);
+    assert.deepEqual(made.version["cascade:noneKnownCode"], ["http://snomed.info/id/716186003"], text);
+    assert.equal(made.version["cascade:allergenName"], undefined, text);
+    assert.equal(made.version["cascade:reaction"], undefined, text);
+  }
+  const own = convert(saying([NKA], "No known allergy"), { facts });
   assert.equal(own.notes["/code/text"], undefined);
+});
+
+// SNOMED CT's names of codes that name no one allergy, read with $lookup on tx.fhir.org, 2026-12-31.
+test("AllergyIntolerance/code/coding/code: a code that names no one allergy, beside none known, with no reaction, leaves it none known", () => {
+  for (const [none, code, display] of [
+    ["716186003", "419199007", "Allergy to substance"],
+    ["409137002", "416098002", "Allergy to drug"],
+    ["429625007", "414285001", "Allergy to food"],
+    ["716186003", "105590001", "Substance"],
+    ["716186003", "787481004", "No known medications"],
+    ["716186003", "373572006", "Clinical finding absent"],
+    ["716186003", "160245001", "No current problems or disability"],
+  ]) {
+    for (const shown of [display, undefined, "No known allergies"]) {
+      const made = convert(change(saying([{ system: SNOMED, code: none }, { system: SNOMED, code, display: shown }], "No known allergies"), "reaction", undefined), { facts });
+      assert.deepEqual(made.version["cascade:noneKnownCode"], [`http://snomed.info/id/${none}`], `${code} ${shown}`);
+      assert.equal(made.version["cascade:allergenCode"], undefined, code);
+      assert.equal(made.version["cascade:allergenName"], undefined, code);
+      assert.deepEqual(made.notes["/code/coding/1/code"], { [BESIDE_NONE_KNOWN]: code }, code);
+    }
+  }
+});
+
+test("AllergyIntolerance/code/coding/code: an allergy to drugs or to food beside another kind's none known is kept", () => {
+  for (const [none, code] of [["716186003", "416098002"], ["409137002", "414285001"]]) {
+    const made = convert(saying([{ system: SNOMED, code: none }, { system: SNOMED, code }], undefined), { facts });
+    assert.equal(made.version["cascade:noneKnownCode"], undefined, code);
+    assert.deepEqual(made.version["cascade:allergenCode"], [`http://snomed.info/id/${code}`], code);
+  }
+});
+
+test("AllergyIntolerance/code/coding/display: a display of the none-known code that says nothing is reported", () => {
+  const made = convert(saying([{ ...NKA, display: "Unknown" }], undefined), { facts });
+  assert.deepEqual(made.version["cascade:noneKnownCode"], ["http://snomed.info/id/716186003"]);
+  assert.deepEqual(made.notes["/code/coding/0/display"], { "fhirr4:allergyTextBesideNoneKnown": "Unknown" });
 });
 
 test("AllergyIntolerance/code/text: the text of patient not asked, with a coding that has no display, is no allergen name", () => {
@@ -141,7 +226,7 @@ test("AllergyIntolerance/code/text: the text of patient not asked, with a coding
 });
 
 test("AllergyIntolerance/code/text: a text that is only SNOMED CT's term for the none-known code, with no display, is no text beside none known", () => {
-  for (const [code, text] of [["716186003", "No known allergy"], ["409137002", "No known drug allergy"], ["429625007", "No known food allergy"], ["428607008", "No known environmental allergy"], ["1003774007", "No known Hevea brasiliensis latex allergy"], ["716186003", "No known allergy (situation)"]]) {
+  for (const [code, text] of [["716186003", "No known allergy"], ["409137002", "No known drug allergy"], ["429625007", "No known food allergy"], ["428607008", "No known environmental allergy"], ["1003774007", "No known Hevea brasiliensis latex allergy"], ["716186003", "No known allergy (situation)"], ["716220001", "No past history of animal allergy"], ["428197003", "No known insect allergy (situation)"], ["160244002", "NKA - No known allergies"]]) {
     const none = convert(saying([{ system: SNOMED, code }], text), { facts });
     assert.deepEqual(none.version["cascade:noneKnownCode"], [`http://snomed.info/id/${code}`], code);
     assert.equal(none.notes["/code/text"], undefined, `${code} ${text}`);

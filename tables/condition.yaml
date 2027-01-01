@@ -3,9 +3,14 @@ from: { type: Condition }
 becomes: cascade:ProblemOrDiagnosis
 
 rows:
-  - { path: $.code, predicate: cascade:conditionName, rule: label }
-  - { path: "$.code.coding[*]", predicate: cascade:conditionCode, rule: coding,
-      with: { other: cascade:conditionCodeInOtherSystem } }
+  # A code can say there is no condition known: its name and codes are read with that in mind.
+  - { path: $.code, predicate: cascade:conditionName, rule: condition-label,
+      with: { text-beside: fhirr4:conditionTextBesideNoneKnown, named-beside: fhirr4:noneKnownCodingBesideNamed },
+      gap: fhirr4:elementNotRead }
+  - { path: "$.code.coding[*]", predicate: cascade:conditionCode, rule: condition-coding,
+      with: { other: cascade:conditionCodeInOtherSystem, none-known: cascade:noneKnownCode,
+              beside: fhirr4:conditionCodingBesideNoneKnown, named-beside: fhirr4:noneKnownCodingBesideNamed },
+      gap: fhirr4:codingNotCarried }
   - { path: $.code, predicate: cascade:conditionCode, rule: absent-reason }
   - { path: "$.clinicalStatus.coding[*]", predicate: cascade:clinicalStatus, rule: code-in-system,
       with: { system: http://terminology.hl7.org/CodeSystem/condition-clinical },

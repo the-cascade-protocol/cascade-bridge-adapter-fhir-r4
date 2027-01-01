@@ -6,6 +6,7 @@ rows:
   - { path: $.code, predicate: cascade:allergenName, rule: allergy-code,
       with: { code: cascade:allergenCode, none-known: cascade:noneKnownCode,
               not-asked: fhirr4:allergyPatientNotAsked, beside: fhirr4:allergyCodingBesideNoneKnown,
+              named-beside: fhirr4:noneKnownCodingBesideNamed,
               text-beside: fhirr4:allergyTextBesideNoneKnown,
               other: cascade:allergenCodeInOtherSystem, no-code: fhirr4:codingNotCarried } }
   # The code's other form, which stands in its place (the extension's inv-1). Its no-known-reaction-risk,
@@ -14,6 +15,7 @@ rows:
   - { predicate: cascade:allergenName, rule: exposure-risk,
       with: { code: cascade:allergenCode, none-known: cascade:noneKnownCode,
               not-asked: fhirr4:allergyPatientNotAsked, beside: fhirr4:allergyCodingBesideNoneKnown,
+              named-beside: fhirr4:noneKnownCodingBesideNamed,
               text-beside: fhirr4:allergyTextBesideNoneKnown,
               other: cascade:allergenCodeInOtherSystem, no-code: fhirr4:codingNotCarried,
               stated-absent: cascade:statedAbsent, refused: fhirr4:allergyExposureRiskNotCarried } }

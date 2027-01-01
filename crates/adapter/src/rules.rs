@@ -46,6 +46,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
                 .or_else(|| crate::organization::named(other))
                 .or_else(|| crate::genomics::named(other))
                 .or_else(|| crate::allergy::named(other))
+                .or_else(|| crate::condition::named(other))
                 .or_else(|| crate::fields::named(other))
                 .or_else(|| crate::person::named(other))
                 .or_else(|| crate::product::named(other))

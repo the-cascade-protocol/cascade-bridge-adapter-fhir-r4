@@ -190,13 +190,13 @@ impl Rule for IriInSystems {
 /// empty one is no label. A coding that says why a value is absent names nothing, so its display is
 /// never a label. A value that is no object or holds nothing and a `coding` that is no list are
 /// refused. So is a `text` that is no string or is blank, and the display is the label then.
-struct Label {
+pub(crate) struct Label {
     predicate: String,
     gap: String,
 }
 
 impl Label {
-    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+    pub(crate) fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         Ok(Box::new(Label {
             predicate: row.predicate()?,
             gap: row.gap()?,
@@ -475,7 +475,7 @@ pub(crate) struct Coding {
 }
 
 impl Coding {
-    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+    pub(crate) fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         let reasons = row.optional_iri("reasons");
         let reasons_are_codes = reasons.as_deref() == Some("as-codes");
         Ok(Box::new(Coding {

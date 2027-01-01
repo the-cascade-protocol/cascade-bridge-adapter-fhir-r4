@@ -1,9 +1,11 @@
 # allergy-code: An allergy's code, read as the substance it names: its text, else the first
 # display, is the row's predicate, and each coding of a substance is its `code` where its system
 # has an IRI form, else a literal typed by its system under `other`. A coding of
-# SNOMED CT that says none known is its IRI under `none-known`, with no name, and each coding of a
-# substance beside it is refused under `beside`, and a text naming something else under
-# `text-beside`. One that says the person was not asked is refused under `not-asked` and set aside:
+# SNOMED CT that says none known is its IRI under `none-known`, with no name, and each coding
+# beside it that names nothing is refused under `beside`, and a text that says none known in other
+# words, or says nothing, under `text-beside`. Where the text, a display or a coding beside it names something, that is read
+# and the none-known coding is refused under `named-beside`: words that are not known
+# to say none known or to say nothing name something. One that says the person was not asked is refused under `not-asked` and set aside:
 # the text and any other coding are read as if it were absent.
 
 - name: a substance is a name and a code
@@ -11,7 +13,7 @@
     path: $.code
     predicate: ex:name
     rule: allergy-code
-    with: { code: ex:code, none-known: ex:noneKnown, not-asked: ex:notAsked, beside: ex:beside, text-beside: ex:textBeside, other: ex:otherCode, no-code: ex:noCode }
+    with: { code: ex:code, none-known: ex:noneKnown, not-asked: ex:notAsked, beside: ex:beside, named-beside: ex:namedBeside, text-beside: ex:textBeside, other: ex:otherCode, no-code: ex:noCode }
   given: { code: { text: Codeine, coding: [{ system: http://snomed.info/sct, code: "387494007" }] } }
   writes:
     - version ex:name "Codeine"
@@ -36,10 +38,13 @@
   writes:
     - version ex:noneKnown <http://snomed.info/id/716186003>
 
-- name: each of the five no-known codes is none known
+- name: each other no-known code is none known
   row: *row
-  given: { code: { coding: [{ system: http://snomed.info/sct, code: "409137002" }, { system: http://snomed.info/sct, code: "429625007" }, { system: http://snomed.info/sct, code: "428607008" }, { system: http://snomed.info/sct, code: "1003774007" }] } }
+  given: { code: { coding: [{ system: http://snomed.info/sct, code: "409137002" }, { system: http://snomed.info/sct, code: "429625007" }, { system: http://snomed.info/sct, code: "428607008" }, { system: http://snomed.info/sct, code: "1003774007" }, { system: http://snomed.info/sct, code: "716220001" }, { system: http://snomed.info/sct, code: "428197003" }, { system: http://snomed.info/sct, code: "160244002" }] } }
   writes:
+    - version ex:noneKnown <http://snomed.info/id/716220001>
+    - version ex:noneKnown <http://snomed.info/id/428197003>
+    - version ex:noneKnown <http://snomed.info/id/160244002>
     - version ex:noneKnown <http://snomed.info/id/1003774007>
     - version ex:noneKnown <http://snomed.info/id/409137002>
     - version ex:noneKnown <http://snomed.info/id/429625007>
@@ -51,14 +56,31 @@
   writes:
     - version ex:otherCode "716186003"^^<http://example.org/codes>
 
-- name: a substance beside none known is refused, and none known is kept
+- name: a local code beside none known is refused, and none known is kept
   row: *row
-  given: { code: { text: None, coding: [{ system: http://snomed.info/sct, code: "716186003" }, { system: http://snomed.info/sct, code: "387494007" }] } }
+  given: { code: { text: None, coding: [{ system: http://snomed.info/sct, code: "716186003" }, { system: http://example.org/codes, code: NKA }] } }
   writes:
     - version ex:noneKnown <http://snomed.info/id/716186003>
   findings:
-    - { at: /code/coding/1/code, gap: ex:beside, holding: '"387494007"' }
+    - { at: /code/coding/1/code, gap: ex:beside, holding: '"NKA"' }
     - { at: /code/text, gap: ex:textBeside, holding: '"None"' }
+
+- name: a text that names something beside none known is the allergy, and the none-known code is refused
+  row: *row
+  given: { code: { text: NKA except penicillin, coding: [{ system: http://snomed.info/sct, code: "716186003" }] } }
+  writes:
+    - version ex:name "NKA except penicillin"
+  findings:
+    - { at: /code/coding/0/code, gap: ex:namedBeside, holding: '"716186003"' }
+
+- name: a substance beside none known is the allergy, and the none-known code is refused
+  row: *row
+  given: { code: { text: Codeine, coding: [{ system: http://snomed.info/sct, code: "716186003" }, { system: http://snomed.info/sct, code: "387494007" }] } }
+  writes:
+    - version ex:name "Codeine"
+    - version ex:code <http://snomed.info/id/387494007>
+  findings:
+    - { at: /code/coding/0/code, gap: ex:namedBeside, holding: '"716186003"' }
 
 - name: patient not asked is neither, and is refused at its code
   row: *row
@@ -66,13 +88,21 @@
   findings:
     - { at: /code/coding/0/code, gap: ex:notAsked, holding: '"1631000175102"' }
 
-- name: a text naming a substance beside none known is refused at the text
+- name: a display of the none-known code that says nothing is refused at the display
   row: *row
-  given: { code: { text: Penicillin, coding: [{ system: http://snomed.info/sct, code: "716186003", display: No known allergy }] } }
+  given: { code: { coding: [{ system: http://snomed.info/sct, code: "716186003", display: Unknown }] } }
   writes:
     - version ex:noneKnown <http://snomed.info/id/716186003>
   findings:
-    - { at: /code/text, gap: ex:textBeside, holding: '"Penicillin"' }
+    - { at: /code/coding/0/display, gap: ex:textBeside, holding: '"Unknown"' }
+
+- name: a display of the none-known code that names something is the allergy, and the code is refused
+  row: *row
+  given: { code: { coding: [{ system: http://snomed.info/sct, code: "716186003", display: Penicillin }] } }
+  writes:
+    - version ex:name "Penicillin"
+  findings:
+    - { at: /code/coding/0/code, gap: ex:namedBeside, holding: '"716186003"' }
 
 - name: a text that only repeats none known is not refused
   row: *row
