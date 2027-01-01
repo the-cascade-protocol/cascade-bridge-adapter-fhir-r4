@@ -194,3 +194,48 @@ test("AllergyIntolerance/code/text: words of none known with more in them keep t
   isNamed(ALLERGY, made(ALLERGY, [snomed("716186003"), snomed("416098002", "Allergy to drug")], "No known drug allergies", reaction), "Allergy to drug");
   isNamed(ALLERGY, quietly(ALLERGY, [snomed("716186003"), snomed("416098002", "Allergy to drug")], "No known food or drug allergies"), "No known food or drug allergies");
 });
+
+// FHIR R4, AllergyIntolerance.code, may be "a general or categorical negated statement (e.g., "No known allergy", "No known
+// drug allergies")". That a phrase with no code is read as one is the adapter's choice, so it is only in a record that says
+// nothing else.
+const IN_WORDS_ALONE = {
+  NKDA: ["409137002"], "nkda.": ["409137002"], "No known  drug allergies": ["409137002"], "No known allergies to medications": ["409137002"],
+  "No known food allergies": ["429625007"], "No known latex allergy": ["1003774007"], "No known food or drug allergies": ["409137002", "429625007"],
+  NKA: ["716186003"], "No known allergies": ["716186003"], "No Known Allergies.": ["716186003"], "Patient has no known allergies": ["716186003"],
+};
+const local = (display) => ({ system: LOCAL, code: "A-17", display });
+
+test("AllergyIntolerance/code/text: a phrase of none known in words alone is none known, of the kind it says", () => {
+  for (const [text, codes] of Object.entries(IN_WORDS_ALONE)) {
+    for (const coding of [undefined, [], [local(text)], [local("NKDA"), { display: "NKA" }]]) {
+      const result = quietly(ALLERGY, coding, text);
+      const label = JSON.stringify([text, coding]);
+      assert.deepEqual(result.version["cascade:noneKnownCode"], codes.map((code) => IRI + code), label);
+      assert.equal(result.version["cascade:allergenName"], undefined, label);
+      assert.equal(result.version["cascade:allergenCodeInOtherSystem"], undefined, label);
+      assert.deepEqual(result.notes["/code/text"], { [ALLERGY.textBeside]: text }, label);
+      if (coding?.[0]?.code) assert.deepEqual(result.notes["/code/coding/0/code"], { [ALLERGY.codingBeside]: "A-17" }, label);
+    }
+  }
+});
+
+test("AllergyIntolerance/code/text: a phrase of none known in words alone stays the record's name beside anything else", () => {
+  withBeside(quiet(ALLERGY, [local("NKDA")], "NKDA"), (document, silent, label) => {
+    if (silent) isNone(ALLERGY, convert(document), label, "409137002");
+    else isNamed(ALLERGY, convert(document), "NKDA", label);
+  });
+});
+
+test("AllergyIntolerance/code/coding: a code that is not shown by such a phrase, or that a reader can look up, keeps words alone as the name", () => {
+  for (const coding of [local(undefined), local("Penicillin"), local("Unknown"), local("None"), local("No known problems"), { code: "Z88.0" }, { system: "http://www.nlm.nih.gov/research/umls/rxnorm", code: "7980", display: "NKDA" }, snomed("419199007", "NKDA"), snomed("416098002", "NKDA"), snomed("160245001", "NKDA"), snomed("1631000175102", "Patient not asked"), { system: "http://terminology.hl7.org/CodeSystem/data-absent-reason", code: "unknown", display: "NKDA" }]) {
+    isNamed(ALLERGY, quietly(ALLERGY, [coding], "NKDA"), "NKDA", JSON.stringify(coding));
+    isNamed(ALLERGY, quietly(ALLERGY, [local("NKDA"), coding], "NKDA"), "NKDA", JSON.stringify(coding));
+  }
+});
+
+test("AllergyIntolerance/code/text: words alone that say less than that none is known, or more, are the record's name", () => {
+  for (const text of ["None", "None reported", "None on file", "No allergies on file", "No allergies reported", "No active allergies", "No current allergies", "No known active allergies", "No known current allergies", "No known allergies on file", "No known problems", "NKDA*", "No known allergies:", "NKDA except penicillin", "No known penicillin allergy", "Penicillin", "Allergies", "Not on file"]) {
+    isNamed(ALLERGY, quietly(ALLERGY, undefined, text), text, text);
+  }
+  isNamed(CONDITION, quietly(CONDITION, undefined, "No known problems"), "No known problems", "a condition in words alone");
+});
