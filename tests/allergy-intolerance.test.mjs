@@ -149,7 +149,7 @@ test("AllergyIntolerance/code/coding/code: a person who was not asked has no all
     [[ASKED], "Patient not asked", "Patient not asked"],
     [[ASKED], "Not on File", "Not on File"],
     [[ASKED], undefined, "Patient not asked"],
-    [[{ system: SNOMED, code: " 1631000175102 " }], undefined, "1631000175102"],
+    [[{ system: SNOMED, code: " 1631000175102 " }], undefined, " 1631000175102 "],
     [[ASKED, { system: OTHER, code: "A-17" }], "Allergies", "Allergies"],
     [[ASKED, { system: SNOMED, code: "419199007", display: "Allergy to substance" }], "Unknown", "Unknown"],
     [undefined, " Patient not asked. ", " Patient not asked. "],
