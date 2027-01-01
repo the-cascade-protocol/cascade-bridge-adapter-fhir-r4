@@ -87,7 +87,7 @@ function run(document, facts, notCarried = false) {
 // that is one record):
 // - `version`: the facts it wrote; `record`: the record they are a version of; `arrival`: how it
 //   arrived. Each is keyed by term, every value a sorted list; a term not written is undefined.
-// - `absent`: each value the source said was absent and why, as { property: reason }.
+// - `absent`: each value the source said was absent and why, as { property: the reason's code }.
 // - `notes`: what it reported, as { place in the record: { note: value } }.
 // - `node(term)`: the node a term of the version points at, in the shape of `version`.
 // - `document`: `{ attributedTo, associations, created, gathered }`, what the document says of who wrote it,
@@ -107,7 +107,7 @@ export function convert(document, { at = "", facts } = {}) {
   const absent = Object.fromEntries(
     (version["cascade:valueAbsentForReason"] ?? []).map((id) => [
       get(id)["cascade:absentValueProperty"][0],
-      get(id)["cascade:absentReasonCode"][0],
+      get(id)["cascade:absentReasonCode"]?.[0],
     ]),
   );
   const node = (term) => get(Array.isArray(term) ? term[0] : term);

@@ -1005,9 +1005,41 @@ test("An Observation's interpretation in two elements gives every flag", () => {
   assert.deepEqual(both.version["cascade:resultInterpretationCode"], [`${FLAG}A`, `${FLAG}H`]);
 });
 
-test("An Observation's dataAbsentReason text is not carried", () => {
-  const unsaid = withValue("dataAbsentReason", { text: "Not done", coding: [{ system: DAR, code: "unknown" }] });
-  assert.equal(JSON.stringify(unsaid.version).includes("Not done"), false);
+// FHIR R4, CodeableConcept.text: "A human language representation of the concept as seen/selected/uttered by the user who
+// entered the data and/or which represents the intended meaning of the user".
+const SPOILED = "Sample spoiled, please repeat";
+const reasonOf = (made) => {
+  const { id, ...reason } = made.node(made.version["cascade:valueAbsentForReason"] ?? []);
+  return reason;
+};
+const ofTheValue = { "cascade:absentValueProperty": ["cascade:resultValueKind"] };
+
+test("Observation/dataAbsentReason/text is the reason in words, beside its code or alone", () => {
+  const alone = withValue("dataAbsentReason", { text: SPOILED });
+  assert.deepEqual(reasonOf(alone), { ...ofTheValue, "cascade:absentReasonText": [SPOILED] });
+  assert.equal(alone.notes["/dataAbsentReason/text"], undefined);
+  const coded = withValue("dataAbsentReason", { text: SPOILED, coding: [{ system: DAR, code: "error", display: "Error" }] });
+  assert.deepEqual(reasonOf(coded), { ...ofTheValue, "cascade:absentReasonCode": [`${REASON}data-absent-reason/error`], "cascade:absentReasonText": [SPOILED] });
+});
+
+test("Observation/dataAbsentReason/coding/display is the reason in words where there is no text and the code is not carried", () => {
+  const other = (more) => withValue("dataAbsentReason", { coding: [{ system: "http://example.org/reasons", code: "HEM", display: "Hemolyzed" }], ...more });
+  assert.deepEqual(reasonOf(other()), { ...ofTheValue, "cascade:absentReasonText": ["Hemolyzed"] });
+  assert.deepEqual(other().notes["/dataAbsentReason/coding/0"], { "fhirr4:absentReasonNotCarried": "HEM" });
+  assert.deepEqual(reasonOf(other({ text: SPOILED })), { ...ofTheValue, "cascade:absentReasonText": [SPOILED] });
+  const known = withValue("dataAbsentReason", { coding: [{ system: DAR, code: "error", display: "Error" }] });
+  assert.equal(reasonOf(known)["cascade:absentReasonText"], undefined);
+});
+
+test("Observation/dataAbsentReason/text beside a value, or that says nothing, is not carried and is reported", () => {
+  const both = changed("dataAbsentReason", { text: SPOILED, coding: [{ system: "http://example.org/reasons", code: "HEM", display: "Hemolyzed" }] });
+  assert.equal(both.version["cascade:valueAbsentForReason"], undefined);
+  assert.deepEqual(both.notes["/dataAbsentReason/text"], { "fhirr4:absentReasonNotCarried": SPOILED });
+  for (const text of [" ", "", 7, true]) {
+    const blank = withValue("dataAbsentReason", { text });
+    assert.equal(blank.version["cascade:valueAbsentForReason"], undefined, JSON.stringify(text));
+    assert.ok("fhirr4:absentReasonNotCarried" in (blank.notes["/dataAbsentReason/text"] ?? {}), JSON.stringify(text));
+  }
 });
 
 test("An Observation's flag in the system v3's OID names is read as that system's", () => {
@@ -1317,11 +1349,6 @@ test("Observation/category of text alone beside a laboratory coding is reported 
   const made = changed("category[1]", { text: "Laboratory" });
   assert.deepEqual(made.record["rdf:type"], ["cascade:LaboratoryTestResult"]);
   assert.deepEqual(made.notes["/category/1/text"], { "fhirr4:observationCategoryWithoutCoding": "Laboratory" });
-});
-
-test("Observation/dataAbsentReason of text alone is reported, holding it", () => {
-  const unsaid = withValue("dataAbsentReason", { text: "Not done" });
-  assert.deepEqual(unsaid.notes["/dataAbsentReason/text"], { "fhirr4:absentReasonNotCarried": "Not done" });
 });
 
 test("Observation/valueSampledData/data that is not a non-empty string writes no series and is reported", () => {

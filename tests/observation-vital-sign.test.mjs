@@ -300,6 +300,14 @@ test("Observation/component/dataAbsentReason says why the component has no value
   assert.equal(pressure.version["cascade:valueAbsentForReason"], undefined);
 });
 
+test("Observation/component/dataAbsentReason/text is the component's reason in words, and the component is kept for it", () => {
+  const pressure = pressureWith({ code: SYSTOLIC.code, dataAbsentReason: { text: "Cuff too small" } });
+  const why = pressure.node(componentsOf(pressure)[0]["cascade:valueAbsentForReason"]);
+  assert.deepEqual(why["cascade:absentValueProperty"], ["cascade:resultValueKind"]);
+  assert.deepEqual(why["cascade:absentReasonText"], ["Cuff too small"]);
+  assert.equal(pressure.version["cascade:valueAbsentForReason"], undefined);
+});
+
 test("Observation/component/dataAbsentReason in NullFlavor is read; another system's, and any beside a value, is reported at the coding", () => {
   const nullFlavor = pressureWith({ code: SYSTOLIC.code, dataAbsentReason: { coding: [{ system: NULL_FLAVOR, code: "OTH" }] } });
   assert.deepEqual(nullFlavor.node(componentsOf(nullFlavor)[0]["cascade:valueAbsentForReason"])["cascade:absentReasonCode"], [`${REASON}nullflavor/OTH`]);

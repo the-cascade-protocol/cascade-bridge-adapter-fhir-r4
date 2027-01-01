@@ -510,13 +510,20 @@ fn write_padded<'t>(holder: &Holder, predicate: &'t str, written: &str, out: &mu
     out.write_on(Subject::Node(node), TIME_AS_WRITTEN, term::text(written));
 }
 
-/// Why a property of the holder has no value, as its own node.
-fn write_reason<'t>(holder: &Holder, predicate: &str, reason: &str, out: &mut Out<'_, 't>) {
+/// Why a property of the holder has no value, as its own node: `reason` under `term`, its code or
+/// its words.
+fn write_reason<'t>(
+    holder: &Holder,
+    predicate: &str,
+    term: &'t str,
+    reason: impl Into<Object>,
+    out: &mut Out<'_, 't>,
+) {
     let node = holder.key(&format!("absent-{}", local(predicate)));
     holder.write(out, VALUE_ABSENT_FOR_REASON, Object::Node(node.clone()));
     let on = || Subject::Node(node.clone());
     out.write_on(on(), ABSENT_VALUE_PROPERTY, term::iri(predicate));
-    out.write_on(on(), ABSENT_REASON_CODE, term::iri(reason));
+    out.write_on(on(), term, reason);
 }
 
 /// A value that is not in FHIR's form of its type: refused where it stands, holding it.
@@ -649,7 +656,7 @@ fn write_period<'t>(
                 .filter(|reason| ctx.codes.is_absent_reason(reason));
             match reason {
                 Some(reason) => {
-                    write_reason(holder, link, &reason, out);
+                    write_reason(holder, link, ABSENT_REASON_CODE, term::iri(&reason), out);
                     out.carried(&format!("{at}/{bound}/extension/{place}"));
                     wrote = true;
                 }
@@ -1296,6 +1303,7 @@ const VALUES: [&str; 11] = [
 const VALUE_ABSENT_FOR_REASON: &str = "https://ns.cascadeprotocol.org/cascade#valueAbsentForReason";
 const ABSENT_VALUE_PROPERTY: &str = "https://ns.cascadeprotocol.org/cascade#absentValueProperty";
 const ABSENT_REASON_CODE: &str = "https://ns.cascadeprotocol.org/cascade#absentReasonCode";
+const ABSENT_REASON_TEXT: &str = "https://ns.cascadeprotocol.org/cascade#absentReasonText";
 const REASON_NOT_CARRIED: &str =
     "https://ns.cascadeprotocol.org/adapter/fhir-r4/v1-draft#absentReasonNotCarried";
 
@@ -1303,8 +1311,8 @@ const REASON_NOT_CARRIED: &str =
 /// each coding whose code its system defines as a reason a value is absent is why the result's
 /// value kind is absent. A coding of another system, a code its system does not define, and any
 /// coding beside a value the result states, is refused at the coding, holding its code; one with
-/// no code, at its system, holding it, else at its display. A reason of text alone is refused at
-/// the text.
+/// no code, at its system, holding it, else at its display. Its words ([`write_absent`]) say why
+/// too, with a code or alone; a text beside a value, or that says nothing, is refused at the text.
 struct LabAbsentReason;
 
 impl LabAbsentReason {
@@ -1315,7 +1323,7 @@ impl LabAbsentReason {
 
 impl Rule for LabAbsentReason {
     fn reads(&self) -> Reads<'_> {
-        Reads::Members(&["coding/system", "coding/code"])
+        Reads::Members(&["text", "coding/system", "coding/code"])
     }
 
     fn apply<'t>(&'t self, reason: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
@@ -1331,7 +1339,8 @@ impl Rule for LabAbsentReason {
 }
 
 /// Writes why a result has no value, from its `dataAbsentReason`, which stands at `pointer`;
-/// `result` is the Observation or the component whose value it is. Whether a reason was written.
+/// `result` is the Observation or the component whose value it is. Its words are its text or, where
+/// it has none, each display of a code that is not carried. Whether a reason was written.
 fn write_absent<'t>(
     result: &Value,
     concept: &Value,
@@ -1350,12 +1359,24 @@ fn write_absent<'t>(
     }
     let with_value = VALUES.iter().any(|name| member(result, name).is_some());
     let codings = items(member(concept, "coding"));
-    if codings.is_empty() {
-        if let Some(text) = member(concept, "text").and_then(literal) {
-            out.refuse(REASON_NOT_CARRIED, &format!("{pointer}/text"), Some(text));
-        }
-    }
+    let words = |held: Option<&Value>| {
+        said(held)
+            .filter(|held| held.is_string() && !with_value)
+            .and_then(literal)
+    };
     let mut wrote = false;
+    let text = words(member(concept, "text"));
+    let has_text = text.is_some();
+    if let Some(text) = text {
+        wrote = true;
+        write_reason(holder, KIND, ABSENT_REASON_TEXT, text, out);
+    } else if let Some(text) = member(concept, "text") {
+        out.refuse(
+            REASON_NOT_CARRIED,
+            &format!("{pointer}/text"),
+            literal(text),
+        );
+    }
     for (place, coding) in codings.iter().enumerate() {
         let code = member(coding, "code");
         let reason = member(coding, "system")
@@ -1367,7 +1388,7 @@ fn write_absent<'t>(
         match reason {
             Some(reason) => {
                 wrote = true;
-                write_reason(holder, KIND, &reason, out);
+                write_reason(holder, KIND, ABSENT_REASON_CODE, term::iri(&reason), out);
             }
             None => {
                 let (part, held) = match code {
@@ -1382,6 +1403,11 @@ fn write_absent<'t>(
                 };
                 let at = format!("{pointer}/coding/{place}{part}");
                 out.refuse(REASON_NOT_CARRIED, &at, held);
+                if let Some(display) = words(member(coding, "display")).filter(|_| !has_text) {
+                    wrote = true;
+                    write_reason(holder, KIND, ABSENT_REASON_TEXT, display, out);
+                    out.carried(&format!("{pointer}/coding/{place}/display"));
+                }
             }
         }
     }
@@ -1407,6 +1433,7 @@ const COMPONENT_READS: &[&str] = &[
     "code/coding/code",
     "interpretation/coding/system",
     "interpretation/coding/code",
+    "dataAbsentReason/text",
     "dataAbsentReason/coding/system",
     "dataAbsentReason/coding/code",
     "valueQuantity/value",
