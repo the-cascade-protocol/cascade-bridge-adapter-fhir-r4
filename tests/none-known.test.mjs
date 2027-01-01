@@ -227,7 +227,7 @@ test("AllergyIntolerance/code/text: a phrase of none known in words alone stays 
 });
 
 test("AllergyIntolerance/code/coding: a code that is not shown by such a phrase, or that a reader can look up, keeps words alone as the name", () => {
-  for (const coding of [local(undefined), local("Penicillin"), local("Unknown"), local("None"), local("No known problems"), { code: "Z88.0" }, { system: "http://www.nlm.nih.gov/research/umls/rxnorm", code: "7980", display: "NKDA" }, snomed("419199007", "NKDA"), snomed("416098002", "NKDA"), snomed("160245001", "NKDA"), snomed("1631000175102", "Patient not asked"), { system: "http://terminology.hl7.org/CodeSystem/data-absent-reason", code: "unknown", display: "NKDA" }]) {
+  for (const coding of [local(undefined), local("Penicillin"), local("Unknown"), local("None"), local("No known problems"), { code: "Z88.0" }, { system: "http://www.nlm.nih.gov/research/umls/rxnorm", code: "7980", display: "NKDA" }, { system: "http://www.nlm.nih.gov/research/umls/rxnorm", display: "NKDA" }, { system: SNOMED, display: "NKDA" }, snomed("419199007", "NKDA"), snomed("416098002", "NKDA"), snomed("160245001", "NKDA"), snomed("1631000175102", "Patient not asked"), { system: "http://terminology.hl7.org/CodeSystem/data-absent-reason", code: "unknown", display: "NKDA" }]) {
     isNamed(ALLERGY, quietly(ALLERGY, [coding], "NKDA"), "NKDA", JSON.stringify(coding));
     isNamed(ALLERGY, quietly(ALLERGY, [local("NKDA"), coding], "NKDA"), "NKDA", JSON.stringify(coding));
   }

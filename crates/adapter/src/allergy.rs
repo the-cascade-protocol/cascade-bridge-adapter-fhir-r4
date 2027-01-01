@@ -701,7 +701,8 @@ impl<'v> Reading<'v> {
             quiet: true,
         };
         if !reading.holds(none_known) {
-            return reading.in_words_alone().is_some().then_some(reading);
+            let says_so = reading.in_words_alone().is_some() && reading.says_none_known();
+            return says_so.then_some(reading);
         }
         // Words beside a thing that is named do not name the record: what is named does.
         reading.quiet = !reading.says_none_known() || reading.says_nothing_else();
