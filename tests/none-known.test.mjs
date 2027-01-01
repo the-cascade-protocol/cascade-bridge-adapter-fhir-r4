@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert } from "./small-tests.mjs";
+import { change, convert, withBeside } from "./small-tests.mjs";
 
 const read = (name) => JSON.parse(readFileSync(new URL(name, import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
@@ -22,6 +22,9 @@ const made = (kind, coding, text, reaction) => {
   const coded = change(kind.source, "code", JSON.parse(JSON.stringify({ coding, text })));
   return convert(kind === ALLERGY ? change(coded, "reaction", reaction) : coded, { facts });
 };
+// A record that holds nothing beside its code that could speak of an allergy or a condition.
+const quiet = ({ source }, coding, text) => ({ resourceType: source.resourceType, id: "q", category: source.category, patient: source.patient, subject: source.subject, code: JSON.parse(JSON.stringify({ coding, text })) });
+const quietly = (...saying) => convert(quiet(...saying), { facts });
 const isNone = (kind, result, label, code = kind.code) => {
   assert.deepEqual(result.version["cascade:noneKnownCode"], [IRI + code], label);
   assert.equal(result.version[kind.name], undefined, label);
@@ -59,7 +62,7 @@ for (const [type, kind] of Object.entries(KINDS)) {
 
 test("code/text: the words hospitals write for none known, however spaced and with a full stop, are none known", () => {
   const words = {
-    AllergyIntolerance: ["No Known Allergies.", "No  Known   Allergies", "No\u00a0Known\u00a0Allergies", " NKDA (No Known Drug Allergies) ", "No active allergies", "Unknown", "--", "Allergy"],
+    AllergyIntolerance: ["No Known Allergies.", "No  Known   Allergies", "No\u00a0Known\u00a0Allergies", "No active allergies", "Unknown", "--", "Allergy"],
     Condition: ["No known active problems", "No problems on file", "No current problems.", "No\u00a0active problems", "N/A", "Problems"],
   };
   for (const [type, texts] of Object.entries(words)) {
@@ -69,6 +72,53 @@ test("code/text: the words hospitals write for none known, however spaced and wi
       isNone(kind, made(kind, [snomed(kind.code), { system: LOCAL, code: "1", display: text }]), text);
     }
   }
+});
+
+// The adapter's own phrases, read so only where the record says nothing else.
+const QUIET_WORDS = {
+  AllergyIntolerance: ["Denies allergies", "Patient denies allergies.", "Allergies: None", "No known allergies/intolerances", "NKA*", "No Known Allergies!", "Allergies: none known:", "Unknown:"],
+  Condition: ["No known health problems", "No problems indicated", "No problems*"],
+};
+
+test("code/text: the other words for none known are none known in a record that says nothing else", () => {
+  for (const [type, texts] of Object.entries(QUIET_WORDS)) {
+    const kind = KINDS[type];
+    for (const text of texts) {
+      isNone(kind, quietly(kind, [snomed(kind.code)], text), text);
+      if (text !== "Unknown:") isNone(kind, quietly(kind, [snomed(kind.code), { system: LOCAL, code: "1", display: text }]), text);
+      const confirmed = change(quiet(kind, [snomed(kind.code)], text), "verificationStatus", { coding: [{ code: "confirmed" }] });
+      isNone(kind, convert(confirmed, { facts }), text);
+    }
+  }
+});
+
+test("code/text: beside anything that could speak of an allergy or a condition, those words are the record's name and nothing is lost", () => {
+  for (const [type, texts] of Object.entries(QUIET_WORDS)) {
+    const kind = KINDS[type];
+    for (const text of [texts[0], texts.at(-1)]) {
+      withBeside(quiet(kind, [snomed(kind.code)], text), (document, silent, label) => {
+        if (silent) isNone(kind, convert(document), label);
+        else isNamed(kind, convert(document), text, label);
+      });
+    }
+  }
+  const reaction = [{ manifestation: [{ text: "Anaphylaxis" }], severity: "severe" }];
+  for (const text of ["Denies allergies", "NKMA", "No known food or drug allergies", "Allergies: NKA", "NKDA*"]) {
+    const kept = made(ALLERGY, [snomed("716186003")], text, reaction);
+    isNamed(ALLERGY, kept, text, text);
+    assert.equal(kept.version["cascade:reaction"]?.length, 1, text);
+  }
+  const shown = made(ALLERGY, [snomed("716186003", "NKA*")], "Denies allergies", reaction);
+  isNamed(ALLERGY, shown, "Denies allergies");
+  assert.deepEqual(shown.notes["/code/coding/0/display"], { [NAMED_BESIDE]: "NKA*" });
+  isNone(ALLERGY, made(ALLERGY, [snomed("716186003")], "No known allergies", reaction), "words that were read before");
+});
+
+// FHIR R4 AllergyIntolerance, 9.1.3.3, tells "no known allergies" from "asserting that allergies were not reviewed and
+// are unknown". "No chronic problems" and "no medical problems" say less than "No current problems or disability".
+test("code/text: words that allergies are unknown, or that say less than the code, are not none known", () => {
+  for (const text of ["No information about allergies", "No allergy data is applicable", "Allergy excluded/not available"]) isNamed(ALLERGY, quietly(ALLERGY, [snomed("716186003")], text), text, text);
+  for (const text of ["No chronic problems", "No medical problems", "No active medical problems"]) isNamed(CONDITION, quietly(CONDITION, [snomed("160245001")], text), text, text);
 });
 
 test("code/text: words that say none known of all but one thing, or beside a real code, keep the record", () => {
@@ -108,4 +158,39 @@ test("AllergyIntolerance/reaction: an allergy to drugs or to food that has a rea
   const odd = made(ALLERGY, [snomed("409137002"), snomed("416098002", "No known drug allergies")], undefined, reaction);
   isNamed(ALLERGY, odd, undefined);
   assert.deepEqual(odd.notes["/code/coding/1/display"], { [NAMED_BESIDE]: "No known drug allergies" });
+});
+
+// FHIR R4, datatypes.html, "Using Text in CodeableConcept": "When none of the coding elements is marked as user
+// selected, the text (if present) is the preferred source of meaning." So words of one kind are never none known of all.
+test("AllergyIntolerance/code/text: words that say none known of one kind, or of two, are none known of those alone", () => {
+  const DRUG = "409137002";
+  const FOOD = "429625007";
+  const kinds = {
+    NKDA: [DRUG], NKMA: [DRUG], "No Known Drug Allergies": [DRUG], "No known allergies to drugs": [DRUG], "No known allergies to medications": [DRUG],
+    "No known food allergies": [FOOD], "No known latex allergy": ["1003774007"],
+    "No known food or drug allergies": [DRUG, FOOD], "No known allergies to drugs or food": [DRUG, FOOD],
+  };
+  for (const [text, codes] of Object.entries(kinds)) {
+    for (const own of ["716186003", "160244002", DRUG]) {
+      for (const result of [quietly(ALLERGY, [snomed(own)], text), quietly(ALLERGY, [snomed(own, text)]), quietly(ALLERGY, [snomed(own), { system: LOCAL, code: "1", display: text }])]) {
+        const label = JSON.stringify([text, own]);
+        assert.deepEqual(result.version["cascade:noneKnownCode"], codes.map((code) => IRI + code), label);
+        assert.equal(result.version["cascade:allergenName"], undefined, label);
+        assert.deepEqual(result.notes["/code/coding/0/code"], codes.includes(own) ? undefined : { "fhirr4:noneKnownCodeOfAnotherKind": own }, label);
+      }
+    }
+  }
+  isNone(ALLERGY, made(ALLERGY, [snomed("716186003", "NKDA")], "No known allergies"), "the text comes before a display");
+  const two = made(ALLERGY, [snomed("716186003", "No known allergy"), snomed(DRUG, "No known drug allergy")]);
+  assert.deepEqual(two.version["cascade:noneKnownCode"], [IRI + DRUG, IRI + "716186003"]);
+  isNone(CONDITION, made(CONDITION, [snomed("160245001")], "No known drug allergies"), "of a condition");
+});
+
+test("AllergyIntolerance/code/text: words of none known with more in them keep the record", () => {
+  for (const text of ["Denies allergies except penicillin", "Denies penicillin allergy", "Allergies: None, latex?", "No known allergies to penicillin", "Allergies: penicillin", "Denies allergies!!! Codeine"]) {
+    isNamed(ALLERGY, made(ALLERGY, [snomed("716186003")], text), text, text);
+  }
+  const reaction = [{ manifestation: [{ text: "Anaphylaxis" }] }];
+  isNamed(ALLERGY, made(ALLERGY, [snomed("716186003"), snomed("416098002", "Allergy to drug")], "No known drug allergies", reaction), "Allergy to drug");
+  isNamed(ALLERGY, quietly(ALLERGY, [snomed("716186003"), snomed("416098002", "Allergy to drug")], "No known food or drug allergies"), "No known food or drug allergies");
 });

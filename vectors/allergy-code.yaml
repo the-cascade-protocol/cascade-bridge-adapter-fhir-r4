@@ -5,7 +5,8 @@
 # beside it that names nothing is refused under `beside`, and a text that says none known in other
 # words, or says nothing, under `text-beside`. Where the text, a display or a coding beside it names something, that is read
 # and the none-known coding is refused under `named-beside`: words that are not known
-# to say none known or to say nothing name something. One that says the person was not asked is refused under `not-asked` and set aside:
+# to say none known or to say nothing name something. Words that say none known of one kind are none known of that
+# kind alone, and a code of another is refused under `other-kind`. One that says the person was not asked is refused under `not-asked` and set aside:
 # the text and any other coding are read as if it were absent.
 
 - name: a substance is a name and a code
@@ -13,7 +14,7 @@
     path: $.code
     predicate: ex:name
     rule: allergy-code
-    with: { code: ex:code, none-known: ex:noneKnown, not-asked: ex:notAsked, beside: ex:beside, named-beside: ex:namedBeside, text-beside: ex:textBeside, other: ex:otherCode, no-code: ex:noCode }
+    with: { code: ex:code, none-known: ex:noneKnown, not-asked: ex:notAsked, beside: ex:beside, named-beside: ex:namedBeside, text-beside: ex:textBeside, other-kind: ex:otherKind, other: ex:otherCode, no-code: ex:noCode }
   given: { code: { text: Codeine, coding: [{ system: http://snomed.info/sct, code: "387494007" }] } }
   writes:
     - version ex:name "Codeine"
@@ -145,10 +146,11 @@
   writes:
     - version ex:noneKnown <http://snomed.info/id/716186003>
 
-- name: another none-known code's term is a text beside none known
+- name: a text that says none known of one kind is none known of that kind, and the code of every kind is refused
   row: *row
   given: { code: { text: No known drug allergy, coding: [{ system: http://snomed.info/sct, code: "716186003" }] } }
   writes:
-    - version ex:noneKnown <http://snomed.info/id/716186003>
+    - version ex:noneKnown <http://snomed.info/id/409137002>
   findings:
     - { at: /code/text, gap: ex:textBeside, holding: '"No known drug allergy"' }
+    - { at: /code/coding/0/code, gap: ex:otherKind, holding: '"716186003"' }

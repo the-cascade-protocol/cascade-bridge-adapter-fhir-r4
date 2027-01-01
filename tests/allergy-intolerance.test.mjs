@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { change, convert, notCarried } from "./small-tests.mjs";
+import { change, convert, notCarried, reportedWithoutRecord, withBeside } from "./small-tests.mjs";
 
 const source = JSON.parse(readFileSync(new URL("./allergy-intolerance.json", import.meta.url), "utf8"));
 const facts = "fixtures/facts/meridian.ttl";
@@ -138,10 +138,81 @@ test("AllergyIntolerance/code/coding/code: a none-known code beside refuted, ent
   }
 });
 
-test("AllergyIntolerance/code/coding/code: patient not asked is no allergen and not none known, and is reported", () => {
-  const asked = convert(saying([{ system: SNOMED, code: "1631000175102", display: "Patient not asked" }], "Patient not asked"), { facts });
-  for (const term of ["noneKnownCode", "allergenCode", "allergenName"]) assert.equal(asked.version[`cascade:${term}`], undefined, term);
-  assert.deepEqual(asked.notes["/code/coding/0/code"], { [NOT_ASKED]: "1631000175102" });
+// US Core 6.1, AllergyIntolerance: "If a patient has not been asked about their allergies, this would be represented as:
+// AllergyIntolerance.code = "1631000175102" (Patient not asked (contextual qualifier) (qualifier value))".
+const ASKED = { system: SNOMED, code: "1631000175102", display: "Patient not asked" };
+const LEFT_OUT = "fhirr4:allergiesNotAskedAbout";
+const bare = (coding, text) => ({ resourceType: "AllergyIntolerance", id: "a", meta: source.meta, type: "allergy", category: ["medication"], patient: source.patient, code: JSON.parse(JSON.stringify({ coding, text })) });
+
+test("AllergyIntolerance/code/coding/code: a person who was not asked has no allergy recorded, and the report says so in the source's words", () => {
+  for (const [coding, text, words] of [
+    [[ASKED], "Patient not asked", "Patient not asked"],
+    [[ASKED], "Not on File", "Not on File"],
+    [[ASKED], undefined, "Patient not asked"],
+    [[{ system: SNOMED, code: " 1631000175102 " }], undefined, " 1631000175102 "],
+    [[ASKED], "Allergies", "Allergies"],
+    [[{ system: OTHER, code: "NA", display: "Patient not asked" }], "Unknown", "Unknown"],
+    [undefined, " Patient not asked. ", " Patient not asked. "],
+  ]) {
+    const label = JSON.stringify([coding, text]);
+    const notes = reportedWithoutRecord(bare(coding, text), { facts });
+    assert.deepEqual(notes["/code"], { [LEFT_OUT]: words }, label);
+    const local = coding?.[0].system === OTHER;
+    assert.deepEqual(notes["/code/coding/0/code"], local ? { [LEFT_OUT]: "NA" } : undefined, label);
+  }
+});
+
+// The report holds only the code's words, so an allergy left out may hold nothing else that could be of an allergy.
+test("AllergyIntolerance: a record that says not asked is left out only where nothing else in it could speak of an allergy", () => {
+  for (const text of [undefined, "Not on File"]) {
+    withBeside(bare([ASKED], text), (document, silent, label) => {
+      if (silent) assert.ok(reportedWithoutRecord(document)["/code"][LEFT_OUT], label);
+      else assert.equal(convert(document).version["cascade:noneKnownCode"], undefined, label);
+    });
+  }
+  const onset = convert(change(bare([ASKED], "Not on File"), "onsetString", "after amoxicillin as a baby"));
+  assert.deepEqual(onset.version["cascade:onsetText"], ["after amoxicillin as a baby"]);
+  const spanish = change(bare([ASKED], "Not on File"), "code._text", { extension: [{ url: "http://hl7.org/fhir/StructureDefinition/translation", extension: [{ url: "lang", valueCode: "es" }, { url: "content", valueString: "Penicilina" }] }] });
+  assert.deepEqual(convert(spanish).version["cascade:allergenName"], ["Not on File"]);
+});
+
+test("AllergyIntolerance/code: a record that says not asked and names a thing, says none known, or states a reaction or a note is kept", () => {
+  const kept = (document, label) => {
+    const made = convert(document, { facts });
+    assert.equal(made.version["cascade:noneKnownCode"], undefined, label);
+    return made;
+  };
+  for (const [coding, text, name] of [
+    [[ASKED], "Penicillin", "Penicillin"],
+    [[ASKED], "Patient not asked about latex", "Patient not asked about latex"],
+    [[{ ...ASKED, display: "Penicillin" }], undefined, "Penicillin"],
+    [[ASKED, { system: RXNORM, code: "2670" }], undefined, undefined],
+    [[ASKED, { system: OTHER, code: "PCN", display: "Penicillin" }], "Not on file", "Penicillin"],
+    [[ASKED, { system: OTHER, code: "PCN", userSelected: true }], undefined, undefined],
+    [[ASKED, { system: SNOMED, code: "416098002", display: "Allergy to drug" }], undefined, "Allergy to drug"],
+    [[ASKED], "No known allergies", "No known allergies"],
+    [[ASKED], "No information about allergies", "No information about allergies"],
+    [undefined, "Not on File", "Not on File"],
+  ]) {
+    const label = JSON.stringify([coding, text]);
+    assert.deepEqual(kept(bare(coding, text), label).version["cascade:allergenName"], name === undefined ? undefined : [name], label);
+  }
+  assert.equal(kept(change(bare([ASKED], "Not on File"), "reaction", [{ manifestation: [{ text: "Anaphylaxis" }] }])).version["cascade:reaction"].length, 1);
+  assert.deepEqual(kept(change(bare([ASKED], undefined), "note", [{ text: "Hives after amoxicillin" }])).version["cascade:addedNoteText"], ["Hives after amoxicillin"]);
+});
+
+test("AllergyIntolerance/code/coding/code: a code of none known, or of why a value is absent, is not read as not asked by its display", () => {
+  const none = convert(bare([{ ...ASKED, code: "716186003" }], undefined));
+  assert.deepEqual(none.version["cascade:noneKnownCode"], ["http://snomed.info/id/716186003"]);
+  for (const system of ["http://terminology.hl7.org/CodeSystem/data-absent-reason", "http://terminology.hl7.org/CodeSystem/v3-NullFlavor"]) {
+    assert.equal(convert(bare([{ system, code: "not-asked", display: "Patient not asked" }], undefined)).version["cascade:noneKnownCode"], undefined, system);
+  }
+});
+
+test("AllergyIntolerance/code/coding/code: not asked beside a none-known code is none known by that code, and is reported", () => {
+  const both = convert(bare([ASKED, { system: SNOMED, code: "409137002" }], undefined), { facts });
+  assert.deepEqual(both.version["cascade:noneKnownCode"], ["http://snomed.info/id/409137002"]);
+  assert.deepEqual(both.notes["/code/coding/0/code"], { [NOT_ASKED]: "1631000175102" });
 });
 
 // FHIR R4, datatypes.html, "Using Text in CodeableConcept": "When none of the coding elements is marked as user
@@ -171,7 +242,7 @@ test("AllergyIntolerance/code/text: words that are not a known way to say none k
 });
 
 test("AllergyIntolerance/code/text: words that say none known stay none known", () => {
-  for (const text of ["NKA", "nkda", " None ", "No known allergies", "No Known Drug Allergies"]) {
+  for (const text of ["NKA", " None ", "No known allergies"]) {
     const made = reacted([NKA, { system: OTHER, code: "1", display: text }], text);
     assert.deepEqual(made.version["cascade:noneKnownCode"], ["http://snomed.info/id/716186003"], text);
     assert.equal(made.version["cascade:allergenName"], undefined, text);
@@ -236,6 +307,8 @@ test("AllergyIntolerance/code/text: a text that is only SNOMED CT's term for the
 test("AllergyIntolerance/code/text: another none-known code's term beside this code is still a text beside none known, and a text naming a substance beside the not-asked code is its name", () => {
   const drug = convert(saying([{ system: SNOMED, code: "716186003" }], "No known drug allergy"), { facts });
   assert.deepEqual(drug.notes["/code/text"], { "fhirr4:allergyTextBesideNoneKnown": "No known drug allergy" });
+  assert.deepEqual(drug.version["cascade:noneKnownCode"], ["http://snomed.info/id/409137002"]);
+  assert.deepEqual(drug.notes["/code/coding/0/code"], { "fhirr4:noneKnownCodeOfAnotherKind": "716186003" });
   const named = convert(saying([{ system: SNOMED, code: "1631000175102" }], "Penicillin"), { facts });
   assert.deepEqual(named.version["cascade:allergenName"], ["Penicillin"]);
 });

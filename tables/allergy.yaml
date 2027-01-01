@@ -7,7 +7,7 @@ rows:
       with: { code: cascade:allergenCode, none-known: cascade:noneKnownCode,
               not-asked: fhirr4:allergyPatientNotAsked, beside: fhirr4:allergyCodingBesideNoneKnown,
               named-beside: fhirr4:noneKnownCodingBesideNamed,
-              text-beside: fhirr4:allergyTextBesideNoneKnown,
+              text-beside: fhirr4:allergyTextBesideNoneKnown, other-kind: fhirr4:noneKnownCodeOfAnotherKind,
               other: cascade:allergenCodeInOtherSystem, no-code: fhirr4:codingNotCarried } }
   # The code's other form, which stands in its place (the extension's inv-1). Its no-known-reaction-risk,
   # "No known risk of allergy or intolerance reaction upon exposure to the specified substance", says
@@ -16,7 +16,7 @@ rows:
       with: { code: cascade:allergenCode, none-known: cascade:noneKnownCode,
               not-asked: fhirr4:allergyPatientNotAsked, beside: fhirr4:allergyCodingBesideNoneKnown,
               named-beside: fhirr4:noneKnownCodingBesideNamed,
-              text-beside: fhirr4:allergyTextBesideNoneKnown,
+              text-beside: fhirr4:allergyTextBesideNoneKnown, other-kind: fhirr4:noneKnownCodeOfAnotherKind,
               other: cascade:allergenCodeInOtherSystem, no-code: fhirr4:codingNotCarried,
               stated-absent: cascade:statedAbsent, refused: fhirr4:allergyExposureRiskNotCarried } }
   - { path: "$.clinicalStatus.coding[*]", predicate: cascade:clinicalStatus, rule: code-in-system,
