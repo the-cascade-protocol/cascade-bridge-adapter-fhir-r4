@@ -1581,6 +1581,46 @@ test("Observation/component/interpretation: a flag under an older address is not
   assert.deepEqual(place, { count: 1, first: "/component/0/interpretation/0/coding/0/code" });
 });
 
+// Each coding whose flag is not written, and the member of it that is said to be lost. The runtime shows `notCarried`
+// and drops the finding.
+const LOST_FLAGS = [
+  [{ system: EARLIER_FLAGS, code: "VS" }, "code"],
+  [{ system: EARLIER_FLAGS, code: "QCF" }, "code"],
+  [{ system: "http://terminology.hl7.org/CodeSystem/v2-0078", code: "TOX" }, "code"],
+  [{ system: "http://acme.example/flags", code: "PANIC", display: "Panic" }, "code"],
+  [{ system: "acme", code: "PANIC" }, "code"],
+  [{ code: "PANIC" }, "code"],
+  [{ system: V3_FLAGS, code: " " }, "code"],
+  [{ system: V3_FLAGS }, "system"],
+];
+const flagsLost = (document) =>
+  Object.fromEntries(Object.entries(notCarried(document)).filter(([place]) => place.includes("interpretation")));
+
+test("Observation/interpretation: each flag that is not read is said to be lost, in one object and in a list", () => {
+  for (const [coding, member] of LOST_FLAGS) {
+    const lost = (interpretation) => flagsLost(change(source, "interpretation", interpretation));
+    const place = `Observation/interpretation/coding/${member}`;
+    const label = JSON.stringify(coding);
+    assert.deepEqual(lost({ coding: [coding] }), { [place]: { count: 1, first: `/interpretation/coding/0/${member}` } }, label);
+    const beside = [{ coding: [{ system: V3_FLAGS, code: "H" }, coding] }, { coding: [coding] }];
+    assert.deepEqual(lost(beside), { [place]: { count: 2, first: `/interpretation/0/coding/1/${member}` } }, label);
+  }
+  const read = { coding: [{ system: V3_FLAGS, code: "H" }, { system: EARLIER_FLAGS, code: "H" }, { display: "High" }] };
+  assert.deepEqual(flagsLost(change(source, "interpretation", read)), {});
+});
+
+test("Observation/component/interpretation: each flag that is not read is said to be lost, in one object and in a list", () => {
+  for (const [coding, member] of LOST_FLAGS) {
+    const lost = (interpretation) =>
+      flagsLost(change(source, "component", [{ code: { text: "Systolic" }, valueInteger: 210, interpretation }]));
+    const place = `Observation/component/interpretation/coding/${member}`;
+    const label = JSON.stringify(coding);
+    const first = "/component/0/interpretation";
+    assert.deepEqual(lost({ coding: [coding] }), { [place]: { count: 1, first: `${first}/coding/0/${member}` } }, label);
+    assert.deepEqual(lost([{ coding: [coding] }]), { [place]: { count: 1, first: `${first}/0/coding/0/${member}` } }, label);
+  }
+});
+
 test("Observation/category: laboratory under the older address beside another category of R4's own makes no lab result", () => {
   const category = [{ coding: [{ system: CATEGORIES, code: "exam" }, { system: "http://hl7.org/fhir/observation-category", code: "laboratory" }] }];
   const both = changed("category", category);
