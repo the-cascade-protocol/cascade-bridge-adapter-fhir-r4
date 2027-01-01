@@ -59,8 +59,8 @@ for (const [type, kind] of Object.entries(KINDS)) {
 
 test("code/text: the words hospitals write for none known, however spaced and with a full stop, are none known", () => {
   const words = {
-    AllergyIntolerance: ["No Known Allergies.", "No  Known   Allergies", "No\u00a0Known\u00a0Allergies", " NKDA (No Known Drug Allergies) ", "No active allergies", "Unknown", "--", "Allergy"],
-    Condition: ["No known active problems", "No problems on file", "No current problems.", "No\u00a0active problems", "N/A", "Problems"],
+    AllergyIntolerance: ["No Known Allergies.", "No  Known   Allergies", "No\u00a0Known\u00a0Allergies", "Denies allergies", "Patient denies allergies.", "Allergies: None", "No known allergies/intolerances", "NKA*", "No Known Allergies!", "Allergies: none known:", "No information about allergies", "No active allergies", "Unknown", "--", "Allergy"],
+    Condition: ["No known active problems", "No problems on file", "No current problems.", "No medical problems", "No active medical problems", "No known health problems", "No chronic problems", "No problems*", "No\u00a0active problems", "N/A", "Problems"],
   };
   for (const [type, texts] of Object.entries(words)) {
     const kind = KINDS[type];
@@ -108,4 +108,40 @@ test("AllergyIntolerance/reaction: an allergy to drugs or to food that has a rea
   const odd = made(ALLERGY, [snomed("409137002"), snomed("416098002", "No known drug allergies")], undefined, reaction);
   isNamed(ALLERGY, odd, undefined);
   assert.deepEqual(odd.notes["/code/coding/1/display"], { [NAMED_BESIDE]: "No known drug allergies" });
+});
+
+// FHIR R4, datatypes.html, "Using Text in CodeableConcept": "When none of the coding elements is marked as user
+// selected, the text (if present) is the preferred source of meaning." So words of one kind are never none known of all.
+test("AllergyIntolerance/code/text: words that say none known of one kind, or of two, are none known of those alone", () => {
+  const DRUG = "409137002";
+  const FOOD = "429625007";
+  const kinds = {
+    NKDA: [DRUG], NKMA: [DRUG], "No Known Drug Allergies": [DRUG], "No known allergies to drugs": [DRUG], "No known allergies to medications": [DRUG],
+    "No known food allergies": [FOOD], "No known latex allergy": ["1003774007"],
+    "No known food or drug allergies": [DRUG, FOOD], "No known allergies to drugs or food": [DRUG, FOOD],
+  };
+  for (const [text, codes] of Object.entries(kinds)) {
+    for (const own of ["716186003", "160244002", DRUG]) {
+      for (const result of [made(ALLERGY, [snomed(own)], text), made(ALLERGY, [snomed(own, text)]), made(ALLERGY, [snomed(own), { system: LOCAL, code: "1", display: text }])]) {
+        const label = JSON.stringify([text, own]);
+        assert.deepEqual(result.version["cascade:noneKnownCode"], codes.map((code) => IRI + code), label);
+        assert.equal(result.version["cascade:allergenName"], undefined, label);
+        assert.deepEqual(result.notes["/code/coding/0/code"], codes.includes(own) ? undefined : { "fhirr4:noneKnownCodeOfAnotherKind": own }, label);
+      }
+    }
+  }
+  isNone(ALLERGY, made(ALLERGY, [snomed("716186003", "NKDA")], "No known allergies"), "the text comes before a display");
+  const two = made(ALLERGY, [snomed("716186003", "No known allergy"), snomed(DRUG, "No known drug allergy")]);
+  assert.deepEqual(two.version["cascade:noneKnownCode"], [IRI + DRUG, IRI + "716186003"]);
+  isNone(CONDITION, made(CONDITION, [snomed("160245001")], "No known drug allergies"), "of a condition");
+});
+
+test("AllergyIntolerance/code/text: words of none known with more in them keep the record", () => {
+  for (const text of ["Denies allergies except penicillin", "Denies penicillin allergy", "Allergies: None, latex?", "No known allergies to penicillin", "Allergies: penicillin", "Denies allergies!!! Codeine"]) {
+    isNamed(ALLERGY, made(ALLERGY, [snomed("716186003")], text), text, text);
+  }
+  const reaction = [{ manifestation: [{ text: "Anaphylaxis" }] }];
+  isNamed(ALLERGY, made(ALLERGY, [snomed("716186003"), snomed("416098002", "Allergy to drug")], "No known food or drug allergies", reaction), "Allergy to drug");
+  const denied = made(ALLERGY, [snomed("716186003"), snomed("416098002", "Allergy to drug")], "No known food or drug allergies");
+  assert.deepEqual(denied.version["cascade:noneKnownCode"], [IRI + "409137002", IRI + "429625007"]);
 });
