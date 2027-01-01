@@ -257,6 +257,21 @@ const QUIET_WORDS: [(&str, &[&str]); 4] = [
     ),
 ];
 
+/// Words of [`WORDS`] that say less where no code of none known stands beside them: of what there is
+/// none, of the file and not the person, or of now alone. In words alone they name the record.
+const NOT_ALONE: [&str; 10] = [
+    "None",
+    "None reported",
+    "None on file",
+    "No allergies on file",
+    "No allergies reported",
+    "No active allergies",
+    "No current allergies",
+    "No known active allergies",
+    "No known current allergies",
+    "No known allergies on file",
+];
+
 /// Words that only repeat that a record is of an allergy or a condition, beside the terms of
 /// [`GENERAL`].
 const TYPE_WORDS: [&str; 6] = [
@@ -455,6 +470,33 @@ static PHRASES: LazyLock<HashMap<String, Sort>> = LazyLock::new(|| {
         .collect()
 });
 
+/// Each phrase, [`plain`], that says by itself that no allergy is known, with its code or codes:
+/// those of [`LABELS`], [`WORDS`] and [`QUIET_WORDS`] but [`NOT_ALONE`]. One that says so of an
+/// allergy of any kind has SNOMED CT's active code for it.
+static ALONE: LazyLock<HashMap<String, &'static str>> = LazyLock::new(|| {
+    let mut alone: HashMap<String, &'static str> = LABELS
+        .iter()
+        .chain(&WORDS)
+        .chain(&QUIET_WORDS)
+        .filter(|(codes, _)| codes.split(' ').all(|code| NONE_KNOWN.contains(&code)))
+        .flat_map(|(codes, words)| {
+            let any = ANY_KIND.contains(codes);
+            let codes = if any { ANY_KIND[0] } else { *codes };
+            words.iter().map(move |words| (plain(words), codes))
+        })
+        .collect();
+    for words in NOT_ALONE {
+        alone.remove(&plain(words));
+    }
+    alone
+});
+
+/// The code or codes of [`ALONE`] that words say none is known by.
+fn said_alone(words: Option<&Value>) -> Option<&'static str> {
+    let words = words.and_then(Value::as_str)?;
+    ALONE.get(&plain(words)).copied()
+}
+
 /// What a text or a display says. Where `quiet`, [`QUIET_WORDS`] are read too, and every phrase
 /// with a mark after it ([`unmarked`]).
 fn sort_of(words: Option<&Value>, quiet: bool) -> Sort {
@@ -628,7 +670,8 @@ pub(crate) fn says(coding: &Value, none_known: &[&str]) -> Says {
     }
 }
 
-/// A concept that holds a code that says none is known, read for whether it names a thing. Its
+/// A concept that holds a code that says none is known, or an allergy's that says so in words alone
+/// ([`in_words_alone`](Reading::in_words_alone)), read for whether it names a thing. Its
 /// words and codes are each of one [`Sort`], and it says none is known unless one names a thing:
 /// the adapter's choice, so that an allergy or a condition is never lost to such a code.
 ///
@@ -644,7 +687,7 @@ pub(crate) struct Reading<'v> {
 }
 
 impl<'v> Reading<'v> {
-    /// None where the concept holds no code of `none_known`.
+    /// None where the concept holds no code of `none_known`, and does not say so in words alone.
     pub(crate) fn of(
         concept: &'v Value,
         none_known: &'static [&'static str],
@@ -658,7 +701,7 @@ impl<'v> Reading<'v> {
             quiet: true,
         };
         if !reading.holds(none_known) {
-            return None;
+            return reading.in_words_alone().is_some().then_some(reading);
         }
         // Words beside a thing that is named do not name the record: what is named does.
         reading.quiet = !reading.says_none_known() || reading.says_nothing_else();
@@ -678,6 +721,33 @@ impl<'v> Reading<'v> {
                 says(coding, self.none_known) != Says::Allergen
                     || matches!(self.sort_of(member(coding, "display")), Sort::NoneKnown(_))
             })
+    }
+
+    /// The code or codes of the phrase by which an allergy says, with no code for it, that none is
+    /// known: its whole text is one of [`ALONE`], every coding is of a system no reader can look up
+    /// and is shown by such a phrase too, and the record says nothing else ([`says_nothing_more`]).
+    ///
+    /// FHIR R4 has in this element "a general or categorical negated statement (e.g., "No known
+    /// allergy", "No known drug allergies")"
+    /// (<https://hl7.org/fhir/R4/allergyintolerance-definitions.html#AllergyIntolerance.code>). US
+    /// Core asks for a code of it, so reading the words is the adapter's choice.
+    fn in_words_alone(&self) -> Option<&'static str> {
+        let only_repeats = |coding: &Value| {
+            let system = member(coding, "system").and_then(Value::as_str);
+            let code = member(coding, "code").and_then(as_text);
+            let looked_up = system
+                .and_then(|system| self.codes.read(system))
+                .zip(code)
+                .is_some_and(|(system, code)| self.codes.code_iri(&system, code.trim()).is_some());
+            said_alone(member(coding, "display")).is_some()
+                && !looked_up
+                && !is_absent_reason(coding, self.codes)
+        };
+        said_alone(member(self.concept, "text")).filter(|_| {
+            self.none_known == NONE_KNOWN
+                && self.codings().iter().all(only_repeats)
+                && says_nothing_more(self.resource, &["confirmed", "unconfirmed"])
+        })
     }
 
     fn codings(&self) -> &'v [Value] {
@@ -791,8 +861,12 @@ impl<'v> Reading<'v> {
     /// The codes that words of it say none is known by, of one kind of allergy or of two: the
     /// text's where the text says none is known, for FHIR R4 says it is "the preferred source of
     /// meaning"; else each display's, but for one that only says what its own coding's code does.
-    /// Empty where the words say so of an allergy of any kind, or not at all.
+    /// Empty where the words say so of an allergy of any kind beside a code, or not at all.
     fn kinds_by_words(&self) -> Vec<&'static str> {
+        if !self.holds(self.none_known) {
+            let codes = self.in_words_alone().unwrap_or_default();
+            return codes.split_whitespace().collect();
+        }
         let said = |words: Option<&Value>| match self.sort_of(words) {
             Sort::NoneKnown(said) => said.split(' ').collect(),
             _ => Vec::new(),
@@ -998,7 +1072,8 @@ fn says_nothing_more(resource: &Value, verifications: &[&str]) -> bool {
             .is_some_and(|members| members.iter().all(|(name, value)| is_silent(name, value)))
 }
 
-/// Whether a concept holds a code of `none_known` and names no thing ([`Reading`]).
+/// Whether a concept says none is known, by a code of `none_known` or in words alone, and names no
+/// thing ([`Reading`]).
 pub(crate) fn says_none_known(
     concept: &Value,
     none_known: &'static [&'static str],
@@ -1106,6 +1181,8 @@ impl Rule for AllergiesNotAsked {
 ///   those kinds, and a none-known code of another kind, or of any, is refused at the code under
 ///   `other-kind`: "No known drug allergies" says nothing of an allergy to food. That they narrow a
 ///   code the user selected too is the adapter's choice: it claims less.
+/// - A text that is a phrase of none known, with no code for it and nothing else in the record, is
+///   written as the phrase's codes, and reported ([`Reading::in_words_alone`]).
 /// - Where the text, a display or a coding beside it names something ([`Reading`]), the allergy is
 ///   to what is named, and the none-known coding is refused at its code under `named-beside`.
 /// - A text that says none known in other words than the none-known coding's own, or says nothing, and a display of
