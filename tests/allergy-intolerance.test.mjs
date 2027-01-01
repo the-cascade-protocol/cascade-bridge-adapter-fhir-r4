@@ -201,6 +201,14 @@ test("AllergyIntolerance/code: a record that says not asked and names a thing, s
   assert.deepEqual(kept(change(bare([ASKED], undefined), "note", [{ text: "Hives after amoxicillin" }])).version["cascade:addedNoteText"], ["Hives after amoxicillin"]);
 });
 
+test("AllergyIntolerance/code/coding/code: a code of none known, or of why a value is absent, is not read as not asked by its display", () => {
+  const none = convert(bare([{ ...ASKED, code: "716186003" }], undefined));
+  assert.deepEqual(none.version["cascade:noneKnownCode"], ["http://snomed.info/id/716186003"]);
+  for (const system of ["http://terminology.hl7.org/CodeSystem/data-absent-reason", "http://terminology.hl7.org/CodeSystem/v3-NullFlavor"]) {
+    assert.equal(convert(bare([{ system, code: "not-asked", display: "Patient not asked" }], undefined)).version["cascade:noneKnownCode"], undefined, system);
+  }
+});
+
 test("AllergyIntolerance/code/coding/code: not asked beside a none-known code is none known by that code, and is reported", () => {
   const both = convert(bare([ASKED, { system: SNOMED, code: "409137002" }], undefined), { facts });
   assert.deepEqual(both.version["cascade:noneKnownCode"], ["http://snomed.info/id/409137002"]);
