@@ -133,6 +133,10 @@ impl FhirR4 {
             .notations(),
         );
         codes.map(
+            values::EARLIER_CODES,
+            Scheme::read(read(CODE_SYSTEMS)?, &format!("{GAPS}earlierCodes"))?.exact_matches(),
+        );
+        codes.map(
             genomics::ACMG,
             Scheme::read(read(ACMG)?, &format!("{GAPS}acmgClassifications"))?.exact_matches(),
         );

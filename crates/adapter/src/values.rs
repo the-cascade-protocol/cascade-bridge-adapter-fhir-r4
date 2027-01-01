@@ -34,7 +34,20 @@ pub(crate) fn named(name: &str) -> Option<Make> {
     })
 }
 
+/// The name of the map of the codes of a list whose address FHIR changed at R4.
+pub(crate) const EARLIER_CODES: &str = "earlier-codes";
+
+/// The system R4 gives a code written under the address FHIR gave its list before R4, where HL7's
+/// map from STU3 to R4 has the code, which is the same in both.
+fn system_in_r4<'a>(system: &str, code: &str, ctx: &'a Ctx) -> Option<&'a str> {
+    let code_in_r4 = ctx
+        .codes
+        .mapped(EARLIER_CODES, &format!("{system}|{code}"))?;
+    code_in_r4.split_once('#').map(|(system, _)| system)
+}
+
 /// A coding's system as it is read and its code without the blanks around it, where it has both.
+/// A code under the address its list had before R4 is read in R4's ([`system_in_r4`]).
 fn read_coding(coding: &Value, ctx: &Ctx) -> (Option<String>, Option<String>) {
     let system = member(coding, "system")
         .and_then(as_text)
@@ -43,6 +56,11 @@ fn read_coding(coding: &Value, ctx: &Ctx) -> (Option<String>, Option<String>) {
         let code = code.trim_matches(SPACE);
         (!code.is_empty()).then(|| code.to_owned())
     });
+    if let (Some(earlier), Some(code)) = (&system, &code) {
+        if let Some(in_r4) = system_in_r4(earlier, code, ctx) {
+            return (Some(in_r4.to_owned()), Some(code.clone()));
+        }
+    }
     (system, code)
 }
 
@@ -598,7 +616,7 @@ impl Rule for Coding {
 
 /// **code-in-system.** The code of a coding of the row's system; a code of another system, or of
 /// none, is refused, as is a coding with a system and no code, at its system, and a value that is
-/// no object.
+/// no object. A code under the address the system had before R4 is the system's ([`system_in_r4`]).
 struct CodeInSystem {
     predicate: String,
     system: String,
@@ -620,7 +638,7 @@ impl Rule for CodeInSystem {
         Reads::Members(&["system", "code"])
     }
 
-    fn apply<'t>(&'t self, value: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+    fn apply<'t>(&'t self, value: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         if !value.is_object() {
             out.refuse(&self.gap, pointer, literal(value));
             return;
@@ -631,7 +649,13 @@ impl Rule for CodeInSystem {
             }
             return;
         };
-        if member(value, "system").and_then(Value::as_str) == Some(self.system.as_str()) {
+        let system = member(value, "system").and_then(Value::as_str);
+        let in_r4 = || {
+            let code = member(value, "code").and_then(Value::as_str)?;
+            system_in_r4(system?, code, ctx)
+        };
+        let own = Some(self.system.as_str());
+        if system == own || in_r4() == own {
             out.write(&self.predicate, code);
         } else {
             out.refuse(&self.gap, &format!("{pointer}/code"), Some(code));

@@ -198,7 +198,7 @@ fhirr4:noneKnownCodingBesideNamed a skos:Concept ;
   skos:broader bridge:carriedWithLoss .
 
 fhirr4:statusCodeOutsideItsSystem a skos:Concept ;
-  skos:prefLabel "A coding of an allergy's or a condition's clinical or verification status is in a system other than FHIR's own for that status, or in none, so it is not carried."@en ;
+  skos:prefLabel "A coding of an allergy's or a condition's clinical or verification status is in a system other than FHIR's own for that status, or in none, or is a code under the address FHIR gave that system before R4 that HL7 maps to none of R4's, so it is not carried."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:valueNotMapped .
 
@@ -437,7 +437,7 @@ fhirr4:elementNotRead a skos:Concept ;
   sh:resultSeverity sh:Warning .
 
 fhirr4:labResultInterpretationNotCarried a skos:Concept ;
-  skos:prefLabel "A lab result's, observation's or component's interpretation is a coding in a system other than HL7's v3 ObservationInterpretation, v2's table 0078 among them, or a coding with no system or no code, and it is not carried; nor is a variant's interpretation, whatever it holds, since a variant has no interpretation flag."@en ;
+  skos:prefLabel "A lab result's, observation's or component's interpretation is a coding in a system other than HL7's v3 ObservationInterpretation, v2's table 0078 among them, or is a code under the address FHIR gave that table before R4 that HL7 maps to none of v3's, or a coding with no system or no code, and it is not carried; nor is a variant's interpretation, whatever it holds, since a variant has no interpretation flag."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
