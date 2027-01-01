@@ -3,7 +3,8 @@
 # has an IRI form, else a literal typed by its system under `other`. A coding of
 # SNOMED CT that says none known is its IRI under `none-known`, with no name, and each coding of a
 # substance beside it is refused under `beside`, and a text naming something else under
-# `text-beside`. One that says the person was not asked is refused under `not-asked` and set aside:
+# `text-beside`. Where a coding beside it names a substance in a system with an IRI form, the
+# substance is read and the none-known coding is refused under `named-beside`. One that says the person was not asked is refused under `not-asked` and set aside:
 # the text and any other coding are read as if it were absent.
 
 - name: a substance is a name and a code

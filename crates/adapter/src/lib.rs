@@ -17,6 +17,7 @@ macro_rules! fhirr4 {
 }
 
 mod allergy;
+mod condition;
 mod encounter;
 mod family;
 mod fields;

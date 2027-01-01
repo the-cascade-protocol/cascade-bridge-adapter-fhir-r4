@@ -171,6 +171,21 @@ fhirr4:allergyTextBesideNoneKnown a skos:Concept ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:carriedWithLoss .
 
+fhirr4:conditionCodingBesideNoneKnown a skos:Concept ;
+  skos:prefLabel "A condition's code states that none is known and also holds a coding of a local system. A condition that has none known names no condition, so that coding is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss .
+
+fhirr4:conditionTextBesideNoneKnown a skos:Concept ;
+  skos:prefLabel "A condition's code states that none is known and also holds a text naming something else. A condition that has none known names no condition, so the text is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss .
+
+fhirr4:noneKnownCodingBesideNamed a skos:Concept ;
+  skos:prefLabel "A code of an allergy or a condition holds both a coding that states none is known and one that names a substance or a condition in a listed code system. It is read as what is named, so that it is not lost, and the none-known coding is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss .
+
 fhirr4:statusCodeOutsideItsSystem a skos:Concept ;
   skos:prefLabel "A coding of an allergy's or a condition's clinical or verification status is in a system other than FHIR's own for that status, or in none, so it is not carried."@en ;
   skos:inScheme fhirr4:gaps ;

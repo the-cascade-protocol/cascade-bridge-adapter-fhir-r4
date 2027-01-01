@@ -11,26 +11,41 @@ use cascade_convert::{literal, Ctx, Make, Object, Out, Params, Reads, Rule, Subj
 use serde_json::Value;
 
 const SNOMED: &str = "http://snomed.info/sct";
-/// SNOMED CT's situations that say a person has no known allergy: of any kind, to a drug, to a
-/// food, to the environment and to latex. US Core 6.1 AllergyIntolerance.code names the first;
-/// C-CDA on FHIR names the last as the "equivalent negated concept" of latex. Each is a statement
-/// that there is none, so none is read as an allergen.
-const NONE_KNOWN: [&str; 5] = [
+/// SNOMED CT's situations that say a person has no known allergy. Each is a statement that there
+/// is none, so none is read as an allergen. Every code is listed by itself: nothing is read as
+/// none known by its words or by what stands over it.
+///
+/// - 716186003 and what SNOMED CT has under it (drug, food, environment, latex, animal, insect).
+///   FHIR R4's value set of AllergyIntolerance.code takes "concept is-a 716186003 (No known
+///   allergy)" among its "negation/exclusion codes to specify the absence of specific types of
+///   allergies or intolerances" (<https://hl7.org/fhir/R4/valueset-allergyintolerance-code.html>).
+///   US Core 6.1 names 716186003.
+/// - 160244002, which SNOMED CT has made inactive: C-CDA's general guidance, "Specific codes are
+///   still allowed" to assert no known content, "for example 160244002 No known allergies"
+///   (<https://hl7.org/cda/us/ccda/3.0.0/generalguidance.html>).
+const NONE_KNOWN: [&str; 8] = [
     "716186003",
     "409137002",
     "429625007",
     "428607008",
     "1003774007",
+    "716220001",
+    "428197003",
+    "160244002",
 ];
+/// SNOMED CT's "No current problems or disability". FHIR R4, Condition, "No Known Problems": "it
+/// may be preferred to use a code for "no known problems" (e.g., SNOMED CT: 160245001 ...)"
+/// (<https://hl7.org/fhir/R4/condition.html>); C-CDA's general guidance names it too.
+pub(crate) const NO_CURRENT_PROBLEMS: [&str; 1] = ["160245001"];
 /// SNOMED CT's "Patient not asked": US Core 6.1 AllergyIntolerance.code.
 const NOT_ASKED: &str = "1631000175102";
 
 /// What SNOMED CT calls each of those codes, English descriptions of the International Edition
 /// 20260701 as the FHIR terminology server (tx.fhir.org/r4) returned them for a `$lookup` of each
-/// code on 2026-12-29: its preferred term, its fully specified name and each other synonym, the
+/// code on 2026-12-29, and of the last four on 2026-12-31: its preferred term, its fully specified name and each other synonym, the
 /// ones SNOMED CT has since made inactive too. A text that is only one of these says nothing
 /// beyond the code.
-const LABELS: [(&str, &[&str]); 6] = [
+const LABELS: [(&str, &[&str]); 10] = [
     (
         "716186003",
         &[
@@ -79,6 +94,38 @@ const LABELS: [(&str, &[&str]); 6] = [
             "Patient not asked",
             "Patient not asked (contextual qualifier)",
             "Patient not asked (contextual qualifier) (qualifier value)",
+        ],
+    ),
+    (
+        "716220001",
+        &[
+            "No known animal allergy",
+            "No known animal allergy (situation)",
+            "No past history of animal allergy",
+        ],
+    ),
+    (
+        "428197003",
+        &[
+            "No known insect allergy",
+            "No known insect allergy (situation)",
+        ],
+    ),
+    (
+        "160244002",
+        &[
+            "No known allergies",
+            "No known allergies (context-dependent category)",
+            "NKA - No known allergies",
+            "No known allergies (situation)",
+        ],
+    ),
+    (
+        "160245001",
+        &[
+            "No current problems or disability",
+            "No current problems or disability (context-dependent category)",
+            "No current problems or disability (situation)",
         ],
     ),
 ];
@@ -149,7 +196,7 @@ fn is_exposure_risk(extension: &Value) -> bool {
 
 /// A concept's `text`, where it is more than white space and is none of what the codings set
 /// aside show: a display, or SNOMED CT's own term for the code ([`LABELS`]).
-fn own_text<'v>(concept: &'v Value, set_aside: &[&Value]) -> Option<&'v Value> {
+pub(crate) fn own_text<'v>(concept: &'v Value, set_aside: &[&Value]) -> Option<&'v Value> {
     let mut shown: Vec<&str> = Vec::new();
     for coding in set_aside {
         shown.extend(member(coding, "display").and_then(Value::as_str));
@@ -171,12 +218,15 @@ fn own_text<'v>(concept: &'v Value, set_aside: &[&Value]) -> Option<&'v Value> {
 /// a text that only repeats it; a code gives one only with a system it can be written under.
 fn names_substance(substance: &Value, ctx: &Ctx) -> bool {
     let codings = items(member(substance, "coding"));
-    if codings.iter().any(|coding| says(coding) == Says::NoneKnown) {
+    if codings
+        .iter()
+        .any(|coding| says(coding, &NONE_KNOWN) == Says::NoneKnown)
+    {
         return true;
     }
-    let (allergens, set_aside): (Vec<&Value>, Vec<&Value>) = codings
-        .iter()
-        .partition(|coding| says(coding) == Says::Allergen && !says_absence(coding, ctx));
+    let (allergens, set_aside): (Vec<&Value>, Vec<&Value>) = codings.iter().partition(|coding| {
+        says(coding, &NONE_KNOWN) == Says::Allergen && !says_absence(coding, ctx)
+    });
     own_text(substance, &set_aside).is_some()
         || allergens.iter().any(|coding| {
             let system = member(coding, "system")
@@ -223,8 +273,8 @@ pub(crate) fn named(name: &str) -> Option<Make> {
 
 /// What a coding of an allergy's code says.
 #[derive(PartialEq)]
-enum Says {
-    /// A substance, or a code this rule does not read as anything else.
+pub(crate) enum Says {
+    /// A substance or a condition, or a code this rule does not read as anything else.
     Allergen,
     /// That the person has none known.
     NoneKnown,
@@ -232,21 +282,53 @@ enum Says {
     NotAsked,
 }
 
-fn says(coding: &Value) -> Says {
+/// What a coding says, where `none_known` are the codes that say none is known.
+pub(crate) fn says(coding: &Value, none_known: &[&str]) -> Says {
     let snomed = member(coding, "system").and_then(Value::as_str) == Some(SNOMED);
     let code = member(coding, "code").and_then(as_text);
     match code.as_deref().map(str::trim) {
-        Some(code) if snomed && NONE_KNOWN.contains(&code) => Says::NoneKnown,
+        Some(code) if snomed && none_known.contains(&code) => Says::NoneKnown,
         Some(NOT_ASKED) if snomed => Says::NotAsked,
         _ => Says::Allergen,
     }
+}
+
+/// Whether a coding names a thing by a code of its own: not one of `none_known`, and in a system
+/// with an IRI form, so a code system the vocabulary knows. A local system's code is no such
+/// one: it cannot be told from the source's own word for none known.
+fn names_by_code(coding: &Value, none_known: &[&str], ctx: &Ctx) -> bool {
+    let system = member(coding, "system")
+        .and_then(Value::as_str)
+        .and_then(|system| ctx.codes.read(system));
+    let code = member(coding, "code").and_then(as_text);
+    says(coding, none_known) == Says::Allergen
+        && !says_absence(coding, ctx)
+        && system
+            .zip(code)
+            .is_some_and(|(system, code)| ctx.codes.code_iri(&system, code.trim()).is_some())
+}
+
+/// Whether a concept's codings say none is known: one of them is a code of `none_known`, and none
+/// beside it names a thing ([`names_by_code`]). A concept that holds both is the thing it names:
+/// the adapter's choice, so that a code naming an allergy or a condition is never lost to one
+/// that says there is none.
+pub(crate) fn says_none_known(codings: &[Value], none_known: &[&str], ctx: &Ctx) -> bool {
+    codings
+        .iter()
+        .any(|coding| says(coding, none_known) == Says::NoneKnown)
+        && !codings
+            .iter()
+            .any(|coding| names_by_code(coding, none_known, ctx))
 }
 
 /// **allergy-code.** An allergy's code, read as the substance it names: its text, else the first
 /// display, is the row's predicate, and each coding the row's `systems` list is its `code`.
 ///
 /// - A coding that says none known is its code's IRI under `none-known`. Then no name is
-///   written, and each coding that names a substance is refused at its code, under `beside`.
+///   written, and each coding of a substance is refused at its code, under `beside`.
+/// - Where a coding beside it names a substance in a system with an IRI form
+///   ([`says_none_known`]), the allergy is that substance's, and the none-known coding is refused
+///   at its code under `named-beside`.
 /// - A text that names something other than the none-known coding itself is refused at its `text`
 ///   under `text-beside`: none known has no allergen name to hold it. What a coding says is named
 ///   by its display and by SNOMED CT's own terms for its code ([`LABELS`]).
@@ -265,6 +347,7 @@ struct AllergyCode {
     none_known: String,
     not_asked: String,
     beside: String,
+    named_beside: String,
     text_beside: String,
 }
 
@@ -282,6 +365,7 @@ impl AllergyCode {
         let none_known = need("none-known")?;
         let not_asked = need("not-asked")?;
         let beside = need("beside")?;
+        let named_beside = need("named-beside")?;
         let text_beside = need("text-beside")?;
         let other = need("other")?;
         let no_code = need("no-code")?;
@@ -293,6 +377,7 @@ impl AllergyCode {
             none_known,
             not_asked,
             beside,
+            named_beside,
             text_beside,
         })
     }
@@ -320,8 +405,11 @@ impl Rule for AllergyCode {
             out.refuse(&self.no_code, &format!("{pointer}/coding"), literal(coding));
         }
         let codings = items(member(concept, "coding"));
-        let says: Vec<Says> = codings.iter().map(says).collect();
-        let none_known = says.contains(&Says::NoneKnown);
+        let says: Vec<Says> = codings
+            .iter()
+            .map(|coding| says(coding, &NONE_KNOWN))
+            .collect();
+        let none_known = says_none_known(codings, &NONE_KNOWN, ctx);
         let set_aside: Vec<&Value> = codings
             .iter()
             .zip(&says)
@@ -353,6 +441,10 @@ impl Rule for AllergyCode {
             let at = format!("{pointer}/coding/{place}");
             let code = member(coding, "code").and_then(as_text);
             match says {
+                Says::NoneKnown if !none_known => {
+                    let held = member(coding, "code").and_then(literal);
+                    out.refuse(&self.named_beside, &format!("{at}/code"), held);
+                }
                 Says::NoneKnown => {
                     let iri = code.and_then(|code| ctx.codes.code_iri(SNOMED, code.trim()));
                     if let Some(iri) = iri {
@@ -447,9 +539,8 @@ impl Rule for ExposureRisk {
         };
         let mut said_by_code = false;
         if let Some((part, substance)) = part(&extensions[place], "substance") {
-            said_by_code = items(member(substance, "coding"))
-                .iter()
-                .any(|coding| says(coding) == Says::NoneKnown);
+            let codings = items(member(substance, "coding"));
+            said_by_code = says_none_known(codings, &NONE_KNOWN, ctx);
             let at = format!("{pointer}/extension/{place}/extension/{part}/valueCodeableConcept");
             self.substance.apply(substance, &at, ctx, out);
         }
@@ -540,7 +631,7 @@ impl Rule for Reactions {
     fn apply<'t>(&'t self, reactions: &Value, pointer: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
         let none_known = member(ctx.record.resource, "code")
             .map(|code| items(member(code, "coding")))
-            .is_some_and(|codings| codings.iter().any(|coding| says(coding) == Says::NoneKnown));
+            .is_some_and(|codings| says_none_known(codings, &NONE_KNOWN, ctx));
         if none_known || absent_by_exposure(ctx.record.resource, ctx).is_some() {
             out.refuse(&self.beside, pointer, None);
             return;
