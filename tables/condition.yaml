@@ -18,6 +18,13 @@ rows:
   - { path: "$.verificationStatus.coding[*]", predicate: cascade:verificationStatus, rule: code-in-system,
       with: { system: http://terminology.hl7.org/CodeSystem/condition-ver-status },
       gap: fhirr4:statusCodeOutsideItsSystem }
+  # A status as a plain code, as FHIR wrote it before R4, or with no code.
+  - { path: $.clinicalStatus, predicate: cascade:clinicalStatus, rule: status-without-code,
+      with: { system: http://terminology.hl7.org/CodeSystem/condition-clinical, earlier: http://hl7.org/fhir/condition-clinical },
+      gap: fhirr4:statusCodeOutsideItsSystem }
+  - { path: $.verificationStatus, predicate: cascade:verificationStatus, rule: status-without-code,
+      with: { system: http://terminology.hl7.org/CodeSystem/condition-ver-status, earlier: http://hl7.org/fhir/condition-ver-status },
+      gap: fhirr4:statusCodeOutsideItsSystem }
   # HL7's condition categories, and of US Core's, health-concern and the screening-assessment ones
   # (hl7.org/fhir/us/core/STU6.1, CodeSystem condition-category and ValueSet
   # us-core-screening-assessment-condition-category, read 2026-12-29).

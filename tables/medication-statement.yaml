@@ -4,7 +4,7 @@ becomes: cascade:PrescribedOrReportedMedication
 
 rows:
   - { rule: medication, with: { kind: statement } }
-  - { path: $.status, predicate: cascade:workflowStatus, rule: words }
+  - { predicate: cascade:workflowStatus, rule: event-status, with: { beside: taken } }
   - { path: $.category, predicate: cascade:medicationCategory, rule: stated-concept, with: { typed: yes },
       gap: fhirr4:elementNotRead }
   - { path: "$.statusReason[*].text", predicate: cascade:statusReasonText, rule: said }

@@ -18,6 +18,7 @@ macro_rules! fhirr4 {
 
 mod allergy;
 mod condition;
+mod earlier;
 mod encounter;
 mod family;
 mod fields;
@@ -178,7 +179,7 @@ impl FhirR4 {
             "AllergyIntolerance" => {
                 allergy::says_not_asked(resource, &self.codes).then(|| "not-asked".to_owned())
             }
-            "Observation" => Some(observation::kind(resource).to_owned()),
+            "Observation" => Some(observation::kind(resource, &self.codes).to_owned()),
             "Organization" => Some(organizations.kind(place).to_owned()),
             "Practitioner" => Some(parts.kind(place).to_owned()),
             "DocumentReference" => Some(

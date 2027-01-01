@@ -5,6 +5,8 @@ becomes: cascade:MedicationDispense
 rows:
   - { rule: medication, with: { kind: dispense } }
   - { path: $.status, predicate: cascade:workflowStatus, rule: words }
+  # STU3's element: R4 has no place for it, and HL7's map gives it none.
+  - { path: $.notDone, rule: unless-false, gap: fhirr4:notDoneNotCarried }
   - { path: $.category, predicate: cascade:medicationCategory, rule: stated-concept, with: { typed: yes },
       gap: fhirr4:elementNotRead }
   - { path: $.substitution, rule: dispensed-substitution, gap: fhirr4:substitutionNotCarried }

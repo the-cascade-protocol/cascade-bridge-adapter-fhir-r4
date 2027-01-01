@@ -1,0 +1,37 @@
+# event-status: A resource's status as words reads it, unless the row's `beside`, an element STU3 has there, says the
+# thing did not happen: then the status is R4's for that, by HL7's map, and the one stated is refused at its place. A
+# status of entered-in-error stands and the element is refused, as is a value STU3 does not give it.
+
+- name: with nothing beside it, the status is written as stated
+  row: &given { predicate: ex:status, rule: event-status, with: { beside: notGiven }, gap: ex:unread }
+  given: { status: completed }
+  writes:
+    - version ex:status "completed"
+
+- name: a status that is no words is refused
+  row: *given
+  given: { status: 7 }
+  findings:
+    - { at: /status, gap: ex:unread, holding: '"7"' }
+
+- name: not given is the status not-done, and the status stated is refused
+  row: *given
+  given: { status: completed, notGiven: true }
+  writes:
+    - version ex:status "not-done"
+  findings:
+    - { at: /status, gap: fhirr4:statusReplacedByNotDone, holding: '"completed"' }
+
+- name: a status that already says so is not reported
+  row: *given
+  given: { status: not-done, notGiven: true }
+  writes:
+    - version ex:status "not-done"
+
+- name: entered-in-error stands, and the element is refused
+  row: { predicate: ex:status, rule: event-status, with: { beside: taken }, gap: ex:unread }
+  given: { status: entered-in-error, taken: n }
+  writes:
+    - version ex:status "entered-in-error"
+  findings:
+    - { at: /taken, gap: fhirr4:notDoneNotCarried, holding: '"n"' }

@@ -25,6 +25,13 @@ rows:
   - { path: "$.verificationStatus.coding[*]", predicate: cascade:verificationStatus, rule: code-in-system,
       with: { system: http://terminology.hl7.org/CodeSystem/allergyintolerance-verification },
       gap: fhirr4:statusCodeOutsideItsSystem }
+  # A status as a plain code, as FHIR wrote it before R4, or with no code.
+  - { path: $.clinicalStatus, predicate: cascade:clinicalStatus, rule: status-without-code,
+      with: { system: http://terminology.hl7.org/CodeSystem/allergyintolerance-clinical, earlier: http://hl7.org/fhir/allergy-clinical-status },
+      gap: fhirr4:statusCodeOutsideItsSystem }
+  - { path: $.verificationStatus, predicate: cascade:verificationStatus, rule: status-without-code,
+      with: { system: http://terminology.hl7.org/CodeSystem/allergyintolerance-verification, earlier: http://hl7.org/fhir/allergy-verification-status },
+      gap: fhirr4:statusCodeOutsideItsSystem }
   - { path: $.type, predicate: cascade:allergyType, rule: text }
   - { path: $.criticality, predicate: cascade:allergyCriticality, rule: text }
   - { path: $.category, predicate: cascade:allergyCategory, rule: each-among,

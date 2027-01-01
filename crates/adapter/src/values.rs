@@ -5,7 +5,7 @@ use crate::allergy::says_absence;
 use crate::fields::blank;
 use cascade_convert::rules::{as_text, items, member, SPACE};
 use cascade_convert::term::{self, Term};
-use cascade_convert::{literal, write, Ctx, Make, Out, Params, Reads, Rule, Subject};
+use cascade_convert::{literal, write, CodeSystems, Ctx, Make, Out, Params, Reads, Rule, Subject};
 use oxsdatatypes::DateTime;
 use regex::Regex;
 use serde_json::Value;
@@ -34,20 +34,24 @@ pub(crate) fn named(name: &str) -> Option<Make> {
     })
 }
 
-/// The name of the map of the codes of a list whose address FHIR changed at R4.
+/// The name of the map of the codes of a list FHIR wrote under another address before R4, or that
+/// HL7 maps to the one R4 uses.
 pub(crate) const EARLIER_CODES: &str = "earlier-codes";
 
-/// The system R4 gives a code written under the address FHIR gave its list before R4, where HL7's
-/// map from STU3 to R4 has the code, which is the same in both.
-fn system_in_r4<'a>(system: &str, code: &str, ctx: &'a Ctx) -> Option<&'a str> {
-    let code_in_r4 = ctx
-        .codes
-        .mapped(EARLIER_CODES, &format!("{system}|{code}"))?;
+/// The system R4 uses for a code written under another address of its list ([`EARLIER_CODES`]),
+/// where HL7 gives the code there, which is the same in both.
+pub(crate) fn system_in_r4<'a>(system: &str, code: &str, ctx: &'a Ctx) -> Option<&'a str> {
+    in_r4(system, code, ctx.codes)
+}
+
+/// [`system_in_r4`], for a caller that has only the code systems.
+pub(crate) fn in_r4<'a>(system: &str, code: &str, codes: &'a CodeSystems) -> Option<&'a str> {
+    let code_in_r4 = codes.mapped(EARLIER_CODES, &format!("{system}|{code}"))?;
     code_in_r4.split_once('#').map(|(system, _)| system)
 }
 
 /// A coding's system as it is read and its code without the blanks around it, where it has both.
-/// A code under the address its list had before R4 is read in R4's ([`system_in_r4`]).
+/// A code under another address of its list is read in R4's ([`system_in_r4`]).
 fn read_coding(coding: &Value, ctx: &Ctx) -> (Option<String>, Option<String>) {
     let system = member(coding, "system")
         .and_then(as_text)

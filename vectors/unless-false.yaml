@@ -1,0 +1,11 @@
+# unless-false: Nothing is written; any value but `false` is refused.
+
+- name: true is refused
+  row: &row { path: $.notDone, rule: unless-false, gap: ex:lost }
+  given: { notDone: true }
+  findings:
+    - { at: /notDone, gap: ex:lost, holding: '"true"' }
+
+- name: false says nothing
+  row: *row
+  given: { notDone: false }

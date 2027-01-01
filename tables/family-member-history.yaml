@@ -5,6 +5,8 @@ from: { type: FamilyMemberHistory }
 becomes: cascade:FamilyMemberHistory
 
 rows:
+  # STU3's element: R4 has no place for it, and HL7's map gives it none.
+  - { path: $.notDone, rule: unless-false, gap: fhirr4:notDoneNotCarried }
   - { path: $._status, predicate: cascade:familyHistoryStatus, rule: absent-reason, with: { beside: status } }
   - { path: $.relationship, predicate: cascade:relationshipToSubjectText, rule: stated-concept, gap: fhirr4:elementNotRead,
       with: { code: cascade:relationshipToSubject, typed: yes, absent: cascade:relationshipToSubject } }
