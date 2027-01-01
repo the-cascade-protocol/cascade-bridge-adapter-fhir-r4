@@ -64,11 +64,11 @@ impl Rule for ConditionLabel {
             .collect();
         let text = own_text(concept, &set_aside);
         if reading.says_none_known() {
-            reading.refuse_words(text, pointer, &self.text_beside, out);
+            reading.refuse_words(text, pointer, &self.text_beside, ctx, out);
             return;
         }
         let text = text.filter(|_| !reading.text_names());
-        reading.refuse_words(text, pointer, &self.named_beside, out);
+        reading.refuse_words(text, pointer, &self.named_beside, ctx, out);
         self.label
             .apply(&reading.what_is_named(), pointer, ctx, out);
     }

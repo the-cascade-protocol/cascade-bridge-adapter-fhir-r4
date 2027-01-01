@@ -7,7 +7,7 @@ use crate::rules::said;
 use crate::values::{is_absence, label, write_coding, CodingTo};
 use cascade_convert::rules::{as_text, items, member};
 use cascade_convert::term;
-use cascade_convert::{literal, Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
+use cascade_convert::{literal, CodeSystems, Ctx, Make, Object, Out, Params, Reads, Rule, Subject};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::sync::LazyLock;
@@ -39,7 +39,12 @@ const NONE_KNOWN: [&str; 8] = [
 /// may be preferred to use a code for "no known problems" (e.g., SNOMED CT: 160245001 ...)"
 /// (<https://hl7.org/fhir/R4/condition.html>); C-CDA's general guidance names it too.
 pub(crate) const NO_CURRENT_PROBLEMS: [&str; 1] = ["160245001"];
-/// SNOMED CT's "Patient not asked": US Core 6.1 AllergyIntolerance.code.
+/// Those of them that say so of an allergy of any kind.
+const ANY_KIND: [&str; 2] = ["716186003", "160244002"];
+/// SNOMED CT's "Patient not asked". US Core 6.1, AllergyIntolerance: "If a patient has not been
+/// asked about their allergies, this would be represented as: AllergyIntolerance.code =
+/// "1631000175102""
+/// (<https://hl7.org/fhir/us/core/STU6.1/StructureDefinition-us-core-allergyintolerance.html>).
 const NOT_ASKED: &str = "1631000175102";
 
 /// What SNOMED CT calls each of those codes, English descriptions of the International Edition
@@ -133,9 +138,9 @@ const LABELS: [(&str, &[&str]); 10] = [
 ];
 
 /// Other words that say only that none is known, by the code of [`LABELS`] that says the same: a
-/// closed list, the adapter's own. Words that are in none of these lists are read as naming
-/// something.
-const WORDS: [(&str, &[&str]); 8] = [
+/// closed list, the adapter's own. Two codes with a space between are of words that say so of two
+/// kinds. Words that are in none of these lists are read as naming something.
+const WORDS: [(&str, &[&str]); 9] = [
     (
         "716186003",
         &[
@@ -157,6 +162,15 @@ const WORDS: [(&str, &[&str]); 8] = [
             "No known allergies on file",
             "No known allergies or intolerances",
             "No known allergies or adverse reactions",
+            "No known allergies or adverse drug reactions",
+            "No known allergies/intolerances",
+            "Patient has no known allergies",
+            "Denies allergies",
+            "Patient denies allergies",
+            "Allergies: None",
+            "Allergies: None known",
+            "Allergies: NKA",
+            "Allergies: No known allergies",
         ],
     ),
     (
@@ -170,6 +184,20 @@ const WORDS: [(&str, &[&str]); 8] = [
             "No known medication allergies",
             "No known medication allergy",
             "No known medicine allergies",
+            "NKMA",
+            "No known allergies to drugs",
+            "No known allergies to medication",
+            "No known allergies to medications",
+            "No known allergies to medicines",
+        ],
+    ),
+    (
+        "409137002 429625007",
+        &[
+            "No known food or drug allergies",
+            "No known drug or food allergies",
+            "No known allergies to drugs or food",
+            "No known allergies to food or drugs",
         ],
     ),
     (
@@ -198,6 +226,10 @@ const WORDS: [(&str, &[&str]); 8] = [
             "No known active problems",
             "No known current problems",
             "No known medical problems",
+            "No known health problems",
+            "No medical problems",
+            "No active medical problems",
+            "No problems indicated",
             "No active problems",
             "No active problems on file",
             "No current problems",
@@ -220,8 +252,13 @@ const TYPE_WORDS: [&str; 6] = [
     "Conditions",
 ];
 
-/// Words that say nothing of what the person has: they leave it to the code. The adapter's own.
-const SILENT: [&str; 24] = [
+/// Words that say nothing of what the person has, or less than that none is known: they leave it
+/// to the code. The adapter's own.
+const SILENT: [&str; 28] = [
+    "No chronic problems",
+    "No allergy data is applicable",
+    "Allergy excluded/not available",
+    "No information about allergies",
     "Not on file",
     "Allergies not on file",
     "Problems not on file",
@@ -346,7 +383,7 @@ fn labels(code: &str) -> &'static [&'static str] {
 /// What words, or a code, say beside a code that says none is known.
 #[derive(Clone, Copy, PartialEq)]
 enum Sort {
-    /// That none is known, as this code of [`LABELS`] says it.
+    /// That none is known, as this code of [`LABELS`] says it, or these, with a space between.
     NoneKnown(&'static str),
     /// That the record is of an allergy or a condition, and not of which.
     General,
@@ -359,11 +396,13 @@ enum Sort {
     Thing,
 }
 
-/// Words as they are compared: in lower case, with single spaces and no final full stop.
+/// Words as they are compared: in lower case, with single spaces and no full stop, colon,
+/// asterisk or exclamation mark at the end.
 fn plain(words: &str) -> String {
     let words = words.split_whitespace().collect::<Vec<_>>().join(" ");
-    let words = words.strip_suffix('.').unwrap_or(&words).trim_end();
-    words.to_ascii_lowercase()
+    words
+        .trim_end_matches(['.', ':', '*', '!', ' '])
+        .to_ascii_lowercase()
 }
 
 /// Every phrase of the lists above, [`plain`], with its sort.
@@ -524,6 +563,7 @@ fn absent_by_exposure(resource: &Value, ctx: &Ctx) -> Option<usize> {
 pub(crate) fn named(name: &str) -> Option<Make> {
     Some(match name {
         "allergy-code" => AllergyCode::make,
+        "allergies-not-asked" => AllergiesNotAsked::make,
         "reactions" => Reactions::make,
         "exposure-risk" => ExposureRisk::make,
         _ => return None,
@@ -558,7 +598,8 @@ pub(crate) fn says(coding: &Value, none_known: &[&str]) -> Says {
 pub(crate) struct Reading<'v> {
     concept: &'v Value,
     none_known: &'static [&'static str],
-    ctx: &'v Ctx<'v>,
+    resource: &'v Value,
+    codes: &'v CodeSystems,
 }
 
 impl<'v> Reading<'v> {
@@ -571,7 +612,8 @@ impl<'v> Reading<'v> {
         let reading = Reading {
             concept,
             none_known,
-            ctx,
+            resource: ctx.record.resource,
+            codes: ctx.codes,
         };
         reading.holds(none_known).then_some(reading)
     }
@@ -589,20 +631,22 @@ impl<'v> Reading<'v> {
     /// Whether the record states a reaction. R4's `reaction` is linked to "the identified
     /// substance" of `code`, so it is not looked for where the substance is an extension's.
     fn has_reaction(&self) -> bool {
-        let resource = self.ctx.record.resource;
-        member(resource, "code").is_some()
-            && items(member(resource, "reaction")).iter().any(|reaction| {
-                reaction
-                    .as_object()
-                    .is_some_and(|members| !members.is_empty())
-            })
+        member(self.resource, "code").is_some()
+            && items(member(self.resource, "reaction"))
+                .iter()
+                .any(|reaction| {
+                    reaction
+                        .as_object()
+                        .is_some_and(|members| !members.is_empty())
+                })
     }
 
     /// Whether these words say that no allergy of a kind is known, `none` being the code that
     /// says so: none of that kind, or none of any.
     fn denies(words: Option<&Value>, none: &str) -> bool {
-        matches!(sort_of(words), Sort::NoneKnown(said) if said == none
-            || ["716186003", "160244002"].contains(&said))
+        matches!(sort_of(words), Sort::NoneKnown(said) if said
+            .split(' ')
+            .any(|said| said == none || ANY_KIND.contains(&said)))
     }
 
     /// Whether an allergy to a drug or to food names a thing, `none` being the code that says
@@ -639,7 +683,7 @@ impl<'v> Reading<'v> {
     /// - A code of any other system does by its display. With no display nothing says what it is,
     ///   and it does only where it is the coding the user selected.
     fn coding_names(&self, coding: &Value) -> bool {
-        if says_absence(coding, self.ctx) {
+        if is_absent_reason(coding, self.codes) {
             return false;
         }
         let selected = member(coding, "userSelected").and_then(Value::as_bool) == Some(true);
@@ -664,8 +708,8 @@ impl<'v> Reading<'v> {
                 return by_display;
             }
         }
-        let read = system.and_then(|system| self.ctx.codes.read(system));
-        if read.is_some_and(|system| self.ctx.codes.code_iri(&system, code).is_some()) {
+        let read = system.and_then(|system| self.codes.read(system));
+        if read.is_some_and(|system| self.codes.code_iri(&system, code).is_some()) {
             return true;
         }
         if said(display).is_some() {
@@ -681,6 +725,33 @@ impl<'v> Reading<'v> {
                 .codings()
                 .iter()
                 .any(|coding| self.coding_names(coding))
+    }
+
+    /// The codes that words of it say none is known by, of one kind of allergy or of two: the
+    /// text's where the text says none is known, for FHIR R4 says it is "the preferred source of
+    /// meaning"; else each display's, but for one that only says what its own coding's code does.
+    /// Empty where the words say so of an allergy of any kind, or not at all.
+    fn kinds_by_words(&self) -> Vec<&'static str> {
+        let said = |words: Option<&Value>| match sort_of(words) {
+            Sort::NoneKnown(said) => said.split(' ').collect(),
+            _ => Vec::new(),
+        };
+        let mut kinds = said(member(self.concept, "text"));
+        if kinds.is_empty() {
+            for coding in self.codings() {
+                let code = member(coding, "code").and_then(as_text);
+                let own = code.as_deref().map(str::trim);
+                let own = own.filter(|_| says(coding, self.none_known) == Says::NoneKnown);
+                let by_display = said(member(coding, "display"));
+                if by_display.iter().any(|kind| Some(*kind) != own) {
+                    kinds.extend(by_display);
+                }
+            }
+        }
+        kinds.retain(|kind| self.none_known.contains(kind) && !ANY_KIND.contains(kind));
+        kinds.sort_unstable();
+        kinds.dedup();
+        kinds
     }
 
     /// The concept as its name is read where it names a thing: its text where that does, and the
@@ -716,12 +787,13 @@ impl<'v> Reading<'v> {
         text: Option<&Value>,
         pointer: &str,
         gap: &'t str,
+        ctx: &Ctx,
         out: &mut Out<'_, 't>,
     ) {
         if let Some(text) = text {
             out.refuse(gap, &format!("{pointer}/text"), literal(text));
         }
-        let name = label(&self.what_is_named(), self.ctx);
+        let name = label(&self.what_is_named(), ctx);
         for (place, coding) in self.codings().iter().enumerate() {
             let Some(display) = said(member(coding, "display")) else {
                 continue;
@@ -760,11 +832,97 @@ pub(crate) fn says_none_known(
     Reading::of(concept, none_known, ctx).is_some_and(|reading| reading.says_none_known())
 }
 
+/// Whether an AllergyIntolerance says only that the person was not asked ([`NOT_ASKED`]), by the
+/// code or by one of its terms. It does not where a text, a display or another code names a thing
+/// or says that none is known, or where it states a reaction, a note or an exposure risk: each
+/// could be of a real allergy, so the record is kept.
+///
+/// A reason of FHIR's data absent reasons or of v3 NullFlavor in the place of the code, "not-asked"
+/// included, is why the one element has no value and says nothing of the whole record.
+pub(crate) fn says_not_asked(resource: &Value, codes: &CodeSystems) -> bool {
+    let Some(concept) = member(resource, "code") else {
+        return false;
+    };
+    let reading = Reading {
+        concept,
+        none_known: &NONE_KNOWN,
+        resource,
+        codes,
+    };
+    let codings = reading.codings();
+    let text = member(concept, "text");
+    let displays = || codings.iter().map(|coding| member(coding, "display"));
+    let is_term = |words: Option<&Value>| {
+        words.and_then(Value::as_str).is_some_and(|words| {
+            labels(NOT_ASKED)
+                .iter()
+                .any(|term| plain(term) == plain(words))
+        })
+    };
+    let asked = codings
+        .iter()
+        .any(|coding| says(coding, &NONE_KNOWN) == Says::NotAsked)
+        || is_term(text)
+        || displays().any(is_term);
+    let none_known = reading.holds(&NONE_KNOWN)
+        || [text]
+            .into_iter()
+            .chain(displays())
+            .any(|words| matches!(sort_of(words), Sort::NoneKnown(_)));
+    let more = ["reaction", "note"]
+        .iter()
+        .any(|name| member(resource, name).is_some())
+        || items(member(resource, "extension"))
+            .iter()
+            .any(is_exposure_risk);
+    asked && !none_known && !more && reading.says_none_known()
+}
+
+/// **allergies-not-asked.** Nothing is written of an AllergyIntolerance that says only that the
+/// person was not asked ([`says_not_asked`]): the vocabulary has no term for it. It is reported at
+/// its code, holding the source's words: the text, else the first display, else the code; and so
+/// is each other code beside it.
+struct AllergiesNotAsked {
+    gap: String,
+}
+
+impl AllergiesNotAsked {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(AllergiesNotAsked { gap: row.gap()? }))
+    }
+}
+
+impl Rule for AllergiesNotAsked {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Members(&["text", "coding/display", "coding/system", "coding/code"])
+    }
+
+    fn apply<'t>(&'t self, concept: &Value, pointer: &str, _: &Ctx, out: &mut Out<'_, 't>) {
+        let codings = items(member(concept, "coding"));
+        let first = |name: &str| codings.iter().find_map(|coding| said(member(coding, name)));
+        let words = said(member(concept, "text"))
+            .or_else(|| first("display"))
+            .or_else(|| first("code"));
+        out.refuse(&self.gap, pointer, words.and_then(literal));
+        for (place, coding) in codings.iter().enumerate() {
+            if says(coding, &NONE_KNOWN) != Says::NotAsked {
+                if let Some(held) = member(coding, "code") {
+                    let at = format!("{pointer}/coding/{place}/code");
+                    out.refuse(&self.gap, &at, literal(held));
+                }
+            }
+        }
+    }
+}
+
 /// **allergy-code.** An allergy's code, read as the substance it names: its text, else the first
 /// display, is the row's predicate, and each coding the row's `systems` list is its `code`.
 ///
 /// - A coding that says none known is its code's IRI under `none-known`. Then no name is
 ///   written, and each coding of a substance is refused at its code, under `beside`.
+/// - Words that say none is known of one kind of allergy, or of two, are written as the codes of
+///   those kinds, and a none-known code of another kind, or of any, is refused at the code under
+///   `other-kind`: "No known drug allergies" says nothing of an allergy to food.
 /// - Where the text, a display or a coding beside it names something ([`Reading`]), the allergy is
 ///   to what is named, and the none-known coding is refused at its code under `named-beside`.
 /// - A text that says none known in other words than the none-known coding's own, or says nothing, and a display of
@@ -773,7 +931,9 @@ pub(crate) fn says_none_known(
 ///   named by its display and by SNOMED CT's own terms for its code ([`LABELS`]).
 /// - A coding that says the person was not asked is refused at its code under `not-asked` and set
 ///   aside: it states neither an allergen nor that none is known. The text and every other coding
-///   are read as if it were absent, except a text that only repeats its display.
+///   are read as if it were absent, except a text that only repeats its display, one that says
+///   nothing where a display names the allergen, and its display where that names one. A record that
+///   says nothing else is not read here ([`says_not_asked`]).
 /// - A coding of a substance is its IRI under `code` where its system has an IRI form, else a
 ///   literal typed by its system under `other`. One with no system, or a system that is no
 ///   absolute URI, or no code, is refused under `no-code`: at its code, or at its system where
@@ -788,6 +948,7 @@ struct AllergyCode {
     beside: String,
     named_beside: String,
     text_beside: String,
+    other_kind: String,
 }
 
 impl AllergyCode {
@@ -806,6 +967,7 @@ impl AllergyCode {
         let beside = need("beside")?;
         let named_beside = need("named-beside")?;
         let text_beside = need("text-beside")?;
+        let other_kind = need("other-kind")?;
         let other = need("other")?;
         let no_code = need("no-code")?;
         Ok(AllergyCode {
@@ -818,6 +980,7 @@ impl AllergyCode {
             beside,
             named_beside,
             text_beside,
+            other_kind,
         })
     }
 }
@@ -857,12 +1020,22 @@ impl Rule for AllergyCode {
             .map(|(coding, _)| coding)
             .collect();
         let text = own_text(concept, &set_aside);
+        let kinds = reading
+            .as_ref()
+            .filter(|_| none_known)
+            .map(Reading::kinds_by_words)
+            .unwrap_or_default();
+        for kind in &kinds {
+            if let Some(iri) = ctx.codes.code_iri(SNOMED, kind) {
+                out.write(&self.none_known, term::iri(iri));
+            }
+        }
         if let Some(reading) = &reading {
             if none_known {
-                reading.refuse_words(text, pointer, &self.text_beside, out);
+                reading.refuse_words(text, pointer, &self.text_beside, ctx, out);
             } else {
                 let text = text.filter(|_| !reading.text_names());
-                reading.refuse_words(text, pointer, &self.named_beside, out);
+                reading.refuse_words(text, pointer, &self.named_beside, ctx, out);
                 if let Some(name) = label(&reading.what_is_named(), ctx) {
                     out.write(&self.name, name);
                 }
@@ -871,12 +1044,23 @@ impl Rule for AllergyCode {
             let kept: Vec<Value> = codings
                 .iter()
                 .zip(&says)
-                .filter(|(_, says)| **says == Says::Allergen)
+                .filter(|(coding, says)| {
+                    **says == Says::Allergen || sort_of(member(coding, "display")) == Sort::Thing
+                })
                 .map(|(coding, _)| (*coding).clone())
                 .collect();
             let mut named = serde_json::Map::new();
+            let says_less = says.contains(&Says::NotAsked)
+                && sort_of(text) == Sort::Nothing
+                && kept
+                    .iter()
+                    .any(|coding| sort_of(member(coding, "display")) == Sort::Thing);
             if let Some(text) = text.filter(|text| text.is_string()) {
-                named.insert("text".to_owned(), text.clone());
+                if says_less {
+                    out.refuse(&self.not_asked, &format!("{pointer}/text"), literal(text));
+                } else {
+                    named.insert("text".to_owned(), text.clone());
+                }
             }
             named.insert("coding".to_owned(), Value::Array(kept));
             if let Some(name) = label(&Value::Object(named), ctx) {
@@ -891,6 +1075,16 @@ impl Rule for AllergyCode {
                     let held = member(coding, "code").and_then(literal);
                     out.refuse(&self.named_beside, &format!("{at}/code"), held);
                 }
+                Says::NoneKnown
+                    if !kinds.is_empty()
+                        && !code
+                            .as_deref()
+                            .is_some_and(|code| kinds.contains(&code.trim())) =>
+                {
+                    let held = member(coding, "code").and_then(literal);
+                    out.refuse(&self.other_kind, &format!("{at}/code"), held);
+                }
+                Says::NoneKnown if !kinds.is_empty() => {}
                 Says::NoneKnown => {
                     let iri = code.and_then(|code| ctx.codes.code_iri(SNOMED, code.trim()));
                     if let Some(iri) = iri {
@@ -1003,9 +1197,13 @@ impl Rule for ExposureRisk {
 /// Whether a coding is in a system that says why a value is absent: its display says that and
 /// not what the manifestation was.
 pub(crate) fn says_absence(coding: &Value, ctx: &Ctx) -> bool {
+    is_absent_reason(coding, ctx.codes)
+}
+
+fn is_absent_reason(coding: &Value, codes: &CodeSystems) -> bool {
     member(coding, "system")
         .and_then(as_text)
-        .and_then(|system| ctx.codes.read(&system))
+        .and_then(|system| codes.read(&system))
         .is_some_and(|system| is_absence(&system))
 }
 

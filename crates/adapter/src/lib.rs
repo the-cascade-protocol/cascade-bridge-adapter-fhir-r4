@@ -171,6 +171,9 @@ impl FhirR4 {
     ) -> Option<usize> {
         let resource_type = text(resource, "resourceType")?;
         let when = match resource_type {
+            "AllergyIntolerance" => {
+                allergy::says_not_asked(resource, &self.codes).then(|| "not-asked".to_owned())
+            }
             "Observation" => Some(observation::kind(resource).to_owned()),
             "Organization" => Some(organizations.kind(place).to_owned()),
             "Practitioner" => Some(parts.kind(place).to_owned()),

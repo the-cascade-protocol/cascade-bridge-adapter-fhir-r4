@@ -145,8 +145,19 @@ fhirr4:conditionCategoryOutsideConditionCategorySystem a skos:Concept ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:valueNotMapped .
 
+fhirr4:allergiesNotAskedAbout a skos:Concept ;
+  skos:prefLabel "The source says that nobody asked the person about allergies. That is not an allergy, and it does not mean that the person has none, so it is not in the list of allergies."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:elementNotCarried ;
+  sh:resultSeverity sh:Warning .
+
+fhirr4:noneKnownCodeOfAnotherKind a skos:Concept ;
+  skos:prefLabel "An allergy's words say that none is known of one kind, such as allergies to medicines, and its code says so of another kind or of every kind. It is carried as the words say, and the code is not carried."@en ;
+  skos:inScheme fhirr4:gaps ;
+  skos:broader bridge:carriedWithLoss .
+
 fhirr4:allergyPatientNotAsked a skos:Concept ;
-  skos:prefLabel "An allergy's code is SNOMED CT's \"Patient not asked\" (1631000175102), which states neither an allergen nor that none is known, so it is carried as neither; the text and any other coding are read as if it were absent."@en ;
+  skos:prefLabel "An allergy's code is SNOMED CT's \"Patient not asked\" (1631000175102), which states neither an allergen nor that none is known, so it is carried as neither; what else the record states is read as if it were absent, and a text beside it that says nothing is not the name where a display gives one."@en ;
   skos:inScheme fhirr4:gaps ;
   skos:broader bridge:valueNotMapped .
 

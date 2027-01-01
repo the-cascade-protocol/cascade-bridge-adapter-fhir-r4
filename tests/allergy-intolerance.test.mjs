@@ -157,6 +157,8 @@ test("AllergyIntolerance/code/coding/code: a person who was not asked has no all
     const label = JSON.stringify([coding, text]);
     const notes = reportedWithoutRecord(bare(coding, text), { facts });
     assert.deepEqual(notes["/code"], { [LEFT_OUT]: words }, label);
+    const other = coding?.[1]?.code;
+    assert.deepEqual(notes["/code/coding/1/code"], other && { [LEFT_OUT]: other }, label);
   }
 });
 

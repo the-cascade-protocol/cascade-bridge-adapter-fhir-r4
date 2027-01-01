@@ -1,0 +1,7 @@
+# An AllergyIntolerance that says only that the person was not asked is no allergy, and does not say
+# that none is known: no record until the vocabulary has a term for it.
+kind: AllergiesNotAsked
+from: { type: AllergyIntolerance, when: not-asked }
+
+rows:
+  - { path: $.code, rule: allergies-not-asked, gap: fhirr4:allergiesNotAskedAbout }
