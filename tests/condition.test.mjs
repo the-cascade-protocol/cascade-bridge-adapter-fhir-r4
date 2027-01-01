@@ -728,13 +728,52 @@ test("Condition/code/coding/code: 160245001 is none known, with no condition's n
   }
 });
 
-test("Condition/code: beside 160245001, a text naming something else and a local system's code are reported", () => {
-  const made = coded([NONE, { system: "http://example.org/codes", code: "NCP" }], "Asthma");
+// FHIR R4, datatypes.html, "Using Text in CodeableConcept": "When none of the coding elements is marked as user
+// selected, the text (if present) is the preferred source of meaning."
+const LOCAL = "http://example.org/codes";
+
+test("Condition/code: words that are not a known way to say none known keep the condition and its name", () => {
+  for (const [coding, text] of [
+    [[NONE], "Asthma"],
+    [[{ ...NONE, display: "Asthma" }], "Asthma"],
+    [[NONE, { system: LOCAL, code: "AST", display: "Asthma" }], undefined],
+    [[NONE, { system: LOCAL, code: "AST", display: "Asthma", userSelected: true }], "No known problems"],
+    [[NONE, { system: SNOMED, code: "55607006", display: "Asthma" }], undefined],
+  ]) {
+    const made = coded(coding, text);
+    const label = JSON.stringify([coding, text]);
+    assert.equal(made.version["cascade:noneKnownCode"], undefined, label);
+    assert.deepEqual(made.version["cascade:conditionName"], ["Asthma"], label);
+    assert.deepEqual(made.notes["/code/coding/0/code"], { "fhirr4:noneKnownCodingBesideNamed": "160245001" }, label);
+  }
+});
+
+test("Condition/code: words that say none known, beside 160245001, leave it none known and are reported", () => {
+  const made = coded([NONE, { system: LOCAL, code: "1", display: "No known problems" }], "None");
   assert.deepEqual(made.version["cascade:noneKnownCode"], ["http://snomed.info/id/160245001"]);
   assert.equal(made.version["cascade:conditionCodeInOtherSystem"], undefined);
   assert.equal(made.version["cascade:conditionName"], undefined);
-  assert.deepEqual(made.notes["/code/text"], { "fhirr4:conditionTextBesideNoneKnown": "Asthma" });
-  assert.deepEqual(made.notes["/code/coding/1/code"], { "fhirr4:conditionCodingBesideNoneKnown": "NCP" });
+  assert.deepEqual(made.notes["/code/text"], { "fhirr4:conditionTextBesideNoneKnown": "None" });
+  assert.deepEqual(made.notes["/code/coding/1/code"], { "fhirr4:conditionCodingBesideNoneKnown": "1" });
+});
+
+// SNOMED CT's names of codes that name no one condition, read with $lookup on tx.fhir.org, 2026-12-31.
+test("Condition/code/coding/code: a code that names no one condition, beside 160245001, leaves it none known", () => {
+  for (const [code, display] of [["55607006", "Problem"], ["64572001", "Disease"], ["160244002", "No known allergies"], ["373572006", "Clinical finding absent"], ["787481004", "No known medications"]]) {
+    for (const shown of [display, undefined, "No known problems"]) {
+      const made = coded([NONE, { system: SNOMED, code, display: shown }], "No known problems");
+      assert.deepEqual(made.version["cascade:noneKnownCode"], ["http://snomed.info/id/160245001"], `${code} ${shown}`);
+      assert.equal(made.version["cascade:conditionCode"], undefined, code);
+      assert.equal(made.version["cascade:conditionName"], undefined, code);
+      assert.deepEqual(made.notes["/code/coding/1/code"], { "fhirr4:conditionCodingBesideNoneKnown": code }, code);
+    }
+  }
+});
+
+test("Condition/code/coding/display: a display that is not one of 160245001's terms is reported", () => {
+  const made = coded([{ ...NONE, display: "Asthma" }], undefined);
+  assert.deepEqual(made.version["cascade:noneKnownCode"], ["http://snomed.info/id/160245001"]);
+  assert.deepEqual(made.notes["/code/coding/0/display"], { "fhirr4:conditionTextBesideNoneKnown": "Asthma" });
 });
 
 test("Condition/code/coding/code: a code that names a condition is never read as none known", () => {
