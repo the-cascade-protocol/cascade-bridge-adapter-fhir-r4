@@ -205,6 +205,30 @@ const stating = (document, predicate) => {
   return graph.split("\n").filter((line) => line.includes(predicate)).length;
 };
 
+// A document Bundle's Composition, its first entry, says when the document's author wrote it.
+const AUTHORED_ON = "<http://purl.org/pav/authoredOn>";
+const written = (date, type = "document", at = 0) => {
+  const bundle = stamped(type);
+  const composition = { resource: { resourceType: "Composition", id: "c1", status: "final", date } };
+  return { ...bundle, entry: bundle.entry.toSpliced(at, 0, composition) };
+};
+const authoredOn = (document) => {
+  const graph = new TextDecoder().decode(new Adapter(adapterFiles()).convert(new TextEncoder().encode(JSON.stringify(document))).graph);
+  return graph.split("\n").filter((line) => line.includes(`> ${AUTHORED_ON} `)).map((line) => line.match(/"([^"]*)"/)[1]);
+};
+
+test("Composition/date of a document Bundle is when its author wrote the document, as precise as written, beside the day the Bundle was made", () => {
+  assert.deepEqual(authoredOn(written("2026-03-05")), ["2026-03-05"]);
+  assert.deepEqual(authoredOn(written("2026-03")), ["2026-03"]);
+  assert.deepEqual(authoredOn(written("2026-03-05T10:00:00+01:00")), ["2026-03-05T10:00:00+01:00"]);
+  assert.equal(stating(written("2026-03-05"), CREATED), 1);
+});
+
+test("Composition/date that is none, or of no document Bundle's first entry, says nothing of the document", () => {
+  for (const other of [written(undefined), written("soon"), written("2026-03-05", "searchset"), written("2026-03-05", "document", 1)])
+    assert.deepEqual(authoredOn(other), []);
+});
+
 test("Bundle/timestamp is stated once of the document, by one record", () => {
   assert.equal(stating(stamped("searchset"), CREATED), 1);
 });
