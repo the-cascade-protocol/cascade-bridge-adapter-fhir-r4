@@ -38,6 +38,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "other-fhir-version" => OtherFhirVersion::make,
         "document-created" => DocumentStamp::created,
         "document-gathered" => DocumentStamp::gathered,
+        "document-authored" => DocumentAuthored::make,
         "extension-date" => ExtensionDate::make,
         other => {
             return crate::observation::named(other)
@@ -107,6 +108,50 @@ impl Rule for DocumentStamp {
         if let Some(stamp) = ctx.index.kept::<Stamp>() {
             if stamp.dates == self.dates && stamp.by == ctx.record.place {
                 out.write_on(Subject::Document, &self.predicate, stamp.time.clone());
+            }
+        }
+    }
+}
+
+/// A document's `Composition.date`, as written, and the place of the one record that states it of
+/// the document.
+pub(crate) struct Authored {
+    pub(crate) by: String,
+    pub(crate) written: String,
+}
+
+/// **document-authored.** When a document's author wrote it: the `date` of a document Bundle's
+/// Composition, "the time of authoring" (FHIR R4), where its `timestamp` "is the date of
+/// packaging". Stated of the document by the one record that holds it.
+struct DocumentAuthored {
+    predicate: String,
+}
+
+impl DocumentAuthored {
+    fn make(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Ok(Box::new(DocumentAuthored {
+            predicate: row.predicate()?,
+        }))
+    }
+}
+
+impl Rule for DocumentAuthored {
+    fn reads(&self) -> Reads<'_> {
+        Reads::Nothing
+    }
+
+    fn apply<'t>(&'t self, _: &Value, _: &str, ctx: &Ctx, out: &mut Out<'_, 't>) {
+        let Some(authored) = ctx
+            .index
+            .kept::<Authored>()
+            .filter(|authored| authored.by == ctx.record.place)
+        else {
+            return;
+        };
+        if let Some((read, padded)) = read_date(&authored.written) {
+            out.write_on(Subject::Document, &self.predicate, read);
+            if padded {
+                write::document_padded_time(&self.predicate, &authored.written, out);
             }
         }
     }

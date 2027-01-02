@@ -330,6 +330,19 @@ fn stamp(document: &Value) -> Option<(rules::Dates, cascade_convert::Term)> {
     Some((dates, time))
 }
 
+/// When a document Bundle's author wrote it: the `date` of its Composition, its first resource.
+fn authored(document: &Value) -> Option<&str> {
+    if text(document, "resourceType") != Some("Bundle")
+        || text(document, "type") != Some("document")
+    {
+        return None;
+    }
+    let composition = entries(document).first()?.get("resource")?;
+    (text(composition, "resourceType") == Some("Composition"))
+        .then(|| text(composition, "date"))
+        .flatten()
+}
+
 /// The resources at the top of a document: each entry's of a Bundle, or the one resource a
 /// document of any other type is.
 fn tops(document: &Value) -> Vec<Top<'_>> {
@@ -556,21 +569,28 @@ impl Adapter for FhirR4 {
                 });
             }
         }
-        if let Some((dates, time)) = stamp(document) {
-            let holder = records.iter().find(|record| {
-                let table = &self.tables[record.table];
-                let alone = ["Organization", "Practitioner"];
-                table.class.is_some()
-                    && !table
-                        .source_type
-                        .as_deref()
-                        .is_some_and(|kind| alone.contains(&kind))
-            });
-            if let Some(holder) = holder {
+        // What is stated of the document itself, by the first record that can state it.
+        let holder = records.iter().find(|record| {
+            let table = &self.tables[record.table];
+            let alone = ["Organization", "Practitioner"];
+            table.class.is_some()
+                && !table
+                    .source_type
+                    .as_deref()
+                    .is_some_and(|kind| alone.contains(&kind))
+        });
+        if let Some(holder) = holder {
+            if let Some((dates, time)) = stamp(document) {
                 index.keep(rules::Stamp {
                     by: holder.place.clone(),
                     dates,
                     time,
+                });
+            }
+            if let Some(written) = authored(document) {
+                index.keep(rules::Authored {
+                    by: holder.place.clone(),
+                    written: written.to_owned(),
                 });
             }
         }
