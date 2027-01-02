@@ -148,11 +148,9 @@ impl Rule for DocumentAuthored {
         else {
             return;
         };
-        if let Some((read, padded)) = read_date(&authored.written) {
+        // One that FHIR does not allow, as a time with no seconds, is no day the document gives.
+        if let Some((read, false)) = read_date(&authored.written) {
             out.write_on(Subject::Document, &self.predicate, read);
-            if padded {
-                write::document_padded_time(&self.predicate, &authored.written, out);
-            }
         }
     }
 }
