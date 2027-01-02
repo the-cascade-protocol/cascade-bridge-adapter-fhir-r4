@@ -37,6 +37,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
         "repeated-id" => RepeatedId::make,
         "other-fhir-version" => OtherFhirVersion::make,
         "document-created" => DocumentStamp::created,
+        "document-answered" => DocumentStamp::answered,
         "document-gathered" => DocumentStamp::gathered,
         "extension-date" => ExtensionDate::make,
         other => {
@@ -62,6 +63,7 @@ pub(crate) fn named(name: &str) -> Option<Make> {
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum Dates {
     Made,
+    Answered,
     Gathered,
 }
 
@@ -72,8 +74,9 @@ pub(crate) struct Stamp {
     pub(crate) time: Term,
 }
 
-/// **document-created** and **document-gathered.** The Bundle's `timestamp`, stated of the
-/// document by the one record that holds it: as the time the document was made, or, of a
+/// **document-created**, **document-answered** and **document-gathered.** The Bundle's
+/// `timestamp`, stated of the document by the one record that holds it: as the time the document
+/// was made, or, of a search result or a history, as the time its source answered, or, of a
 /// collection, as the time its records were gathered. The Bundle is read when its records are
 /// found.
 struct DocumentStamp {
@@ -84,6 +87,10 @@ struct DocumentStamp {
 impl DocumentStamp {
     fn created(row: &mut Params) -> Result<Box<dyn Rule>, String> {
         Self::make(Dates::Made, row)
+    }
+
+    fn answered(row: &mut Params) -> Result<Box<dyn Rule>, String> {
+        Self::make(Dates::Answered, row)
     }
 
     fn gathered(row: &mut Params) -> Result<Box<dyn Rule>, String> {
