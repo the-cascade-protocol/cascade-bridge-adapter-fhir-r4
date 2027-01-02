@@ -69,6 +69,7 @@ const ACMG: &str = "vocab/fhir-acmg-classifications.ttl";
 pub const SCHEMA: &str = "schema/fhir.schema.json";
 pub(crate) const FROM_SERVER: &str =
     "https://ns.cascadeprotocol.org/cascade#RecordFromServerNamingRule";
+const ANSWERED_AS_OF: &str = "https://ns.cascadeprotocol.org/cascade#answeredAsOf";
 const FORMAT_VERSION: &str = "https://ns.cascadeprotocol.org/cascade#sourceFormatVersion";
 pub(crate) const CONTAINED: &str =
     "https://ns.cascadeprotocol.org/cascade#ContainedRecordNamingRule";
@@ -315,14 +316,21 @@ fn entries(document: &Value) -> &[Value] {
 }
 
 /// A Bundle's `timestamp`, where it is an instant: what it dates, by the Bundle's type. That of
-/// a document, a search result or a history is when it was made; that of a collection, when its
-/// records were gathered.
-fn stamp(document: &Value) -> Option<(rules::Dates, cascade_convert::Term)> {
+/// a document is when it was made; that of a search result or a history, when its source answered,
+/// unless the caller says when it did; that of a collection, when its records were gathered.
+fn stamp(document: &Value, source: &Source) -> Option<(rules::Dates, cascade_convert::Term)> {
     if text(document, "resourceType") != Some("Bundle") {
         return None;
     }
     let dates = match text(document, "type")? {
-        "document" | "searchset" | "history" => rules::Dates::Made,
+        "document" => rules::Dates::Made,
+        "searchset" | "history" => {
+            let told = source.facts.of_the_document(ANSWERED_AS_OF).next();
+            if told.is_some() {
+                return None;
+            }
+            rules::Dates::Answered
+        }
         "collection" => rules::Dates::Gathered,
         _ => return None,
     };
@@ -556,7 +564,7 @@ impl Adapter for FhirR4 {
                 });
             }
         }
-        if let Some((dates, time)) = stamp(document) {
+        if let Some((dates, time)) = stamp(document, source) {
             let holder = records.iter().find(|record| {
                 let table = &self.tables[record.table];
                 let alone = ["Organization", "Practitioner"];
