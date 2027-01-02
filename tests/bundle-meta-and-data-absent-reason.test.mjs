@@ -189,16 +189,30 @@ for (const written of ["2026-04-08", "2026-02-30T13:05:00Z"]) {
 const TIMESTAMP = "2026-04-08T13:05:00.5+00:00";
 const stamped = (type, timestamp = TIMESTAMP) => change(change(source, "type", type), "timestamp", timestamp);
 
-for (const type of ["document", "searchset", "history"]) {
-  test(`Bundle/timestamp of a ${type} Bundle is the document's dct:created, canonical, and is not reported`, () => {
-    const made = convert(stamped(type), AT_PATIENT);
-    assert.deepEqual(made.document.created, ["2026-04-08T13:05:00.5Z^^xsd:dateTime"]);
-    assert.deepEqual(made.document.gathered, []);
+test("Bundle/timestamp of a document Bundle is the document's dct:created, canonical, and is not reported", () => {
+  const made = convert(stamped("document"), AT_PATIENT);
+  assert.deepEqual(made.document.created, ["2026-04-08T13:05:00.5Z^^xsd:dateTime"]);
+  assert.deepEqual([...made.document.gathered, ...made.document.answered], []);
+  assert.equal(notCarried(stamped("document"))["Bundle/timestamp"], undefined);
+});
+
+for (const type of ["searchset", "history"]) {
+  test(`Bundle/timestamp of a ${type} Bundle is when its source answered, canonical, no dct:created, and is not reported`, () => {
+    const answer = convert(stamped(type), AT_PATIENT);
+    assert.deepEqual(answer.document.answered, ["2026-04-08T13:05:00.5Z^^xsd:dateTime"]);
+    assert.deepEqual([...answer.document.created, ...answer.document.gathered], []);
     assert.equal(notCarried(stamped(type))["Bundle/timestamp"], undefined);
   });
 }
 
+test("Bundle/timestamp of a searchset Bundle is not carried where the caller says when its source answered", () => {
+  const told = { facts: "tests/answered.ttl", at: "/entry/0" };
+  assert.deepEqual(convert(stamped("searchset"), told).document.answered, ["2026-04-09T08:00:00Z^^xsd:dateTime"]);
+  assert.deepEqual(notCarried(stamped("searchset"), told)["Bundle/timestamp"], { count: 1, first: "/timestamp" });
+});
+
 const CREATED = "<http://purl.org/dc/terms/created>";
+const ANSWERED_AS_OF = "<https://ns.cascadeprotocol.org/cascade#answeredAsOf>";
 const GATHERED_ON = "<https://ns.cascadeprotocol.org/cascade#gatheredOn>";
 const stating = (document, predicate) => {
   const graph = new TextDecoder().decode(new Adapter(adapterFiles()).convert(new TextEncoder().encode(JSON.stringify(document))).graph);
@@ -206,7 +220,9 @@ const stating = (document, predicate) => {
 };
 
 test("Bundle/timestamp is stated once of the document, by one record", () => {
-  assert.equal(stating(stamped("searchset"), CREATED), 1);
+  assert.equal(stating(stamped("document"), CREATED), 1);
+  assert.equal(stating(stamped("searchset"), ANSWERED_AS_OF), 1);
+  assert.equal(stating(stamped("searchset"), CREATED), 0);
 });
 
 test("Bundle/timestamp of a collection Bundle is when its records were gathered, stated once, and is no dct:created", () => {
@@ -220,8 +236,8 @@ test("Bundle/timestamp of a collection Bundle is when its records were gathered,
 for (const type of ["batch", "transaction", "batch-response", "transaction-response", "message"]) {
   test(`Bundle/timestamp of a ${type} Bundle is not carried, and is not a date of the document`, () => {
     const unmade = stamped(type);
-    const { created, gathered } = convert(unmade, AT_PATIENT).document;
-    assert.deepEqual([...created, ...gathered], []);
+    const { created, gathered, answered } = convert(unmade, AT_PATIENT).document;
+    assert.deepEqual([...created, ...gathered, ...answered], []);
     assert.deepEqual(notCarried(unmade)["Bundle/timestamp"], { count: 1, first: "/timestamp" });
   });
 }
@@ -230,8 +246,8 @@ for (const written of ["2026-04-08", "2026-04-08T13:05Z", "2026-04-08T13:05:00",
   for (const type of ["searchset", "collection"]) {
     test(`Bundle/timestamp of ${written} in a ${type} Bundle is no FHIR instant: no date of the document, and the place is not carried`, () => {
       const unmade = stamped(type, written);
-      const { created, gathered } = convert(unmade, AT_PATIENT).document;
-      assert.deepEqual([...created, ...gathered], []);
+      const { created, gathered, answered } = convert(unmade, AT_PATIENT).document;
+      assert.deepEqual([...created, ...gathered, ...answered], []);
       assert.deepEqual(notCarried(unmade)["Bundle/timestamp"], { count: 1, first: "/timestamp" });
     });
   }

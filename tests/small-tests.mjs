@@ -90,7 +90,7 @@ function run(document, facts, notCarried = false) {
 // - `absent`: each value the source said was absent and why, as { property: the reason's code }.
 // - `notes`: what it reported, as { place in the record: { note: value } }.
 // - `node(term)`: the node a term of the version points at, in the shape of `version`.
-// - `document`: `{ attributedTo, associations, created, gathered }`, what the document says of who wrote it,
+// - `document`: `{ attributedTo, associations, created, gathered, answered }`, what the document says of who wrote it,
 //   when it was made and when its records were gathered.
 // `facts` is a path in the adapter.
 export function convert(document, { at = "", facts } = {}) {
@@ -128,7 +128,7 @@ function documentOf(get, arrival) {
     .flatMap((id) => get(id)["prov:qualifiedAssociation"] ?? [])
     .map((id) => ({ agent: get(id)["prov:agent"]?.[0], role: get(id)["prov:hadRole"]?.[0] }))
     .sort((a, b) => `${a.role}${a.agent}`.localeCompare(`${b.role}${b.agent}`));
-  return { attributedTo: source["prov:wasAttributedTo"] ?? [], associations, created: source["dcterms:created"] ?? [], gathered: source["cascade:gatheredOn"] ?? [] };
+  return { attributedTo: source["prov:wasAttributedTo"] ?? [], associations, created: source["dcterms:created"] ?? [], gathered: source["cascade:gatheredOn"] ?? [], answered: source["cascade:answeredAsOf"] ?? [] };
 }
 
 // What the adapter reported about the resource at `at` when it made no record of it, as `notes`
